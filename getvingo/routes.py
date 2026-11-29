@@ -1244,9 +1244,32 @@ def pulisci_uid(testo):
     return pulito if 8 <= len(pulito) <= 20 and len(set(pulito)) > 1 else ""
 
 
+TUTTE_ORG = {"tutte_le_organizzazioni": True}
+
+
+def _tag_attuale(tag):
+    """Adesivo passato a un altro dealer insieme all'auto: vale quello nuovo (stesso adesivo fisico)."""
+    if tag is not None and tag.trasferito_at:
+        nuovo = Tag.query.filter_by(codice_precedente=tag.codice).execution_options(**TUTTE_ORG).first()
+        return nuovo or tag
+    return tag
+
+
+def _pagina_pubblica(tag, altra_org=False):
+    """Tocco senza accesso (29/11/2026, richiesta dell'utente): solo i dati del veicolo, mai la concessionaria,
+    la posizione, i DDT, i danni o le persone. Telaio coperto (ultime 4 cifre). Con "Accedi" si torna al tocco."""
+    tag = _tag_attuale(tag)
+    v = None
+    vid = tag.veicolo_id or tag.ultimo_veicolo_id if tag is not None else None
+    if vid:
+        v = Veicolo.query.filter_by(id=vid).execution_options(**TUTTE_ORG).first()
+    torna = request.full_path.rstrip("?")
+    return render_template("adesivo_pubblico.html", tag=tag, v=v, altra_org=altra_org,
+                           accedi=url_for("auth.login", next=torna))
+
+
 @bp.route("/t", methods=["GET"])
 @bp.route("/t/", methods=["GET"])
-@login_richiesto
 def tap_unico():
     """Link unico per tutti gli adesivi (20/11/2026): https://<portale>/t?uid=<numero di serie>.
     L'adesivo aggiunge da solo il suo numero di serie (UID mirror); un numero mai visto, toccato dal personale
@@ -1259,8 +1282,10 @@ def tap_unico():
     if not uid:  # adesivo scritto senza UID mirror: pagina che lo spiega (non la 404 generica, che confonde)
         return render_template("adesivo_senza_uid.html", link_letto=request.url), 404
     tag = Tag.query.filter_by(uid=uid).execution_options(tutte_le_organizzazioni=True).first()
+    if g.utente is None:  # 29/11/2026: senza accesso si vedono solo i dati del veicolo
+        return _pagina_pubblica(tag)
     if tag is not None and tag.org_id != g.org_id:
-        abort(403, "Questo adesivo è registrato da un'altra concessionaria.")
+        return _pagina_pubblica(tag, altra_org=True)
     if tag is None:
         if not g.utente.interno:
             abort(403, "Adesivo nuovo: lo registra la concessionaria al primo tocco.")
@@ -1274,15 +1299,26 @@ def tap_unico():
 
 
 @bp.route("/t/<codice>", methods=["GET", "POST"])
-@login_richiesto
 def tap(codice):
     """Punto di ingresso di ogni tocco NFC. Prima si rileva la posizione del telefono (obbligatoria:
     senza non si prosegue) e la si salva sull'auto; poi si va dove serve."""
+    if g.utente is None:  # 29/11/2026: senza accesso si vedono solo i dati del veicolo
+        if request.method == "POST":
+            return redirect(url_for("main.tap", codice=codice))
+        tag = Tag.query.filter_by(codice=codice.upper()).first() \
+            or Tag.query.filter_by(codice_precedente=codice.upper()).first()
+        if tag is None:
+            abort(404, "Adesivo non registrato nel sistema.")
+        return _pagina_pubblica(tag)
     tag = Tag.query.filter_by(codice=codice.upper()).first()
     if tag is None:  # auto arrivata da un altro dealer: sull'adesivo c'è ancora il suo link (21/11/2026)
         nuovo = Tag.query.filter_by(codice_precedente=codice.upper()).first()
         if nuovo is not None:
             return redirect(url_for("main.tap", codice=nuovo.codice), code=307)
+        altro = Tag.query.filter(or_(Tag.codice == codice.upper(), Tag.codice_precedente == codice.upper())) \
+            .execution_options(**TUTTE_ORG).first()
+        if altro is not None:  # adesivo di un'altra concessionaria: solo i dati del veicolo
+            return _pagina_pubblica(altro, altra_org=True)
         abort(404, "Adesivo non registrato nel sistema.")
     if tag.trasferito_at:
         abort(403, f"Questo adesivo è passato a {tag.trasferito_a} insieme all'auto.")

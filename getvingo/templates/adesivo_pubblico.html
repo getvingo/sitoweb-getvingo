@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i, logo_marca %}
+{# Tocco dell'adesivo senza accesso (29/11/2026, richiesta dell'utente): solo i dati del veicolo.
+   Mai la concessionaria, la posizione, i DDT, i danni, le note o le persone. Telaio coperto: ultime 4 cifre. #}
+{% block titolo %}{{ (v.marca ~ ' ' ~ v.modello)|trim if v else 'Adesivo Getvingo' }} · Getvingo{% endblock %}
+{% block classe_pagina %}pagina-pubblica{% endblock %}
+{% block corpo %}
+<main class="pub">
+  <header class="pub-testa">
+    <picture class="logo-tema pub-logo"><source srcset="{{ url_for('static', filename='logo-negativo.svg') }}" media="(prefers-color-scheme: dark)"><img src="{{ url_for('static', filename='logo.svg') }}" alt="getvingo"></picture>
+  </header>
+
+  {% if v %}
+  <section class="pub-eroe" aria-label="Veicolo">
+    <div class="pub-eroe-alto">
+      {{ logo_marca(v.marca, 64) }}
+      {% if v.impronta is not none %}<span class="pub-impronta" title="Impronta Getvingo del veicolo">{{ v.impronta|impronta(44) }}</span>{% endif %}
+    </div>
+    <p class="pub-marca">{{ v.marca or 'Veicolo' }}</p>
+    <h1 class="pub-modello">{{ v.modello or 'Modello non indicato' }}</h1>
+    {% if v.versione %}<p class="pub-versione">{{ v.versione }}</p>{% endif %}
+    <div class="pub-chip">
+      {% if v.condizione %}<span>{{ v.CONDIZIONI.get(v.condizione, v.condizione) }}</span>{% endif %}
+      <span>{{ v.TIPOLOGIE.get(v.tipologia, 'Vettura') }}</span>
+      {% if v.anno %}<span>{{ v.anno }}</span>{% endif %}
+    </div>
+  </section>
+
+  <h2 class="pub-sezione">Dati del veicolo</h2>
+  <dl class="pub-elenco">
+    {% if v.colore %}<div><dt>Colore</dt><dd>{{ v.colore }}</dd></div>{% endif %}
+    {% if v.alimentazione %}<div><dt>Alimentazione</dt><dd>{{ v.alimentazione }}</dd></div>{% endif %}
+    {% if v.anno %}<div><dt>Anno modello</dt><dd>{{ v.anno }}</dd></div>{% endif %}
+    {% if v.km and v.condizione in v.CON_KM %}<div><dt>Chilometri</dt><dd>{{ v.km_testo }}</dd></div>{% endif %}
+    <div><dt>Tipo</dt><dd>{{ v.TIPOLOGIE.get(v.tipologia, 'Vettura') }}</dd></div>
+    <div><dt>Telaio</dt><dd class="vin" aria-label="Telaio che finisce con {{ v.vin[-4:] }}">•••••••••••••<b>{{ v.vin[-4:] }}</b></dd></div>
+  </dl>
+  {% else %}
+  <section class="pub-eroe pub-vuoto">
+    <span class="pub-onde" aria-hidden="true">{{ i('nfc') }}</span>
+    <h1 class="pub-modello">Adesivo Getvingo</h1>
+    <p class="pub-versione">Questo adesivo non è ancora su un veicolo.</p>
+  </section>
+  {% endif %}
+
+  {% if altra_org %}
+  <p class="pub-nota">{{ i('utente', 's') }} Questo veicolo non è gestito dalla tua azienda: vedi solo i dati pubblici.</p>
+  {% elif not g.utente %}
+  <section class="pub-accedi">
+    <p><b>Lavori con questo veicolo?</b><br>Accedi per vedere tutto e continuare da qui.</p>
+    <a class="btn primario pieno" href="{{ accedi }}">Accedi</a>
+  </section>
+  {% else %}
+  <a class="btn pieno" href="{{ url_for('main.home') }}">Torna alla Home</a>
+  {% endif %}
+
+  <footer class="pub-piede">
+    <p>Ogni cosa ha il suo VIN.</p>
+    <a href="{{ url_for('auth.privacy') }}">Informativa privacy</a>
+  </footer>
+</main>
+{% endblock %}

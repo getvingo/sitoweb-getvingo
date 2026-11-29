@@ -1243,7 +1243,11 @@ class TestPiuClienti(Base):
         # l'altra concessionaria non vede auto, DDT, sedi né adesivi della prima
         self.assertEqual(self.c.get(f"/veicolo/{vid}").status_code, 404)
         self.assertEqual(self.c.get(f"/ddt/{self.ddt()}").status_code, 404)
-        self.assertEqual(self.c.post("/t/ABCD2345", data=POS).status_code, 404)
+        # 29/11/2026: l'adesivo di un'altra concessionaria mostra solo i dati pubblici del veicolo, senza azioni
+        pub = self.c.post("/t/ABCD2345", data=POS).get_data(as_text=True)
+        self.assertIn("dati pubblici", pub)
+        self.assertNotIn("Test S.r.l.", pub)
+        self.assertNotIn("Dove la porti", pub)
         html = self.c.get("/stock").get_data(as_text=True)
         self.assertNotIn("Golf", html)
         self.assertNotIn("<b>Sede A</b>", self.c.get("/admin/sedi").get_data(as_text=True))
@@ -4119,6 +4123,50 @@ class TestTempiLavorativi(Base):
             self.assertEqual(analisi.durata(3), "3 h")
             self.assertEqual(analisi.durata(16), "2 giorni")          # 16 ore di lavoro = 2 giorni lavorativi
             self.assertEqual(analisi.durata(30, lavorativa=False), "1,2 giorni")  # i viaggi restano in tempo reale
+
+
+class TestPaginaPubblicaAdesivo(Base):
+    """29/11/2026: chi tocca l'adesivo senza accesso vede solo i dati del veicolo (mai la concessionaria)."""
+
+    def test_senza_accesso_solo_dati_del_veicolo(self):
+        vid = self.abbina()
+        self.parti(vid, "Carrozzeria B")
+        self.c.post("/logout")
+        r = self.c.get("/t/abcd2345")
+        self.assertEqual(r.status_code, 200)
+        html = r.get_data(as_text=True)
+        for c in ("Golf", "Volkswagen", "1.5 eTSI Life", "Bianco", "Benzina", "2024", "<b>0123</b>", "Accedi"):
+            self.assertIn(c, html)
+        for c in (VIN, "Test S.r.l.", "Sede A", "Carrozzeria B", "DDT", "Mario Rossi", "Dove la porti"):
+            self.assertNotIn(c, html)
+        self.assertIn("next=/t/abcd2345", html.replace("%2F", "/"))
+        # nessuna posizione salvata da chi non ha accesso: il POST torna alla pagina pubblica
+        self.assertTrue(self.c.post("/t/ABCD2345", data=POS).headers["Location"].endswith("/t/ABCD2345"))
+
+    def test_senza_accesso_link_unico_e_adesivo_libero(self):
+        self.c.post("/logout")
+        r = self.c.get("/t?uid=04A23B1C5D6E80")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("non è ancora su un veicolo", r.get_data(as_text=True))
+        with self.app.app_context():
+            self.assertEqual(Tag.query.filter_by(uid="04A23B1C5D6E80").count(), 0)  # niente adesivi registrati
+        self.assertIn("non è ancora su un veicolo", self.c.get("/t/ABCD2345").get_data(as_text=True))
+        self.assertEqual(self.c.get("/t/NONESISTE").status_code, 404)
+
+    def test_auto_consegnata_mostra_ancora_i_dati(self):
+        vid = self.abbina()
+        with self.app.app_context():
+            v = db.session.get(Veicolo, vid)
+            tag = Tag.query.filter_by(codice="ABCD2345").one()
+            tag.veicolo = None
+            v.stato = "consegnato"
+            db.session.commit()
+        self.c.post("/logout")
+        self.assertIn("Golf", self.c.get("/t/ABCD2345").get_data(as_text=True))
+
+    def test_con_accesso_resta_il_tocco_di_sempre(self):
+        self.abbina()
+        self.assertIn("Rilevo la posizione", self.c.get("/t/ABCD2345").get_data(as_text=True))
 
 
 class TestLinkUnicoAdesivi(Base):

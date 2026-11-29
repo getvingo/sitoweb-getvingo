@@ -4,16 +4,14 @@
 <head>{% if false %}{% block classe_pagina %}{% endblock %}{% endif %}
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#11171D">
+  <meta name="theme-color" content="#F5F5F7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <title>{% block titolo %}Getvingo{% endblock %}</title>
   <link rel="icon" href="{{ url_for('static', filename='icone/icona-96.png') }}" sizes="96x96" type="image/png">
   <link rel="icon" href="{{ url_for('static', filename='icona.svg') }}" type="image/svg+xml">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icone/apple-touch-icon.png') }}">
   <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
-  {# caratteri del marchio v1.0 (Google Fonts, licenza libera): Red Hat Display, Red Hat Text, IBM Plex Mono #}
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=Red+Hat+Display:wght@700;800;900&family=Red+Hat+Text:wght@400;500;600;700&display=swap">
+  {# 29/11/2026, stile Apple: caratteri di sistema (SF Pro su Apple, Segoe UI su Windows, Roboto su Android) #}
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v=versione_statici) }}">
   {% block head %}{% endblock %}
 </head>
@@ -76,7 +74,7 @@
 {# 22/11/2026, design B1: da computer la barra laterale fissa (menu, vetture per stato, chi sei);
    dal telefono resta la testata in alto e il menu in basso #}
 <aside class="barra-laterale" aria-label="Menu principale">
-  <a class="bl-marchio" href="{{ url_for('main.home') }}"><img src="{{ url_for('static', filename='logo-negativo.svg') }}" alt="getvingo"></a>
+  <a class="bl-marchio" href="{{ url_for('main.home') }}"><picture class="logo-tema"><source srcset="{{ url_for('static', filename='logo-negativo.svg') }}" media="(prefers-color-scheme: dark)"><img src="{{ url_for('static', filename='logo.svg') }}" alt="getvingo"></picture></a>
   <nav class="bl-menu">
     {% if g.utente.venditore %}
     {# 23/11/2026: il venditore vede le sue vetture, quelle libere e le sue consegne #}
@@ -123,7 +121,7 @@
 </aside>
 <header class="testata">
   <div class="testata-dentro">
-    <a class="marchio" href="{{ url_for('main.home') }}"><img src="{{ url_for('static', filename='logo-negativo.svg') }}" alt="Getvingo"></a>
+    <a class="marchio" href="{{ url_for('main.home') }}"><picture class="logo-tema"><source srcset="{{ url_for('static', filename='logo-negativo.svg') }}" media="(prefers-color-scheme: dark)"><img src="{{ url_for('static', filename='logo.svg') }}" alt="getvingo"></picture></a>
     <nav class="nav-alto">
       <a href="{{ url_for('main.home') }}" class="{{ 'attivo' if ep in ('main.home', 'main.calendario_completo') }}">{{ i('home', 's') }} {{ 'Home' if g.utente.interno else 'Lavorazioni' }}</a>
       {% if g.utente.interno %}

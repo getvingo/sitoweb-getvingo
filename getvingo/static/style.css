@@ -4,8 +4,9 @@
 /* Marchio v1.0 (15/11/2026, brand-getvingo/manuale-v1.0): asfalto e verde via. Il verde dice "go": azioni,
    link, segni del marchio. Gli stati dell'auto (--st-*), l'arancio delle cose da fare e il rosso dei danni restano colori di funzione. */
 :root {
-  --font-titoli: "Red Hat Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-testo: "Red Hat Text", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-titoli: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-testo: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-testi: var(--font-testo);
   --inchiostro: #11171D;   /* asfalto: barra in alto, testi, logo */
   --segnale: #007A4E;      /* verde testi: link e accenti su chiaro (contrasto 5,4) */
   --segnale-scuro: #00603D;
@@ -29,7 +30,7 @@
   --ombra: 0 1px 2px rgba(17, 23, 29, .06), 0 2px 8px rgba(17, 23, 29, .04);
   --r: 14px; --r-s: 12px;
   --barra-sotto: 68px;
-  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   /* — Sistema (10/11/2026): valori unici da usare ovunque al posto dei numeri scritti a mano — */
   /* colori fissi del marchio (uguali anche nel tema scuro: carta dell'auto, foglio DDT, barre scure) */
   --marchio-asfalto: #11171D; --marchio-verde: #00A86B; --marchio-via: #00D68F; --riquadro: #EEF0EC;
@@ -165,10 +166,10 @@ main { max-width: 1280px; margin: 0 auto; padding: 16px 16px calc(var(--barra-so
    4. Pericolo  .btn.pericolo    rosso pieno, sempre in fondo dentro .zona-pericolo (ripiegata, linea sopra)
    Misure: .pieno 56 px a tutta riga · normale 48 px · .piccolo 44 px */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px;
-  padding: 0 18px; border-radius: var(--r-s); border: 1px solid var(--bordo-forte); background: var(--carta);
+  padding: 0 18px; border-radius: var(--r-s); border: 1px solid transparent; background: var(--riempimento, rgba(118,118,128,.12));
   color: var(--testo); font: inherit; font-weight: 650; cursor: pointer; text-align: center;
-  box-shadow: 0 1px 2px rgba(17, 23, 29, .06); transition: background-color .15s, border-color .15s, transform .1s; }
-.btn:hover { text-decoration: none; border-color: var(--testo-2); background: var(--superficie); }
+  box-shadow: none; transition: background-color .15s, border-color .15s, transform .1s; }
+.btn:hover { text-decoration: none; border-color: transparent; background: var(--riempimento-2, rgba(118,118,128,.2)); }
 .btn:active { transform: scale(.98); }
 .btn.primario { background: var(--primario); border-color: var(--primario); color: var(--primario-testo);
   box-shadow: 0 1px 2px rgba(17, 23, 29, .12), 0 4px 12px rgba(17, 23, 29, .18); }
@@ -3763,12 +3764,12 @@ input, select, textarea, .campo input, .campo select, .campo textarea, .stato-vo
 }
 input[type=radio], input[type=checkbox] { accent-color: #00A86B; }
 .campo > span, .etichetta-campo {
-  font: 700 11px/1.3 var(--font-testi, "Red Hat Text"), sans-serif; text-transform: uppercase; letter-spacing: .06em;
+  font: 700 11px/1.3 var(--font-testi, var(--font-testo)), sans-serif; text-transform: uppercase; letter-spacing: .06em;
   color: var(--testo-2); margin-bottom: 6px; }
 .campo small { font-size: 12.5px; line-height: 1.45; }
 input:where(:not([type=checkbox], [type=radio], [type=file], [type=hidden], [type=range])), select, textarea {
   border: 1px solid var(--bordo); border-radius: var(--raggio, 14px); background-color: var(--carta); color: var(--testo);
-  font-family: "Red Hat Text", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-weight: 500; }
+  font-family: var(--font-testo), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-weight: 500; }
 input:where(:not([type=checkbox], [type=radio])):focus, select:focus, textarea:focus { border-color: var(--testo); box-shadow: 0 0 0 3px rgba(17, 23, 29, .08); }
 ::placeholder { color: #8A949E; font-weight: 400; }
 @media (min-width: 1024px) {
@@ -3781,7 +3782,7 @@ input:where(:not([type=checkbox], [type=radio])):focus, select:focus, textarea:f
 /* scelte a schede (Nuova/Usata, Vettura/Commerciale…): stesso filo e raggio, testo come le righe delle tabelle */
 .scelta-tipo label, .scelta-tipo .opzione { border-width: 1px; border-radius: var(--raggio, 14px); }
 fieldset { border: 1px solid var(--bordo); border-radius: var(--raggio, 14px); }
-fieldset > legend { font: 700 15px/1.3 "Red Hat Display", sans-serif; text-transform: none; letter-spacing: 0; color: var(--testo); padding: 0 6px; }
+fieldset > legend { font: 700 15px/1.3 var(--font-titoli), sans-serif; text-transform: none; letter-spacing: 0; color: var(--testo); padding: 0 6px; }
 @media (min-width: 1024px) {
   .scelta-tipo label { min-height: 44px; padding: 8px 14px; font-size: 14.5px; font-weight: 600; }
   .scelta-tipo label:has(input:checked) { border-color: #00A86B; background: #E6F7F0; }
@@ -3839,7 +3840,7 @@ input[name=codice]:not([type=checkbox]), .na-vin input:not([type=checkbox]) { fo
 .vend-scheda { margin: 16px 0; }
 .vend-dati { margin: 0; padding: 4px 20px 16px; display: grid; gap: 10px; }
 .vend-dati div { display: grid; grid-template-columns: 120px 1fr; gap: 12px; }
-.vend-dati dt { font: 700 11px/1.6 "Red Hat Text", sans-serif; text-transform: uppercase; letter-spacing: .06em; color: var(--testo-2); }
+.vend-dati dt { font: 700 11px/1.6 var(--font-testo), sans-serif; text-transform: uppercase; letter-spacing: .06em; color: var(--testo-2); }
 .vend-dati dd { margin: 0; }
 .vend-form { padding: 4px 20px 18px; }
 @media (max-width: 1023px) {
@@ -3883,10 +3884,209 @@ input[name=codice]:not([type=checkbox]), .na-vin input:not([type=checkbox]) { fo
 
 /* 24/11/2026: Gestione → Adesivi NFC, un solo modo (link unico) */
 .adesivi-link { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--bordo); border-radius: 10px; background: var(--fondo-pagina); }
-.adesivi-link code { font: 600 15px "IBM Plex Mono", monospace; word-break: break-all; flex: 1 1 240px; }
+.adesivi-link code { font: 600 15px var(--mono), monospace; word-break: break-all; flex: 1 1 240px; }
 .adesivi-passi { margin: 12px 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; }
 
 /* Scrivi adesivi dal telefono (25/11/2026) */
 .sa-elenco { list-style: none; margin: 8px 0 0; padding: 0; }
 .sa-elenco li { padding: 8px 0; border-top: 1px solid var(--bordo, #E6E8E3); }
 .sa-elenco li:first-child { border-top: 0; }
+
+/* =====================================================================================================
+   STILE APPLE (29/11/2026, richiesta dell'utente: "un portale più alla Apple", su tutto il portale).
+   Vince su tutto quello che sta sopra. Caratteri di sistema (SF Pro), fondo grigio chiaro #F5F5F7, carte
+   bianche senza filo con ombra morbida, raggi più tondi (16 carte · 12 comandi), barre in vetro sfocato,
+   pulsanti pieni (primario quasi nero, secondari a riempimento grigio), etichette in minuscolo.
+   Restano i colori di funzione: stati dell'auto, arancio delle cose da fare, rosso dei danni, verde del marchio.
+   ===================================================================================================== */
+:root {
+  --superficie: #F5F5F7; --fondo-pagina: #F5F5F7; --carta: #FFFFFF; --riquadro: #F5F5F7;
+  --testo: #1D1D1F; --testo-2: #6E6E73; --testo-3: #424245;
+  --bordo: #E5E5EA; --linea: #E5E5EA; --bordo-forte: #D2D2D7;
+  --primario: #1D1D1F; --primario-hover: #3A3A3C; --primario-testo: #FFFFFF;
+  --raggio: 16px; --r: 16px; --r-s: 12px; --r-m: 12px; --r-l: 22px;
+  --ombra: 0 1px 2px rgba(0, 0, 0, .04), 0 6px 20px rgba(0, 0, 0, .05);
+  --ombra-alta: 0 12px 40px rgba(0, 0, 0, .12);
+  --vetro: rgba(255, 255, 255, .72); --vetro-barra: rgba(246, 246, 248, .8);
+  --riempimento: rgba(118, 118, 128, .12); --riempimento-2: rgba(118, 118, 128, .2);
+  --anello: 0 0 0 4px rgba(0, 122, 78, .18);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --superficie: #000000; --fondo-pagina: #000000; --carta: #1C1C1E; --riquadro: #2C2C2E;
+    --testo: #F5F5F7; --testo-2: #98989D; --testo-3: #C7C7CC;
+    --bordo: #38383A; --linea: #38383A; --bordo-forte: #48484A;
+    --primario: #F5F5F7; --primario-hover: #FFFFFF; --primario-testo: #000000;
+    --ombra: none; --ombra-alta: 0 12px 40px rgba(0, 0, 0, .6);
+    --vetro: rgba(28, 28, 30, .72); --vetro-barra: rgba(22, 22, 24, .8);
+    --riempimento: rgba(118, 118, 128, .24); --riempimento-2: rgba(118, 118, 128, .36);
+    --anello: 0 0 0 4px rgba(0, 214, 143, .25);
+  }
+}
+
+/* caratteri e titoli: SF Pro, titoli grandi e compatti come in iOS/macOS */
+body { font-family: var(--font-testo); background: var(--superficie); color: var(--testo); letter-spacing: -.01em;
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+h1, h3, h4 { font-family: var(--font-titoli); }
+h1 { font-size: 32px; line-height: 1.1; font-weight: 700; letter-spacing: -.025em; }
+h2 { font: 700 20px/1.25 var(--font-titoli); letter-spacing: -.015em; text-transform: none; color: var(--testo); }
+h3 { font-weight: 600; letter-spacing: -.01em; }
+.y-box-testa h2 { font-size: 19px; letter-spacing: -.015em; }
+.descrizione-pagina, .sopratitolo { color: var(--testo-2); }
+/* etichette: niente più MAIUSCOLO spaziato, testo piccolo grigio come nelle Impostazioni */
+.campo > span, .etichetta-campo, .sezione-t, .sopratitolo, .bl-titolo, .y-reparto, .vend-dati dt,
+.tabella-stock thead th, .tabella-analisi thead th, .tabella thead th, .tabella th, .y-tab thead th, .y-fare thead th,
+.y-home h2.y-op-t, .carta-auto-nome small, .carta-auto-vin small, .foglio-ddt small {
+  text-transform: none !important; letter-spacing: -.005em !important; font-family: var(--font-testo) !important; }
+.campo > span, .etichetta-campo { font-size: 13px !important; font-weight: 500 !important; color: var(--testo-2); }
+.tabella-stock thead th, .tabella-analisi thead th, .tabella th, .y-tab thead th, .y-fare thead th { font-size: 12px !important; font-weight: 600 !important; }
+.sezione-t, .sopratitolo, .bl-titolo { font-size: 13px !important; font-weight: 600 !important; }
+.vin, .num, .targa, .targa-chip, code, .y-mono { font-family: var(--mono); }
+
+/* carte: bianche, senza filo, ombra morbida, raggio 16 */
+.scheda, .y-box, .y-num, .y-marca, .v-marca, .ddt-sezione, .note-interne, .info-striscia, .vuoto, .oggi-pronte, .calendario,
+.y-allerta, .scheda-danno, .blocco-fase, .blocco-lavoro, .ddt-tratta, .voce, .carta-lavoro, .tabella-stock, .riquadri a {
+  border-top-color: transparent !important; border-right-color: transparent !important; border-bottom-color: transparent !important;
+  box-shadow: var(--ombra) !important; }
+.scheda, .y-box, .y-num, .ddt-sezione, .note-interne, .info-striscia, .vuoto, .oggi-pronte, .calendario, .tabella-stock, .y-marca, .v-marca {
+  border-left-color: transparent; }
+.carta-auto, .carta-auto.anagrafica, .ddt-testata { border-radius: 20px !important; box-shadow: var(--ombra) !important; }
+@media (prefers-color-scheme: dark) {
+  .scheda, .y-box, .y-num, .y-marca, .v-marca, .ddt-sezione, .note-interne, .info-striscia, .tabella-stock, .voce, .carta-lavoro { box-shadow: none !important; }
+}
+.tabella-stock thead th { background: transparent; border-bottom: 1px solid var(--bordo); }
+.riga-stock:hover > td, .vend-consegna:hover { background: var(--riempimento); }
+
+/* pulsanti: pieni e morbidi. Primario quasi nero (bianco nel tema scuro), secondari a riempimento grigio */
+.btn { border-radius: 12px !important; font: 600 15px var(--font-testo); letter-spacing: -.01em; }
+.btn:active { transform: scale(.97); }
+.btn.primario { background: var(--primario); border-color: var(--primario); color: var(--primario-testo); }
+.btn.primario:hover { background: var(--primario-hover); border-color: var(--primario-hover); }
+.btn.pericolo { background: #FF3B30; border-color: #FF3B30; color: #fff; }
+.btn.pieno { min-height: 50px; font-size: 17px; }
+.btn.piccolo { border-radius: 10px !important; font-size: 13px; }
+.btn-link { color: var(--segnale); font-weight: 500; }
+/* pulsanti colorati di stato: riempimento tenue nel loro colore */
+.btn-predisponi, .btn-prepara, .btn.btn-prepara-larga, .btn-sollecito, .btn-danno, .btn.btn-danno-larga, .btn-danno-riga { border-color: transparent; }
+.btn-predisponi { background-color: color-mix(in srgb, var(--st-ritiro) 12%, transparent); }
+.btn-prepara, .btn.btn-prepara-larga { background-color: color-mix(in srgb, var(--st-prep) 12%, transparent); }
+.btn-sollecito { background-color: color-mix(in srgb, var(--arancio) 14%, transparent); }
+.btn-danno, .btn.btn-danno-larga { background-color: color-mix(in srgb, var(--danno) 10%, transparent); }
+
+/* campi: riempimento bianco, filo sottile, raggio 12, fuoco con alone verde del marchio */
+input:where(:not([type=checkbox], [type=radio], [type=file], [type=hidden], [type=range])), select, textarea {
+  border: 1px solid var(--bordo-forte); border-radius: 12px !important; background-color: var(--carta);
+  font-family: var(--font-testo); font-weight: 400; }
+input:where(:not([type=checkbox], [type=radio])):focus, select:focus, textarea:focus {
+  border-color: var(--segnale); box-shadow: var(--anello); outline: none; }
+::placeholder { color: #A1A1A6; }
+.ricerca input { background-color: var(--riempimento) !important; border-color: transparent !important; }
+.ricerca input:focus { background-color: var(--carta) !important; border-color: var(--segnale) !important; }
+fieldset { border-color: var(--bordo); border-radius: 16px; }
+.scelta-tipo label:has(input:checked) { border-color: var(--segnale); background: color-mix(in srgb, var(--segnale) 8%, var(--carta)); }
+input[type=radio], input[type=checkbox] { accent-color: var(--segnale); }
+
+/* controlli segmentati come in iOS */
+.interruttore, .y-segmenti { background: var(--riempimento) !important; border: 0 !important; padding: 2px !important; border-radius: 10px !important; }
+.interruttore a, .y-segmenti a, .interruttore button { border-radius: 8px !important; }
+.interruttore a.attivo, .y-segmenti a[aria-pressed="true"] { background: var(--carta) !important; color: var(--testo) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .12), 0 0 0 .5px rgba(0, 0, 0, .04) !important; }
+.stato-voce { border-radius: 12px !important; }
+details.filtri-stock > summary { background: var(--riempimento) !important; border-color: transparent !important; }
+
+/* badge e pillole: più leggere */
+.badge { font-weight: 600; letter-spacing: -.005em; }
+.demo-barra { background: var(--riempimento); border: 0 !important; color: var(--testo-2); }
+
+/* testata del telefono e menu in basso: vetro sfocato con un filo sottile */
+.logo-tema, .logo-tema img { display: block; }
+.testata { background: var(--vetro-barra); color: var(--testo); border-bottom: .5px solid var(--bordo);
+  -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); }
+.marchio img { height: 24px; }
+.nav-alto a, .nav-alto button, .utente { color: var(--testo-2); }
+.nav-alto a.attivo, .nav-alto a:hover { color: var(--testo); background: var(--riempimento); }
+.avatar { background: var(--segnale); color: #fff; }
+.nav-basso { background: var(--vetro-barra); border-top: .5px solid var(--bordo);
+  -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); }
+.nav-basso a { font-size: 10.5px; font-weight: 500; color: #8E8E93; }
+.nav-basso a.attivo { color: var(--segnale); }
+.menu-tendina, .bl-tendina { background: var(--vetro) !important; border: .5px solid var(--bordo) !important; border-radius: 14px !important;
+  box-shadow: var(--ombra-alta) !important; -webkit-backdrop-filter: saturate(180%) blur(24px); backdrop-filter: saturate(180%) blur(24px); }
+
+/* barra laterale da computer: come la barra laterale di macOS (chiara, vetro, voce attiva su riempimento grigio) */
+@media (min-width: 1024px) {
+  .barra-laterale { background: var(--vetro-barra) !important; color: var(--testo) !important; border-right: .5px solid var(--bordo) !important;
+    -webkit-backdrop-filter: saturate(180%) blur(24px); backdrop-filter: saturate(180%) blur(24px); padding-top: 22px; }
+  .bl-marchio, .bl-stato, .bl-stato-t b, .bl-n, .bl-chi b { color: var(--testo) !important; }
+  .bl-marchio img { width: 104px; }
+  .bl-menu a { color: var(--testo) !important; height: 36px; border-radius: 9px !important; font-size: 14px; font-weight: 500; }
+  .bl-menu a .icona { color: var(--segnale); }
+  .bl-menu a:hover { background: var(--riempimento) !important; color: var(--testo) !important; }
+  .bl-menu a.attivo { background: var(--riempimento-2) !important; color: var(--testo) !important; font-weight: 600; }
+  .bl-linea { background: var(--bordo) !important; }
+  .bl-titolo, .bl-stato-t small, .bl-chi small, .bl-utente summary > .icona { color: var(--testo-2) !important; }
+  .bl-stato { border-radius: 9px !important; }
+  .bl-stato:hover, .bl-utente summary:hover { background: var(--riempimento) !important; }
+  .bl-pallino { box-shadow: none !important; }
+  .bl-n { font: 600 15px var(--font-testo); font-variant-numeric: tabular-nums; color: var(--testo-2) !important; }
+  .bl-utente .avatar { background: var(--segnale) !important; color: #fff !important; font: 600 12px var(--font-testo); }
+  .bl-utente summary { border-radius: 10px !important; }
+  body.con-barra main { padding: 32px 40px 56px; }
+}
+
+/* pagine di accesso: fondo chiaro, logo in positivo, una carta sola */
+.accesso { background: var(--superficie); }
+.accesso .marchio img { height: 40px; }
+.accesso .payoff { color: var(--testo-2); font-size: 15px; }
+.accesso .payoff a { color: var(--testo-2) !important; }
+.accesso .scheda { border-radius: 22px !important; padding: 32px 28px; box-shadow: var(--ombra-alta) !important; }
+
+/* avvisi: carte morbide */
+.avviso { border-radius: 14px; border: 0; box-shadow: var(--ombra); }
+
+/* ---- Pagina pubblica del tocco senza accesso (29/11/2026) ---- */
+body.pagina-pubblica { background: var(--superficie); }
+.pub { max-width: 520px; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) 20px calc(40px + env(safe-area-inset-bottom)); }
+.pub-testa { display: flex; justify-content: center; padding: 8px 0 22px; }
+.pub-logo img { height: 26px; width: auto; }
+.pub-eroe { background: var(--carta); border-radius: 24px; padding: 24px 22px 22px; box-shadow: var(--ombra); }
+.pub-eroe-alto { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 18px; }
+.pub-eroe-alto .y-logo { border-radius: 16px; background: var(--superficie); border: 0; }
+.pub-impronta svg { display: block; }
+.pub-marca { margin: 0; font-size: 15px; font-weight: 600; color: var(--testo-2); }
+.pub-modello { margin: 2px 0 0; font-size: 34px; line-height: 1.08; letter-spacing: -.03em; }
+.pub-versione { margin: 6px 0 0; font-size: 17px; color: var(--testo-2); }
+.pub-chip { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+.pub-chip span { padding: 4px 12px; border-radius: 999px; background: var(--riempimento); font-size: 13px; font-weight: 600; }
+.pub-sezione { margin: 28px 4px 8px; font-size: 13px !important; font-weight: 600 !important; color: var(--testo-2) !important; }
+.pub-elenco { margin: 0; background: var(--carta); border-radius: 16px; box-shadow: var(--ombra); overflow: hidden; }
+.pub-elenco > div { display: flex; justify-content: space-between; gap: 16px; padding: 13px 18px; font-size: 16px; }
+.pub-elenco > div + div { border-top: .5px solid var(--bordo); }
+.pub-elenco dt { color: var(--testo); }
+.pub-elenco dd { margin: 0; color: var(--testo-2); text-align: right; }
+.pub-elenco dd.vin { letter-spacing: .08em; }
+.pub-elenco dd.vin b { color: var(--testo); }
+.pub-vuoto { text-align: center; padding: 36px 22px; }
+.pub-onde { display: inline-grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--riempimento);
+  color: var(--segnale); margin-bottom: 14px; }
+.pub-onde .icona { width: 30px; height: 30px; }
+.pub-accedi { margin-top: 28px; padding: 22px; background: var(--carta); border-radius: 20px; box-shadow: var(--ombra); }
+.pub-accedi p { margin: 0 0 16px; font-size: 15px; color: var(--testo-2); line-height: 1.45; }
+.pub-accedi p b { color: var(--testo); font-size: 17px; }
+.pub-nota { display: flex; gap: 8px; align-items: center; margin: 24px 4px 0; font-size: 14px; color: var(--testo-2); }
+.pub-piede { margin-top: 36px; text-align: center; font-size: 13px; color: var(--testo-2); }
+.pub-piede p { margin: 0 0 6px; font-weight: 600; }
+.pub-piede a { color: var(--testo-2); text-decoration: underline; }
+/* telefono: "Da fare per te" come elenco raggruppato di iOS, "Tocca l'adesivo" più morbido */
+.y-tel { margin: 0 !important; background: transparent !important; min-height: 0 !important; }
+.y-tel .tocca-adesivo { margin: 4px 0 24px !important; border-radius: 22px; }
+.y-tel-testa { padding: 0 4px 8px !important; }
+.y-tel-voce { background: var(--carta); border-top: .5px solid var(--bordo) !important; border-left: 0 !important; padding: 14px 16px !important; }
+.y-tel-testa + .y-tel-voce, .y-tel-voce:first-of-type { border-top: 0 !important; border-radius: 16px 16px 0 0; }
+.y-tel-voce:last-of-type { border-radius: 0 0 16px 16px; }
+.y-tel-testa + .y-tel-voce:last-of-type { border-radius: 16px; }
+.y-tel-ritiro { box-shadow: inset 3px 0 0 var(--st-ritiro); } .y-tel-viaggio { box-shadow: inset 3px 0 0 var(--st-viaggio); }
+.y-tel-preparazione { box-shadow: inset 3px 0 0 var(--st-prep); } .y-tel-consegna { box-shadow: inset 3px 0 0 var(--st-pronta); }
+.y-tel-vuoto { background: var(--carta); border-radius: 16px; border-top: 0 !important; }
+.tocca-adesivo { border-radius: 22px; }
+.anagrafica-dati dt { text-transform: none; letter-spacing: -.005em; font-size: 13px; font-weight: 500; }
