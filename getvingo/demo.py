@@ -310,6 +310,98 @@ def _popola(treviso, villorba, carrozzeria, officina, detailing, proprio, estern
                                      utenti["ufficio"], predisponi_ore=24, assegnato=utenti["autista"])
     scaduto.movimento.ritiro_entro_at = _indietro(hours=5)                                      # ritiro scaduto
 
+    # ------------------------------------------------------------- 29/11/2026: SIMULAZIONE PIÙ COMPLETA
+    # (richiesta dell'utente: veicoli in ogni sezione di ogni mansione). Solo persone già esistenti: con
+    # "Carica vetture di prova" tutte le mansioni interne sono chi preme il pulsante. I viaggi ancora aperti non sono
+    # "guidati" (una persona guida un'auto alla volta).
+    polo = auto("WVWZZZAWZRY123401", "Volkswagen", "Polo Life", "Grigio Smoke", treviso)
+    kona = auto("KMHK381GFRU123402", "Hyundai", "Kona Hybrid", "Blu Intense", treviso)
+    megane = auto("VF1RCB00671234030", "Renault", "Mégane E-Tech", "Grigio Rafale", treviso)
+    tiguan = auto("WVGZZZ5NZRW123404", "Volkswagen", "Tiguan R-Line", "Nero Profondo", treviso, "usato", targa="GF771TR")
+    kuga = auto("WF0AXXWPMARA12399", "Ford", "Kuga ST-Line", "Grigio Solar", treviso)
+    ibiza = auto("VSSZZZKJZRR123406", "Seat", "Ibiza FR", "Rosso Desire", treviso, "usato", targa="GA634BN")
+    e2008 = auto("VR3USHNSKRT123407", "Peugeot", "e-2008 Allure", "Blu Vertigo", treviso)
+    juke = auto("SJNFBAF16U2123408", "Nissan", "Juke N-Connecta", "Giallo Fuji", treviso)
+    model3 = auto("5YJ3E7EB2RF123409", "Tesla", "Model 3", "Bianco Perla", treviso, "importato")
+    mg4 = auto("LSJWH4093RN123410", "MG", "MG4 Electric", "Verde Cosmo", treviso)
+    golf_var = auto("WVWZZZCDZRW123411", "Volkswagen", "Golf Variant", "Argento Riflesso", treviso, targa="GH120VA")
+    arona = auto("VSSZZZKJZRR123412", "Cupra", "Arona FR", "Bianco Nevada", villorba)
+    x1 = auto("WBA11AH0X05123413", "BMW", "X1 sDrive18d", "Nero Zaffiro", villorba, "usato", targa="GD845XL")
+    panda = auto("ZFA31200000123414", "Fiat", "Pandina Cross", "Verde Pastello", villorba)
+    astra = auto("W0VPCAHX0R1123415", "Opel", "Astra Sports Tourer", "Grigio Kult", villorba, "usato", targa="GC390AS")
+
+    def lavoro(v, fornitore, chi, tipo, note, giorni_fa, stima):
+        """Lavorazione con la fine prevista nei prossimi giorni (calendari di concessionaria e partner)."""
+        m = in_lavorazione(v, fornitore, chi, tipo, note, giorni_fa)
+        m.lavorazione_stima_giorni = m.lavorazione_stima_iniziale = stima
+        return m
+    lavoro(polo, carrozzeria, utenti["carrozzeria"], "Carrozzeria", "Portiera anteriore destra", 1, 3)
+    lavoro(kona, carrozzeria, utenti["carrozzeria"], "Pellicole / oscuramento vetri", "Vetri posteriori 35%", 0, 4)
+    lavoro(megane, officina, utenti["officina"], "Meccanica / tagliando", "Aggiornamento software di bordo", 1, 1)
+    lavoro(tiguan, officina, utenti["officina"], "Meccanica / tagliando", "Tagliando 60.000 km e distribuzione", 2, 5)
+
+    # solleciti: uno aperto alla carrozzeria (A3 in ritardo), uno con la risposta dell'officina (Serie 1)
+    sol = servizi.sollecita(a3.arrivo_qui, utenti["responsabile"])
+    sol.at = _indietro(hours=3)
+    sol2 = servizi.sollecita(serie1.arrivo_qui, utenti["ufficio"])
+    sol2.at = _indietro(days=1, hours=2)
+    db.session.flush()
+    servizi.rispondi_sollecito(sol2, utenti["officina"], "Pastiglie e dischi in arrivo dal fornitore, li montiamo appena arrivano",
+                               nuova_stima=2)
+    sol2.risposta_at = _indietro(days=1)
+
+    # preparazioni distribuite nei prossimi giorni (calendario), una con un'attività fatta dal preparatore
+    for v, giorni, ora_, fatti in ((e2008, 1, time(9, 0), 1), (juke, 2, time(11, 0), 0), (model3, 4, time(15, 0), 2)):
+        prep = servizi.metti_in_preparazione(v, utenti["ufficio"], slot_da(datetime.combine(servizi.giorno_lavorativo(giorni), ora_)))
+        prep.creata_at = _indietro(hours=5 + giorni)
+        passi(prep, fatti, ogni_ore=1)
+    prep_e2008 = e2008.preparazione_attiva
+    servizi.avanza_preparazione(prep_e2008, utenti["preparatore"])
+    prep_e2008.fasi_fatte[-1].at = _indietro(minutes=45)
+
+    # consegne al cliente: fissate nei prossimi giorni, una da confermare, una non ancora pronta
+    for v, giorni, ora_, cliente in ((mg4, 3, time(11, 0), "Sara Zanin"), (golf_var, 0, None, "Paolo Dal Bo")):
+        pronta_diretta(v, 2)
+        servizi.imposta_consegna(v, utenti["ufficio"], treviso)
+        v.cliente_nome, v.venditore_id = cliente, utenti["venditore"].id
+        v.consegna_prevista_at = (datetime.combine(servizi.giorno_lavorativo(giorni), ora_) if ora_
+                                  else _indietro(hours=2).replace(minute=0, second=0, microsecond=0))  # da confermare
+    model3.cliente_nome, model3.venditore_id = "Giorgio Pavan", utenti["venditore"].id
+    model3.consegna_sede, model3.consegna_prevista_at = treviso, datetime.combine(servizi.giorno_lavorativo(5), time(16, 0))
+    tucson.cliente_nome, tucson.venditore_id, tucson.consegna_sede = "Anna Furlan", utenti["venditore"].id, treviso
+    tucson.consegna_prevista_at = datetime.combine(servizi.giorno_lavorativo(1), time(17, 0))   # non ancora pronta
+    for v in (polo, troc, ypsilon, a3):  # il venditore ha vetture anche dai fornitori, in viaggio e consegnate
+        v.venditore_id = utenti["venditore"].id
+    ypsilon.cliente_nome, troc.cliente_nome = "Elisa Bortolin", "Franco Marchi"
+
+    # DDT di ogni persona: in corso e chiusi (I tuoi DDT, Solo le mie, Chi ha fatto cosa)
+    viaggio(kuga, detailing, "Invio lavorazione", "Lavaggio / detailing", "Lucidatura prima della consegna",
+            _indietro(hours=3), MEZZO[3], proprio, utenti["admin"].nome, chi=utenti["admin"])          # arrivo in ritardo
+    viaggio(ibiza, officina, "Invio lavorazione", "Meccanica / tagliando", "Rumore alla frizione",
+            _indietro(minutes=20), MEZZO[1], esterno, "Trasporti Bianchi (bisarca)")                   # in arrivo all'officina
+    m = viaggio(x1, treviso, "Spostamento", Movimento.NESSUNA, "", _indietro(days=1, hours=3), MEZZO[1], esterno,
+                "Trasporti Bianchi (bisarca)")
+    arriva(m, utenti["ufficio"], _indietro(days=1, hours=2))                                         # chiuso dall'ufficio
+    m = viaggio(panda, treviso, "Spostamento", Movimento.NESSUNA, "", _indietro(hours=2), MEZZO[0], proprio,
+                utenti["preparatore"].nome, chi=utenti["preparatore"])
+    arriva(m, utenti["responsabile"], _indietro(hours=1, minutes=35))                                # chiuso dal responsabile
+    viaggio(arona, treviso, "Spostamento", Movimento.NESSUNA, "", _indietro(minutes=15), MEZZO[3], proprio,
+            utenti["preparatore"].nome, chi=utenti["preparatore"])                                     # in corso
+    servizi.crea_movimento(astra, dict(a_sede_id=treviso.id, causale="Spostamento", vettore_id=proprio.id, conducente="",
+                                       lavorazione=Movimento.NESSUNA, lavorazione_note="", mezzo=MEZZO[0]),
+                           utenti["responsabile"], predisponi_ore=6, assegnato=utenti["responsabile"])  # ritiro suo
+    # ancora lavori dai partner, con la fine prevista su ogni giorno lavorativo della settimana (1, 2, 4, 5)
+    for vin, marca, modello, colore, fornitore, chi, tipo, note, stima in (
+            ("ZFA3340000P123416", "Fiat", "Tipo Cross", "Blu Venezia", carrozzeria, "carrozzeria", "Carrozzeria", "Paraurti posteriore", 1),
+            ("VF3MRHNS7RS123417", "Peugeot", "3008 GT", "Grigio Selenium", carrozzeria, "carrozzeria", "Carrozzeria", "Fiancata sinistra", 2),
+            ("W0V7H9EB1R4123418", "Opel", "Mokka Electric", "Verde Mamba", carrozzeria, "carrozzeria", "Pellicole / oscuramento vetri", "Tetto nero lucido", 5),
+            ("TMBLJ9NY5R8123419", "Skoda", "Kamiq Style", "Rosso Velvet", officina, "officina", "Meccanica / tagliando", "Cambio olio e pastiglie", 4)):
+        lavoro(auto(vin, marca, modello, colore, treviso), fornitore, utenti[chi], tipo, note, 0, stima)
+    # una consegna anche il quarto giorno lavorativo
+    pronta_diretta(x1, 1)
+    servizi.imposta_consegna(x1, utenti["ufficio"], treviso)
+    x1.cliente_nome, x1.consegna_prevista_at = "Studio Pellizzari", datetime.combine(servizi.giorno_lavorativo(4), time(10, 30))
+
     # ------------------------------------------------------------- IN VIAGGIO
     # 22/11/2026: una persona guida un'auto alla volta (Mario porta la T-Roc): la Golf va col carrello di Laura
     viaggio(golf, carrozzeria, "Invio lavorazione", "Carrozzeria", "Graffio portiera post. sx", _indietro(minutes=50),

@@ -180,7 +180,9 @@ class Utente(PerOrganizzazione, db.Model):
         return self.ruolo == "venditore"
 
     def vede_auto(self, v):
-        return not self.venditore or v.venditore_id in (None, self.id)
+        # 29/11/2026, richiesta dell'utente: tutti gli account della concessionaria vedono i veicoli in stock e la
+        # loro posizione; il venditore modifica solo le sue e prende solo quelle libere (controlli nelle route)
+        return True
 
     @property
     def gestione(self):

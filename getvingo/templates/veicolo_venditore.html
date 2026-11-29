@@ -5,7 +5,7 @@
 {# 23/11/2026: la scheda dell'auto per il venditore. Dati dell'auto, a che punto è, consegna, cliente e note;
    niente DDT, spostamenti, lavorazioni o preparazione da gestire. #}
 {% block contenuto %}
-<a class="btn piccolo indietro" href="{{ url_for('main.home') if v.venditore_id == g.utente.id else url_for('main.piazzale', vista='libere') }}">{{ i('indietro', 's') }} Indietro</a>
+<a class="btn piccolo indietro" href="{{ url_for('main.home') if v.venditore_id == g.utente.id else (url_for('main.piazzale', vista='libere') if v.venditore_id is none else url_for('main.piazzale')) }}">{{ i('indietro', 's') }} Indietro</a>
 {{ carta_auto(v) }}
 
 <section class="y-box vend-scheda">
@@ -15,6 +15,7 @@
     {% elif v.venditore_id == g.utente.id %}
     <form method="post" action="{{ url_for('main.prendi_vettura', veicolo_id=v.id) }}" onsubmit="return confirm('Lasci libera {{ v.descrizione }}? Potrà prenderla un altro venditore.')">{{ csrf_input() }}
       <input type="hidden" name="azione" value="lascia"><button class="btn piccolo">Lasciala libera</button></form>
+    {% else %}<span class="badge">Di {{ v.venditore.nome if v.venditore else 'un altro venditore' }}</span>
     {% endif %}</div>
   <dl class="vend-dati">
     <div><dt>Consegna</dt><dd>{% if v.consegna_prevista_at %}<b>{{ v.consegna_prevista_at|data('%d/%m/%Y alle %H:%M') }}</b> · {{ v.consegna_sede.nome if v.consegna_sede }}{% else %}da fissare <span class="tenue">(la fissa l'ufficio consegne)</span>{% endif %}</dd></div>

@@ -79,7 +79,8 @@
     {% if g.utente.venditore %}
     {# 23/11/2026: il venditore vede le sue vetture, quelle libere e le sue consegne #}
     <a href="{{ url_for('main.home') }}" class="{{ 'attivo' if ep == 'main.home' }}">{{ i('home') }}<span>Le mie vetture</span></a>
-    <a href="{{ url_for('main.piazzale', vista='libere') }}" class="{{ 'attivo' if ep in ('main.piazzale', 'main.cerca', 'main.veicolo') }}">{{ i('auto') }}<span>Vetture libere</span></a>
+    <a href="{{ url_for('main.piazzale') }}" class="{{ 'attivo' if ep in ('main.piazzale', 'main.cerca', 'main.veicolo') and request.args.get('vista') != 'libere' }}">{{ i('pin') }}<span>Veicoli in stock</span></a>
+    <a href="{{ url_for('main.piazzale', vista='libere') }}" class="{{ 'attivo' if ep == 'main.piazzale' and request.args.get('vista') == 'libere' }}">{{ i('auto') }}<span>Vetture libere</span></a>
     <a href="{{ url_for('main.consegne') }}" class="{{ 'attivo' if ep == 'main.consegne' }}">{{ i('bandiera') }}<span>Consegne</span></a>
     {# 23/11/2026 sera: i DDT delle sue auto vendute e delle movimentazioni fatte da lui #}
     <a href="{{ url_for('main.archivio_ddt') }}" class="{{ 'attivo' if ep.startswith('main.ddt') or ep == 'main.archivio_ddt' }}">{{ i('doc') }}<span>DDT</span></a>

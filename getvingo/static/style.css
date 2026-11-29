@@ -4164,7 +4164,7 @@ h2.df-sez { margin: 26px 4px 8px; font-size: 13px !important; font-weight: 600 !
 .sol-voce:first-of-type { border-radius: 16px 16px 0 0; } .sol-voce:last-of-type { border-radius: 0 0 16px 16px; }
 .sol-voce:only-of-type { border-radius: 16px; }
 .sol-voce:hover { text-decoration: none; background: color-mix(in srgb, var(--carta) 94%, var(--testo)); }
-.sol-voce > span { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.sol-voce > span:not(.logo-marca):not(.y-logo) { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .sol-voce small { color: var(--testo-2); font-size: 13px; }
 .sol-voce em { font-style: normal; font-weight: 600; color: var(--segnale); }
 .storico-solleciti { margin: 24px 0; }
@@ -4173,3 +4173,4 @@ h2.df-sez { margin: 26px 4px 8px; font-size: 13px !important; font-weight: 600 !
 .df-auto > span:not(.y-logo) { flex: 1; } .df-auto > .y-logo { flex: none; }
 .tocco .solleciti-fornitore { margin: 18px 0 8px; }
 .tocco .solleciti-fornitore h2 { font-size: 17px; }
+.sol-voce > .logo-marca, .sol-voce > .y-logo { flex: none; }

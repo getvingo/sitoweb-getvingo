@@ -40,7 +40,7 @@
   {% for s in da_rispondere %}{% set m = s.movimento %}
   <a class="sol-voce" href="{{ url_for('main.sollecito_pagina', mov_id=m.id) }}">
     {{ marchio(m.veicolo) }}
-    <span><b>{{ m.veicolo.descrizione }} · {{ m.lavorazione }}</b><small>“{{ s.messaggio|truncate(110) }}”</small>
+    <span><b>{{ m.veicolo.descrizione }} · {{ m.lavorazione }}</b><small>“{{ s.messaggio|truncate(70) }}”</small>
       <small>{{ s.utente.nome }}, {{ s.at|data('%d/%m alle %H:%M') }}</small></span>
     <em>Rispondi</em>{{ i('chevron', 's') }}
   </a>

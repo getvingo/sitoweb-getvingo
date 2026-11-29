@@ -8,7 +8,7 @@
 {% block contenuto %}
 <div class="titolo-pagina"><div><h1>Veicoli in stock</h1>
   <p class="descrizione-pagina">Tutte le auto finché non sono consegnate al cliente: in sede, in preparazione, pronte, dai fornitori o in viaggio, con la posizione sulla mappa.</p></div>
-  <a class="btn piccolo primario" href="{{ url_for('main.nuova_auto') }}">+ Nuova auto</a></div>
+  {% if not g.utente.venditore %}<a class="btn piccolo primario" href="{{ url_for('main.nuova_auto') }}">+ Nuova auto</a>{% endif %}</div>
 
 {# 22/11/2026: stock per marca (spostato dalla Home): in carico per marca, con in sede · in preparazione · dai
    fornitori · in viaggio; toccando una marca si filtra l'elenco #}

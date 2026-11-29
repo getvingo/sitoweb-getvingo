@@ -1211,8 +1211,9 @@ def _dati_mappa(risultati):
 def piazzale():
     """Stock: ogni auto non ancora consegnata al cliente, anche se è in preparazione, da un fornitore,
     pronta o in viaggio (sempre con la sua posizione sulla mappa). Esce dallo stock alla consegna."""
-    if g.utente.venditore:  # 23/11/2026: niente piazzali e zone di stock, solo le sue vetture e quelle libere
-        return _pagina_venditore(request.args.get("vista") if request.args.get("vista") in ("mie", "libere") else "libere")
+    if g.utente.venditore and request.args.get("vista") in ("mie", "libere"):
+        # 23/11/2026: le sue vetture e quelle libere; 29/11/2026: senza "vista" anche lui vede tutto lo stock con la mappa
+        return _pagina_venditore(request.args.get("vista"))
     stock = Veicolo.query.filter(Veicolo.stato != "consegnato").order_by(Veicolo.marca, Veicolo.modello).all()
     f = {k: request.args.get(k, "").strip() for k in CHIAVI_FILTRO + ("q",)}
     # la sede si sceglie sulla mappa, senza ricaricare: qui non si filtra per sede
