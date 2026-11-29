@@ -1,18 +1,25 @@
 {% extends "base.html" %}
-{% from "_macro.html" import i %}
-{% block titolo %}I tuoi DDT · Getvingo{% endblock %}
+{% from "_macro.html" import i, indietro %}
+{% block titolo %}{{ 'DDT chiusi di recente' if solo_chiusi else 'I tuoi DDT' }} · Getvingo{% endblock %}
 {% macro voce(d) %}{% set m = d.movimento %}
 <a class="per-te-voce {{ 'in_viaggio' if m.stato == 'aperto' else ('da_ritirare' if m.stato == 'predisposto' else 'chiuso') }}" href="{{ url_for('main.ddt_dettaglio', ddt_id=d.id) }}"><span class="per-te-barra" aria-hidden="true"></span>
   <span><b>DDT {{ d.sigla }} · {{ d.stato[1] }}</b><small>{{ m.veicolo.descrizione }}{% if d.multiplo %} e altre {{ d.movimenti|length - 1 }}{% endif %} · {{ m.da_sede.nome if m.da_sede else '—' }} → {{ m.a_sede.nome }}</small></span>{{ i('chevron', 's') }}</a>
 {% endmacro %}
 {% block contenuto %}
-{# Terza scheda del telefono (13/11/2026): i DDT che hai emesso, preso in carico, ricevuto o che ti sono assegnati #}
+{# Terza scheda del telefono (13/11/2026): i DDT che hai emesso, preso in carico, ricevuto o che ti sono assegnati.
+   29/11/2026, richiesta dell'utente: qui solo quelli in corso; i chiusi di recente in una pagina secondaria (pulsante) #}
 <div class="tocco">
+{% if solo_chiusi %}
+  {{ indietro(url_for('main.miei_ddt'), 'I tuoi DDT') }}
+  <div class="tocco-titolo"><h1>DDT chiusi di recente</h1></div>
+  <p class="istruzione">I DDT arrivati a destinazione che hai emesso, preso in carico o ricevuto. Tocca per vederlo o condividerlo.</p>
+  <div class="per-te">{% for d in chiusi %}{{ voce(d) }}{% else %}<p class="vuoto-telefono">Nessun DDT chiuso di recente.</p>{% endfor %}</div>
+{% else %}
   <div class="tocco-titolo"><h1>I tuoi DDT</h1></div>
-  <p class="istruzione">Quelli che hai emesso, preso in carico o ricevuto, e quelli assegnati a te. Tocca per vederlo o condividerlo.</p>
+  <p class="istruzione">Quelli in corso che hai emesso, preso in carico o che ti sono assegnati. Tocca per vederlo o condividerlo.</p>
   <h2 class="sezione-t">In corso · {{ in_corso|length }}</h2>
   <div class="per-te">{% for d in in_corso %}{{ voce(d) }}{% else %}<p class="vuoto-telefono">Nessun DDT in corso.</p>{% endfor %}</div>
-  <h2 class="sezione-t">Chiusi di recente</h2>
-  <div class="per-te">{% for d in chiusi %}{{ voce(d) }}{% else %}<p class="vuoto-telefono">Nessun DDT chiuso.</p>{% endfor %}</div>
+  <a class="btn pieno miei-chiusi" href="{{ url_for('main.miei_ddt_chiusi') }}">{{ i('archivio', 's') }} DDT chiusi di recente{% if chiusi %} · {{ chiusi|length }}{% endif %}</a>
+{% endif %}
 </div>
 {% endblock %}

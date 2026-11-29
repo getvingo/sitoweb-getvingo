@@ -219,7 +219,7 @@
   <a href="{{ url_for('main.home') }}" class="{{ 'attivo' if ep == 'main.home' }}">{{ i('home') }}Home</a>
   <a href="{{ url_for('main.cerca') }}" class="{{ 'attivo' if ep in ('main.cerca', 'main.veicolo', 'main.trova') }}">{{ i('cerca') }}Cerca</a>
   {% if g.utente.venditore %}<a href="{{ url_for('main.consegne') }}" class="{{ 'attivo' if ep == 'main.consegne' }}">{{ i('bandiera') }}Consegne</a>{% endif %}
-  <a href="{{ url_for('main.miei_ddt') }}" class="{{ 'attivo' if ep in ('main.miei_ddt', 'main.ddt_dettaglio') }}">{{ i('doc') }}DDT</a>
+  <a href="{{ url_for('main.miei_ddt') }}" class="{{ 'attivo' if ep in ('main.miei_ddt', 'main.miei_ddt_chiusi', 'main.ddt_dettaglio') }}">{{ i('doc') }}DDT</a>
 </nav>
 {% endif %}
 {% endif %}

@@ -4200,3 +4200,10 @@ a.torna-indietro .icona { width: 18px; height: 18px; color: var(--segnale); }
 .demo-barra { display: flex !important; width: fit-content !important; }
 /* dentro le pagine "compito" (tocco, dati dell'auto, danno) il pulsante resta della sua misura */
 .tocco .torna-indietro, .dati-auto .torna-indietro, form .torna-indietro { width: auto !important; align-self: flex-start; }
+.miei-chiusi { margin-top: 18px; }
+/* 29/11/2026 sera, segnalazione dell'utente: il menu dell'avatar trasparente non si leggeva sopra la pagina.
+   Fondo pieno (bianco, nel tema scuro grigio scuro), ombra marcata e niente sfocatura */
+.menu-tendina, .bl-tendina { background: var(--carta) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .18), 0 0 0 .5px rgba(0, 0, 0, .06) !important; }
+.menu-tendina a, .menu-tendina button, .bl-tendina a, .bl-tendina button { color: var(--testo) !important; }
+.menu-chi span { color: var(--testo-2); }

@@ -3830,8 +3830,14 @@ class TestTelefonoEssenziale(Base):
         pagina = self.c.get("/cerca").get_data(as_text=True)
         self.assertIn("mappa-telefono", pagina)
         ddt = self.c.get("/miei-ddt").get_data(as_text=True)  # terza scheda: i DDT legati a chi guarda
-        for testo in ("I tuoi DDT", "In corso · 1", "DDT 1/"):
+        for testo in ("I tuoi DDT", "In corso · 1", "DDT 1/", "/miei-ddt/chiusi"):
             self.assertIn(testo, ddt)
+        self.assertNotIn("Nessun DDT chiuso", ddt)  # 29/11/2026: i chiusi stanno nella pagina secondaria
+        self.arrivo(self.ddt())
+        self.assertIn("In corso · 0", self.c.get("/miei-ddt").get_data(as_text=True))
+        chiusi = self.c.get("/miei-ddt/chiusi").get_data(as_text=True)
+        for testo in ("DDT chiusi di recente", "DDT 1/", "torna-indietro"):
+            self.assertIn(testo, chiusi)
 
     def test_home_fornitori_preparazioni_e_calendario(self):
         vid = self.abbina()

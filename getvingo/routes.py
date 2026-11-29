@@ -1626,13 +1626,16 @@ def calendario_completo():
 
 
 @bp.route("/miei-ddt")
+@bp.route("/miei-ddt/chiusi", endpoint="miei_ddt_chiusi")
 @solo_interni
 def miei_ddt():
-    """Terza scheda del telefono (13/11/2026): i DDT legati a chi guarda, prima quelli in corso."""
-    elenco = _ddt_miei(30)
+    """Terza scheda del telefono (13/11/2026): i DDT legati a chi guarda. 29/11/2026, richiesta dell'utente: nella
+    pagina solo quelli in corso; i chiusi di recente in una pagina secondaria che si apre con un pulsante."""
+    elenco = _ddt_miei(40)
     in_corso = [d for d in elenco if d.movimento.stato in ("predisposto", "aperto")]
-    chiusi = [d for d in elenco if d not in in_corso][:15]
-    return render_template("miei_ddt.html", in_corso=in_corso, chiusi=chiusi)
+    chiusi = [d for d in elenco if d not in in_corso][:25]
+    return render_template("miei_ddt.html", in_corso=in_corso, chiusi=chiusi,
+                           solo_chiusi=request.endpoint == "main.miei_ddt_chiusi")
 
 
 def _ddt_miei(quanti=15):
