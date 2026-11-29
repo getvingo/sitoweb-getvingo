@@ -622,6 +622,29 @@ def scrivi_adesivi():
                            recenti=recenti)
 
 
+@bp.route("/adesivi/iphone", methods=["GET", "POST"])
+@ruolo_richiesto("admin")
+def adesivi_iphone():
+    """Adesivi da iPhone (29/11/2026, richiesta dell'utente): un sito non può scrivere l'NFC da iPhone, un'app sì.
+    Getvingo genera i link /t/<SIGLA-000N> (uno per adesivo, mai riusati) da copiare in un'app NFC (NFC Tools,
+    NXP TagWriter…) che li scrive sull'adesivo. Al primo tocco l'adesivo apre "Nuova auto" come gli altri."""
+    base, locale = _base_adesivi()
+    if request.method == "POST":
+        quanti = max(1, min(20, request.form.get("quanti", type=int) or 1))
+        codici = servizi.nuovi_codici_adesivi(quanti)
+        db.session.flush()
+        for t in Tag.query.filter(Tag.codice.in_(codici)):
+            t.origine, t.preparato_da, t.preparato_at = "iphone", g.utente, adesso()
+        db.session.commit()
+        flash(f"{quanti} {'link pronto' if quanti == 1 else 'link pronti'}: copiali uno alla volta nell'app NFC.", "ok")
+        return redirect(url_for("admin.adesivi_iphone"))
+    da_scrivere = [t for t in Tag.query.filter_by(origine="iphone", veicolo_id=None, uid=None)
+                   if t.mai_usato]
+    da_scrivere.sort(key=lambda t: (len(t.codice), t.codice))
+    return render_template("admin/adesivi_iphone.html", base=base, link_locale=locale and not current_app.config["BASE_URL"],
+                           da_scrivere=da_scrivere)
+
+
 @bp.route("/adesivi/registra", methods=["POST"])
 @ruolo_richiesto("admin")
 def registra_adesivo():

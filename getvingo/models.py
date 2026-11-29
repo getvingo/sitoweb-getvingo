@@ -491,7 +491,8 @@ class Tag(PerOrganizzazione, db.Model):
     codice_precedente = db.Column(db.String(16))  # sull'adesivo del nuovo dealer: il link vecchio ancora scritto
 
     ORIGINI = {"scritto": "Scritto dal telefono con Getvingo", "prepara": "Preparato dal telefono", "link_unico": "Link unico, registrato al primo tocco",
-               "manuale": "Creato a mano da computer", "trasferito": "Arrivato con l'auto da un altro dealer"}
+               "manuale": "Creato a mano da computer", "trasferito": "Arrivato con l'auto da un altro dealer",
+               "iphone": "Link generato per iPhone (scritto con un'app NFC)"}
 
     preparato_da = db.relationship("Utente", foreign_keys=[preparato_da_id])
     primo_abbinamento_da = db.relationship("Utente", foreign_keys=[primo_abbinamento_da_id])

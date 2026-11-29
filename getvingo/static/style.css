@@ -4207,3 +4207,19 @@ a.torna-indietro .icona { width: 18px; height: 18px; color: var(--segnale); }
   box-shadow: 0 12px 40px rgba(0, 0, 0, .18), 0 0 0 .5px rgba(0, 0, 0, .06) !important; }
 .menu-tendina a, .menu-tendina button, .bl-tendina a, .bl-tendina button { color: var(--testo) !important; }
 .menu-chi span { color: var(--testo-2); }
+/* Adesivi da iPhone (29/11/2026): link generati da scrivere con un'app NFC */
+.ai-passi { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.ai-passi li { display: flex; gap: 12px; align-items: flex-start; }
+.ai-passi li > span { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--segnale); color: #fff; font-size: 13px; font-weight: 700; }
+.ai-passi p { margin: 2px 0 0; font-size: 15px; line-height: 1.45; }
+.ai-attenzione { display: flex; gap: 8px; align-items: flex-start; margin: 4px 0 0; font-size: 14px; color: var(--arancio-testo); }
+.ai-genera { margin-top: 16px; }
+.ai-elenco { list-style: none; margin: 0; padding: 0; background: var(--carta); border-radius: 16px; box-shadow: var(--ombra); overflow: hidden; }
+.ai-elenco li { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 16px; }
+.ai-elenco li + li { border-top: .5px solid var(--bordo); }
+.ai-link { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ai-link code { font-size: 13px; color: var(--testo-2); word-break: break-all; }
+.ai-azioni { display: flex; gap: 8px; }
+.ai-elenco li.fatto { opacity: .55; }
+.ai-elenco li.fatto [data-ai-scritto] { background: var(--ok-tenue); color: var(--ok); }
+.ai-due { display: flex; flex-wrap: wrap; gap: 10px; }

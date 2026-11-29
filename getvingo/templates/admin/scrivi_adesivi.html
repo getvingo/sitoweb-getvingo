@@ -13,6 +13,8 @@
 <div class="scheda pila" id="sa-senza-nfc" hidden>
   <p><b>Questa pagina funziona da un telefono Android con Chrome.</b></p>
   <p class="tenue piccolo">iPhone e gli altri browser non possono scrivere gli adesivi da un sito. Apri questa pagina con Chrome da un Android con l'NFC: gli adesivi scritti così funzionano poi su tutti i telefoni, iPhone compresi.</p>
+  <p class="tenue piccolo"><b>Hai solo l'iPhone?</b> Genera i link qui e scrivili con un'app NFC.</p>
+  <a class="btn primario" href="{{ url_for('admin.adesivi_iphone') }}">{{ i('nfc', 's') }} Adesivi da iPhone</a>
 </div>
 
 <div class="scheda pila" id="sa-box" hidden>

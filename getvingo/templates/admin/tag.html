@@ -15,7 +15,9 @@
 <section class="scheda adesivi-come" style="margin-bottom:16px">
   <h3>{{ i('nfc', 's') }} Come preparare gli adesivi</h3>
   <p class="tenue piccolo" style="margin:6px 0 12px">Da un <b>telefono Android con Chrome</b> apri <b>Scrivi adesivi</b> e appoggia gli adesivi uno dopo l'altro: Getvingo legge il numero di serie di ognuno e ci scrive il link. Niente app, niente UID mirror, niente link da copiare. Scritti così funzionano su tutti i telefoni, iPhone compresi.</p>
-  <p style="margin:0 0 12px"><a class="btn primario" href="{{ url_for('admin.scrivi_adesivi') }}">{{ i('nfc', 's') }} Scrivi adesivi</a></p>
+  <p class="ai-due" style="margin:0 0 12px"><a class="btn primario" href="{{ url_for('admin.scrivi_adesivi') }}">{{ i('nfc', 's') }} Scrivi adesivi da Android</a>
+    <a class="btn" href="{{ url_for('admin.adesivi_iphone') }}">{{ i('nfc', 's') }} Da iPhone: genera i link</a></p>
+  <p class="tenue piccolo" style="margin:0 0 12px">Da <b>iPhone</b> un sito non può scrivere l'adesivo: Getvingo genera un link per ogni adesivo e lo scrivi con un'app NFC (es. NFC Tools).</p>
   <p class="tenue piccolo" style="margin:0">La pagina si apre anche da Il mio profilo → Account sul telefono. Gli adesivi già scritti con un link <code>/t/{{ sigla or 'SIGLA' }}-000N</code> continuano a funzionare.</p>
   <details style="margin-top:12px"><summary class="tenue piccolo">Altro modo: NXP TagWriter con UID mirror</summary>
     <div class="adesivi-link" style="margin-top:8px"><code id="link-unico">{{ base }}/t?uid=</code>

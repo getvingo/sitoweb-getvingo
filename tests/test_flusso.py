@@ -4209,6 +4209,34 @@ class TestPaginaPubblicaAdesivo(Base):
         self.assertIn("Rilevo la posizione", self.c.get("/t/ABCD2345").get_data(as_text=True))
 
 
+class TestAdesiviDaIphone(Base):
+    """29/11/2026: da iPhone Getvingo genera i link /t/<codice> da scrivere con un'app NFC."""
+
+    def test_genera_link_e_primo_tocco(self):
+        r = self.c.post("/admin/adesivi/iphone", data={"quanti": "3"}, follow_redirects=True)
+        html = r.get_data(as_text=True)
+        self.assertIn("Da scrivere · 3", html)
+        with self.app.app_context():
+            codici = [t.codice for t in Tag.query.filter_by(origine="iphone").order_by(Tag.codice)]
+        self.assertEqual(len(codici), 3)
+        for c in codici:
+            self.assertIn(f"/t/{c}", html)
+        # al primo tocco l'adesivo scritto dall'iPhone apre Nuova auto
+        self.assertIn(f"/abbina/{codici[0]}", self.c.post(f"/t/{codici[0]}", data=POS).headers["Location"])
+
+    def test_i_codici_iphone_non_si_riusano_col_link_unico(self):
+        self.c.post("/admin/adesivi/iphone", data={"quanti": "2"})
+        self.c.get("/t?uid=04A23B1C5D6E80")  # adesivo nuovo col link unico
+        with self.app.app_context():
+            t = Tag.query.filter_by(uid="04A23B1C5D6E80").one()
+            self.assertNotEqual(t.origine, "iphone")
+            self.assertEqual(Tag.query.filter_by(origine="iphone", uid=None).count(), 2)
+
+    def test_solo_amministratore(self):
+        self.entra("ufficio")
+        self.assertEqual(self.c.get("/admin/adesivi/iphone").status_code, 403)
+
+
 class TestLinkUnicoAdesivi(Base):
     """20/11/2026: un solo link per tutti gli adesivi, /t?uid=<numero di serie> (UID mirror)."""
     UID = "04A23B1C5D6E80"

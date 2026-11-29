@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i, indietro, csrf_input %}
+{% block titolo %}Adesivi da iPhone · Getvingo{% endblock %}
+{% block contenuto %}
+{# 29/11/2026, richiesta dell'utente: configurare gli adesivi anche da iPhone. Un sito non può scrivere l'NFC
+   da iPhone, un'app sì: Getvingo genera i link (uno per adesivo, mai riusati) e l'app NFC li scrive #}
+<div class="titolo-pagina"><div>{{ indietro(url_for('admin.tag')) }}<div class="sopratitolo">Gestione · Adesivi NFC</div><h1>Adesivi da iPhone</h1>
+  <p class="descrizione">Getvingo crea i link, tu li copi in un'app NFC che li scrive sugli adesivi. Un link per ogni adesivo.</p></div></div>
+{% if link_locale %}
+<div class="avviso errore">{{ i('attenzione') }}<span>Stai aprendo il portale da questo computer ({{ base }}): i link creati da qui funzionano solo qui.</span></div>
+{% endif %}
+
+<section class="scheda pila">
+  <h3>{{ i('nfc', 's') }} Come si fa</h3>
+  <ol class="ai-passi">
+    <li><span>1</span><p>Installa sull'iPhone un'app che scrive gli adesivi NFC, per esempio <b>NFC Tools</b> (gratuita, App Store). Va bene qualsiasi adesivo NFC scrivibile.</p></li>
+    <li><span>2</span><p>Qui sotto scegli quanti adesivi prepari e premi <b>Genera i link</b>.</p></li>
+    <li><span>3</span><p>Premi <b>Copia</b> sul primo link. Nell'app: <b>Scrivi → Aggiungi un record → URL</b>, incolla il link, poi <b>Scrivi</b> e avvicina la parte alta dell'iPhone all'adesivo.</p></li>
+    <li><span>4</span><p>Premi <b>Scritto</b> accanto al link e passa al successivo. Attacca l'adesivo dentro il parabrezza: al primo tocco si apre <b>Nuova auto</b>.</p></li>
+  </ol>
+  <p class="ai-attenzione">{{ i('attenzione', 's') }} Ogni link va su <b>un solo adesivo</b>: due adesivi con lo stesso link aprirebbero la stessa auto.</p>
+</section>
+
+<form method="post" class="scheda ai-genera">
+  {{ csrf_input() }}
+  <label class="campo"><span>Quanti adesivi prepari adesso?</span>
+    <select name="quanti">{% for n in (1, 2, 3, 5, 10, 20) %}<option value="{{ n }}" {{ 'selected' if n == 5 }}>{{ n }}</option>{% endfor %}</select></label>
+  <button class="btn primario pieno">{{ i('piu', 's') }} Genera i link</button>
+</form>
+
+<h2>Da scrivere{% if da_scrivere %} · {{ da_scrivere|length }}{% endif %}</h2>
+{% if da_scrivere %}
+<p class="tenue piccolo" style="margin-top:-6px">Restano qui finché l'adesivo non viene usato su un'auto. «Scritto» serve solo a te per ricordare a che punto sei, su questo telefono.</p>
+<ul class="ai-elenco">
+  {% for t in da_scrivere %}
+  <li data-ai-codice="{{ t.codice }}">
+    <div class="ai-link"><b>{{ t.codice }}</b><code id="ai-{{ t.codice }}">{{ base }}/t/{{ t.codice }}</code></div>
+    <div class="ai-azioni">
+      <button type="button" class="btn piccolo primario" data-copia="ai-{{ t.codice }}">Copia</button>
+      <button type="button" class="btn piccolo" data-ai-scritto>{{ i('check', 's') }} Scritto</button>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="vuoto-telefono">Nessun link da scrivere: generane qualcuno qui sopra.</p>
+{% endif %}
+{% endblock %}
+{% block script %}
+<script>
+  // "Scritto": promemoria su questo telefono (localStorage), il link resta valido finché l'adesivo non va su un'auto
+  (function () {
+    document.querySelectorAll('[data-ai-codice]').forEach(function (li) {
+      var chiave = 'getvingo-scritto-' + li.dataset.aiCodice, b = li.querySelector('[data-ai-scritto]');
+      function mostra() { li.classList.toggle('fatto', localStorage.getItem(chiave) === '1'); }
+      b.addEventListener('click', function () {
+        localStorage.setItem(chiave, localStorage.getItem(chiave) === '1' ? '0' : '1'); mostra();
+      });
+      mostra();
+    });
+    // Copia il link negli appunti (su iPhone serve un tocco sul pulsante); se non si può, seleziona il testo
+    document.querySelectorAll('[data-copia]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var el = document.getElementById(b.dataset.copia), testo = el.textContent.trim(), prima = b.textContent;
+        function fatto() { b.textContent = 'Copiato ✓'; setTimeout(function () { b.textContent = prima; }, 1600); }
+        function seleziona() { var r = document.createRange(); r.selectNodeContents(el); var s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(testo).then(fatto, seleziona);
+        else seleziona();
+      });
+    });
+  })();
+</script>
+{% endblock %}

@@ -501,8 +501,10 @@ def primo_adesivo_libero(uid, origine, utente=None):
     Un codice già stato su un'auto non si riusa mai: quell'adesivo è ancora sull'auto consegnata."""
     org = db.session.get(Organizzazione, g.org_id)
     prefisso = (org.sigla or "") + "-"
+    # 29/11/2026: i codici generati per iPhone non si riusano mai: il loro link può essere già scritto su un adesivo
     liberi = [t for t in Tag.query.filter(Tag.veicolo_id.is_(None), Tag.uid.is_(None), Tag.primo_abbinamento_at.is_(None),
-                                          Tag.ultimo_veicolo_id.is_(None), Tag.trasferito_at.is_(None))]
+                                          Tag.ultimo_veicolo_id.is_(None), Tag.trasferito_at.is_(None))
+              if t.origine != "iphone"]
     liberi.sort(key=lambda t: (not t.codice.startswith(prefisso), len(t.codice), t.codice))
     if liberi:
         t = liberi[0]
