@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i, indietro %}
 {% block titolo %}Giorni di chiusura · Getvingo{% endblock %}
-{% block larghezza %}{% endblock %}
+{% block larghezza %}colonna{% endblock %}
 {% block contenuto %}
 <div class="titolo-pagina"><div>{{ indietro(url_for('admin.azienda'), 'Dati aziendali') }}<div class="sopratitolo">Gestione · Dati aziendali</div><h1>Giorni di chiusura</h1>
   <p class="descrizione-pagina">Il calendario delle preparazioni salta i giorni chiusi: lì non si fissa nessuna preparazione. Sabato, domenica e feste nazionali sono già esclusi: qui si aggiungono patrono, ferie e ponti.</p></div></div>

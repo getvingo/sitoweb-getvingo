@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% from "_macro.html" import i, logo_marca %}
+{% from "_macro.html" import i, logo_marca, indietro %}
 {# Schermata dedicata di una voce di "Da fare" della Home (29/11/2026, richiesta dell'utente): solo ciò che serve
    adesso per capire cosa succede e cosa fare; la scheda completa resta un pulsante secondario #}
 {% block titolo %}{{ x.etichetta if x else 'Da fare' }} · {{ v.descrizione }} · Getvingo{% endblock %}
 {% block contenuto %}
 <div class="df">
-  <a class="indietro" href="{{ url_for('main.home') }}">{{ i('indietro', 's') }} Home</a>
+  {{ indietro(url_for('main.home'), 'Home') }}
 
   {% if x %}
   <header class="df-testa">

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macro.html" import i, logo_marca %}
+{% from "_macro.html" import i, logo_marca, indietro %}
 {# Schermata dedicata del sollecito (29/11/2026, richiesta dell'utente). Concessionaria: la lavorazione in ritardo,
    i solleciti già fatti e il modulo per sollecitare. Fornitore: la richiesta e il modulo per rispondere. #}
 {% set fornitore = m.sede_arrivo_effettiva %}
@@ -7,7 +7,7 @@
 {% block titolo %}Sollecito · {{ v.descrizione }} · Getvingo{% endblock %}
 {% block contenuto %}
 <div class="df">
-  <a class="indietro" href="{{ url_for('main.home') if not g.utente.interno else url_for('main.lavorazioni') }}">{{ i('indietro', 's') }} {{ 'Lavorazioni' if g.utente.interno else 'Indietro' }}</a>
+  {{ indietro(url_for('main.lavorazioni') if g.utente.interno else url_for('main.home'), 'Lavorazioni') }}
 
   <header class="df-testa">
     <span class="y-tipo y-tipo-lavorazioni{{ ' pieno' if m.giorni_ritardo }}">{{ i('chiave', 's') }} Lavorazione{{ ' in ritardo' if m.giorni_ritardo }}</span>

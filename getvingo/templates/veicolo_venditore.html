@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% from "_macro.html" import i, csrf_input %}
+{% from "_macro.html" import i, csrf_input, indietro %}
 {% from "_auto.html" import carta_auto %}
 {% block titolo %}{{ v.descrizione }} · Getvingo{% endblock %}
 {# 23/11/2026: la scheda dell'auto per il venditore. Dati dell'auto, a che punto è, consegna, cliente e note;
    niente DDT, spostamenti, lavorazioni o preparazione da gestire. #}
 {% block contenuto %}
-<a class="btn piccolo indietro" href="{{ url_for('main.home') if v.venditore_id == g.utente.id else (url_for('main.piazzale', vista='libere') if v.venditore_id is none else url_for('main.piazzale')) }}">{{ i('indietro', 's') }} Indietro</a>
+{{ indietro(url_for('main.home') if v.venditore_id == g.utente.id else (url_for('main.piazzale', vista='libere') if v.venditore_id is none else url_for('main.piazzale'))) }}
 {{ carta_auto(v) }}
 
 <section class="y-box vend-scheda">

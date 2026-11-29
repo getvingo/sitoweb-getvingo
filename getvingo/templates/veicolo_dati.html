@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% from "_macro.html" import i, marchio, badge_condizione %}
+{% from "_macro.html" import i, marchio, badge_condizione, indietro %}
 {% block titolo %}{{ v.descrizione }} · dati · Getvingo{% endblock %}
 {% block contenuto %}
 {# Anagrafica dell'auto (13/11/2026 notte): tutti i dati del mezzo, a righe "etichetta · valore" #}
 {% set k, stato = v.stato_per(g.utente) %}{% set pos = v.ultima_posizione %}{% set arrivo = v.ultimo_arrivo %}
 <div class="tocco dati-auto">
-  <a class="btn-link indietro-link" href="{{ torna if torna.startswith('/') and not torna.startswith('//') else url_for('main.veicolo', veicolo_id=v.id) }}">{{ i('indietro', 's') }} Indietro</a>
+  {{ indietro(torna if torna.startswith('/') and not torna.startswith('//') else url_for('main.veicolo', veicolo_id=v.id)) }}
   <div class="dati-testa {{ k }}">{{ marchio(v) }}
     <div><small>{{ v.marca }}{% if v.anno %} · {{ v.anno }}{% endif %}</small><h1>{{ v.modello or v.descrizione }}</h1>
       {% if v.versione %}<div class="tenue">{{ v.versione }}</div>{% endif %}

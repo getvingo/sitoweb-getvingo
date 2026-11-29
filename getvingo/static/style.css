@@ -4093,7 +4093,7 @@ body.pagina-pubblica { background: var(--superficie); }
 
 /* ---- Schermate dedicate di "Da fare" e dei solleciti (29/11/2026): solo ciò che serve adesso ---- */
 .df { max-width: 680px; margin: 0 auto; }
-body.con-barra .df { margin: 0; }
+/* (29/11 sera) pagine secondarie centrate: vedi in fondo */
 .df .indietro { display: inline-flex; align-items: center; gap: 6px; color: var(--segnale); font-weight: 500; margin-bottom: 18px; }
 .df-testa h1 { margin: 12px 0 6px; font-size: 30px; }
 .df-sotto { margin: 0; font-size: 17px; line-height: 1.45; color: var(--testo-2); }
@@ -4174,3 +4174,29 @@ h2.df-sez { margin: 26px 4px 8px; font-size: 13px !important; font-weight: 600 !
 .tocco .solleciti-fornitore { margin: 18px 0 8px; }
 .tocco .solleciti-fornitore h2 { font-size: 17px; }
 .sol-voce > .logo-marca, .sol-voce > .y-logo { flex: none; }
+
+/* =====================================================================================================
+   PAGINE SECONDARIE CENTRATE E RITORNO COME PULSANTE (29/11/2026 sera, richiesta dell'utente: "il contenuto deve
+   essere centrato nella pagina e i pulsanti di ritorno indietro devono essere pulsanti, non testi cliccabili").
+   Sostituisce "pagine secondarie a tutta larghezza" del 22/11/2026. Le pagine principali (blocco larghezza "largo":
+   Home, Veicoli in stock, Lavorazioni, Preparazioni, DDT, Danni, Consegne, scheda auto e DDT) restano larghe.
+   ===================================================================================================== */
+.colonna { max-width: 760px; margin-left: auto; margin-right: auto; }
+@media (min-width: 1024px) {
+  body.con-barra .colonna { max-width: 760px; margin: 0 auto; }
+}
+.df { max-width: none; }
+/* il ritorno: pulsante grigio con la freccia, sempre in alto a sinistra del contenuto */
+a.torna-indietro, .btn.torna-indietro { display: inline-flex; align-items: center; gap: 6px; width: auto; min-height: 40px;
+  padding: 0 16px 0 12px; margin: 0 0 18px; border: 0 !important; border-radius: 999px !important; background: var(--riempimento) !important;
+  color: var(--testo) !important; font: 600 15px var(--font-testo); text-decoration: none !important; box-shadow: none !important; }
+a.torna-indietro:hover, .btn.torna-indietro:hover { background: var(--riempimento-2) !important; }
+a.torna-indietro .icona { width: 18px; height: 18px; color: var(--segnale); }
+.titolo-pagina .torna-indietro { margin-bottom: 12px; }
+.link-accesso .torna-indietro { margin: 4px auto 0; }
+.link-accesso { text-align: center; }
+.colonna-larga { max-width: 1040px !important; margin-left: auto !important; margin-right: auto !important; }
+/* l'etichetta della demo sta su una riga sua, sopra il pulsante Indietro */
+.demo-barra { display: flex !important; width: fit-content !important; }
+/* dentro le pagine "compito" (tocco, dati dell'auto, danno) il pulsante resta della sua misura */
+.tocco .torna-indietro, .dati-auto .torna-indietro, form .torna-indietro { width: auto !important; align-self: flex-start; }

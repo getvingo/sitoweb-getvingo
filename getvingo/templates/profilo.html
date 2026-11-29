@@ -20,9 +20,9 @@
 <h2>{{ i('camion') }} Quando sposti un'auto</h2>
 <a class="voce profilo-voce" href="{{ url_for('main.profilo_guida', poi=url_for('main.profilo')) }}">
   {{ i('camion') }}
-  <div class="corpo"><h3>Profilo di guida e firma da conducente</h3>
+  <div class="corpo"><h3>Profilo di guida</h3>
     {% if not guida.mancano %}
-    <div class="tenue piccolo">{{ guida.vettore }} · {{ guida.mezzo }} · firma salvata</div>
+    <div class="tenue piccolo">{{ guida.vettore }} · {{ guida.mezzo }} · alla partenza firmi col dito</div>
     {% else %}
     <div class="piccolo"><span class="stato-accesso attesa">Da completare</span> serve per partire con un tocco: {{ guida.mancano|join(', ') }}</div>
     {% endif %}

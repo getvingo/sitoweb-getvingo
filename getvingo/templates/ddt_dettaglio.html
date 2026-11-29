@@ -30,7 +30,7 @@
   <a class="btn primario pieno" href="{{ url_for('main.ddt_anteprima', ddt_id=d.id) }}">{{ i('doc') }} Vedi il DDT</a>
   <button type="button" class="btn pieno" data-condividi-pdf="{{ url_for('main.ddt_pdf', ddt_id=d.id) }}"
           data-nome="DDT_{{ d.numero }}_{{ d.anno }}.pdf" data-titolo="DDT n. {{ d.sigla }} · {{ m.veicolo.descrizione }}">{{ i('invia') }} Condividi</button>
-  <a class="btn-link altra-destinazione" href="{{ url_for('main.home') }}">Torna alla home</a>
+  <a class="btn pieno" href="{{ url_for('main.home') }}">{{ i('home', 's') }} Torna alla Home</a>
 </div>
 <div class="solo-computer">
 {{ indietro(url_for('main.archivio_ddt')) }}

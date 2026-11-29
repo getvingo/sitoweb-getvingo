@@ -271,7 +271,8 @@
 {% endmacro %}
 
 {# Freccia "Indietro": torna alla pagina precedente del portale; se si arriva da fuori, va a "dove" #}
-{% macro indietro(dove, etichetta='Indietro') %}<a class="torna-indietro" href="{{ dove }}" data-indietro>{{ i('indietro', 's') }} {{ etichetta }}</a>{% endmacro %}
+{# 29/11/2026, richiesta dell'utente: il ritorno è sempre un pulsante (mai un testo cliccabile), uguale in tutte le pagine #}
+{% macro indietro(dove, etichetta='Indietro') %}<a class="btn torna-indietro" href="{{ dove }}" data-indietro>{{ i('indietro', 's') }} {{ etichetta }}</a>{% endmacro %}
 
 {# Filtro Tutti / Vetture / Commerciali (interruttore); "altri" = parametri da mantenere nei link #}
 {% macro filtro_tipologia(attuale, endpoint) %}
