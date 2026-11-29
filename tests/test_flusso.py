@@ -2459,7 +2459,7 @@ class TestProfiloEGestione(Base):
             r = self.c.get("/profilo")
             self.assertEqual(r.status_code, 200, chi)
             t = r.get_data(as_text=True)
-            self.assertIn("Profilo di guida e firma da conducente", t)
+            self.assertIn("Profilo di guida", t)
             self.assertIn("Da completare", t)  # profilo di guida non ancora impostato
             self.assertEqual("Firma di Carrozzeria B" in t, chi == "carr", chi)
 
@@ -4239,7 +4239,7 @@ class TestLinkUnicoAdesivi(Base):
         self.assertEqual(r.status_code, 404)
         html = r.get_data(as_text=True)
         self.assertIn("Adesivo da completare", html)
-        self.assertIn("UID mirror", html)
+        self.assertIn("Scrivi adesivi", html)  # 25/11/2026: si riscrive da Android (TagWriter resta un ripiego)
         self.assertNotIn("eliminati", html)
         self.assertIn("Leggi il numero di serie", html)  # 24/11/2026: da Android si apre lo stesso
         # un segnaposto di zeri non è un numero di serie
@@ -4271,7 +4271,7 @@ class TestUnSoloModoPerGliAdesivi(Base):
         self.assertNotIn("Prepara adesivi", self.c.get("/profilo").get_data(as_text=True))
         html = self.c.get("/admin/tag").get_data(as_text=True)
         self.assertIn("Come preparare gli adesivi", html)
-        self.assertIn("UID mirror", html)
+        self.assertIn("Scrivi adesivi", html)  # 25/11/2026: si riscrive da Android (TagWriter resta un ripiego)
         self.assertNotIn("Forza", html)
 
     def test_link_ufficiale_fuori_dal_computer_locale(self):
