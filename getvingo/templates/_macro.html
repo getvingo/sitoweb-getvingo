@@ -106,8 +106,12 @@
 {# Firma col dito a tutto schermo (22/11/2026): dentro un modulo di partenza o di arrivo. All'invio si apre la
    pagina della firma (firma.js), sopra il timbro della società; senza firma il modulo non parte.
    titolo: "Firma del conducente" / "Firma del destinatario"; chi: nome sotto la firma; timbro: data URL o None #}
-{% macro firma_dal_vivo(titolo, chi='', timbro=none, societa='') %}
+{% macro firma_dal_vivo(titolo, chi='', timbro=none, societa='', riepilogo='') %}
+{# 29/11/2026, richiesta dell'utente: firma a tutto schermo in orizzontale, poi un pulsante che conferma l'azione
+   ("Conferma e apri il DDT" alla partenza, "Conferma e chiudi il DDT" all'arrivo) #}
 <input type="hidden" name="firma" data-firma-vivo data-titolo="{{ titolo }}" data-chi="{{ chi }}" data-societa="{{ societa }}"
+       data-conferma="{{ 'Conferma e chiudi il DDT' if 'destinatario' in titolo|lower else 'Conferma e apri il DDT' }}"
+       data-riepilogo="{{ riepilogo }}"
        {% if firme_facoltative() %}data-facoltativa{% endif %}
        {% if timbro %}data-timbro="{{ timbro }}"{% endif %}
        {# 23/11/2026: conducente e responsabile firmano su spazio bianco; il timbro sta nel riquadro del mittente #}

@@ -1667,14 +1667,18 @@ class TestLavorazioniStimaESolleciti(Base):
             n = db.session.get(Movimento, mid).giorni_ritardo  # giorni oltre la fine prevista (orari dei fornitori)
         self.assertGreater(n, 0)
         self.assertIn(f"In ritardo di {n} {'giorno' if n == 1 else 'giorni'}", pagina)
-        self.assertIn("Invia sollecito", pagina)
+        # 29/11/2026: dalla pagina Lavorazioni si apre la schermata dedicata del sollecito
+        self.assertIn(f"/lavorazione/{mid}/sollecito", pagina)
+        self.assertIn("Invia sollecito", self.c.get(f"/lavorazione/{mid}/sollecito").get_data(as_text=True))
         self.c.post(f"/movimento/{mid}/sollecito")
         self.c.post(f"/movimento/{mid}/sollecito")  # una sola richiesta aperta alla volta
         with self.app.app_context():
             self.assertEqual(Sollecito.query.count(), 1)
             sid = Sollecito.query.one().id
         self.entra("carr")
-        self.assertIn("La concessionaria chiede notizie", self.c.get("/").get_data(as_text=True))
+        home = self.c.get("/").get_data(as_text=True)
+        self.assertIn("Solleciti della concessionaria", home)  # sezione solo se ci sono solleciti aperti
+        self.assertIn("La concessionaria chiede notizie", self.c.get(f"/lavorazione/{mid}/sollecito").get_data(as_text=True))
         self.c.post(f"/sollecito/{sid}/risposta", data={"risposta": "Manca il ricambio", "nuova_stima": "2"})
         with self.app.app_context():
             m = db.session.get(Movimento, mid)
@@ -1682,8 +1686,12 @@ class TestLavorazioniStimaESolleciti(Base):
             self.assertEqual((Sollecito.query.one().risposta, m.giorni_ritardo), ("Manca il ricambio", 0))
             self.assertGreaterEqual(m.lavorazione_prevista_at.date(), servizi.giorno_lavorativo(2))
             self.assertLess(servizi.fine_lavori_prevista(m.arrivo_at, m.stima_giorni - 1).date(), servizi.giorno_lavorativo(2))
+        self.assertNotIn("Solleciti della concessionaria", self.c.get("/").get_data(as_text=True))
         self.entra("admin")
-        self.assertIn("Manca il ricambio", self.c.get("/lavorazioni").get_data(as_text=True))
+        # lo storico di richieste e risposte resta nella scheda dell'auto
+        scheda = self.c.get(f"/veicolo/{vid}").get_data(as_text=True)
+        self.assertIn("Richieste ai fornitori", scheda)
+        self.assertIn("Manca il ricambio", scheda)
 
     def test_niente_sollecito_se_finita(self):
         vid, mid = self.in_carrozzeria(9)
@@ -4123,6 +4131,32 @@ class TestTempiLavorativi(Base):
             self.assertEqual(analisi.durata(3), "3 h")
             self.assertEqual(analisi.durata(16), "2 giorni")          # 16 ore di lavoro = 2 giorni lavorativi
             self.assertEqual(analisi.durata(30, lavorativa=False), "1,2 giorni")  # i viaggi restano in tempo reale
+
+
+class TestDaFareDettaglio(Base):
+    """29/11/2026: ogni voce di "Da fare" della Home apre una schermata che spiega cosa succede e cosa fare."""
+
+    def test_ritiro_apre_la_schermata_dedicata(self):
+        vid = self.abbina()
+        self.parti(vid, "Carrozzeria B", azione="predisponi", conducente="", firma="", ore_ritiro="8")
+        home = self.c.get("/?mie=0").get_data(as_text=True)
+        self.assertIn(f"/da-fare/{vid}", home)
+        r = self.c.get(f"/da-fare/{vid}")
+        self.assertEqual(r.status_code, 200)
+        html = r.get_data(as_text=True)
+        for c in ("Cosa fare", "I dati che servono adesso", "Perché conta", "Apri la scheda completa", "Carrozzeria B"):
+            self.assertIn(c, html)
+
+    def test_niente_da_fare(self):
+        vid = self.abbina()
+        self.assertIn("Niente da fare", self.c.get(f"/da-fare/{vid}").get_data(as_text=True))
+
+    def test_firma_conferma_l_azione(self):
+        vid = self.abbina()
+        self.parti(vid, "Carrozzeria B", azione="predisponi", conducente="", firma="", ore_ritiro="8")
+        self.entra("autista")  # il ritiro è suo: la presa in carico chiede la firma, che conferma l'apertura del DDT
+        html = self.c.get(f"/ddt/{self.ddt()}").get_data(as_text=True)
+        self.assertIn('data-conferma="Conferma e apri il DDT"', html)
 
 
 class TestPaginaPubblicaAdesivo(Base):

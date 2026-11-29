@@ -368,7 +368,7 @@ REPARTI_DA_FARE = {"viaggi": ("Viaggio", "camion"), "ritiri": ("Ritiro", "ritiro
                    "preparazione": ("Preparazione", "brilla"), "consegna": ("Consegna", "bandiera")}
 
 
-def _da_fare_home(gruppi, attivi):
+def _da_fare_home(gruppi, attivi, per_veicolo=False):
     """"Da fare" della Home da computer (14/11/2026 sera): solo ciò che chiede un intervento, in tre fasce di
     urgenza (Adesso · Oggi · Prossimi giorni), una voce per auto (la più urgente) con l'azione da fare sulla riga.
     Le preparazioni regolari e le fini previste di oggi non ci sono: stanno in "Pronte oggi".
@@ -388,6 +388,11 @@ def _da_fare_home(gruppi, attivi):
         incaricati = [p for p in persone if p]
         x = {"reparto": reparto, "fascia": fascia, "etichetta": etichetta, "v": v, "testo": testo, "url": url,
              "azione": azione, "mia": io in incaricati or (v.venditore_id == io) or (not incaricati and ruolo in ruoli)}
+        # 29/11/2026, richiesta dell'utente: ogni voce apre una schermata che spiega cosa succede e cosa fare
+        # (la lavorazione in ritardo apre la pagina del sollecito)
+        x["dettaglio"] = (url_for("main.sollecito_pagina", mov_id=v.arrivo_qui.id)
+                          if reparto == "lavorazioni" and etichetta == "In ritardo" and v.arrivo_qui
+                          else url_for("main.da_fare_dettaglio", veicolo_id=v.id))
         if v.id not in voci or ordine_fascia[fascia] < ordine_fascia[voci[v.id]["fascia"]]:
             voci[v.id] = x
 
@@ -499,6 +504,8 @@ def _da_fare_home(gruppi, attivi):
             aggiungi("consegna", "prossimi", "Senza targa", v, "Pronta nella sede di consegna: manca la targa", url,
                      ("Inserisci la targa", url), ruoli=ruoli, permesso="consegnare")
 
+    if per_veicolo:
+        return voci
     tutte = list(voci.values())
     # di base "Solo le mie" per tutti, admin compreso (15/11/2026); "Tutte" con ?mie=0
     mie = request.args.get("mie") != "0"
@@ -506,6 +513,149 @@ def _da_fare_home(gruppi, attivi):
     fasce = [(k, titolo, icona, [x for x in elenco if x["fascia"] == k]) for k, titolo, icona in FASCE_DA_FARE]
     return fasce, {"tutte": len(tutte), "mie": sum(1 for x in tutte if x["mia"]), "mostrate": len(elenco)}, mie
 
+
+
+def _gruppi_home():
+    """Le auto non consegnate divise per fase, come le usa "Da fare" della Home."""
+    tutte = Veicolo.query.filter(Veicolo.stato != "consegnato").all()
+    gruppi = {k: [] for k in ("in_viaggio", "da_ritirare", "lavorazione", "preparazione", "pronta", "stock")}
+    for v in tutte:
+        fase = v.fase
+        if fase == "in_viaggio":
+            gruppi["in_viaggio"].append(v)
+        elif fase == "da_ritirare" or v.movimento_predisposto is not None:
+            gruppi["da_ritirare"].append(v)
+        elif fase in ("lavorazione", "preparazione", "pronta"):
+            gruppi[fase].append(v)
+        elif v.sede is not None and v.sede.tipo == "propria":
+            gruppi["stock"].append(v)
+    return tutte, gruppi
+
+
+def _quando(t):
+    return f"{t:%d/%m alle %H:%M}" if t else "—"
+
+
+def _spiega(x):
+    """Schermata dedicata di una voce di "Da fare" (29/11/2026): cosa sta succedendo, i dati che servono
+    adesso, perché conta e cosa fare, passo per passo. Ricavata dallo stato attuale dell'auto."""
+    v, et, rep = x["v"], x["etichetta"], x["reparto"]
+    fatti, passi, perche = [], [], ""
+    if rep == "viaggi":
+        m = v.movimento_aperto
+        atteso, stimato = servizi.arrivo_atteso(m)
+        altre = [o.veicolo.descrizione for o in m.ddt.movimenti if o.veicolo_id != v.id]
+        fatti = [("DDT", m.ddt.sigla), ("Partenza", m.da_sede.nome if m.da_sede else "—"), ("Destinazione", m.a_sede.nome),
+                 ("Partita", _quando(m.partenza_at)), ("Arrivo previsto", _quando(atteso) if stimato else "non stimabile: manca la posizione di un luogo"),
+                 ("Conducente", m.conducente or "—"), ("Modalità", m.mezzo or "—"), ("Vettore", m.vettore.nome if m.vettore else "—")]
+        if altre:
+            fatti.append(("Insieme ad", ", ".join(altre)))
+        passi = [f"Chiama {m.conducente or 'chi la sta portando'} e chiedi dove si trova.",
+                 f"Se è già arrivata a {m.a_sede.nome} ma nessuno ha chiuso il DDT: chi è sul posto tocca l'adesivo, "
+                 "firma e conferma l'arrivo.",
+                 "Se c'è stato un problema (guasto, incidente, cambio di programma) scrivilo nel DDT.",
+                 "Se il viaggio non è mai partito, l'amministratore annulla la partenza dalla pagina del DDT."]
+        perche = "Finché il DDT è aperto l'auto risulta in viaggio: non compare nel piazzale e non si può preparare né consegnare."
+    elif rep == "ritiri":
+        m = v.movimento_predisposto
+        fatti = [("DDT", m.ddt.sigla), ("Dove si trova", m.da_sede.nome if m.da_sede else "—"), ("Va portata a", m.a_sede.nome),
+                 ("Da ritirare entro", _quando(m.ritiro_entro_at)), ("Incaricato", m.assegnato_a.nome if m.assegnato_a else "nessuno"),
+                 ("Lavorazione", m.lavorazione or "—")]
+        if m.assegnato_a_id == g.utente.id:
+            passi = [f"Vai a {m.da_sede.nome if m.da_sede else 'prendere l’auto'}.",
+                     "Tocca l'adesivo sul parabrezza: si apre il ritiro assegnato a te.",
+                     "Firma col dito e scorri per partire: il DDT parte da solo.",
+                     f"All'arrivo a {m.a_sede.nome} tocca di nuovo l'adesivo e conferma."]
+        else:
+            passi = ([f"Senti {m.assegnato_a.nome}: il ritiro è suo e solo lui può prenderlo in carico."] if m.assegnato_a else
+                     ["Nessuno è incaricato: apri il DDT e assegna il ritiro a una persona."]) + [
+                     "Se l'orario non si può rispettare, avvisa chi aspetta l'auto.",
+                     "Se il ritiro non serve più, l'amministratore annulla il DDT dalla sua pagina."]
+        perche = "L'auto è pronta per essere spostata: ogni ora di attesa ritarda la preparazione e la consegna."
+    elif rep == "lavorazioni":
+        m = v.arrivo_qui
+        fatti = [("Fornitore", v.sede.nome if v.sede else "—"), ("Lavorazione", m.lavorazione if m else "—"),
+                 ("Dettagli", (m.lavorazione_note or "—") if m else "—"),
+                 ("Finita il", _quando(m.lavorazione_completata_at) if m else "—"),
+                 ("Note di fine lavori", (m.lavorazione_note_fine or "—") if m else "—")]
+        passi = ["Predisponi il DDT di rientro: destinazione, entro quando e chi la riporta.",
+                 "La persona incaricata va dal fornitore, tocca l'adesivo, firma e parte.",
+                 "All'arrivo in sede l'auto entra da sola in preparazione."]
+        perche = "Il lavoro è finito: finché non c'è il rientro l'auto resta ferma dal fornitore."
+    elif rep == "preparazione":
+        prep = v.preparazione_attiva
+        fatti = [("Sede", v.sede.nome if v.sede else "—"), ("Attività da fare ora", prep.prossima_fase if prep else "—"),
+                 ("Attività fatte", f"{len(prep.fasi_fatte)} di 4" if prep else "—"),
+                 ("In preparazione dal", _quando(prep.creata_at) if prep else "—"),
+                 ("Pronta entro", _quando(prep.pronta_entro_at) if prep and prep.pronta_entro_at else "non fissato")]
+        if "danno" in et.lower() and v.danni_aperti:
+            d = v.danni_aperti[0]
+            fatti += [("Danno", f"{d.zona} · {d.descrizione}"), ("Segnalato", f"{_quando(d.segnalato_at)} da {d.segnalato_da.nome if d.segnalato_da else '—'}")]
+            passi = ["Guarda il danno e le sue foto.",
+                     "Se va riparato, mandala dal fornitore con un DDT; se è già sistemato, segna il danno risolto con una foto.",
+                     "Con il danno risolto la preparazione riprende e l'auto si può segnare pronta."]
+            perche = "Un danno aperto blocca l'ultima attività (Pronta) e la consegna al cliente."
+        elif et == "Orario da fissare":
+            passi = ["Apri Preparazioni e scegli l'orario: Automatico (primo slot libero) o Scelgo io giorno e ora.",
+                     "L'orario va nel calendario e il preparatore lo trova tra le sue cose da fare."]
+            perche = "Senza orario la preparazione non è in calendario: nessuno sa quando deve essere pronta."
+        else:
+            passi = ["Senti il preparatore: cosa manca e quando finisce.",
+                     "Ogni attività fatta si segna toccando l'adesivo (un tocco = un'attività).",
+                     "L'orario fissato non si sposta: se la consegna è vicina, avvisa chi la consegna."]
+            perche = "La preparazione è oltre l'orario fissato: la consegna al cliente rischia di slittare."
+    else:  # consegna
+        fatti = [("Cliente", v.cliente_nome or "—"), ("Venditore", v.venditore.nome if getattr(v, "venditore", None) else "—"),
+                 ("Dove si trova", v.sede.nome if v.sede else "—"),
+                 ("Sede di consegna", v.consegna_sede.nome if v.consegna_sede else "da indicare"),
+                 ("Consegna fissata", _quando(v.consegna_prevista_at) if v.consegna_prevista_at else "non fissata"),
+                 ("Targa", v.targa or "manca"), ("A che punto è", _quando_pronta(v))]
+        passi = {
+            "Consegna da confermare": ["Verifica con chi era in sede se il cliente ha ritirato l'auto.",
+                                       "Se l'ha ritirata: tocca l'adesivo o apri la consegna e conferma.",
+                                       "Se non è venuto: fissa un nuovo appuntamento in Consegne."],
+            "Non ancora pronta": ["Senti il preparatore per sapere quando sarà pronta.",
+                                  "Se non ce la fa, sposta l'appuntamento in Consegne e avvisa il cliente."],
+            "Consegna da fissare": ["Chiama il cliente e scegli giorno e ora.",
+                                    "Fissa l'appuntamento in Consegne: una consegna per sede alla volta.",
+                                    "Se l'auto è in un'altra sede, prima va portata con l'ultimo DDT."],
+            "Sede da indicare": ["Scegli in quale sede il cliente ritira l'auto.",
+                                 "Se è diversa da dove si trova ora, poi si crea l'ultimo DDT."],
+            "Da spostare": ["Crea l'ultimo DDT verso la sede di consegna.",
+                            "Chi la porta tocca l'adesivo, firma e parte; all'arrivo conferma."],
+            "Senza targa": ["Inserisci la targa appena arriva dall'immatricolazione.",
+                            "Senza targa l'auto non si consegna e non parte un DDT verso il cliente."],
+        }.get(et, ["Apri la scheda dell'auto e completa la consegna."])
+        perche = "È l'ultimo passo prima che il cliente riceva l'auto."
+    return {"fatti": fatti, "passi": passi, "perche": perche}
+
+
+@bp.route("/da-fare/<int:veicolo_id>")
+@solo_interni
+def da_fare_dettaglio(veicolo_id):
+    """Schermata dedicata di una voce di "Da fare" della Home (29/11/2026, richiesta dell'utente: "non mi servono
+    tutti i dati della schermata collegata in questo momento")."""
+    v = _veicolo_visibile(veicolo_id)
+    tutte, gruppi = _gruppi_home()
+    x = _da_fare_home(gruppi, tutte, per_veicolo=True).get(v.id)
+    if x is None:
+        return render_template("da_fare.html", v=v, x=None)
+    return render_template("da_fare.html", v=v, x=x, spiega=_spiega(x), rep=REPARTI_DA_FARE[x["reparto"]])
+
+
+@bp.route("/lavorazione/<int:mov_id>/sollecito")
+@login_richiesto
+def sollecito_pagina(mov_id):
+    """Schermata dedicata del sollecito (29/11/2026): per la concessionaria la lavorazione in ritardo e il modulo
+    per sollecitare; per il fornitore la richiesta e il modulo per rispondere."""
+    mov = db.get_or_404(Movimento, mov_id)
+    v = mov.veicolo
+    if g.utente.interno:
+        v = _veicolo_visibile(v.id)
+    elif not servizi.puo_gestire_lavorazione(mov, g.utente):
+        abort(403)
+    solleciti = sorted(mov.solleciti, key=lambda x: x.at, reverse=True)
+    return render_template("sollecito.html", m=mov, v=v, solleciti=solleciti, aperto=mov.sollecito_aperto)
 
 
 @bp.route("/")
@@ -549,18 +699,7 @@ def home():
     marche, n_marche = dashboard.stock_per_marca(attivi)
     # 22/11/2026 notte (scelta dell'utente): in cima urgenze e calendario come nella Home di prima (avviso danni,
     # Pronte oggi, Da fare per urgenza con il pulsante), sotto i dati della dashboard B1
-    tutte = Veicolo.query.filter(Veicolo.stato != "consegnato").all()
-    gruppi = {k: [] for k in ("in_viaggio", "da_ritirare", "lavorazione", "preparazione", "pronta", "stock")}
-    for v in tutte:
-        fase = v.fase
-        if fase == "in_viaggio":
-            gruppi["in_viaggio"].append(v)
-        elif fase == "da_ritirare" or v.movimento_predisposto is not None:
-            gruppi["da_ritirare"].append(v)
-        elif fase in ("lavorazione", "preparazione", "pronta"):
-            gruppi[fase].append(v)
-        elif v.sede is not None and v.sede.tipo == "propria":
-            gruppi["stock"].append(v)
+    tutte, gruppi = _gruppi_home()
     da_fare, totale_da_fare, mie_fare = _da_fare_home(gruppi, tutte)
     danni = Danno.query.filter(Danno.risolto_at.is_(None), Danno.rimosso.is_(False)).order_by(Danno.segnalato_at.desc()).all()
     pronte_oggi = [e for e in _eventi_calendario(oggi, oggi) if e["stato"] != "ritardo"]

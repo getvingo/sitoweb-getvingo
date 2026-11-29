@@ -30,11 +30,30 @@
   </div>
 </section>
 {% endmacro %}
+{% macro sezione_solleciti() %}
+{# ---- Solleciti (29/11/2026, richiesta dell'utente): una sezione che compare solo se ce ne sono; ognuno apre
+     la schermata dedicata per rispondere ---- #}
+{%- set da_rispondere = solleciti if stato in ('', 'ritardo') else [] %}
+{% if da_rispondere %}
+<section class="solleciti-fornitore">
+  <h2>{{ i('chat') }} Solleciti della concessionaria <span class="conta-titolo">{{ da_rispondere|length }}</span></h2>
+  {% for s in da_rispondere %}{% set m = s.movimento %}
+  <a class="sol-voce" href="{{ url_for('main.sollecito_pagina', mov_id=m.id) }}">
+    {{ marchio(m.veicolo) }}
+    <span><b>{{ m.veicolo.descrizione }} · {{ m.lavorazione }}</b><small>“{{ s.messaggio|truncate(110) }}”</small>
+      <small>{{ s.utente.nome }}, {{ s.at|data('%d/%m alle %H:%M') }}</small></span>
+    <em>Rispondi</em>{{ i('chevron', 's') }}
+  </a>
+  {% endfor %}
+</section>
+{% endif %}
+{% endmacro %}
 {% block contenuto %}
 {# Dal telefono (12/11/2026 sera): tocca l'adesivo e le cose da fare; il quadro completo è sul computer #}
 <section class="solo-telefono tocco">
   <div class="tocco-titolo"><small class="sopra">{{ sede.nome }}</small><h1>Cosa fai adesso?</h1></div>
   {{ tocca_adesivo() }}
+  {{ sezione_solleciti() }}
   <h2 class="sezione-t">In arrivo · {{ in_arrivo|length }}</h2>
   <div class="per-te">
     {% for m in in_arrivo %}
@@ -93,19 +112,7 @@
   ('finita', conteggi.finita, 'Completate', 'check', url_for('main.home', stato=none if stato == 'finita' else 'finita'), True),
 ], stato, 'Le vostre lavorazioni per stato') }}
 
-{# ---- Richieste della concessionaria: in cima finché non si risponde ---- #}
-{% for s in solleciti if stato in ('', 'ritardo') %}{% set m = s.movimento %}
-<section class="scheda richiesta-fornitore">
-  <div class="carta-lavoro-testa">{{ marchio(m.veicolo) }}<div class="carta-lavoro-nome"><b>{{ i('chat', 's') }} La concessionaria chiede notizie · {{ m.veicolo.descrizione }}</b><span class="tenue piccolo">{{ m.veicolo.vin|vin }} · {{ m.lavorazione }}</span></div></div>
-  <p class="richiesta-testo">“{{ s.messaggio }}”<br><small class="tenue">{{ s.utente.nome }}, {{ s.at|data('%d/%m alle %H:%M') }}</small></p>
-  <form method="post" action="{{ url_for('main.risposta_sollecito', sollecito_id=s.id) }}" data-una-volta>
-    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <label class="campo"><span>Motivo del ritardo</span><textarea name="risposta" rows="2" maxlength="500" required placeholder="Es. in attesa del ricambio, arriva giovedì"></textarea></label>
-    <label class="campo" style="max-width:240px"><span>Pronta tra quanti giorni?</span><input type="number" name="nuova_stima" min="1" max="60" placeholder="Es. 3"></label>
-    <button class="btn primario">{{ i('invia', 's') }} Rispondi</button>
-  </form>
-</section>
-{% endfor %}
+{{ sezione_solleciti() }}
 
 {# ---- Le lavorazioni in due sezioni: In lavorazione (prima i ritardi) · Completate, da ritirare ---- #}
 {% set in_corso = lavori|rejectattr('1.lavorazione_completata_at')|list %}

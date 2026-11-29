@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i, logo_marca %}
+{# Schermata dedicata del sollecito (29/11/2026, richiesta dell'utente). Concessionaria: la lavorazione in ritardo,
+   i solleciti già fatti e il modulo per sollecitare. Fornitore: la richiesta e il modulo per rispondere. #}
+{% set fornitore = m.sede_arrivo_effettiva %}
+{% set qui = url_for('main.sollecito_pagina', mov_id=m.id) %}
+{% block titolo %}Sollecito · {{ v.descrizione }} · Getvingo{% endblock %}
+{% block contenuto %}
+<div class="df">
+  <a class="indietro" href="{{ url_for('main.home') if not g.utente.interno else url_for('main.lavorazioni') }}">{{ i('indietro', 's') }} {{ 'Lavorazioni' if g.utente.interno else 'Indietro' }}</a>
+
+  <header class="df-testa">
+    <span class="y-tipo y-tipo-lavorazioni{{ ' pieno' if m.giorni_ritardo }}">{{ i('chiave', 's') }} Lavorazione{{ ' in ritardo' if m.giorni_ritardo }}</span>
+    {% if g.utente.interno %}
+    <h1>{% if aperto %}In attesa di risposta{% elif m.giorni_ritardo %}Sollecita {{ fornitore.nome }}{% else %}Lavorazione nei tempi{% endif %}</h1>
+    <p class="df-sotto">{{ m.lavorazione }} presso {{ fornitore.nome }}{% if m.giorni_ritardo %}: doveva finire il {{ m.lavorazione_prevista_at|data('%d/%m alle %H:%M') }}, è in ritardo di {{ m.giorni_ritardo }} {{ 'giorno lavorativo' if m.giorni_ritardo == 1 else 'giorni lavorativi' }}{% endif %}.</p>
+    {% else %}
+    <h1>{% if aperto %}La concessionaria chiede notizie{% else %}Nessuna richiesta aperta{% endif %}</h1>
+    <p class="df-sotto">{{ m.lavorazione }} su {{ v.descrizione }}{% if m.lavorazione_prevista_at %}: la fine prevista era il {{ m.lavorazione_prevista_at|data('%d/%m alle %H:%M') }}{% endif %}.</p>
+    {% endif %}
+  </header>
+
+  <a class="df-auto" href="{{ url_for('main.veicolo', veicolo_id=v.id) }}">
+    {{ logo_marca(v.marca, 44) }}
+    <span><b>{{ v.descrizione }}</b><small>{{ [v.versione, v.colore]|select|join(' · ') }}</small>
+      <small><span class="y-mono">…{{ v.vin[-8:] }}</span>{% if v.targa %} · {{ v.targa }}{% endif %}</small></span>
+    {{ i('chevron', 's') }}
+  </a>
+
+  <h2 class="df-sez">La lavorazione</h2>
+  <dl class="df-elenco">
+    <div><dt>Lavorazione</dt><dd>{{ m.lavorazione }}</dd></div>
+    {% if m.lavorazione_note %}<div><dt>Dettagli</dt><dd>{{ m.lavorazione_note }}</dd></div>{% endif %}
+    {% if g.utente.interno %}<div><dt>Fornitore</dt><dd>{{ fornitore.nome }}</dd></div>{% endif %}
+    <div><dt>Arrivata</dt><dd>{{ m.arrivo_at|data('%d/%m alle %H:%M') if m.arrivo_at else '—' }}{% if m.ddt %} · DDT {{ m.ddt.sigla }}{% endif %}</dd></div>
+    <div><dt>Tempo stimato</dt><dd>{{ m.stima_giorni }} {{ 'giorno' if m.stima_giorni == 1 else 'giorni' }} lavorativi{% if m.lavorazione_stima_iniziale and m.lavorazione_stima_iniziale != m.stima_giorni %} (all'inizio {{ m.lavorazione_stima_iniziale }}){% endif %}</dd></div>
+    <div><dt>Fine prevista</dt><dd>{{ m.lavorazione_prevista_at|data('%d/%m alle %H:%M') if m.lavorazione_prevista_at else '—' }}</dd></div>
+    {% if m.giorni_ritardo %}<div><dt>Ritardo</dt><dd class="df-rosso">{{ m.giorni_ritardo }} {{ 'giorno lavorativo' if m.giorni_ritardo == 1 else 'giorni lavorativi' }}</dd></div>{% endif %}
+  </dl>
+
+  {% if solleciti %}
+  <h2 class="df-sez">Richieste e risposte</h2>
+  <div class="df-chat">
+    {% for s in solleciti %}
+    <div class="df-msg {{ 'noi' if g.utente.interno else 'loro' }}"><b>{{ s.utente.nome }} · {{ s.at|data('%d/%m %H:%M') }}</b><p>{{ s.messaggio }}</p></div>
+    {% if s.risposta %}<div class="df-msg {{ 'loro' if g.utente.interno else 'noi' }}"><b>{{ s.risposta_utente.nome if s.risposta_utente else fornitore.nome }} · {{ s.risposta_at|data('%d/%m %H:%M') }}</b><p>{{ s.risposta }}{% if s.nuova_stima_giorni %}<br><small>Pronta tra {{ s.nuova_stima_giorni }} {{ 'giorno' if s.nuova_stima_giorni == 1 else 'giorni' }} lavorativi</small>{% endif %}</p></div>
+    {% else %}<p class="df-attesa">{{ i('orologio', 's') }} In attesa di risposta</p>{% endif %}
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if g.utente.interno %}
+    {% if puo_sollecitare(m) and g.utente.puo('fornitori') %}
+    <h2 class="df-sez">Cosa fare</h2>
+    <ol class="df-passi">
+      <li><span>1</span><p>Invia il sollecito: {{ fornitore.nome }} lo trova appena entra in Getvingo.</p></li>
+      <li><span>2</span><p>Il fornitore risponde con il motivo del ritardo e quando sarà pronta: la fine prevista si aggiorna da sola.</p></li>
+      <li><span>3</span><p>Se serve subito, chiamalo: il sollecito resta comunque scritto.</p></li>
+    </ol>
+    <form method="post" action="{{ url_for('main.sollecito', mov_id=m.id) }}" class="df-modulo" data-una-volta>
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="torna" value="{{ qui }}">
+      <label class="campo"><span>Messaggio</span>
+        <textarea name="messaggio" rows="4" maxlength="500">{{ v.descrizione }} (telaio …{{ v.vin[-8:] }}): la lavorazione “{{ m.lavorazione }}” doveva finire il {{ m.lavorazione_prevista_at|data('%d/%m alle %H:%M') }}. Ci indicate il motivo del ritardo e quando sarà pronta?</textarea></label>
+      <button class="btn primario pieno">{{ i('invia', 's') }} Invia sollecito</button>
+    </form>
+    {% elif aperto %}
+    <h2 class="df-sez">Cosa fare</h2>
+    <ol class="df-passi">
+      <li><span>1</span><p>Aspetta la risposta di {{ fornitore.nome }}: la vedi qui e nella scheda dell'auto.</p></li>
+      <li><span>2</span><p>Se non risponde in giornata, chiamalo.</p></li>
+    </ol>
+    {% endif %}
+  {% elif aperto %}
+    <h2 class="df-sez">Rispondi alla concessionaria</h2>
+    <form method="post" action="{{ url_for('main.risposta_sollecito', sollecito_id=aperto.id) }}" class="df-modulo" data-una-volta>
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="torna" value="{{ url_for('main.home') }}">
+      <label class="campo"><span>Motivo del ritardo</span><textarea name="risposta" rows="3" maxlength="500" required placeholder="Es. in attesa del ricambio, arriva giovedì"></textarea></label>
+      <label class="campo"><span>Pronta tra quanti giorni lavorativi?</span><input type="number" name="nuova_stima" min="1" max="60" placeholder="Es. 3"></label>
+      <button class="btn primario pieno">{{ i('invia', 's') }} Rispondi</button>
+    </form>
+  {% endif %}
+
+  <div class="df-azioni">
+    <a class="btn pieno" href="{{ url_for('main.veicolo', veicolo_id=v.id) }}">Apri la scheda completa</a>
+  </div>
+</div>
+{% endblock %}

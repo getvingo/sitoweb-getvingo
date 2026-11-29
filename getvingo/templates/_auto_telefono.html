@@ -1,7 +1,7 @@
 {# Scheda dell'auto dal telefono (12/11/2026 sera): solo dove si trova, come trovarla in piazzale e il danno.
    Spostare, preparare, consegnare: si fa toccando l'adesivo sull'auto. Il resto è sul computer. #}
 {% from "_macro.html" import i %}
-{% from "_auto.html" import auto_breve %}
+{% from "_auto.html" import auto_breve, storico_solleciti %}
 {% set pos = v.ultima_posizione %}{% set mov = v.movimento_aperto %}
 <div class="tocco">
   <h1 class="nascosto">{{ v.descrizione }}</h1>{# titolo per lettori di schermo: la carta qui sotto lo mostra già #}
@@ -50,4 +50,5 @@
   <p class="istruzione">{{ i('nfc', 's') }} Per spostarla, prepararla o consegnarla: tocca l'adesivo sul parabrezza.</p>
   <a class="btn pieno btn-danno-larga" href="{{ url_for('main.nuovo_danno', veicolo_id=v.id) }}">{{ i('attenzione') }} Segnala un danno</a>
   {% endif %}
+  {{ storico_solleciti(v) }}
 </div>

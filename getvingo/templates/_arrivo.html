@@ -32,7 +32,8 @@
   {{ csrf_input() }}<input type="hidden" name="lat"><input type="hidden" name="lon">
   {# 22/11/2026: chi riceve firma col dito sopra il timbro della società destinataria: senza, il DDT non si chiude #}
   {{ firma_dal_vivo('Firma del destinatario', g.utente.nome, timbro_destinatario(m.a_sede),
-                    g.utente.organizzazione.nome if m.a_sede.tipo == 'propria' else m.a_sede.nome) }}
+                    g.utente.organizzazione.nome if m.a_sede.tipo == 'propria' else m.a_sede.nome,
+                    'DDT ' ~ m.ddt.sigla ~ ' · arrivo a ' ~ m.a_sede.nome if m.ddt else 'Arrivo a ' ~ m.a_sede.nome) }}
   {% if d.multiplo %}
   <p class="tenue piccolo">Chiudi il DDT per tutte le {{ d.movimenti|length }} auto.</p>
   {% else %}

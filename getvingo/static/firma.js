@@ -124,14 +124,29 @@
   var ok = foglio.querySelector('[data-f-ok]'), guida = foglio.querySelector('[data-f-guida]');
   var attuale = null, invio = null, disegnando = false, vuota = true, ultimo = null;
 
+  // 29/11/2026: dal telefono tenuto in verticale il foglio è ruotato di 90° (firma in orizzontale): le misure si
+  // leggono senza rotazione (offsetWidth/Height) e i punti del dito si riportano nel verso del foglio
+  var VERTICALE = window.matchMedia('(orientation: portrait) and (max-width: 700px)');
+  function ruotato() { return VERTICALE.matches && !foglio.hidden; }
+  function origine() {  // posizione della tela dentro il foglio, senza la rotazione
+    var x = 0, y = 0, el = canvas;
+    while (el && el !== foglio) { x += el.offsetLeft; y += el.offsetTop; el = el.offsetParent; }
+    return { x: x, y: y };
+  }
   function dimensiona() {
-    var r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    var r = { width: canvas.offsetWidth, height: canvas.offsetHeight }, dpr = window.devicePixelRatio || 1;
     canvas.width = r.width * dpr; canvas.height = r.height * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#11171D';
     vuota = true; ok.disabled = true; guida.hidden = false;
   }
-  function punto(e) { var r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  function punto(e) {
+    if (ruotato()) {  // foglio ruotato di 90° in senso orario: x del foglio = y dello schermo, y = larghezza - x
+      var o = origine();
+      return { x: e.clientY - o.x, y: (window.innerWidth - e.clientX) - o.y };
+    }
+    var r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
   canvas.addEventListener('pointerdown', function (e) { disegnando = true; ultimo = punto(e); canvas.setPointerCapture(e.pointerId); e.preventDefault(); });
   canvas.addEventListener('pointermove', function (e) {
     if (!disegnando) return;
@@ -145,7 +160,8 @@
   function apri(campo, bottone) {
     attuale = campo; invio = bottone;
     foglio.querySelector('[data-f-titolo]').textContent = campo.dataset.titolo || 'Firma';
-    foglio.querySelector('[data-f-sotto]').textContent = [campo.dataset.chi, campo.dataset.societa].filter(Boolean).join(' · ');
+    foglio.querySelector('[data-f-sotto]').textContent = [campo.dataset.riepilogo, campo.dataset.chi, campo.dataset.societa].filter(Boolean).join(' · ');
+    ok.textContent = campo.dataset.conferma || 'Conferma la firma';
     var t = campo.dataset.timbro;
     timbroImg.hidden = !t; if (t) timbroImg.src = t;
     foglio.querySelector('[data-f-nota]').textContent = t ? 'Firma sopra il timbro della società.' :
@@ -155,9 +171,20 @@
     foglio.querySelector('[data-f-salta]').hidden = campo.dataset.facoltativa === undefined;
     foglio.querySelector('.foglio-firma-piede').classList.toggle('con-salta', campo.dataset.facoltativa !== undefined);
     foglio.hidden = false; document.documentElement.classList.add('con-foglio-firma');
+    // Android/Chrome: schermo intero e orizzontale veri; dove non si può (iPhone) il foglio si ruota da solo (CSS)
+    var de = document.documentElement;
+    if (VERTICALE.matches && de.requestFullscreen && screen.orientation && screen.orientation.lock) {
+      de.requestFullscreen().then(function () { return screen.orientation.lock('landscape'); })
+        .then(function () { setTimeout(dimensiona, 250); }).catch(function () {});
+    }
     requestAnimationFrame(dimensiona);
   }
-  function chiudi() { foglio.hidden = true; document.documentElement.classList.remove('con-foglio-firma'); }
+  function chiudi() {
+    foglio.hidden = true; document.documentElement.classList.remove('con-foglio-firma');
+    try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
+  }
+  window.addEventListener('resize', function () { if (!foglio.hidden && vuota) dimensiona(); });
   foglio.querySelector('[data-f-annulla]').addEventListener('click', function () {
     chiudi();
     var form = attuale && attuale.form;
@@ -176,7 +203,7 @@
   ok.addEventListener('click', function () {
     if (vuota || !attuale) return;
     // timbro sotto, tratto sopra: un'immagine sola da 600 px, come le firme timbrate
-    var r = canvas.getBoundingClientRect(), largo = 600, alto = Math.round(r.height * largo / r.width);
+    var r = { width: canvas.offsetWidth, height: canvas.offsetHeight }, largo = 600, alto = Math.round(r.height * largo / r.width);
     var c = document.createElement('canvas'); c.width = largo; c.height = alto;
     var x = c.getContext('2d');
     if (!timbroImg.hidden && timbroImg.naturalWidth) {

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_macro.html" import firma_dal_vivo, i, durata, badge_veicolo, csrf_input, gps, campi_movimento, firma_pad, giorni, riepilogo_lavorazione, tappe_preparazione, annulla, targa, posizione_info, indietro, scegli_slot, scelta_orario_prep %}
 {% from "_danno.html" import scheda_danno %}
-{% from "_auto.html" import carta_auto, info_auto, ddt_mini, in_viaggio_da, avanzamento_prep, avanzamento_lavoro, sollecito_lavoro, cambia_stima, rientro_lavoro %}
+{% from "_auto.html" import carta_auto, info_auto, ddt_mini, in_viaggio_da, avanzamento_prep, avanzamento_lavoro, sollecito_lavoro, cambia_stima, rientro_lavoro, storico_solleciti %}
 {% block head %}<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">{% endblock %}
 {% block titolo %}{{ v.descrizione }} · Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
@@ -274,6 +274,8 @@
   {{ i('chevron') }}
 </a>
 {% endif %}
+
+{{ storico_solleciti(v) }}
 
 {# 14/11/2026 sera: sotto, a sinistra i DDT del telaio e a destra la lavorazione già conclusa (in preparazione e da pronta) #}
 {% set lf = lavoro_fatto if (preparazione or v.da_consegnare) else none %}

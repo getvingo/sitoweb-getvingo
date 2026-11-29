@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i, logo_marca %}
+{# Schermata dedicata di una voce di "Da fare" della Home (29/11/2026, richiesta dell'utente): solo ciò che serve
+   adesso per capire cosa succede e cosa fare; la scheda completa resta un pulsante secondario #}
+{% block titolo %}{{ x.etichetta if x else 'Da fare' }} · {{ v.descrizione }} · Getvingo{% endblock %}
+{% block contenuto %}
+<div class="df">
+  <a class="indietro" href="{{ url_for('main.home') }}">{{ i('indietro', 's') }} Home</a>
+
+  {% if x %}
+  <header class="df-testa">
+    <span class="y-tipo y-tipo-{{ x.reparto }}{{ ' y-tipo-danno' if 'danno' in x.etichetta|lower }}{{ ' pieno' if x.fascia == 'adesso' }}">{{ i('attenzione' if 'danno' in x.etichetta|lower else rep[1], 's') }} {{ rep[0] }} · {{ {'adesso': 'adesso', 'oggi': 'oggi', 'prossimi': 'nei prossimi giorni'}[x.fascia] }}</span>
+    <h1>{{ x.etichetta }}</h1>
+    <p class="df-sotto">{{ x.testo }}</p>
+  </header>
+
+  <a class="df-auto" href="{{ x.url }}">
+    {{ logo_marca(v.marca, 44) }}
+    <span><b>{{ v.descrizione }}</b><small>{{ [v.versione, v.colore]|select|join(' · ') }}</small>
+      <small><span class="y-mono">…{{ v.vin[-8:] }}</span>{% if v.targa %} · {{ v.targa }}{% endif %}</small></span>
+    {{ i('chevron', 's') }}
+  </a>
+
+  {% if spiega.perche %}
+  <h2 class="df-sez">Perché conta</h2>
+  <p class="df-perche">{{ spiega.perche }}</p>
+  {% endif %}
+
+  {% if spiega.fatti %}
+  <h2 class="df-sez">I dati che servono adesso</h2>
+  <dl class="df-elenco">
+    {% for k, val in spiega.fatti %}<div><dt>{{ k }}</dt><dd>{{ val }}</dd></div>{% endfor %}
+  </dl>
+  {% endif %}
+
+  <h2 class="df-sez">Cosa fare</h2>
+  <ol class="df-passi">
+    {% for p in spiega.passi %}<li><span>{{ loop.index }}</span><p>{{ p }}</p></li>{% endfor %}
+  </ol>
+
+  <div class="df-azioni">
+    {% if x.azione %}<a class="btn primario pieno" href="{{ x.azione[1] }}">{{ x.azione[0] }}</a>{% endif %}
+    <a class="btn pieno" href="{{ url_for('main.veicolo', veicolo_id=v.id) }}">Apri la scheda completa</a>
+  </div>
+  {% else %}
+  <header class="df-testa">
+    <h1>Niente da fare</h1>
+    <p class="df-sotto">Per {{ v.descrizione }} non c'è più nessuna attività urgente: qualcuno se n'è già occupato.</p>
+  </header>
+  <div class="df-azioni">
+    <a class="btn primario pieno" href="{{ url_for('main.home') }}">Torna alla Home</a>
+    <a class="btn pieno" href="{{ url_for('main.veicolo', veicolo_id=v.id) }}">Apri la scheda completa</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

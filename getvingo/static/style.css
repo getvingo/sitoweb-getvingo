@@ -4090,3 +4090,86 @@ body.pagina-pubblica { background: var(--superficie); }
 .y-tel-vuoto { background: var(--carta); border-radius: 16px; border-top: 0 !important; }
 .tocca-adesivo { border-radius: 22px; }
 .anagrafica-dati dt { text-transform: none; letter-spacing: -.005em; font-size: 13px; font-weight: 500; }
+
+/* ---- Schermate dedicate di "Da fare" e dei solleciti (29/11/2026): solo ciò che serve adesso ---- */
+.df { max-width: 680px; margin: 0 auto; }
+body.con-barra .df { margin: 0; }
+.df .indietro { display: inline-flex; align-items: center; gap: 6px; color: var(--segnale); font-weight: 500; margin-bottom: 18px; }
+.df-testa h1 { margin: 12px 0 6px; font-size: 30px; }
+.df-sotto { margin: 0; font-size: 17px; line-height: 1.45; color: var(--testo-2); }
+.df-auto { display: flex; align-items: center; gap: 14px; margin: 22px 0 6px; padding: 14px 16px; background: var(--carta);
+  border-radius: 16px; box-shadow: var(--ombra); color: var(--testo); text-decoration: none; }
+.df-auto:hover { text-decoration: none; background: color-mix(in srgb, var(--carta) 94%, var(--testo)); }
+.df-auto > span:not(.y-logo) { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.df-auto b { font-size: 17px; }
+.df-auto small { color: var(--testo-2); font-size: 13px; }
+.df-auto > .icona { color: var(--testo-2); }
+h2.df-sez { margin: 26px 4px 8px; font-size: 13px !important; font-weight: 600 !important; color: var(--testo-2) !important; }
+.df-perche { margin: 0; padding: 14px 16px; background: var(--carta); border-radius: 16px; box-shadow: var(--ombra); font-size: 15px; line-height: 1.5; }
+.df-elenco { margin: 0; background: var(--carta); border-radius: 16px; box-shadow: var(--ombra); overflow: hidden; }
+.df-elenco > div { display: grid; grid-template-columns: minmax(120px, 38%) 1fr; gap: 14px; padding: 12px 16px; font-size: 15px; }
+.df-elenco > div + div { border-top: .5px solid var(--bordo); }
+.df-elenco dt { color: var(--testo-2); }
+.df-elenco dd { margin: 0; color: var(--testo); font-weight: 500; }
+.df-rosso { color: var(--in-ritardo-testo, #B43A0A) !important; font-weight: 600 !important; }
+.df-passi { list-style: none; margin: 0; padding: 0; background: var(--carta); border-radius: 16px; box-shadow: var(--ombra); overflow: hidden; }
+.df-passi li { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; }
+.df-passi li + li { border-top: .5px solid var(--bordo); }
+.df-passi li > span { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--segnale); color: #fff; font-size: 13px; font-weight: 700; }
+.df-passi li p { margin: 2px 0 0; font-size: 15px; line-height: 1.45; }
+.df-azioni { display: grid; gap: 10px; margin-top: 26px; }
+.df-modulo { margin-top: 14px; padding: 18px 16px; background: var(--carta); border-radius: 16px; box-shadow: var(--ombra); }
+.df-chat { display: flex; flex-direction: column; gap: 8px; }
+.df-msg { max-width: 85%; padding: 10px 14px; border-radius: 18px; font-size: 15px; line-height: 1.4; }
+.df-msg b { display: block; font-size: 12px; font-weight: 600; opacity: .75; margin-bottom: 2px; }
+.df-msg p { margin: 0; }
+.df-msg.noi { align-self: flex-end; background: var(--segnale); color: #fff; border-bottom-right-radius: 6px; }
+.df-msg.loro { align-self: flex-start; background: var(--carta); box-shadow: var(--ombra); border-bottom-left-radius: 6px; }
+.df-attesa { align-self: flex-end; margin: 0 4px; font-size: 13px; color: var(--testo-2); display: flex; align-items: center; gap: 6px; }
+
+/* ---- Firma del DDT (29/11/2026, richiesta dell'utente): a tutto schermo e in orizzontale anche col telefono in
+   verticale (il foglio si ruota di 90°; su Android/Chrome lo schermo va davvero in orizzontale). Il pulsante
+   conferma l'azione: "Conferma e apri il DDT" / "Conferma e chiudi il DDT" ---- */
+.foglio-firma { background: var(--superficie); }
+.foglio-firma-testa { background: var(--vetro-barra); color: var(--testo); border-bottom: .5px solid var(--bordo);
+  -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); }
+.foglio-firma-testa b { font: 700 18px/1.2 var(--font-titoli); }
+.foglio-firma-testa small { color: var(--testo-2); }
+.foglio-firma-chiudi { background: var(--riempimento); color: var(--testo); }
+.foglio-firma-carta { background: #fff; box-shadow: var(--ombra); border: 0; }
+.foglio-firma-piede { background: var(--vetro-barra); border-top: .5px solid var(--bordo); }
+@media (orientation: portrait) and (max-width: 700px) {
+  .foglio-firma { inset: auto; top: 0; left: 100vw; width: 100vh; height: 100vw; width: 100dvh;
+    transform-origin: top left; transform: rotate(90deg); }
+  .foglio-firma-testa { padding: 10px 16px; }
+  .foglio-firma-area { padding: 10px 16px; gap: 6px; }
+  .foglio-firma-carta { aspect-ratio: auto; flex: 1; max-height: none; min-height: 0; }
+  .foglio-firma-piede { padding: 10px 16px; padding-left: max(16px, env(safe-area-inset-bottom)); }
+  .foglio-firma-piede .btn { min-height: 48px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .foglio-firma-testa { padding: 8px 16px; }
+  .foglio-firma-area { padding: 8px 16px; gap: 4px; }
+  .foglio-firma-carta { aspect-ratio: auto; flex: 1; max-height: none; min-height: 0; }
+  .foglio-firma-piede { padding: 8px 16px; }
+  .foglio-firma-piede .btn { min-height: 46px; }
+}
+/* Solleciti (29/11/2026): sezione del fornitore solo se ce ne sono; storico nella scheda dell'auto */
+.solleciti-fornitore { margin: 0 0 22px; }
+.solleciti-fornitore h2 { margin-top: 4px; }
+.sol-voce { display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: var(--carta); color: var(--testo);
+  text-decoration: none; box-shadow: var(--ombra); border-left: 3px solid var(--arancio); }
+.sol-voce + .sol-voce { border-top: .5px solid var(--bordo); }
+.sol-voce:first-of-type { border-radius: 16px 16px 0 0; } .sol-voce:last-of-type { border-radius: 0 0 16px 16px; }
+.sol-voce:only-of-type { border-radius: 16px; }
+.sol-voce:hover { text-decoration: none; background: color-mix(in srgb, var(--carta) 94%, var(--testo)); }
+.sol-voce > span { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.sol-voce small { color: var(--testo-2); font-size: 13px; }
+.sol-voce em { font-style: normal; font-weight: 600; color: var(--segnale); }
+.storico-solleciti { margin: 24px 0; }
+.storico-sol-tema { margin: 10px 4px 0; font-size: 12px; font-weight: 600; color: var(--testo-2); }
+.storico-solleciti .df-chat { max-width: 680px; }
+.df-auto > span:not(.y-logo) { flex: 1; } .df-auto > .y-logo { flex: none; }
+.tocco .solleciti-fornitore { margin: 18px 0 8px; }
+.tocco .solleciti-fornitore h2 { font-size: 17px; }
