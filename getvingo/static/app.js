@@ -564,4 +564,25 @@
     p.addEventListener('click', apri);
     p.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); apri(); } });
   });
+  // Interruttori a segmenti (Solo le mie · Tutte, Oggi · Domani…): la pagina si ricarica ma resta dov'era,
+  // senza tornare in cima. Vale anche per i link con data-resta-qui
+  (function () {
+    var CHIAVE = 'getvingo-resta-qui';
+    try {
+      var salvato = JSON.parse(sessionStorage.getItem(CHIAVE) || 'null');
+      sessionStorage.removeItem(CHIAVE);
+      if (salvato && salvato.percorso === location.pathname && Date.now() - salvato.quando < 15000) {
+        if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+        window.scrollTo(0, salvato.y);
+        requestAnimationFrame(function () { window.scrollTo(0, salvato.y); });
+      }
+    } catch (e) { /* senza sessionStorage la pagina riparte dall'alto */ }
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('.y-segmenti a[href], a[data-resta-qui]');
+      if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      var dest = new URL(a.href, location.href);
+      if (dest.pathname !== location.pathname) return;
+      try { sessionStorage.setItem(CHIAVE, JSON.stringify({ percorso: dest.pathname, y: window.scrollY, quando: Date.now() })); } catch (err) { /* niente */ }
+    });
+  })();
 })();

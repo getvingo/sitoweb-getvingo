@@ -148,11 +148,11 @@
       <div class="y-filtri">
         <div class="y-segmenti" role="group" aria-label="Periodo">
           {% for k, nome in (('oggi', 'Oggi'), ('domani', 'Domani'), ('7', 'Prossimi 7 giorni')) %}
-          <a href="{{ url_for('main.home', periodo=k, sede=sede_id, amie='1' if solo_mie else '0') }}" aria-pressed="{{ 'true' if periodo == k else 'false' }}">{{ nome }} · {{ conta_agenda[k] }}</a>{% endfor %}
+          <a href="{{ url_for('main.home', mie=request.args.get('mie'), periodo=k, sede=sede_id, amie='1' if solo_mie else '0') }}" aria-pressed="{{ 'true' if periodo == k else 'false' }}">{{ nome }} · {{ conta_agenda[k] }}</a>{% endfor %}
         </div>
         <div class="y-segmenti" role="group" aria-label="Quali attività">
-          <a href="{{ url_for('main.home', periodo=periodo, sede=sede_id, amie='1') }}" aria-pressed="{{ 'true' if solo_mie else 'false' }}">Solo le mie</a>
-          <a href="{{ url_for('main.home', periodo=periodo, sede=sede_id, amie='0') }}" aria-pressed="{{ 'false' if solo_mie else 'true' }}">Tutte</a>
+          <a href="{{ url_for('main.home', mie=request.args.get('mie'), periodo=periodo, sede=sede_id, amie='1') }}" aria-pressed="{{ 'true' if solo_mie else 'false' }}">Solo le mie</a>
+          <a href="{{ url_for('main.home', mie=request.args.get('mie'), periodo=periodo, sede=sede_id, amie='0') }}" aria-pressed="{{ 'false' if solo_mie else 'true' }}">Tutte</a>
         </div>
       </div></div>
     <div class="y-scorre"><table class="y-tab">
