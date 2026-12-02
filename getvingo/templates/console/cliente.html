@@ -3,6 +3,9 @@
 {% from "console/_macro.html" import numero, barre, salute as badge_salute, stato as badge_stato %}
 {% block titolo %}{{ org.nome }} · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
+{% block head %}{% if scheda == 'rete' %}<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">{% endif %}{% endblock %}
+{% block script %}{% if scheda == 'rete' %}<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='console-mappa.js', v=versione_statici) }}"></script>{% endif %}{% endblock %}
 {% block contenuto %}
 {# 02/12/2026: una pagina per ogni concessionaria e il suo ecosistema (piattaforma.cliente) #}
 {{ indietro(url_for('piattaforma.clienti')) }}
@@ -11,7 +14,7 @@
   <div class="cs-cliente-titolo">
     <div class="sopratitolo">Concessionaria n. {{ org.id }} · cliente dal {{ (org.contratto_dal or org.creata_at)|data('%d/%m/%Y') if (org.contratto_dal or org.creata_at) else '—' }}</div>
     <h1>{{ org.nome }}</h1>
-    <p>{{ badge_stato(stato) }} {{ badge_salute(salute) }} <span class="tenue">{{ org.piano or 'Nessun piano' }}{% if org.canone_netto_cent %} · {{ org.canone_netto_cent|euro }}/mese{% endif %}</span></p>
+    <p>{% if org.prova %}<span class="ios-badge blu">Di prova</span>{% endif %}{{ badge_stato(stato) }} {{ badge_salute(salute) }} <span class="tenue">{{ org.piano or 'Nessun piano' }}{% if org.canone_netto_cent %} · {{ org.canone_netto_cent|euro }}/mese{% endif %}</span></p>
   </div>
   <div class="azioni-titolo">
     {% if aperta %}
@@ -64,14 +67,68 @@
     <label class="campo"><span>In prova fino al</span><input type="date" name="prova_fino" value="{{ org.prova_fino.isoformat() if org.prova_fino else '' }}"></label>
     <label class="campo"><span>Veicoli compresi</span><input name="limite_auto" inputmode="numeric" value="{{ org.limite_auto or '' }}" placeholder="illimitati"></label>
     <label class="campo"><span>Account compresi</span><input name="limite_utenti" inputmode="numeric" value="{{ org.limite_utenti or '' }}" placeholder="illimitati"></label>
+    <label class="campo"><span>Adesivi NFC compresi</span><input name="limite_adesivi" inputmode="numeric" value="{{ org.limite_adesivi or '' }}" placeholder="illimitati"></label>
+    <label class="campo"><span>Tipo di dealer</span><select name="tipo_cliente">{% for k, v in org.TIPI_CLIENTE.items() %}<option value="{{ k }}" {{ 'selected' if (org.tipo_cliente or 'concessionaria') == k }}>{{ v }}</option>{% endfor %}</select></label>
+    <label class="campo cs-largo"><span>Marchi del mandato (solo concessionarie)</span><input name="marchi_mandato" value="{{ org.marchi_mandato or '' }}" placeholder="Es. Volkswagen, Audi, Škoda"></label>
     <div class="cs-azioni-campi"><button class="btn primario">Salva</button></div>
   </form>
   <p class="tenue piccolo">Oltre i limiti il portale non si blocca: gli amministratori del cliente vedono un avviso e qui la salute lo segnala.</p>
   <div class="cs-pericolo">
+    <form method="post" action="{{ url_for('piattaforma.segna_prova', org_id=org.id) }}" style="display:inline-block;margin-right:8px"
+          onsubmit="return confirm('{{ ('Togliere ' ~ org.nome ~ ' dalle concessionarie di prova?') if org.prova else ('Segnare ' ~ org.nome ~ ' come concessionaria di prova? Esce da incassi e analisi e ci entri senza consenso.') }}')">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button class="btn piccolo">{{ 'Non è più di prova' if org.prova else 'Segna come di prova' }}</button></form>
     <form method="post" action="{{ url_for('piattaforma.cambia_stato', org_id=org.id) }}"
           onsubmit="return confirm('{{ ('Sospendere ' ~ org.nome ~ '? Nessuno dei suoi utenti potrà più entrare finché non la riattivi. I dati restano.') if org.attiva else ('Riattivare ' ~ org.nome ~ '?') }}')">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">
       <button class="btn piccolo {{ 'pericolo' if org.attiva }}">{{ 'Sospendi l\'accesso' if org.attiva else 'Riattiva l\'accesso' }}</button></form>
+  </div>
+</section>
+{% endif %}
+
+{# ------------------------------------------------------------------ RETE: dealer, sedi, partner #}
+{% if scheda == 'rete' %}
+<p class="descrizione-pagina">La rete di {{ org.nome }}: le sue sedi e i piazzali, i partner con cui lavora e gli altri luoghi (clienti, esposizioni, altri dealer). I partner segnati "anche per" lavorano per più dealer Getvingo.</p>
+<div class="cs-rete">
+  <div class="cs-mappa" data-mappa-console data-punti='{{ rete.punti|tojson }}' role="img" aria-label="Mappa della rete di {{ org.nome }}"></div>
+  <div class="cs-legenda-mappa"><span class="sede"></span> Sedi e piazzali <span class="partner"></span> Partner <span class="condiviso"></span> Partner di più dealer <span class="altro"></span> Altri luoghi</div>
+</div>
+<div class="cs-due">
+  <section class="scheda">
+    <h2>Sedi e piazzali · {{ rete.sedi|length }}</h2>
+    <ul class="cs-lista">
+      {% for r in rete.sedi %}
+      <li><span class="ios-icona">{{ i('sede' if r.s.sede_legale else 'piazzale', 's') }}</span>
+        <span class="ios-testo"><b>{{ r.s.nome }}</b><small>{{ 'Sede legale · ' if r.s.sede_legale }}{{ r.s.dove or 'comune mancante' }}{{ ' · posizione mancante' if r.s.lat is none }}{{ (' · ' ~ r.s.posti ~ ' posti') if r.s.posti }}</small></span>
+        <b class="cs-n">{{ r.auto }}</b></li>
+      {% else %}<li class="cs-niente">Nessuna sede.</li>{% endfor %}
+    </ul>
+  </section>
+  <section class="scheda">
+    <h2>Altri luoghi · {{ rete.altri|length }}</h2>
+    <ul class="cs-lista">
+      {% for r in rete.altri[:12] %}
+      <li><span class="ios-testo"><b>{{ r.s.nome }}</b><small>{{ r.s.TIPI.get(r.s.tipo, r.s.tipo) }} · {{ r.s.dove or '—' }}</small></span><b class="cs-n">{{ r.auto or '' }}</b></li>
+      {% else %}<li class="cs-niente">Nessuno.</li>{% endfor %}
+    </ul>
+  </section>
+</div>
+<section class="scheda">
+  <h2>Partner lavorazioni · {{ rete.partner|length }}</h2>
+  <div class="tabella-scorre">
+  <table class="cs-tabella">
+    <thead><tr><th>Partner</th><th>Tipo</th><th class="num">Veicoli ora</th><th class="num">In ritardo ora</th><th class="num">Lavori finiti 30 gg</th><th class="num">Entro la fine prevista</th><th class="num">Ritardo medio</th><th class="num">Account</th><th>Lavora anche per</th></tr></thead>
+    <tbody>
+      {% for r in rete.partner %}
+      <tr><td><b>{{ r.s.nome }}</b><small>{{ r.s.dove or '—' }}</small></td><td>{{ r.s.TIPI.get(r.s.tipo, r.s.tipo) }}</td>
+        <td class="num">{{ r.auto }}</td><td class="num">{{ r.n.get('ritardo_ora', 0) }}</td><td class="num">{{ r.n.get('finiti', 0) }}</td>
+        <td class="num">{{ (r.n.pct ~ '%') if r.n.get('pct') is not none else '—' }}</td>
+        <td class="num">{{ ('%.1f gg'|format(r.n.ritardo_medio)) if r.n.get('ritardo_medio') is not none else '—' }}</td>
+        <td class="num">{{ r.account }}</td>
+        <td>{% for x in r.altri %}<span class="ios-badge blu">{{ x }}</span> {% else %}<span class="tenue">—</span>{% endfor %}</td></tr>
+      {% else %}<tr><td colspan="9" class="cs-niente">Nessun partner configurato.</td></tr>{% endfor %}
+    </tbody>
+  </table>
   </div>
 </section>
 {% endif %}
@@ -157,12 +214,15 @@
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
   <div class="tabella-scorre">
   <table class="cs-tabella cs-tab-mansioni">
-    <thead><tr><th>Mansione</th><th>Nome per {{ org.nome }}</th><th class="num">Account</th><th class="num">Massimo</th>
+    <thead><tr><th>Mansione</th><th class="cs-centro">Compresa</th><th>Nome per {{ org.nome }}</th><th class="num">Account</th><th class="num">Massimo</th>
       {% for c in catalogo %}<th class="cs-verticale" title="{{ c[3] }}"><span>{{ c[2] }}</span></th>{% endfor %}</tr></thead>
     <tbody>
     {% for ruolo, m in mansioni.items() %}
     <tr>
       <td><b>{{ m.nome_base }}</b></td>
+      <td class="cs-spunta cs-compresa">{% if ruolo == 'admin' %}<span class="ios-badge verde">Sempre</span>
+        {% else %}<input type="checkbox" class="ios-switch" role="switch" name="compresa_{{ ruolo }}" value="1" {{ 'checked' if attivi is none or ruolo in attivi }}
+          aria-label="{{ m.nome }} compresa nel pacchetto">{% endif %}</td>
       <td><input name="nome_{{ ruolo }}" value="{{ m.nome if m.nome != m.nome_base else '' }}" placeholder="{{ m.nome_base }}" maxlength="40"></td>
       <td class="num">{{ conta_ruoli.get(ruolo, 0) }}</td>
       <td class="num"><input name="max_{{ ruolo }}" value="{{ m.max or '' }}" inputmode="numeric" placeholder="∞" class="cs-corto"></td>
@@ -176,7 +236,7 @@
     </tbody>
   </table>
   </div>
-  <p class="ios-nota">Spunta = funzione <b>spenta</b> per quella mansione. Nomi vuoti = nome di Getvingo. Massimo vuoto = account illimitati.</p>
+  <p class="ios-nota"><b>Compresa</b> = la mansione fa parte del pacchetto (se no, il dealer non può creare account con quella mansione). Spunta nelle colonne = funzione <b>spenta</b> per quella mansione. Nomi vuoti = nome del portale (Glossario). Massimo vuoto = account illimitati.</p>
   <button class="btn primario">Salva le mansioni</button>
 </form>
 {% endif %}
@@ -191,7 +251,7 @@
           onsubmit="return confirm('Applicare il piano? Prezzo, limiti e funzioni prendono quelli del piano.')">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="piano">
       <label class="campo"><span>Applica un piano</span><select name="piano_id">
-        {% for p in piani %}<option value="{{ p.id }}" {{ 'selected' if org.piano.startswith(p.nome) }}>{{ p.nome }} · {{ p.canone_cent|euro }}/mese</option>{% endfor %}</select></label>
+        {% for p in piani %}<option value="{{ p.id }}" {{ 'selected' if (org.piano or '').startswith(p.nome) }}>{{ p.nome }} · {{ p.prezzo_per(sedi_n)|euro }}/mese con {{ sedi_n }} {{ 'sede' if sedi_n == 1 else 'sedi' }}</option>{% endfor %}</select></label>
       <button class="btn">Applica</button>
     </form>
     {% else %}<p class="tenue piccolo">Nessun piano pronto: puoi crearli in <a href="{{ url_for('piattaforma.piani') }}">Piani</a>.</p>{% endif %}
@@ -223,10 +283,43 @@
 </div>
 <h3 class="ios-sezione">Pagamenti</h3>
 {% include "console/_pagamenti.html" %}
+
+<h3 class="ios-sezione" id="fatture">Fatture · {{ fatture|length }}</h3>
+<div class="cs-due cs-due-larga">
+  <div>
+    {% if fatture %}
+    <ul class="ios-gruppo">
+      {% for fa in fatture %}
+      <li class="ios-riga"><span class="ios-icona">{{ i('doc', 's') }}</span>
+        <span class="ios-testo"><b>{{ ('Fattura ' ~ fa.numero) if fa.numero else fa.nome_file }}{% if fa.importo_cent %} · {{ fa.importo_cent|euro }}{% endif %}</b>
+          <small>{{ fa.data.strftime('%d/%m/%Y') if fa.data }}{{ ' · ' ~ fa.descrizione if fa.descrizione }}{{ ' · pagamento ' ~ fa.pagamento.descrizione if fa.pagamento }} · {{ fa.nome_file }}</small></span>
+        <a class="btn piccolo" href="{{ url_for('piattaforma.fattura_scarica', fid=fa.id) }}" target="_blank" rel="noopener">Apri</a>
+        <form method="post" action="{{ url_for('piattaforma.fattura_elimina', fid=fa.id) }}" onsubmit="return confirm('Eliminare questa fattura?')">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn piccolo" aria-label="Elimina">{{ i('x', 's') }}</button></form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<div class="ios-vuoto">{{ i('doc') }}<b>Nessuna fattura</b><span>Carica qui il PDF o l'XML della fattura elettronica.</span></div>{% endif %}
+  </div>
+  <section class="scheda cs-modulo-lato">
+    <h2>Carica una fattura</h2>
+    <form method="post" action="{{ url_for('piattaforma.fattura_carica', org_id=org.id) }}" enctype="multipart/form-data" class="cs-griglia-campi" data-una-volta>
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label class="campo cs-largo"><span>File (PDF, XML/P7M della fattura elettronica o foto)</span><input type="file" name="file" accept=".pdf,.xml,.p7m,.png,.jpg,.jpeg" required></label>
+      <label class="campo"><span>Numero</span><input name="numero" placeholder="Es. 12/2026"></label>
+      <label class="campo"><span>Data</span><input type="date" name="data" value="{{ oggi.isoformat() }}"></label>
+      <label class="campo"><span>Importo (€)</span><input name="importo" inputmode="decimal"></label>
+      <label class="campo"><span>Pagamento</span><select name="pagamento_id"><option value="">Nessuno</option>
+        {% for p in pagamenti %}<option value="{{ p.id }}">{{ p.descrizione or 'Pagamento' }} · {{ p.importo_cent|euro }}</option>{% endfor %}</select></label>
+      <label class="campo cs-largo"><span>Descrizione</span><input name="descrizione" placeholder="Es. Canone dicembre"></label>
+      <div class="cs-azioni-campi"><button class="btn primario">{{ i('carica', 's') }} Carica</button></div>
+    </form>
+  </section>
+</div>
 {% endif %}
 
 {# ------------------------------------------------------------------ UTILIZZO #}
-{% if scheda == 'utilizzo' %}
+{% if scheda == 'analisi' %}
 <p class="descrizione-pagina">Solo numeri della concessionaria: nessun dato di singole persone, auto o clienti.</p>
 <div class="cs-numeri">
   {{ numero('DDT ultimi 30 giorni', n.get('ddt_30', 0), 'totali ' ~ n.get('ddt', 0)) }}
@@ -247,6 +340,11 @@
   <p class="cs-netto"><b>{{ rispar.ore }} ore</b> di lavoro · circa <b>{{ rispar.euro }} €</b>{% if org.canone_netto_cent %} · <b>{{ (rispar.euro / (org.canone_netto_cent / 100))|round(1) }}×</b> il canone{% endif %}</p>
   <p class="tenue piccolo">Stima con le tue ipotesi ({{ ipotesi.minuti_ddt|round|int }} min per DDT a mano, {{ ipotesi.minuti_ricerca|round|int }} min per trovare un'auto, {{ ipotesi.costo_ora|round|int }} €/h): le cambi in <a href="{{ url_for('piattaforma.analisi') }}#ipotesi">Analisi</a>. Utile da mostrare al cliente e alle concessionarie della stessa zona.</p>
 </section>
+<div class="cs-analisi-completa">
+  <h2 class="cs-titolo-analisi">Statistiche complete</h2>
+  <p class="descrizione-pagina">Le stesse che vede il dealer, senza il dettaglio per persona.</p>
+  {% include "_analisi_corpo.html" %}
+</div>
 {% endif %}
 
 {# ------------------------------------------------------------------ ASSISTENZA #}

@@ -22,8 +22,8 @@ from flask import (Blueprint, Response, abort, current_app, flash, g, redirect, 
 
 from . import accessi, anagrafica, console, funzioni, posta, servizi, totp
 from .auth import gestore, login_richiesto
-from .models import (AccessoSupporto, AzioneGestore, Azienda, Comunicazione, NotaCliente, Organizzazione, Pagamento,
-                     Piano, Prospect, RichiestaAccesso, Utente, adesso, assistenza_aperta, db)
+from .models import (AccessoSupporto, AzioneGestore, Azienda, Comunicazione, Fattura, NotaCliente, Organizzazione, Pagamento,
+                     Piano, Prospect, RichiestaAccesso, Sede, Utente, adesso, assistenza_aperta, db)
 
 bp = Blueprint("piattaforma", __name__, url_prefix="/piattaforma")
 
@@ -87,17 +87,33 @@ def init_app(app):
     non entra da nessuna parte."""
     @app.before_request
     def solo_console():
+        """02/12/2026, scelta dell'utente: chi è gestore entra sempre nella console Getvingo. La vista da
+        concessionaria (la propria, o una di prova) si apre dalla console ("Prova e demo") e si chiude tornando
+        alla console. Toccare un adesivo apre da solo la vista concessionaria."""
         u = g.get("utente")
-        if u is None or not u.organizzazione.piattaforma or g.get("gestore_originale") is not None:
+        if u is None or g.get("gestore_originale") is not None or u.supporto:
             return None
         ep = request.endpoint or ""
         if ep == "static" or ep.startswith("auth."):
             return None
+        if u.organizzazione.piattaforma:
+            if not gestore(u):
+                session.clear()
+                flash("Questo account non è più tra i gestori di Getvingo.", "errore")
+                return redirect(url_for("auth.login"))
+            if not ep.startswith("piattaforma."):
+                return redirect(url_for("piattaforma.indice"))
+            return None
         if not gestore(u):
-            session.clear()
-            flash("Questo account non è più tra i gestori di Getvingo.", "errore")
-            return redirect(url_for("auth.login"))
-        if not ep.startswith("piattaforma."):
+            return None
+        if ep.startswith("piattaforma."):
+            return None
+        if ep in ("main.tap", "main.tap_unico", "main.abbina", "main.abbina_esistente"):
+            session["vista_concessionaria"] = True  # un adesivo toccato: si lavora da concessionaria
+            return None
+        if ep in ("main.logo_marca", "main.foto", "auth.privacy") or ep.startswith("main.api") or request.path.startswith("/api/"):
+            return None
+        if not session.get("vista_concessionaria"):
             return redirect(url_for("piattaforma.indice"))
         return None
 
@@ -105,7 +121,29 @@ def init_app(app):
         u = g.get("utente")
         if u is None or g.get("gestore_originale") is not None:
             return False
-        return bool(u.organizzazione.piattaforma or (gestore(u) and (request.endpoint or "").startswith("piattaforma.")))
+        if u.organizzazione.piattaforma:
+            return True
+        return bool(gestore(u) and (not session.get("vista_concessionaria") or (request.endpoint or "").startswith("piattaforma.")))
+
+    def vista_concessionaria():
+        """Il gestore sta guardando la propria concessionaria (barra "Torna alla console")."""
+        u = g.get("utente")
+        return bool(u is not None and g.get("gestore_originale") is None and not u.organizzazione.piattaforma
+                    and session.get("vista_concessionaria") and gestore(u))
+
+    def concessionarie_prova():
+        """Per la barra laterale della console: la concessionaria del gestore (se ne ha una) e quelle di prova."""
+        u = g.get("utente")
+        if u is None:
+            return []
+        elenco = console._tutte(Organizzazione.query.filter(Organizzazione.prova.is_(True))
+                                .order_by(Organizzazione.nome)).all()
+        if not u.organizzazione.piattaforma and u.organizzazione not in elenco:
+            elenco.insert(0, u.organizzazione)
+        return elenco
+
+    app.jinja_env.globals["vista_concessionaria"] = vista_concessionaria
+    app.jinja_env.globals["concessionarie_prova"] = concessionarie_prova
 
     def avvisi_cliente():
         """Per il portale delle concessionarie: comunicazioni di Getvingo, richieste di accesso, limiti superati."""
@@ -210,14 +248,16 @@ def clienti():
             continue
         if filtro == "rischio" and s[0] >= 50:
             continue
+        if filtro in ("concessionaria", "rivenditore") and (o.tipo_cliente or "concessionaria") != filtro:
+            continue
         righe.append({"o": o, "n": n.get(o.id, {}), "salute": s, "stato": st, "provincia": province.get(o.id, ""),
                       "avvio": console.percento_avvio(passi.get(o.id, {})), "insoluti": insoluti.get(o.id)})
     return render_template("console/clienti.html", righe=righe, q=q, filtro=filtro)
 
 
-SCHEDE = [("riepilogo", "Riepilogo", "home"), ("account", "Account", "utente"), ("funzioni", "Funzioni e mansioni", "gestione"),
-          ("prezzo", "Prezzo e pagamenti", "doc"), ("utilizzo", "Utilizzo", "cronometro"),
-          ("assistenza", "Assistenza", "chiave"), ("note", "Note", "chat")]
+SCHEDE = [("riepilogo", "Riepilogo", "home"), ("rete", "Rete", "pin"), ("analisi", "Analisi", "cronometro"),
+          ("account", "Account", "utente"), ("funzioni", "Funzioni e mansioni", "gestione"),
+          ("prezzo", "Prezzo e fatture", "doc"), ("assistenza", "Assistenza", "chiave"), ("note", "Note", "chat")]
 
 
 @bp.route("/cliente/<int:org_id>")
@@ -225,6 +265,7 @@ SCHEDE = [("riepilogo", "Riepilogo", "home"), ("account", "Account", "utente"), 
 def cliente(org_id):
     org = _organizzazione(org_id)
     scheda = request.args.get("scheda", "riepilogo")
+    scheda = "analisi" if scheda == "utilizzo" else scheda
     if scheda not in dict((s[0], s) for s in SCHEDE):
         scheda = "riepilogo"
     n = console.numeri().get(org.id, {})
@@ -250,12 +291,34 @@ def cliente(org_id):
             conta[u.ruolo] = conta.get(u.ruolo, 0) + 1
         ctx.update(aree=aree, stato_f=funzioni.stato(org), storia=funzioni.storia(org), nomi=funzioni.NOMI,
                    mansioni=funzioni.mansioni(org), conta_ruoli=conta, catalogo=funzioni.CATALOGO,
-                   totale=len(funzioni.CHIAVI), piani=Piano.query.order_by(Piano.canone_cent).all())
+                   totale=len(funzioni.CHIAVI), piani=Piano.query.order_by(Piano.canone_cent).all(),
+                   attivi=funzioni.ruoli_attivi(org))
     if scheda == "prezzo":
+        sedi_n = max(1, console.con_org(org.id, lambda: Sede.query.filter(Sede.tipo == "propria", Sede.attiva.is_(True),
+                                                                          Sede.sede_legale.isnot(True)).count()))
         ctx.update(pagamenti=Pagamento.query.filter_by(cliente_id=org.id).order_by(Pagamento.scadenza.desc()).all(),
-                   piani=Piano.query.order_by(Piano.canone_cent).all(), metodi=Pagamento.METODI, oggi=adesso().date())
-    if scheda == "utilizzo":
-        ctx.update(serie=console.serie_cliente(org.id), mesi=console.etichette_mesi(), ipotesi=console.ipotesi())
+                   piani=Piano.query.order_by(Piano.ordine, Piano.canone_cent).all(), metodi=Pagamento.METODI, oggi=adesso().date(),
+                   fatture=Fattura.query.filter_by(cliente_id=org.id).order_by(Fattura.data.desc(), Fattura.id.desc()).all(),
+                   sedi_n=sedi_n)
+    if scheda == "rete":
+        ctx.update(rete=console.rete(org))
+    if scheda == "analisi":
+        from . import analisi as analisi_mod, dashboard, statistiche
+        periodo = request.args.get("periodo", "90")
+        if periodo not in analisi_mod.PERIODI:
+            periodo = "90"
+        mia = g.org_id
+        g.org_id = org.id  # i calcoli e il disegno della pagina leggono i dati della concessionaria
+        try:
+            s = statistiche.calcola(periodo)
+            s["persone"] = None  # mai il dettaglio per persona (scelta dell'utente, privacy)
+            ctx.update(serie=console.serie_cliente(org.id), mesi=console.etichette_mesi(), ipotesi=console.ipotesi(),
+                       a=analisi_mod.calcola(periodo), s=s, fornitori_30=dashboard.fornitori_30(),
+                       periodi=analisi_mod.PERIODI, durata=analisi_mod.durata,
+                       base_periodo=url_for("piattaforma.cliente", org_id=org.id, scheda="analisi"))
+            return render_template("console/cliente.html", **ctx)
+        finally:
+            g.org_id = mia
     if scheda == "assistenza":
         ctx.update(richieste=RichiestaAccesso.query.filter_by(cliente_id=org.id)
                    .order_by(RichiestaAccesso.chiesta_at.desc()).limit(20).all(),
@@ -280,6 +343,10 @@ def cliente_dati(org_id):
         org.prova_fino = _data(request.form.get("prova_fino"))
         org.limite_auto = _intero(request.form.get("limite_auto"))
         org.limite_utenti = _intero(request.form.get("limite_utenti"))
+        org.limite_adesivi = _intero(request.form.get("limite_adesivi"))
+        if request.form.get("tipo_cliente") in Organizzazione.TIPI_CLIENTE:
+            org.tipo_cliente = request.form["tipo_cliente"]
+        org.marchi_mandato = (request.form.get("marchi_mandato") or "").strip()[:300] if org.tipo_cliente == "concessionaria" else ""
     except servizi.Vietato as e:
         flash(str(e), "errore")
         return redirect(url_for("piattaforma.cliente", org_id=org.id))
@@ -325,6 +392,9 @@ def nuova():
         admin = Utente.query.filter_by(email=f["email"].lower()).first()
         admin.invito_in_attesa = True
         org.contratto_dal = adesso().date()
+        if request.form.get("tipo_cliente") in Organizzazione.TIPI_CLIENTE:
+            org.tipo_cliente = request.form["tipo_cliente"]
+        org.marchi_mandato = (request.form.get("marchi_mandato") or "").strip()[:300] if org.tipo_cliente == "concessionaria" else ""
         if prova:
             org.prova_fino = adesso().date() + timedelta(days=prova)
         piano = db.session.get(Piano, request.form.get("piano_id", type=int) or 0)
@@ -456,6 +526,9 @@ def mansioni_salva(org_id):
         flash(str(e), "errore")
         return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="funzioni"))
     cambi = funzioni.imposta_mansioni(org, nuove, _chi())
+    comprese = [r for r in Utente.RUOLI if r == "admin" or request.form.get(f"compresa_{r}") == "1"]
+    if funzioni.imposta_ruoli_attivi(org, None if len(comprese) == len(Utente.RUOLI) else comprese, _chi()):
+        cambi += 1
     if cambi:
         console.registra(f"Mansioni aggiornate ({cambi})", org.id)
     db.session.commit()
@@ -466,16 +539,22 @@ def mansioni_salva(org_id):
 # ---------------------------------------------------------------- prezzo, piani, pagamenti
 
 def _applica_piano(org, piano):
+    """Prezzo (calcolato sulle sedi del cliente), limiti, adesivi, mansioni comprese e funzioni del pacchetto."""
+    from . import vendite
+    sedi = max(1, console.con_org(org.id, lambda: Sede.query.filter(Sede.tipo == "propria", Sede.attiva.is_(True),
+                                                                    Sede.sede_legale.isnot(True)).count()))
     org.piano = piano.nome
-    org.canone_cent = piano.canone_cent
+    org.canone_cent = piano.prezzo_per(sedi)
     org.attivazione_cent = piano.attivazione_cent
     org.limite_auto = piano.limite_auto
     org.limite_utenti = piano.limite_utenti
+    org.limite_adesivi = piano.adesivi_inclusi
     try:
         stato = json.loads(piano.funzioni or "{}")
     except ValueError:
         stato = {}
     funzioni.imposta(org, {k: bool(stato.get(k, True)) for k in funzioni.CHIAVI}, f"Piano {piano.nome}")
+    funzioni.imposta_ruoli_attivi(org, vendite.ruoli_piano(piano), f"Piano {piano.nome}")
 
 
 @bp.route("/<int:org_id>/prezzo", methods=["POST"])
@@ -643,6 +722,7 @@ def entra(org_id):
     vede e modifica tutto, e ogni azione resta firmata Supporto Getvingo."""
     org = _organizzazione(org_id)
     if org.id == g.utente.org_id:
+        session["vista_concessionaria"] = True  # la propria concessionaria: si apre la vista da concessionario
         return redirect(url_for("main.home"))
     if not assistenza_aperta(org):
         flash(f"{org.nome} non ha consentito l'assistenza: mandagli una richiesta di accesso da questa pagina.", "errore")
@@ -674,8 +754,79 @@ def torna():
     session.permanent = True
     session.update(uid=orig.id, ph=orig.password_hash[-16:])
     if cliente_id:
+        org = db.session.get(Organizzazione, cliente_id)
+        if org is not None and org.prova:
+            return redirect(url_for("piattaforma.prova_demo"))
         return redirect(url_for("piattaforma.cliente", org_id=cliente_id, scheda="assistenza"))
     return redirect(url_for("piattaforma.indice"))
+
+
+# ================================================================ PROVA E DEMO (02/12/2026)
+
+@bp.route("/vista/esci")
+@solo_gestore
+def vista_esci():
+    """Chiude la vista da concessionaria e torna alla console."""
+    session.pop("vista_concessionaria", None)
+    return redirect(url_for("piattaforma.indice"))
+
+
+@bp.route("/prova")
+@solo_gestore
+def prova_demo():
+    """Le concessionarie di prova di Getvingo (e quella del gestore): si aprono in vista concessionaria."""
+    elenco = console.clienti(prova=True)
+    proprie = [o for o in elenco if o.prova or o.id == g.utente.org_id]
+    n = console.numeri()
+    altre = [o for o in elenco if o not in proprie]
+    return render_template("console/prova.html", proprie=proprie, altre=altre, n=n)
+
+
+@bp.route("/prova/nuova", methods=["POST"])
+@solo_gestore
+def prova_nuova():
+    """Nuova concessionaria di prova, già piena di vetture in ogni stato (la simulazione della demo)."""
+    from . import prova
+    import secrets as _s
+    nome = (request.form.get("nome") or "").strip() or "Concessionaria di prova"
+    mia = g.org_id
+    try:
+        org = servizi.crea_organizzazione(nome, f"admin-{_s.token_hex(4)}@{prova.DOMINIO}", accessi.password_provvisoria(),
+                                          admin_nome="Amministratore (prova)")
+    except servizi.Vietato as e:
+        db.session.rollback()
+        g.org_id = mia
+        flash(str(e), "errore")
+        return redirect(url_for("piattaforma.prova_demo"))
+    org.prova, org.firme_facoltative, org.contratto_dal = True, True, adesso().date()
+    db.session.commit()  # di prova da subito, anche se le vetture non si caricano
+    org_id, n = org.id, 0
+    if request.form.get("vetture") == "1":
+        admin = Utente.query.filter_by(ruolo="admin").first()
+        try:
+            n = prova.carica(admin)
+            db.session.commit()
+        except Exception as e:  # noqa: BLE001 — la concessionaria resta, senza vetture
+            db.session.rollback()
+            current_app.logger.exception("Vetture di prova non caricate in %s", org_id)
+            flash(f"Concessionaria creata, vetture di prova non caricate: {e}", "errore")
+        org = db.session.get(Organizzazione, org_id)
+    g.org_id = mia
+    console.registra(f"Nuova concessionaria di prova {org.nome}" + (f" con {n} vetture" if n else ""), org.id)
+    db.session.commit()
+    flash(f"{org.nome} pronta{f' con {n} vetture di prova in ogni stato' if n else ''}: aprila da qui.", "ok")
+    return redirect(url_for("piattaforma.prova_demo"))
+
+
+@bp.route("/<int:org_id>/segna-prova", methods=["POST"])
+@solo_gestore
+def segna_prova(org_id):
+    org = _organizzazione(org_id)
+    org.prova = not org.prova
+    console.registra("Segnata come concessionaria di prova" if org.prova else "Tolta dalle concessionarie di prova", org.id)
+    db.session.commit()
+    flash(f"{org.nome}: {'ora è una concessionaria di prova (fuori da incassi e analisi, entri senza consenso)' if org.prova else 'torna tra i clienti veri'}.", "ok")
+    return redirect(request.referrer or url_for("piattaforma.prova_demo"))
 
 
 # ================================================================ ANALISI E PREVISIONI
@@ -725,11 +876,20 @@ def analisi():
            "euro": sum(r["rispar"]["euro"] for r in righe),
            "mrr": sum(r["o"].canone_netto_cent for r in righe if r["o"].attiva)}
     tot["arpu"] = round(tot["mrr"] / tot["clienti"]) if tot["clienti"] else 0
+    per_tipo = {}
+    for r in righe:
+        t = per_tipo.setdefault(r["o"].tipo_cliente or "concessionaria", {"n": 0, "auto": 0, "ddt": 0, "mrr": 0, "euro": 0, "nuove": 0})
+        t["n"] += 1
+        t["auto"] += r["n"].get("auto", 0)
+        t["ddt"] += r["n"].get("ddt_30", 0)
+        t["mrr"] += r["o"].canone_netto_cent if r["o"].attiva else 0
+        t["euro"] += r["rispar"]["euro"]
     serie = console.serie_totali()
     serie["Incassato (€)"] = [round(c / 100) for c in console.incassi_mensili()]
     return render_template("console/analisi.html", righe=sorted(righe, key=lambda r: -r["n"].get("ddt_30", 0)),
                            zone=sorted(zone.items(), key=lambda z: (-z[1]["clienti"], -z[1]["prospect"])),
-                           tot=tot, ip=ip, etichette=console.ETICHETTE_IPOTESI, serie=serie,
+                           tot=tot, ip=ip, etichette=console.ETICHETTE_IPOTESI, serie=serie, per_tipo=per_tipo,
+                           tipi=Organizzazione.TIPI_CLIENTE,
                            mesi=console.etichette_mesi(), previsioni=console.previsioni())
 
 
@@ -828,6 +988,8 @@ def prospect():
         console.registra(f"Nuovo cliente {'aggiornato' if pid else 'aggiunto'}: {p.nome} ({Prospect.FASI[p.fase]})")
         db.session.commit()
         flash(f"{p.nome} salvato.", "ok")
+        if not pid:  # appena aggiunto: si apre la sua scheda commerciale dalla qualifica
+            return redirect(url_for("piattaforma.vendita", pid=p.id))
         return redirect(url_for("piattaforma.prospect", fase=request.args.get("fase", "")))
     fase = request.args.get("fase", "")
     provincia = (request.args.get("provincia") or "").upper()
@@ -878,6 +1040,12 @@ def piani():
             p.attivazione_cent = _euro(request.form.get("attivazione")) or 0
             p.limite_auto = _intero(request.form.get("limite_auto"))
             p.limite_utenti = _intero(request.form.get("limite_utenti"))
+            p.per_sede_cent = _euro(request.form.get("per_sede"))
+            p.sedi_incluse = _intero(request.form.get("sedi_incluse")) or 1
+            p.adesivi_inclusi = _intero(request.form.get("adesivi_inclusi"))
+            p.destinato = request.form.get("destinato") if request.form.get("destinato") in ("tutti", "concessionaria", "rivenditore") else "tutti"
+            ruoli = [r for r in Utente.RUOLI if r != "admin" and request.form.get("r_" + r) == "1"]
+            p.ruoli = None if len(ruoli) == len(Utente.RUOLI) - 1 else json.dumps(ruoli)
             p.funzioni = json.dumps({k: request.form.get("f_" + k) == "1" for k in funzioni.CHIAVI})
         except servizi.Vietato as e:
             flash(str(e), "errore")
@@ -888,13 +1056,24 @@ def piani():
         db.session.commit()
         flash(f"Piano {p.nome} salvato. Ai clienti si applica dalla loro scheda Prezzo e pagamenti.", "ok")
         return redirect(url_for("piattaforma.piani"))
-    elenco = Piano.query.order_by(Piano.canone_cent).all()
+    from . import vendite
+    if request.args.get("proposti") == "1" or not Piano.query.first():
+        n = vendite.crea_pacchetti(sovrascrivi=request.args.get("proposti") == "1")
+        if n:
+            console.registra(f"Pacchetti proposti {'ripristinati' if request.args.get('proposti') else 'creati'} ({n})")
+            db.session.commit()
+            flash(f"Pacchetti proposti pronti: {', '.join(p[1] for p in vendite.PACCHETTI)}. Prezzi e contenuti sono una proposta: cambiali qui.", "ok")
+        if request.args.get("proposti"):
+            return redirect(url_for("piattaforma.piani"))
+    elenco = Piano.query.order_by(Piano.ordine, Piano.canone_cent).all()
     usati = {}
     for o in console.clienti():
         base = (o.piano or "").replace(" (su misura)", "")
         usati[base] = usati.get(base, 0) + 1
     stati = {p.id: json.loads(p.funzioni or "{}") for p in elenco}
+    ruoli = {p.id: vendite.ruoli_piano(p) for p in elenco}
     return render_template("console/piani.html", elenco=elenco, catalogo=funzioni.CATALOGO, stati=stati, usati=usati,
+                           ruoli=ruoli, nomi_ruoli={k: funzioni.nome_ruolo(k) for k in Utente.RUOLI}, tipo_prezzo=vendite.TIPO_PREZZO,
                            modifica=db.session.get(Piano, request.args.get("modifica", type=int) or 0))
 
 
@@ -1017,3 +1196,237 @@ def _crea_account_console(email):
     g.org_id = mia
     return render_template("admin/invito.html", u=u, scopo="invito", link=link, inviata=inviata, errore=errore,
                            torna=url_for("piattaforma.sicurezza"), durata_ore=168)
+
+
+# ================================================================ FATTURE (02/12/2026)
+
+ESTENSIONI_FATTURA = (".pdf", ".xml", ".p7m", ".png", ".jpg", ".jpeg")
+
+
+def _cartella_fatture():
+    import os
+    d = os.path.join(current_app.instance_path, "fatture")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+@bp.route("/<int:org_id>/fattura", methods=["POST"])
+@solo_gestore
+def fattura_carica(org_id):
+    """Carica la fattura (PDF, XML della fattura elettronica, immagine) per un cliente, legata o no a un pagamento."""
+    import os
+    org = _organizzazione(org_id)
+    f = request.files.get("file")
+    nome = (f.filename or "") if f else ""
+    if not f or not nome.lower().endswith(ESTENSIONI_FATTURA):
+        flash("Scegli il file della fattura: PDF, XML della fattura elettronica (anche .p7m) o una foto.", "errore")
+        return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="prezzo") + "#fatture")
+    dati = f.read()
+    if len(dati) > 15 * 1024 * 1024:
+        flash("File troppo grande (massimo 15 MB).", "errore")
+        return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="prezzo") + "#fatture")
+    import secrets as _s
+    est = os.path.splitext(nome)[1].lower()
+    rel = f"{org.id}/{adesso():%Y%m%d}-{_s.token_hex(6)}{est}"
+    os.makedirs(os.path.join(_cartella_fatture(), str(org.id)), exist_ok=True)
+    with open(os.path.join(_cartella_fatture(), rel), "wb") as out:
+        out.write(dati)
+    try:
+        fa = Fattura(cliente_id=org.id, file=rel, nome_file=nome[:200], numero=(request.form.get("numero") or "").strip()[:40],
+                     data=_data(request.form.get("data")) or adesso().date(), importo_cent=_euro(request.form.get("importo")),
+                     descrizione=(request.form.get("descrizione") or "").strip()[:200], caricata_da=g.utente.email)
+    except servizi.Vietato as e:
+        flash(str(e), "errore")
+        return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="prezzo") + "#fatture")
+    pid = request.form.get("pagamento_id", type=int)
+    if pid and db.session.get(Pagamento, pid) and db.session.get(Pagamento, pid).cliente_id == org.id:
+        fa.pagamento_id = pid
+        pag = db.session.get(Pagamento, pid)
+        if fa.numero and not pag.fattura:
+            pag.fattura = fa.numero
+    db.session.add(fa)
+    console.registra(f"Fattura caricata {fa.numero or nome}", org.id)
+    db.session.commit()
+    flash("Fattura caricata.", "ok")
+    return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="prezzo") + "#fatture")
+
+
+@bp.route("/fattura/<int:fid>")
+@solo_gestore
+def fattura_scarica(fid):
+    from flask import send_from_directory
+    fa = db.session.get(Fattura, fid) or abort(404)
+    return send_from_directory(_cartella_fatture(), fa.file, as_attachment=request.args.get("scarica") == "1",
+                               download_name=fa.nome_file or None)
+
+
+@bp.route("/fattura/<int:fid>/elimina", methods=["POST"])
+@solo_gestore
+def fattura_elimina(fid):
+    import os
+    fa = db.session.get(Fattura, fid) or abort(404)
+    cliente_id = fa.cliente_id
+    try:
+        os.remove(os.path.join(_cartella_fatture(), fa.file))
+    except OSError:
+        pass
+    console.registra(f"Fattura eliminata {fa.numero or fa.nome_file}", cliente_id)
+    db.session.delete(fa)
+    db.session.commit()
+    return redirect(request.referrer or url_for("piattaforma.cliente", org_id=cliente_id, scheda="prezzo"))
+
+
+# ================================================================ MAPPA E PARTNER (02/12/2026)
+
+@bp.route("/mappa")
+@solo_gestore
+def mappa():
+    dati = console.mappa_generale(con_prova=request.args.get("prova") == "1")
+    return render_template("console/mappa.html", dati=dati, con_prova=request.args.get("prova") == "1")
+
+
+# ================================================================ GLOSSARIO (02/12/2026)
+
+@bp.route("/glossario", methods=["GET", "POST"])
+@solo_gestore
+def glossario():
+    if request.method == "POST":
+        if request.form.get("azione") == "proposta":
+            nomi = dict(console.NOMI_PROPOSTI)
+        else:
+            nomi = {r: request.form.get("nome_" + r, "") for r in Utente.RUOLI}
+        console.salva_nomi_ruoli(nomi)
+        console.registra("Nomi delle mansioni aggiornati per tutto il portale")
+        db.session.commit()
+        flash("Nomi delle mansioni salvati: valgono in tutto il portale, tranne dove una concessionaria ha i suoi.", "ok")
+        return redirect(url_for("piattaforma.glossario"))
+    g.pop("_nomi_globali", None)
+    return render_template("console/glossario.html", glossario=console.GLOSSARIO, proposti=console.NOMI_PROPOSTI,
+                           attuali=funzioni.nomi_globali(), base=Utente.RUOLI)
+
+
+# ================================================================ VENDITE E ONBOARDING (02/12/2026)
+
+FASI_VENDITA = [("qualifica", "1 · Qualifica"), ("demo", "2 · Demo"), ("valore", "3 · Valore"), ("proposta", "4 · Proposta"),
+                ("onboarding", "5 · Onboarding")]
+
+
+@bp.route("/vendite/<int:pid>", methods=["GET", "POST"])
+@solo_gestore
+def vendita(pid):
+    """Scheda commerciale di un dealer da acquisire: qualifica, demo con i suoi dati, valore, proposta, onboarding."""
+    from . import vendite
+    p = db.session.get(Prospect, pid) or abort(404)
+    fase = request.args.get("fase", "qualifica")
+    if request.method == "POST":
+        azione = request.form.get("azione")
+        try:
+            if azione == "qualifica":
+                for campo in ("comune", "marchi", "concorrente", "contatto", "prossimo_passo"):
+                    setattr(p, campo, (request.form.get(campo) or "").strip()[:200])
+                p.provincia = (request.form.get("provincia") or "").strip().upper()[:4]
+                p.tipo_cliente = request.form.get("tipo_cliente") if request.form.get("tipo_cliente") in Organizzazione.TIPI_CLIENTE else "concessionaria"
+                p.sedi_nomi = (request.form.get("sedi_nomi") or "").strip()[:2000]
+                p.sedi = len([r for r in p.sedi_nomi.splitlines() if r.strip()]) or _intero(request.form.get("sedi"))
+                for campo in ("auto_stimate", "movimentazioni_mese", "ricerche_giorno", "partner_n", "persone_n"):
+                    setattr(p, campo, _intero(request.form.get(campo)))
+                p.problemi = (request.form.get("problemi") or "").strip()[:4000]
+                p.prossimo_il = _data(request.form.get("prossimo_il"))
+                if p.fase == "da_contattare":
+                    p.fase = "contattata"
+                flash("Qualifica salvata: ora puoi creare la demo con i suoi dati.", "ok")
+                fase = "demo"
+            elif azione == "demo":
+                org, n = vendite.crea_demo(p, _chi())
+                if p.fase in ("da_contattare", "contattata"):
+                    p.fase = "demo"
+                flash(f"Demo pronta: {org.nome}{f' con {n} veicoli dei suoi marchi' if n else ''}. Aprila e mostrala.", "ok")
+                fase = "demo"
+            elif azione == "proposta":
+                piano = db.session.get(Piano, request.form.get("piano_id", type=int) or 0)
+                p.piano_id = piano.id if piano else None
+                if piano:
+                    p.valore_cent = piano.prezzo_per(p.sedi or 1)
+                p.fase = "offerta" if p.fase not in ("vinta", "persa") else p.fase
+                flash("Proposta salvata.", "ok")
+                fase = "proposta"
+            elif azione == "onboarding":
+                stato = json.loads(p.onboarding or "{}")
+                k = request.form.get("passo")
+                if k in dict((x[0], x) for x in vendite.PASSI_ONBOARDING):
+                    if k in stato:
+                        stato.pop(k)
+                    else:
+                        stato[k] = adesso().strftime("%d/%m/%Y")
+                p.onboarding = json.dumps(stato)
+                fase = "onboarding"
+            elif azione == "persa":
+                p.fase = "persa"
+                p.note = ((p.note or "") + f"\nPersa il {adesso():%d/%m/%Y}: {(request.form.get('motivo') or '').strip()}").strip()
+                fase = "proposta"
+        except servizi.Vietato as e:
+            db.session.rollback()
+            flash(str(e), "errore")
+        p.aggiornato_at = adesso()
+        console.registra(f"Vendita {p.nome}: {azione}")
+        db.session.commit()
+        return redirect(url_for("piattaforma.vendita", pid=p.id, fase=fase))
+    piani = Piano.query.order_by(Piano.ordine, Piano.canone_cent).all()
+    consigliato = vendite.consiglia(p.tipo_cliente, p.sedi, p.auto_stimate)
+    scelto = db.session.get(Piano, p.piano_id) if p.piano_id else consigliato
+    ip = console.ipotesi()
+    val = vendite.valore(p.movimentazioni_mese, p.ricerche_giorno, ip, scelto.prezzo_per(p.sedi or 1) if scelto else 0)
+    demo = db.session.get(Organizzazione, p.demo_id) if p.demo_id else None
+    cliente = db.session.get(Organizzazione, p.cliente_id) if p.cliente_id else None
+    passi_cliente = console.avvio({cliente.id}).get(cliente.id, {}) if cliente else {}
+    return render_template("console/vendita.html", p=p, fase=fase, fasi=FASI_VENDITA, piani=piani, consigliato=consigliato,
+                           scelto=scelto, val=val, ip=ip, demo=demo, cliente=cliente, tipi=Organizzazione.TIPI_CLIENTE,
+                           passi=vendite.PASSI_ONBOARDING, fatti=json.loads(p.onboarding or "{}"),
+                           passi_avvio=console.PASSI_AVVIO, passi_cliente=passi_cliente, fasi_trattativa=Prospect.FASI,
+                           tipo_prezzo=vendite.TIPO_PREZZO, ruoli_piano={x.id: vendite.ruoli_piano(x) for x in piani},
+                           nomi_ruoli={k: funzioni.nome_ruolo(k) for k in Utente.RUOLI},
+                           stati_piano={x.id: json.loads(x.funzioni or "{}") for x in piani}, catalogo=funzioni.CATALOGO)
+
+
+@bp.route("/vendite/<int:pid>/cliente", methods=["POST"])
+@solo_gestore
+def vendita_cliente(pid):
+    """Il dealer ha firmato: nasce la concessionaria vera (dati, pacchetto, invito all'amministratore)."""
+    p = db.session.get(Prospect, pid) or abort(404)
+    if p.cliente_id:
+        return redirect(url_for("piattaforma.cliente", org_id=p.cliente_id))
+    email = (request.form.get("email") or "").strip().lower()
+    nome_admin = (request.form.get("nome") or "").strip()
+    if not email or not nome_admin:
+        flash("Servono nome ed email dell'amministratore del dealer.", "errore")
+        return redirect(url_for("piattaforma.vendita", pid=p.id, fase="onboarding"))
+    mia = g.org_id
+    try:
+        org = servizi.crea_organizzazione(p.nome, email, accessi.password_provvisoria(), admin_nome=nome_admin)
+    except servizi.Vietato as e:
+        db.session.rollback()
+        g.org_id = mia
+        flash(str(e), "errore")
+        return redirect(url_for("piattaforma.vendita", pid=p.id, fase="onboarding"))
+    org.tipo_cliente, org.marchi_mandato = p.tipo_cliente or "concessionaria", p.marchi or ""
+    org.contratto_dal = adesso().date()
+    az = Azienda.query.first()
+    az.comune, az.provincia = p.comune or "", (p.provincia or "").upper()
+    for n in [r.strip() for r in (p.sedi_nomi or "").splitlines() if r.strip()][:10]:
+        db.session.add(Sede(nome=n, tipo="propria", comune=p.comune or "", provincia=(p.provincia or "").upper()))
+    admin = Utente.query.filter_by(email=email).first()
+    admin.invito_in_attesa = True
+    db.session.flush()
+    piano = db.session.get(Piano, p.piano_id) if p.piano_id else None
+    if piano:
+        _applica_piano(org, piano)
+    g.org_id = mia
+    p.cliente_id, p.fase = org.id, "vinta"
+    stato = json.loads(p.onboarding or "{}")
+    stato.setdefault("contratto", adesso().strftime("%d/%m/%Y"))
+    p.onboarding = json.dumps(stato)
+    console.registra(f"{p.nome} diventa cliente" + (f" · pacchetto {piano.nome}" if piano else ""), org.id)
+    db.session.commit()
+    link, inviata, errore = accessi.invia_invito(admin, invitato_da="Getvingo")
+    return render_template("admin/invito.html", u=admin, scopo="invito", link=link, inviata=inviata, errore=errore,
+                           torna=url_for("piattaforma.vendita", pid=p.id, fase="onboarding"), durata_ore=168)

@@ -90,12 +90,21 @@
     {% if console %}
     <span class="bl-titolo">Console Getvingo</span>
     <a href="{{ url_for('piattaforma.indice') }}" class="{{ 'attivo' if ep == 'piattaforma.indice' }}">{{ i('home') }}<span>Panoramica</span></a>
-    <a href="{{ url_for('piattaforma.clienti') }}" class="{{ 'attivo' if ep in ('piattaforma.clienti', 'piattaforma.cliente', 'piattaforma.nuova') }}">{{ i('sede') }}<span>Concessionarie</span></a>
+    <a href="{{ url_for('piattaforma.clienti') }}" class="{{ 'attivo' if ep in ('piattaforma.clienti', 'piattaforma.cliente', 'piattaforma.nuova') }}">{{ i('sede') }}<span>Dealer</span></a>
     <a href="{{ url_for('piattaforma.analisi') }}" class="{{ 'attivo' if ep == 'piattaforma.analisi' }}">{{ i('cronometro') }}<span>Analisi e previsioni</span></a>
     <a href="{{ url_for('piattaforma.incassi') }}" class="{{ 'attivo' if ep == 'piattaforma.incassi' }}">{{ i('doc') }}<span>Incassi</span></a>
-    <a href="{{ url_for('piattaforma.prospect') }}" class="{{ 'attivo' if ep == 'piattaforma.prospect' }}">{{ i('bandiera') }}<span>Nuovi clienti</span></a>
+    <a href="{{ url_for('piattaforma.prospect') }}" class="{{ 'attivo' if ep in ('piattaforma.prospect', 'piattaforma.vendita') }}">{{ i('bandiera') }}<span>Vendite e onboarding</span></a>
+    <a href="{{ url_for('piattaforma.mappa') }}" class="{{ 'attivo' if ep == 'piattaforma.mappa' }}">{{ i('pin') }}<span>Mappa della rete</span></a>
     <span class="bl-linea" role="separator"></span>
-    <a href="{{ url_for('piattaforma.piani') }}" class="{{ 'attivo' if ep == 'piattaforma.piani' }}">{{ i('gestione') }}<span>Piani</span></a>
+    <span class="bl-titolo">Vista concessionaria</span>
+    <a href="{{ url_for('piattaforma.prova_demo') }}" class="{{ 'attivo' if ep == 'piattaforma.prova_demo' }}">{{ i('auto') }}<span>Prova e demo</span></a>
+    {% for o in concessionarie_prova()[:4] %}
+    <form method="post" action="{{ url_for('piattaforma.entra', org_id=o.id) }}" class="bl-form"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button class="bl-voce-btn" title="Apri {{ o.nome }} come concessionaria">{{ i('freccia') }}<span>{{ o.nome }}</span></button></form>
+    {% endfor %}
+    <span class="bl-linea" role="separator"></span>
+    <a href="{{ url_for('piattaforma.piani') }}" class="{{ 'attivo' if ep == 'piattaforma.piani' }}">{{ i('gestione') }}<span>Pacchetti</span></a>
+    <a href="{{ url_for('piattaforma.glossario') }}" class="{{ 'attivo' if ep == 'piattaforma.glossario' }}">{{ i('chat') }}<span>Glossario</span></a>
     <a href="{{ url_for('piattaforma.comunicazioni') }}" class="{{ 'attivo' if ep == 'piattaforma.comunicazioni' }}">{{ i('chat') }}<span>Comunicazioni</span></a>
     <a href="{{ url_for('piattaforma.sistema') }}" class="{{ 'attivo' if ep == 'piattaforma.sistema' }}">{{ i('sole') }}<span>Stato del sistema</span></a>
     <a href="{{ url_for('piattaforma.registro') }}" class="{{ 'attivo' if ep == 'piattaforma.registro' }}">{{ i('archivio') }}<span>Registro</span></a>
@@ -141,7 +150,7 @@
       {% else %}
       <a href="{{ url_for('main.profilo') }}">{{ i('utente', 's') }} Il mio profilo</a>
       {% if g.utente.ruolo == 'admin' %}<a href="{{ url_for('admin.indice') }}">{{ i('gestione', 's') }} Gestione</a>{% endif %}
-      {% if gestore() %}<a href="{{ url_for('piattaforma.indice') }}">{{ i('sede', 's') }} Console Getvingo</a>{% endif %}
+      {% if gestore() %}<a href="{{ url_for('piattaforma.vista_esci') }}">{{ i('sede', 's') }} Console Getvingo</a>{% endif %}
       {% endif %}
       <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
         <button>{{ i('esci', 's') }} Esci</button></form>
@@ -154,10 +163,12 @@
     <nav class="nav-alto">
       {% if console %}
       <a href="{{ url_for('piattaforma.indice') }}" class="{{ 'attivo' if ep == 'piattaforma.indice' }}">{{ i('home', 's') }} Panoramica</a>
-      <a href="{{ url_for('piattaforma.clienti') }}" class="{{ 'attivo' if ep in ('piattaforma.clienti', 'piattaforma.cliente') }}">{{ i('sede', 's') }} Concessionarie</a>
+      <a href="{{ url_for('piattaforma.clienti') }}" class="{{ 'attivo' if ep in ('piattaforma.clienti', 'piattaforma.cliente') }}">{{ i('sede', 's') }} Dealer</a>
       <a href="{{ url_for('piattaforma.analisi') }}" class="{{ 'attivo' if ep == 'piattaforma.analisi' }}">{{ i('cronometro', 's') }} Analisi</a>
       <a href="{{ url_for('piattaforma.incassi') }}" class="{{ 'attivo' if ep == 'piattaforma.incassi' }}">{{ i('doc', 's') }} Incassi</a>
-      <a href="{{ url_for('piattaforma.prospect') }}" class="{{ 'attivo' if ep == 'piattaforma.prospect' }}">{{ i('bandiera', 's') }} Nuovi clienti</a>
+      <a href="{{ url_for('piattaforma.prospect') }}" class="{{ 'attivo' if ep in ('piattaforma.prospect', 'piattaforma.vendita') }}">{{ i('bandiera', 's') }} Vendite</a>
+      <a href="{{ url_for('piattaforma.mappa') }}" class="{{ 'attivo' if ep == 'piattaforma.mappa' }}">{{ i('pin', 's') }} Mappa</a>
+      <a href="{{ url_for('piattaforma.prova_demo') }}" class="{{ 'attivo' if ep == 'piattaforma.prova_demo' }}">{{ i('auto', 's') }} Prova e demo</a>
       {% else %}
       <a href="{{ url_for('main.home') }}" class="{{ 'attivo' if ep in ('main.home', 'main.calendario_completo') }}">{{ i('home', 's') }} {{ 'Home' if g.utente.interno else 'Lavorazioni' }}</a>
       {% if g.utente.interno %}
@@ -175,7 +186,8 @@
       <div class="menu-tendina">
         <div class="menu-chi"><b>{{ g.utente.nome }}</b><span>{{ nome_ruolo(g.utente.ruolo) }} · {{ g.utente.sede.nome if g.utente.ruolo == 'fornitore' and g.utente.sede else g.utente.organizzazione.nome }}</span><span class="menu-email">{{ g.utente.email }}</span></div>
         {% if console %}
-        <a href="{{ url_for('piattaforma.piani') }}">{{ i('gestione', 's') }} Piani</a>
+        <a href="{{ url_for('piattaforma.piani') }}">{{ i('gestione', 's') }} Pacchetti</a>
+        <a href="{{ url_for('piattaforma.glossario') }}">{{ i('chat', 's') }} Glossario</a>
         <a href="{{ url_for('piattaforma.comunicazioni') }}">{{ i('chat', 's') }} Comunicazioni</a>
         <a href="{{ url_for('piattaforma.sistema') }}">{{ i('sole', 's') }} Stato del sistema</a>
         <a href="{{ url_for('piattaforma.registro') }}">{{ i('archivio', 's') }} Registro</a>
@@ -187,7 +199,7 @@
         {% if g.utente.puo('statistiche') and funzione('statistiche') and not console %}<a class="solo-computer" href="{{ url_for('main.analisi') }}">{{ i('cronometro', 's') }} Statistiche</a>{% endif %}
         {% if g.utente.ruolo == 'admin' or gestore() %}<div class="menu-separatore solo-computer" role="separator"></div>{% endif %}
         {% if g.utente.ruolo == 'admin' and not g.utente.organizzazione.piattaforma %}<a class="solo-computer" href="{{ url_for('admin.indice') }}">{{ i('gestione', 's') }} Gestione</a>{% endif %}
-        {% if gestore() and not console %}<a class="solo-computer" href="{{ url_for('piattaforma.indice') }}">{{ i('sede', 's') }} Console Getvingo</a>{% endif %}
+        {% if gestore() and not console %}<a class="solo-computer" href="{{ url_for('piattaforma.vista_esci') }}">{{ i('sede', 's') }} Console Getvingo</a>{% endif %}
         <div class="menu-separatore" role="separator"></div>
         <form method="post" action="{{ url_for('auth.logout') }}">
           <input type="hidden" name="csrf" value="{{ csrf_token() }}">
@@ -207,6 +219,12 @@
   <button class="btn piccolo">{{ i('indietro', 's') }} Torna alla console Getvingo</button>
 </form>
 {% endif %}
+{% if vista_concessionaria() %}
+<div class="barra-gestore barra-vista">
+  <span>{{ i('auto', 's') }} Vista concessionaria · <b>{{ g.utente.organizzazione.nome }}</b></span>
+  <a class="btn piccolo" href="{{ url_for('piattaforma.vista_esci') }}">{{ i('indietro', 's') }} Torna alla console Getvingo</a>
+</div>
+{% endif %}
 {% if admin_originale() %}
 <form method="post" action="{{ url_for('main.vedi_come_torna') }}" class="barra-gestore barra-vedi-come">
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
@@ -217,7 +235,7 @@
 {% block corpo %}
 <main>
   <div class="{% block larghezza %}colonna{% endblock %}">
-    {% if config.DEMO and g.utente and ep != 'main.demo_tocco' %}<a class="demo-barra" href="{{ url_for('main.demo_tocco') }}">{{ i('nfc', 's') }} Demo · Simula tocco NFC</a>{% endif %}
+    {% if config.DEMO and g.utente and ep != 'main.demo_tocco' and not console %}<a class="demo-barra" href="{{ url_for('main.demo_tocco') }}">{{ i('nfc', 's') }} Demo · Simula tocco NFC</a>{% endif %}
     {% if g.utente and not console %}{% set av = avvisi_cliente() %}
     {% if av.richiesta %}
     <form method="post" action="{{ url_for('admin.assistenza') }}" class="avviso info avviso-richiesta">{{ i('chiave') }}

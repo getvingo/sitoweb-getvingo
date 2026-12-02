@@ -57,6 +57,23 @@
 </section>
 
 <section class="scheda">
+  <h2>Per tipo di dealer</h2>
+  <p class="tenue piccolo">Concessionarie (mandato di marca, nuovo e usato) e rivenditori (usato, spesso multimarca) lavorano in modo diverso: qui si vede quanto usano Getvingo e quanto rendono.</p>
+  <div class="tabella-scorre">
+  <table class="cs-tabella">
+    <thead><tr><th>Tipo</th><th class="num">Dealer</th><th class="num">Veicoli</th><th class="num">DDT 30 gg</th><th class="num">DDT per veicolo</th><th class="num">Canoni</th><th class="num">Canone medio</th><th class="num">Risparmio stimato 30 gg</th></tr></thead>
+    <tbody>
+    {% for k, t in per_tipo.items() %}
+    <tr><td><b>{{ tipi.get(k, k) }}</b></td><td class="num">{{ t.n }}</td><td class="num">{{ t.auto }}</td><td class="num">{{ t.ddt }}</td>
+      <td class="num">{{ (t.ddt / t.auto)|round(2) if t.auto else 0 }}</td><td class="num">{{ t.mrr|euro if t.mrr else '—' }}</td>
+      <td class="num">{{ (t.mrr // t.n)|euro if t.mrr else '—' }}</td><td class="num">{{ t.euro }} €</td></tr>
+    {% else %}<tr><td colspan="8" class="cs-niente">Nessun dealer.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="scheda">
   <h2>Per zona</h2>
   <p class="tenue piccolo">Clienti e numeri di Getvingo per provincia, con i nuovi clienti in trattativa e i concorrenti che usano (inseriti da te). Utile per scegliere dove cercare i prossimi clienti e con quali numeri presentarti.</p>
   <div class="tabella-scorre">

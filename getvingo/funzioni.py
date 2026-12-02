@@ -116,7 +116,9 @@ def mansioni(org):
     from .models import Utente
     salvate = _leggi(org).get("ruoli", {})
     out = {}
-    for ruolo, base in Utente.RUOLI.items():
+    globali = nomi_globali()
+    for ruolo in Utente.RUOLI:
+        base = globali.get(ruolo, Utente.RUOLI[ruolo])
         r = salvate.get(ruolo, {})
         out[ruolo] = {"nome": (r.get("nome") or "").strip() or base, "nome_base": base,
                       "max": r.get("max"), "spente": [k for k in r.get("spente", []) if k in CHIAVI]}
@@ -151,17 +153,52 @@ def imposta_mansioni(org, nuove, chi):
     return cambi
 
 
+def nomi_globali():
+    """Nomi delle mansioni validi per tutto il portale (console → Glossario); mancanti = quelli di Getvingo."""
+    from .models import Organizzazione, Utente
+    if "_nomi_globali" not in g:
+        org = Organizzazione.query.filter_by(piattaforma=True).execution_options(tutte_le_organizzazioni=True).first()
+        try:
+            salvati = json.loads(org.impostazioni or "{}").get("nomi_ruoli", {}) if org else {}
+        except ValueError:
+            salvati = {}
+        g._nomi_globali = {k: (salvati.get(k) or "").strip() or v for k, v in Utente.RUOLI.items()}
+    return g._nomi_globali
+
+
 def nome_ruolo(ruolo, org=None):
-    """Nome della mansione come l'ha chiamata la concessionaria (di base quello di Getvingo)."""
+    """Nome della mansione: quello scelto per la concessionaria, altrimenti quello del portale (Glossario)."""
     from .models import Utente
     if org is None:
         utente = g.get("utente")
         org = utente.organizzazione if utente is not None else None
-    if org is None:
-        return Utente.RUOLI.get(ruolo, ruolo)
+    globali = nomi_globali()
+    if org is None or org.piattaforma:
+        return globali.get(ruolo, Utente.RUOLI.get(ruolo, ruolo))
     if "_mansioni" not in g or g._mansioni[0] != org.id:
         g._mansioni = (org.id, mansioni(org))
-    return g._mansioni[1].get(ruolo, {}).get("nome") or Utente.RUOLI.get(ruolo, ruolo)
+    m = g._mansioni[1].get(ruolo, {})
+    return m.get("nome") if m.get("nome") and m.get("nome") != m.get("nome_base") else globali.get(ruolo, ruolo)
+
+
+def ruoli_attivi(org):
+    """Mansioni comprese nel pacchetto del cliente (l'amministratore c'è sempre). None = tutte."""
+    lista = _leggi(org).get("ruoli_attivi")
+    return None if lista is None else set(lista) | {"admin"}
+
+
+def imposta_ruoli_attivi(org, lista, chi):
+    from .models import Utente
+    dati = _leggi(org)
+    nuovi = None if lista is None else sorted(set(lista) & set(Utente.RUOLI) - {"admin"})
+    if dati.get("ruoli_attivi") != nuovi:
+        dati["ruoli_attivi"] = nuovi
+        dati["storia"].append({"quando": adesso().strftime("%d/%m/%Y %H:%M"), "chi": chi, "funzione": "ruoli", "accesa": True,
+                               "testo": "Mansioni comprese: " + (", ".join(nome_ruolo(r, org) for r in nuovi) if nuovi is not None else "tutte")})
+        dati["storia"] = dati["storia"][-STORIA_MAX:]
+        org.funzioni = json.dumps(dati, ensure_ascii=False)
+        return True
+    return False
 
 
 def posti_mansione(org, ruolo):
@@ -175,6 +212,10 @@ def posti_mansione(org, ruolo):
 def controlla_posti(org, ruolo, escluso_id=None):
     """Errore (testo) se la mansione ha già tutti gli account previsti, altrimenti None."""
     from .models import Utente
+    attivi = ruoli_attivi(org)
+    if attivi is not None and ruolo not in attivi:
+        return (f"La mansione {nome_ruolo(ruolo, org)} non è compresa nel vostro pacchetto Getvingo: "
+                "per aggiungerla chiedete a Getvingo di passare a un pacchetto superiore.")
     massimo = mansioni(org).get(ruolo, {}).get("max")
     if not massimo:
         return None

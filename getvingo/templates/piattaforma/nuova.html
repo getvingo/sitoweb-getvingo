@@ -17,6 +17,11 @@
     <label class="campo"><span>Nome e cognome</span><input name="nome" value="{{ f.nome or '' }}" required></label>
     <label class="campo"><span>Email</span><input type="email" name="email" value="{{ f.email or '' }}" required></label>
   </div>
+  <span class="etichetta">Tipo di dealer</span>
+  <div class="griglia-2">
+    <label class="campo"><span>Tipo</span><select name="tipo_cliente"><option value="concessionaria">Concessionaria (mandato di marca)</option><option value="rivenditore">Rivenditore (usato, multimarca)</option></select></label>
+    <label class="campo"><span>Marchi del mandato</span><input name="marchi_mandato" placeholder="Solo per le concessionarie"></label>
+  </div>
   <span class="etichetta">Contratto</span>
   <div class="griglia-2">
     <label class="campo"><span>Piano</span><select name="piano_id"><option value="">Nessuno (lo scegli dopo)</option>

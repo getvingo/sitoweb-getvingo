@@ -200,12 +200,22 @@ def aggiungi_colonne():
              # 02/12/2026: funzioni per concessionaria (Pannello Getvingo)
              ("organizzazione", "funzioni", "TEXT"),
              # 02/12/2026: console Getvingo (contratto, prezzo, limiti) e verifica in due passaggi
-             ("organizzazione", "piattaforma", "BOOLEAN DEFAULT FALSE"), ("organizzazione", "piano", "VARCHAR(60) DEFAULT ''"),
+             ("organizzazione", "piattaforma", "BOOLEAN DEFAULT FALSE"), ("organizzazione", "prova", "BOOLEAN DEFAULT FALSE"), ("organizzazione", "piano", "VARCHAR(60) DEFAULT ''"),
              ("organizzazione", "canone_cent", "INTEGER"), ("organizzazione", "sconto_pct", "INTEGER"),
              ("organizzazione", "attivazione_cent", "INTEGER"), ("organizzazione", "prezzo_note", "TEXT"),
              ("organizzazione", "contratto_dal", "DATE"), ("organizzazione", "prova_fino", "DATE"),
              ("organizzazione", "limite_auto", "INTEGER"), ("organizzazione", "limite_utenti", "INTEGER"),
              ("organizzazione", "stripe_cliente", "VARCHAR(80)"), ("organizzazione", "impostazioni", "TEXT"),
+             ("organizzazione", "tipo_cliente", "VARCHAR(20) DEFAULT 'concessionaria'"),
+             ("organizzazione", "marchi_mandato", "VARCHAR(300) DEFAULT ''"), ("organizzazione", "limite_adesivi", "INTEGER"),
+             ("piano", "ruoli", "TEXT"), ("piano", "per_sede_cent", "INTEGER"), ("piano", "sedi_incluse", "INTEGER"),
+             ("piano", "adesivi_inclusi", "INTEGER"), ("piano", "destinato", "VARCHAR(20) DEFAULT 'tutti'"),
+             ("piano", "ordine", "INTEGER DEFAULT 0"),
+             ("prospect", "tipo_cliente", "VARCHAR(20) DEFAULT 'concessionaria'"), ("prospect", "sedi_nomi", "TEXT DEFAULT ''"),
+             ("prospect", "movimentazioni_mese", "INTEGER"), ("prospect", "ricerche_giorno", "INTEGER"),
+             ("prospect", "partner_n", "INTEGER"), ("prospect", "persone_n", "INTEGER"), ("prospect", "problemi", "TEXT DEFAULT ''"),
+             ("prospect", "piano_id", "INTEGER REFERENCES piano(id)"), ("prospect", "demo_id", "INTEGER REFERENCES organizzazione(id)"),
+             ("prospect", "onboarding", "TEXT"),
              ("utente", "totp_segreto", "VARCHAR(64)"), ("utente", "totp_attivo", "BOOLEAN DEFAULT FALSE")]
     for tabella, colonna, tipo in nuove:
         if colonna not in [c["name"] for c in inspect(db.engine).get_columns(tabella)]:

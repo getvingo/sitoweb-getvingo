@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i, indietro %}
+{% block titolo %}{{ p.nome }} · Vendite · Console Getvingo{% endblock %}
+{% block larghezza %}largo{% endblock %}
+{% block contenuto %}
+{# 02/12/2026: scheda del Consulente Getvingo per un dealer da acquisire (piattaforma.vendita, vendite.py) #}
+{{ indietro(url_for('piattaforma.prospect')) }}
+<header class="cs-cliente-testa">
+  <span class="ios-avatar grande">{{ p.nome|iniziali }}</span>
+  <div class="cs-cliente-titolo">
+    <div class="sopratitolo">Vendite e onboarding · {{ tipi.get(p.tipo_cliente or 'concessionaria') }}{{ ' · ' ~ p.comune if p.comune }}{{ ' (' ~ p.provincia ~ ')' if p.provincia }}</div>
+    <h1>{{ p.nome }}</h1>
+    <p><span class="ios-badge {{ 'verde' if p.fase == 'vinta' else 'grigio' if p.fase == 'persa' else 'blu' }}">{{ fasi_trattativa[p.fase] }}</span>
+      {% if p.marchi %}<span class="tenue">{{ p.marchi }}</span>{% endif %}
+      {% if p.concorrente %}<span class="tenue">· oggi usa {{ p.concorrente }}</span>{% endif %}</p>
+  </div>
+</header>
+
+<nav class="cs-schede" aria-label="Passi">
+  {% for k, nome in fasi %}<a href="{{ url_for('piattaforma.vendita', pid=p.id, fase=k) }}" class="{{ 'attivo' if fase == k }}">{{ nome }}</a>{% endfor %}
+</nav>
+
+{# ---------------------------------------------------------------- 1 QUALIFICA (pre-onboarding) #}
+{% if fase == 'qualifica' %}
+<form method="post" class="cs-due">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="qualifica">
+  <section class="scheda">
+    <h2>Chi è</h2>
+    <div class="cs-griglia-campi">
+      <label class="campo"><span>Tipo di dealer</span><select name="tipo_cliente" data-tipo-dealer>{% for k, v in tipi.items() %}<option value="{{ k }}" {{ 'selected' if (p.tipo_cliente or 'concessionaria') == k }}>{{ v }}</option>{% endfor %}</select></label>
+      <label class="campo"><span>Marchi (mandato o più trattati)</span><input name="marchi" value="{{ p.marchi or '' }}" placeholder="Es. Volkswagen, Audi"></label>
+      <label class="campo"><span>Comune</span><input name="comune" value="{{ p.comune or '' }}"></label>
+      <label class="campo"><span>Provincia</span><input name="provincia" value="{{ p.provincia or '' }}" maxlength="4" placeholder="TV"></label>
+      <label class="campo cs-largo"><span>Sedi e piazzali (uno per riga)</span><textarea name="sedi_nomi" rows="3" placeholder="Sede di Treviso&#10;Piazzale di Villorba">{{ p.sedi_nomi or '' }}</textarea></label>
+      <label class="campo"><span>Cosa usa oggi</span><input name="concorrente" value="{{ p.concorrente or '' }}" placeholder="Carta, Excel, gestionale, altro software"></label>
+      <label class="campo"><span>Contatto</span><input name="contatto" value="{{ p.contatto or '' }}"></label>
+    </div>
+  </section>
+  <section class="scheda">
+    <h2>Quanto lavora</h2>
+    <div class="cs-griglia-campi">
+      <label class="campo"><span>Veicoli in stock</span><input name="auto_stimate" inputmode="numeric" value="{{ p.auto_stimate or '' }}"></label>
+      <label class="campo"><span>Spostamenti con DDT al mese</span><input name="movimentazioni_mese" inputmode="numeric" value="{{ p.movimentazioni_mese or '' }}"></label>
+      <label class="campo"><span>Volte al giorno che cercano un'auto</span><input name="ricerche_giorno" inputmode="numeric" value="{{ p.ricerche_giorno or '' }}"></label>
+      <label class="campo"><span>Partner (carrozzerie, officine…)</span><input name="partner_n" inputmode="numeric" value="{{ p.partner_n or '' }}"></label>
+      <label class="campo"><span>Persone che spostano o preparano</span><input name="persone_n" inputmode="numeric" value="{{ p.persone_n or '' }}"></label>
+      <label class="campo"><span>Prossimo contatto</span><input type="date" name="prossimo_il" value="{{ p.prossimo_il.isoformat() if p.prossimo_il else '' }}"></label>
+      <label class="campo cs-largo"><span>Prossimo passo</span><input name="prossimo_passo" value="{{ p.prossimo_passo or '' }}"></label>
+      <label class="campo cs-largo"><span>Dove perdono tempo oggi (con le loro parole)</span><textarea name="problemi" rows="4" placeholder="Es. mezz'ora al giorno a cercare le auto in piazzale; DDT scritti a mano; non sanno quando la carrozzeria finisce">{{ p.problemi or '' }}</textarea></label>
+      <div class="cs-azioni-campi"><button class="btn primario">Salva e passa alla demo</button></div>
+    </div>
+  </section>
+</form>
+{% endif %}
+
+{# ---------------------------------------------------------------- 2 DEMO con i suoi dati #}
+{% if fase == 'demo' %}
+<div class="cs-due">
+  <section class="scheda">
+    <h2>Demo con i suoi dati</h2>
+    <p class="tenue">In un minuto nasce un portale di prova con il nome di <b>{{ p.nome }}</b>, le sue sedi{% if p.sedi_nomi %} ({{ p.sedi_nomi.splitlines()|select|join(', ') }}){% endif %} e veicoli dei suoi marchi{% if p.marchi %} ({{ p.marchi }}){% endif %}{{ ', quasi tutti usati' if p.tipo_cliente == 'rivenditore' }}, in ogni stato: in sede, in viaggio con il DDT, dal partner, in preparazione, pronti per la consegna.</p>
+    <form method="post" data-una-volta><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="demo">
+      <button class="btn {{ '' if demo else 'primario' }} pieno">{{ i('brilla', 's') }} {{ 'Crea una nuova demo' if demo else 'Crea la demo adesso' }}</button></form>
+  </section>
+  <section class="scheda">
+    <h2>{{ demo.nome if demo else 'Nessuna demo ancora' }}</h2>
+    {% if demo %}
+    <p class="tenue">Pronta. Aprila come la vedrà il dealer: Home, Veicoli in stock con la mappa, un tocco sull'adesivo (Demo · Simula tocco NFC), il DDT che nasce da solo.</p>
+    <form method="post" action="{{ url_for('piattaforma.entra', org_id=demo.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button class="btn primario pieno">{{ i('freccia', 's') }} Apri la demo</button></form>
+    <p class="ios-nota">Dalla barra in alto torni qui. La demo è una concessionaria di prova: fuori da incassi e analisi.</p>
+    {% else %}<p class="tenue">Compila la qualifica (marchi, sedi) per una demo più vicina alla sua realtà.</p>{% endif %}
+  </section>
+</div>
+{% endif %}
+
+{# ---------------------------------------------------------------- 3 VALORE in tempo reale #}
+{% if fase == 'valore' %}
+<div class="cs-due cs-valore" data-valore data-sedi="{{ p.sedi or 1 }}"
+     data-prezzi='{{ piani|map(attribute="id")|list|tojson }}'>
+  <section class="scheda">
+    <h2>I suoi numeri</h2>
+    <p class="tenue piccolo">Cambia i numeri insieme al dealer: il risultato si aggiorna subito.</p>
+    <div class="cs-griglia-campi">
+      <label class="campo"><span>Spostamenti con DDT al mese</span><input data-v="mov" inputmode="numeric" value="{{ p.movimentazioni_mese or 40 }}"></label>
+      <label class="campo"><span>Auto cercate al giorno</span><input data-v="ric" inputmode="numeric" value="{{ p.ricerche_giorno or 10 }}"></label>
+      <label class="campo"><span>Minuti per un DDT a mano</span><input data-v="mdd" inputmode="numeric" value="{{ ip.minuti_ddt|round|int }}"></label>
+      <label class="campo"><span>Minuti per trovare un'auto</span><input data-v="mri" inputmode="numeric" value="{{ ip.minuti_ricerca|round|int }}"></label>
+      <label class="campo"><span>Costo di un'ora (€)</span><input data-v="ora" inputmode="numeric" value="{{ ip.costo_ora|round|int }}"></label>
+      <label class="campo"><span>Pacchetto</span><select data-v="piano">
+        {% for x in piani %}<option value="{{ x.prezzo_per(p.sedi or 1) / 100 }}" {{ 'selected' if scelto and x.id == scelto.id }}>{{ x.nome }} · {{ x.prezzo_per(p.sedi or 1)|euro }}/mese</option>{% endfor %}</select></label>
+    </div>
+  </section>
+  <section class="scheda cs-risultato">
+    <h2>Cosa gli fa risparmiare</h2>
+    <div class="cs-numeri cs-numeri-2">
+      <div class="cs-num"><span class="cs-num-e">Ore al mese</span><b class="cs-num-v" data-r="ore">{{ val.ore }}</b><small class="cs-num-n"><span data-r="giorni">{{ val.giorni }}</span> giornate di lavoro</small></div>
+      <div class="cs-num"><span class="cs-num-e">Euro al mese</span><b class="cs-num-v" data-r="euro">{{ val.euro }} €</b><small class="cs-num-n"><span data-r="anno">{{ val.anno }}</span> € all'anno</small></div>
+      <div class="cs-num"><span class="cs-num-e">Canone Getvingo</span><b class="cs-num-v" data-r="canone">{{ val.canone }} €</b><small class="cs-num-n">al mese</small></div>
+      <div class="cs-num verde"><span class="cs-num-e">Gli resta in tasca</span><b class="cs-num-v" data-r="netto">{{ val.netto }} €</b><small class="cs-num-n">al mese · <span data-r="volte">{{ val.volte or '—' }}</span>× il canone</small></div>
+    </div>
+    <p class="tenue piccolo">Stima: DDT compilati a mano evitati + ricerche in piazzale evitate (21 giorni lavorativi al mese). Non conta il valore di sapere sempre a che punto sono i partner e le preparazioni, né gli errori sui documenti.</p>
+  </section>
+</div>
+{% endif %}
+
+{# ---------------------------------------------------------------- 4 PROPOSTA #}
+{% if fase == 'proposta' %}
+<p class="avviso info">{{ i('attenzione') }}<span><b>Come si paga:</b> {{ tipo_prezzo }}</span></p>
+<form method="post" class="cs-piani cs-proposta">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="proposta">
+  {% for x in piani %}
+  <label class="cs-piano {{ 'attivo' if scelto and x.id == scelto.id }}">
+    <div class="cs-piano-testa"><b>{{ x.nome }}</b>{% if consigliato and x.id == consigliato.id %}<span class="ios-badge verde">Consigliato</span>{% endif %}
+      <input type="radio" name="piano_id" value="{{ x.id }}" {{ 'checked' if scelto and x.id == scelto.id }}></div>
+    <p class="cs-piano-prezzo">{{ x.prezzo_per(p.sedi or 1)|euro }}<small>/mese con {{ p.sedi or 1 }} {{ 'sede' if (p.sedi or 1) == 1 else 'sedi' }}</small></p>
+    {% if x.descrizione %}<p class="tenue piccolo">{{ x.descrizione }}</p>{% endif %}
+    <p class="cs-piano-dati"><span>{{ x.limite_auto or '∞' }} veicoli</span><span>{{ x.adesivi_inclusi or '∞' }} adesivi</span>{% if x.attivazione_cent %}<span>attivazione {{ x.attivazione_cent|euro }}</span>{% endif %}</p>
+    <p class="cs-piano-ruoli"><b>Mansioni:</b> {% if ruoli_piano[x.id] is none %}tutte{% else %}{{ nomi_ruoli['admin'] }}{% for r in ruoli_piano[x.id] %}, {{ nomi_ruoli.get(r, r) }}{% endfor %}{% endif %}</p>
+    <ul class="cs-piano-f">{% for c in catalogo if stati_piano[x.id].get(c[0], True) %}<li class="si">{{ i('check', 's') }}{{ c[2] }}</li>{% endfor %}</ul>
+  </label>
+  {% else %}<div class="ios-vuoto">{{ i('gestione') }}<b>Nessun pacchetto</b><span><a href="{{ url_for('piattaforma.piani') }}">Crea i pacchetti</a>.</span></div>{% endfor %}
+  <div class="cs-azioni-campi cs-largo"><button type="button" class="btn" onclick="window.print()">{{ i('scarica', 's') }} Stampa la proposta</button><button class="btn primario">Salva la proposta</button></div>
+</form>
+<details class="ripiega cs-persa">
+  <summary>Non se ne fa niente</summary>
+  <form method="post" class="cs-riga-form"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="persa">
+    <label class="campo"><span>Perché (serve per migliorare)</span><input name="motivo" placeholder="Prezzo, tempi, usa già altro…"></label>
+    <button class="btn">Segna come persa</button></form>
+</details>
+{% endif %}
+
+{# ---------------------------------------------------------------- 5 ONBOARDING #}
+{% if fase == 'onboarding' %}
+<div class="cs-due">
+  <section class="scheda">
+    <h2>Passi dell'onboarding</h2>
+    <ul class="cs-passi">
+      {% for k, nome, nota in passi %}
+      <li class="{{ 'fatto' if k in fatti }}">
+        <form method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="onboarding"><input type="hidden" name="passo" value="{{ k }}">
+          <button class="cs-passo-btn" aria-pressed="{{ 'true' if k in fatti else 'false' }}" title="{{ 'Segna da fare' if k in fatti else 'Segna fatto' }}">{{ i('check', 's') if k in fatti else loop.index }}</button></form>
+        <div><b>{{ nome }}</b><small>{{ nota }}{{ ' · fatto il ' ~ fatti[k] if k in fatti }}</small></div></li>
+      {% endfor %}
+    </ul>
+  </section>
+  <section class="scheda">
+    {% if cliente %}
+    <h2>{{ cliente.nome }} è cliente</h2>
+    <p class="tenue">Avvio del portale (dai dati veri):</p>
+    <ul class="cs-passi">
+      {% for k, nome, nota in passi_avvio %}<li class="{{ 'fatto' if passi_cliente.get(k) }}"><span>{{ i('check', 's') if passi_cliente.get(k) else loop.index }}</span><div><b>{{ nome }}</b><small>{{ nota }}</small></div></li>{% endfor %}
+    </ul>
+    <a class="btn primario" href="{{ url_for('piattaforma.cliente', org_id=cliente.id) }}">{{ i('freccia', 's') }} Apri la scheda del dealer</a>
+    {% else %}
+    <h2>Ha firmato? Crea il dealer</h2>
+    <p class="tenue">Nasce il portale vero con il nome, il tipo, i marchi e le sedi della qualifica e il pacchetto della proposta{% if scelto %} ({{ scelto.nome }}){% endif %}; l'amministratore riceve l'invito per scegliere la password.</p>
+    <form method="post" action="{{ url_for('piattaforma.vendita_cliente', pid=p.id) }}" class="cs-griglia-campi" data-una-volta>
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label class="campo"><span>Nome dell'amministratore</span><input name="nome" required></label>
+      <label class="campo"><span>Email</span><input type="email" name="email" required></label>
+      <div class="cs-azioni-campi"><button class="btn primario">{{ i('check', 's') }} Crea il dealer e invita</button></div>
+    </form>
+    {% endif %}
+  </section>
+</div>
+{% endif %}
+{% endblock %}
+{% block script %}
+<script>
+// calcolo del valore in tempo reale (stesse regole di vendite.valore)
+(function () {
+  var box = document.querySelector('[data-valore]');
+  if (!box) return;
+  function v(k) { var el = box.querySelector('[data-v="' + k + '"]'); return parseFloat((el.value || '0').replace(',', '.')) || 0; }
+  function r(k, t) { box.querySelectorAll('[data-r="' + k + '"]').forEach(function (e) { e.textContent = t; }); }
+  function fmt(n) { return Math.round(n).toLocaleString('it-IT'); }
+  function calcola() {
+    var ore = (v('mov') * v('mdd') + v('ric') * 21 * v('mri')) / 60;
+    var euro = ore * v('ora'), canone = v('piano');
+    r('ore', ore.toLocaleString('it-IT', { maximumFractionDigits: 1 })); r('giorni', (ore / 8).toLocaleString('it-IT', { maximumFractionDigits: 1 }));
+    r('euro', fmt(euro) + ' €'); r('anno', fmt(euro * 12)); r('canone', fmt(canone) + ' €'); r('netto', fmt(euro - canone) + ' €');
+    r('volte', canone ? (euro / canone).toLocaleString('it-IT', { maximumFractionDigits: 1 }) : '—');
+  }
+  box.addEventListener('input', calcola); box.addEventListener('change', calcola); calcola();
+})();
+</script>
+{% endblock %}

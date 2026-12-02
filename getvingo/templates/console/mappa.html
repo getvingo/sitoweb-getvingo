@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i %}
+{% from "console/_macro.html" import testa %}
+{% block titolo %}Mappa · Console Getvingo{% endblock %}
+{% block larghezza %}largo{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">{% endblock %}
+{% block contenuto %}
+{% call testa('Console Getvingo', 'Mappa della rete', 'Tutti i dealer con le loro sedi e piazzali, e i partner con cui lavorano. Un partner che lavora per più dealer ha il bordo spesso: è un punto di contatto naturale per i dealer vicini.') %}
+<div class="azioni-titolo"><a class="btn" href="{{ url_for('piattaforma.mappa', prova=0 if con_prova else 1) }}">{{ 'Nascondi' if con_prova else 'Mostra' }} i dealer di prova</a></div>
+{% endcall %}
+<div class="cs-rete">
+  <div class="cs-mappa cs-mappa-grande" data-mappa-console data-punti='{{ dati.punti|tojson }}' role="img" aria-label="Mappa di tutti i dealer e partner"></div>
+  <div class="cs-legenda-mappa">
+    {% for nome, colore in dati.legenda %}<span class="sede" style="background:{{ colore }}"></span> {{ nome }} {% endfor %}
+    <span class="partner"></span> Partner <span class="condiviso"></span> Partner di più dealer
+  </div>
+</div>
+
+<section class="scheda">
+  <h2>Partner · {{ dati.partner|length }}</h2>
+  <p class="tenue piccolo">Riconosciuti dalla P. IVA (o, se manca, da nome e comune): la stessa carrozzeria configurata da due dealer conta una volta sola.</p>
+  <div class="tabella-scorre">
+  <table class="cs-tabella">
+    <thead><tr><th>Partner</th><th>Tipo</th><th>Dealer</th><th class="num">Veicoli ora</th></tr></thead>
+    <tbody>
+    {% for p in dati.partner %}
+      <tr><td><b>{{ p.nome }}</b><small>{{ p.dove or '—' }}</small></td><td>{{ p.tipo }}</td>
+        <td>{% if p.condiviso %}<span class="ios-badge verde">{{ p.dealer|length }} dealer</span> {% endif %}{{ p.dealer|join(', ') }}</td>
+        <td class="num">{{ p.auto }}</td></tr>
+    {% else %}<tr><td colspan="4" class="cs-niente">Nessun partner con la posizione sulla mappa.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endblock %}
+{% block script %}<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='console-mappa.js', v=versione_statici) }}"></script>{% endblock %}

@@ -458,7 +458,10 @@ a.cs-num:active { transform: scale(.98); }
 @media (max-width: 1100px) { .cs-due, .cs-due-larga { grid-template-columns: 1fr; } }
 .cs-testa-sez { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-3); }
 .cs-testa-sez h2 { margin: 0; }
-.scheda + .scheda, .cs-due + .scheda, .scheda + .cs-due { margin-top: var(--sp-5); }
+/* spazio tra riquadri UNO SOTTO L'ALTRO (solo nel flusso della colonna, mai tra riquadri affiancati in griglia) */
+:is(.colonna, .largo, .colonna-larga, .solo-computer) > .scheda + .scheda,
+:is(.colonna, .largo, .colonna-larga, .solo-computer) > .cs-due + .scheda,
+:is(.colonna, .largo, .colonna-larga, .solo-computer) > .scheda + .cs-due { margin-top: var(--sp-5); }
 .cs-avviso-link { text-decoration: none; color: inherit; margin-bottom: var(--sp-5); }
 .cs-avviso-link > .icona:last-child { margin-left: auto; }
 .cs-niente { padding: var(--sp-4); color: var(--ios-testo-2); font-size: var(--ios-t-sotto); text-align: center; list-style: none; }
@@ -762,3 +765,119 @@ h1.num, .ddt-testata-nome h1 { font-family: var(--ios-font-titoli) !important; f
 :where([data-tema="chiaro"]) .y-ev small, :where([data-tema="chiaro"]) .y-ev b, :where([data-tema="chiaro"]) .stato-in-linea small,
 :where([data-tema="chiaro"]) .y-vin, :where([data-tema="chiaro"]) .y-vin .y-mono { color: #4A4A4F; }
 .cs-barra small { color: var(--ios-testo-2); }
+
+/* 6.10 · Vista concessionaria dentro la console (02/12/2026) */
+.bl-form { margin: 0; }
+.bl-voce-btn { display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 12px; border: 0; border-radius: 9px;
+  background: transparent; color: var(--ios-testo-2); font: 500 13.5px var(--ios-font); text-align: left; cursor: pointer;
+  transition: background-color var(--ios-breve), color var(--ios-breve); }
+.bl-voce-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bl-voce-btn .icona { width: 16px; height: 16px; flex: none; }
+.bl-voce-btn:hover { background: var(--ios-riempimento); color: var(--ios-testo); }
+.barra-gestore.barra-vista { background: color-mix(in srgb, var(--ios-tinta) 12%, var(--ios-superficie)) !important; color: var(--ios-testo) !important;
+  border-bottom: .5px solid var(--ios-separatore); }
+.barra-vista .btn { text-decoration: none; }
+.cs-riga-spunta { padding: 6px 0; min-height: 0; }
+.cs-riga-spunta + .cs-riga-spunta::before { display: none; }
+
+/* 6.11 · Riquadri affiancati: partono alla stessa altezza e finiscono insieme (02/12/2026, segnalazione dell'utente
+   su Prezzo e pagamenti: il secondo riquadro partiva 20 px più in basso) */
+.cs-due { align-items: stretch; }
+.cs-due > *, .cs-due > .scheda + .scheda, .cs-due > section + section { margin-top: 0 !important; margin-bottom: 0 !important; }
+.cs-due > .cs-modulo-lato { align-self: start; }
+.cs-due-larga { align-items: start; }
+
+/* 6.12 · Secondo controllo degli allineamenti (02/12/2026) */
+/* righe di elenco con pulsanti, dal telefono: il testo prende la riga, i pulsanti vanno sotto allineati al testo */
+@media (max-width: 760px) {
+  .ios-riga:has(> form, > a.btn) { flex-wrap: wrap; row-gap: 10px; }
+  .ios-riga:has(> form, > a.btn) > .ios-testo { flex: 1 1 calc(100% - 60px); }
+  .ios-riga:has(> form, > a.btn) > .ios-testo ~ :is(form, a.btn):first-of-type,
+  .ios-riga:has(> form, > a.btn) > .ios-testo + :is(form, a.btn, .cs-stato-acc) { margin-left: 46px; }
+  .ios-riga:has(> form, > a.btn) > form .btn { width: auto; }
+  /* numeri della console: due per riga */
+  .cs-numeri { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+  .cs-num { padding: var(--sp-3) var(--sp-4); }
+  .cs-num-v { font-size: 22px; }
+}
+/* riquadri affiancati in qualsiasi griglia: nessuno spazio sopra, ci pensa lo spazio della griglia */
+:is([class*="griglia"], [class*="colonne"], .cs-due, .cs-carte, .cs-piani, .gruppi-gestione, .ddt-parti, .riquadri, .dettaglio-due) > .scheda + .scheda,
+:is([class*="griglia"], [class*="colonne"], .cs-due, .cs-carte, .cs-piani, .gruppi-gestione, .ddt-parti, .riquadri, .dettaglio-due) > * { margin-top: 0; }
+/* calendario del mese: dal telefono i giorni si accorciano (Lun, Mar…) invece di sovrapporsi */
+.cal-mese-sett .giorno-corto { display: none; }
+@media (max-width: 760px) {
+  .cal-mese-sett .giorno-lungo { display: none; }
+  .cal-mese-sett .giorno-corto { display: inline; }
+  .cal-mese { gap: 3px; }
+  .cal-mese-sett { font-size: 12px !important; text-align: center; min-width: 0; }
+}
+/* calendario del mese dal telefono: agenda dei soli giorni con qualcosa (prima le caselle sparivano tutte) */
+.giorno-agenda, .cal-vuoto-tel { display: none; }
+@media (max-width: 760px) {
+  .cal-mese { display: flex !important; flex-direction: column; gap: var(--sp-3) !important; }
+  .cal-mese .cal-mese-sett { display: none !important; }
+  .cal-mese .cal-mese-cella { display: none !important; }
+  .cal-mese .cal-mese-cella:has(.cal-voce) { display: block !important; background: var(--ios-superficie); border-radius: var(--ios-r-carta);
+    box-shadow: var(--ios-ombra-2); padding: var(--sp-3) var(--sp-4); min-height: 0; }
+  .cal-mese .cal-mese-cella h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 var(--sp-2); font-size: 15px; }
+  .cal-mese .cal-mese-cella h3 .conteggio { margin-left: auto; }
+  .cal-mese .giorno-agenda { display: inline; }
+  .cal-mese .cal-mese-cella.oggi h3 { color: var(--ios-tinta); }
+  .cal-mese .cal-voce { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; padding: 8px 10px; margin-top: 6px; border-radius: 10px; }
+  .cal-mese .cal-voce .cal-ora { grid-row: span 2; font-variant-numeric: tabular-nums; }
+  .cal-mese .cal-voce b, .cal-mese .cal-voce small { white-space: normal; }
+  .cal-vuoto-tel { display: block; }
+}
+
+/* 7 · CONSOLE: rete, mappe, fatture, vendite, glossario (02/12/2026) */
+.cs-rete { margin-bottom: var(--sp-5); }
+.cs-mappa { height: 380px; border-radius: var(--ios-r-carta); overflow: hidden; box-shadow: var(--ios-ombra-2); background: var(--ios-superficie-2); }
+.cs-mappa-grande { height: 520px; }
+@media (max-width: 760px) { .cs-mappa, .cs-mappa-grande { height: 300px; } }
+.cs-legenda-mappa { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: var(--sp-3) var(--sp-1) 0; font-size: 13px; color: var(--ios-testo-2); }
+.cs-legenda-mappa span { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 .5px var(--ios-separatore); }
+.cs-legenda-mappa span.sede { background: #007A4E; } .cs-legenda-mappa span.partner { background: #E8830C; }
+.cs-legenda-mappa span.condiviso { background: #E8830C; border-width: 3px; width: 14px; height: 14px; }
+.cs-legenda-mappa span.altro { background: #64748B; }
+.cs-n { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 15px; }
+.cs-centro { text-align: center !important; }
+.cs-compresa { vertical-align: middle; }
+.cs-titolo-analisi { margin-top: var(--sp-8); }
+.cs-analisi-completa .st-indice { margin-bottom: var(--sp-4); }
+.cs-piano-dati { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 !important; }
+.cs-piano-dati span { padding: 3px 9px; border-radius: 999px; background: var(--ios-riempimento); font-size: 12.5px; font-weight: 500; }
+.cs-piano-ruoli { font-size: 13px; color: var(--ios-testo-2); margin: 4px 0 0 !important; }
+.cs-piano-ruoli b { color: var(--ios-testo); font-weight: 600; }
+label.cs-piano { cursor: pointer; }
+label.cs-piano input[type=radio] { width: 20px; height: 20px; }
+.cs-proposta { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.cs-persa { margin-top: var(--sp-6); }
+.cs-num.verde .cs-num-v { color: var(--ok); }
+.cs-numeri-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cs-risultato .cs-num { box-shadow: none; background: var(--ios-superficie-2); }
+.cs-passi li form { margin: 0; }
+.cs-passo-btn { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 0; cursor: pointer;
+  background: var(--ios-riempimento); color: var(--ios-testo-2); font: 700 12px var(--ios-font); transition: background-color var(--ios-breve), transform .12s; }
+.cs-passo-btn:hover { background: var(--ios-riempimento-2); }
+.cs-passo-btn:active { transform: scale(.92); }
+.cs-passi li.fatto .cs-passo-btn { background: var(--ios-tinta); color: var(--ios-tinta-testo); }
+.cs-glossario .ios-riga { display: grid; grid-template-columns: minmax(150px, 28%) 1fr; gap: var(--sp-3); align-items: start; padding: 12px var(--sp-4); }
+.cs-glossario .ios-riga::before { left: var(--sp-4) !important; }
+.cs-glossario dt { font-weight: 600; font-size: var(--ios-t-sotto); }
+.cs-glossario dd { margin: 0; color: var(--ios-testo-2); font-size: var(--ios-t-sotto); line-height: 1.45; }
+@media (max-width: 760px) { .cs-glossario .ios-riga { grid-template-columns: 1fr; gap: 2px; } }
+/* stampa della proposta: solo i pacchetti */
+@media print {
+  .barra-laterale, .testata, .nav-basso, .cs-schede, .torna-indietro, .demo-barra, .cs-azioni-campi, .cs-persa, .avviso, .barra-gestore { display: none !important; }
+  body.con-barra main { padding: 0 !important; margin: 0 !important; }
+  .cs-piano { box-shadow: none !important; border: 1px solid #ccc; break-inside: avoid; }
+}
+.cs-legenda-mappa span { display: inline-block; flex: none; }
+/* contrasti delle pagine nuove della console (≥ 4,5:1 sul chiaro) */
+:where([data-tema="chiaro"]) .cs-salute.arancio { color: #8F5200; }
+:where([data-tema="chiaro"]) .ios-badge.blu { color: #0052AD; }
+.ios-badge:not(.verde):not(.rosso):not(.arancio):not(.blu) { color: var(--ios-testo); }
+.cs-piano-f li.no { color: var(--ios-testo-2); }
+.btn.pericolo { background: #C9261D; border-color: #C9261D; }
+:where([data-tema="scuro"]) .btn.pericolo { background: var(--ios-rosso); border-color: var(--ios-rosso); color: #000; }
+@media (max-width: 1023px) { .cs-passo-btn { width: 40px; height: 40px; } }

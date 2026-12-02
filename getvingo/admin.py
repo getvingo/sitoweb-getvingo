@@ -375,7 +375,8 @@ RUOLI_INTERNI = {k: Utente.RUOLI[k] for k in Utente.RUOLI_INTERNI}
 
 def _ruoli_interni():
     """Le mansioni con il nome scelto per questa concessionaria (02/12/2026)."""
-    return {k: funzioni.nome_ruolo(k) for k in Utente.RUOLI_INTERNI}
+    attivi = funzioni.ruoli_attivi(g.utente.organizzazione)
+    return {k: funzioni.nome_ruolo(k) for k in Utente.RUOLI_INTERNI if attivi is None or k in attivi}
 
 
 def _crea_utente(ruolo, sede_id=None):
@@ -665,7 +666,11 @@ def adesivi_iphone():
     base, locale = _base_adesivi()
     if request.method == "POST":
         quanti = max(1, min(20, request.form.get("quanti", type=int) or 1))
-        codici = servizi.nuovi_codici_adesivi(quanti)
+        try:
+            codici = servizi.nuovi_codici_adesivi(quanti)
+        except servizi.Vietato as e:
+            flash(str(e), "errore")
+            return redirect(url_for("admin.adesivi_iphone"))
         db.session.flush()
         for t in Tag.query.filter(Tag.codice.in_(codici)):
             t.origine, t.preparato_da, t.preparato_at = "iphone", g.utente, adesso()
@@ -693,7 +698,10 @@ def registra_adesivo():
         return {"errore": "Questo adesivo è registrato da un'altra concessionaria."}, 409
     nuovo = tag is None
     if nuovo:
-        tag = servizi.primo_adesivo_libero(uid, "scritto", g.utente)
+        try:
+            tag = servizi.primo_adesivo_libero(uid, "scritto", g.utente)
+        except servizi.Vietato as e:
+            return {"errore": str(e)}, 409
         try:
             db.session.commit()
         except IntegrityError:  # stesso adesivo registrato nello stesso istante

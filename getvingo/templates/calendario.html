@@ -23,15 +23,16 @@
 </div>
 
 <div class="cal-mese">
-  {% for nome in ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'] %}<div class="cal-mese-sett">{{ nome }}</div>{% endfor %}
+  {% for nome in ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'] %}<div class="cal-mese-sett"><span class="giorno-lungo">{{ nome }}</span><span class="giorno-corto" aria-hidden="true">{{ nome[:3] }}</span></div>{% endfor %}
   {% for settimana in settimane %}{% for g_ in settimana %}
   <section class="cal-giorno cal-mese-cella {{ 'oggi' if g_.oggi }} {{ 'fuori' if not g_.nel_mese }}">
-    <h3>{{ g_.data.day }}{% if g_.voci %}<span class="conteggio">{{ g_.voci|length }}</span>{% endif %}</h3>
+    <h3><span class="giorno-agenda">{{ ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'][g_.data.weekday()] }}</span> {{ g_.data.day }}<span class="giorno-agenda"> {{ ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'][g_.data.month - 1] }}</span>{% if g_.voci %}<span class="conteggio">{{ g_.voci|length }}</span>{% endif %}</h3>
     {% for e in g_.voci %}
     <a class="cal-voce {{ e.tipo }} {{ e.stato }}" href="{{ e.url }}" title="{{ e.v.descrizione }} · {{ e.cosa }}">
       <span class="cal-ora">{{ e.ora }}</span><b>{{ e.v.descrizione }}</b><small>{{ e.cosa }}</small></a>
     {% endfor %}
   </section>
   {% endfor %}{% endfor %}
+  {% if not settimane|map('map', attribute='voci')|map('select')|map('list')|select|list %}<p class="vuoto cal-vuoto-tel">Niente in calendario questo mese.</p>{% endif %}
 </div>
 {% endblock %}

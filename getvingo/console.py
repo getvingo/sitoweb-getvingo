@@ -49,17 +49,28 @@ def ipotesi():
         salvate = json.loads(org.impostazioni or "{}") if org else {}
     except ValueError:
         salvate = {}
-    return {k: salvate.get(k, v) for k, v in IPOTESI_BASE.items()}
+    return {k: salvate.get(k, v) for k, v in IPOTESI_BASE.items() if not isinstance(salvate.get(k, v), dict)}
+
+
+def impostazioni():
+    org = piattaforma_org()
+    try:
+        return org, json.loads(org.impostazioni or "{}")
+    except ValueError:
+        return org, {}
 
 
 def salva_ipotesi(valori):
-    org = piattaforma_org()
-    dati = {k: max(0, float(valori.get(k, v))) for k, v in IPOTESI_BASE.items()}
-    org.impostazioni = json.dumps(dati)
+    org, dati = impostazioni()
+    dati.update({k: max(0, float(valori.get(k, v))) for k, v in IPOTESI_BASE.items()})
+    org.impostazioni = json.dumps(dati, ensure_ascii=False)
 
 
-def clienti(tutti=True):
+def clienti(tutti=True, prova=False):
+    """Le concessionarie clienti. Di base senza quelle di prova (non falsano incassi e analisi)."""
     q = Organizzazione.query.filter(Organizzazione.piattaforma.isnot(True))
+    if not prova:
+        q = q.filter(Organizzazione.prova.isnot(True))
     if not tutti:
         q = q.filter(Organizzazione.attiva.is_(True))
     return _tutte(q.order_by(Organizzazione.nome)).all()
@@ -142,7 +153,7 @@ def avvio(org_ids=None):
     ddt = _per_org(Ddt.org_id)
     arrivi = _per_org(Movimento.org_id, Movimento.arrivo_at.isnot(None), Movimento.ddt_id.isnot(None))
     out = {}
-    for o in clienti():
+    for o in clienti(prova=True):
         if org_ids and o.id not in org_ids:
             continue
         a = az.get(o.id)
@@ -373,3 +384,139 @@ def stato_sistema():
     return {"controlli": controlli, "errori": list(reversed(ERRORI.righe)), "avvio": AVVIO,
             "versione": (os.environ.get("RENDER_GIT_COMMIT") or "")[:7] or "locale",
             "richieste_attesa": RichiestaAccesso.query.filter_by(stato="attesa").count()}
+
+
+# ---------------------------------------------------------------- rete: dealer + sedi + partner (02/12/2026)
+
+def _chiave_partner(s):
+    """Stessa azienda in più concessionarie: si riconosce dalla P. IVA, se manca da nome e comune."""
+    piva = "".join(ch for ch in (s.piva or "") if ch.isalnum()).upper()
+    return "piva:" + piva if piva else "nome:" + " ".join((s.nome or "").lower().split()) + "|" + (s.comune or "").lower()
+
+
+def con_org(org_id, funzione, *a, **k):
+    """Esegue un calcolo come se si fosse dentro la concessionaria (filtro dei dati sulla sua organizzazione)."""
+    mia = g.get("org_id")
+    g.org_id = org_id
+    try:
+        return funzione(*a, **k)
+    finally:
+        g.org_id = mia
+
+
+def rete(org):
+    """Sedi e piazzali con i veicoli, partner con i loro numeri (ultimi 30 giorni) e chi lavora anche per altri dealer."""
+    from . import dashboard
+
+    def calcola():
+        sedi = Sede.query.filter(Sede.attiva.is_(True), Sede.eliminata.isnot(True)).all()
+        auto = dict(db.session.query(Veicolo.sede_id, func.count()).filter(Veicolo.stato != "consegnato")
+                    .group_by(Veicolo.sede_id).all())
+        account = dict(db.session.query(Utente.sede_id, func.count()).filter(Utente.ruolo == "fornitore", Utente.attivo.is_(True),
+                                                                            Utente.eliminato.isnot(True)).group_by(Utente.sede_id).all())
+        numeri = {r["nome"]: r for r in dashboard.fornitori_30()}
+        return sedi, auto, account, numeri
+    sedi, auto, account, numeri = con_org(org.id, calcola)
+    # in quante altre concessionarie lavora ogni partner (stessa P. IVA)
+    altri = defaultdict(set)
+    for s in _tutte(Sede.query.filter(Sede.tipo.in_(Sede.FORNITORI), Sede.eliminata.isnot(True))):
+        altri[_chiave_partner(s)].add(s.org_id)
+    nomi_org = {o.id: o.nome for o in _tutte(Organizzazione.query)}
+    proprie, partner, altri_luoghi = [], [], []
+    for s in sedi:
+        riga = {"s": s, "auto": auto.get(s.id, 0), "account": account.get(s.id, 0)}
+        if s.tipo == "propria":
+            proprie.append(riga)
+        elif s.tipo in Sede.FORNITORI:
+            riga["n"] = numeri.get(s.nome, {})
+            riga["altri"] = sorted(nomi_org.get(i, "") for i in altri[_chiave_partner(s)] if i != org.id)
+            partner.append(riga)
+        else:
+            altri_luoghi.append(riga)
+    partner.sort(key=lambda r: (-r["auto"], -(r["n"].get("finiti") or 0), r["s"].nome))
+    proprie.sort(key=lambda r: (not r["s"].sede_legale, r["s"].nome))
+    punti = [{"lat": r["s"].lat, "lon": r["s"].lon, "nome": r["s"].nome, "dove": r["s"].dove or "",
+              "tipo": "sede" if r["s"].tipo == "propria" else ("partner" if r["s"].tipo in Sede.FORNITORI else "altro"),
+              "auto": r["auto"], "condiviso": bool(r.get("altri"))}
+             for r in proprie + partner + altri_luoghi if r["s"].lat is not None and r["s"].lon is not None]
+    return {"sedi": proprie, "partner": partner, "altri": altri_luoghi, "punti": punti}
+
+
+def mappa_generale(con_prova=False):
+    """Tutte le sedi dei clienti e tutti i partner, con i partner condivisi da più dealer."""
+    clienti_ok = {o.id: o for o in clienti(prova=con_prova)}
+    sedi = _tutte(Sede.query.filter(Sede.attiva.is_(True), Sede.eliminata.isnot(True), Sede.lat.isnot(None))).all()
+    auto = dict(_tutte(db.session.query(Veicolo.sede_id, func.count()).filter(Veicolo.stato != "consegnato")
+                       .group_by(Veicolo.sede_id)).all())
+    gruppi = defaultdict(list)
+    for s in sedi:
+        if s.org_id in clienti_ok and s.tipo in Sede.FORNITORI:
+            gruppi[_chiave_partner(s)].append(s)
+    punti, partner = [], []
+    colori = {}
+    tavolozza = ["#007A4E", "#0A6CDF", "#7C3AED", "#DB2777", "#CA8A04", "#0D9488", "#E8830C", "#475569"]
+    for i, oid in enumerate(sorted(clienti_ok)):
+        colori[oid] = tavolozza[i % len(tavolozza)]
+    for s in sedi:
+        if s.org_id not in clienti_ok or s.tipo != "propria":
+            continue
+        punti.append({"lat": s.lat, "lon": s.lon, "nome": s.nome, "dove": s.dove or "", "tipo": "sede",
+                      "dealer": clienti_ok[s.org_id].nome, "colore": colori[s.org_id], "auto": auto.get(s.id, 0),
+                      "url": f"/piattaforma/cliente/{s.org_id}?scheda=rete"})
+    for chiave, lista in gruppi.items():
+        s = lista[0]
+        dealer = sorted({clienti_ok[x.org_id].nome for x in lista})
+        partner.append({"nome": s.nome, "dove": s.dove or "", "tipo": Sede.TIPI.get(s.tipo, s.tipo), "dealer": dealer,
+                        "auto": sum(auto.get(x.id, 0) for x in lista), "condiviso": len(dealer) > 1})
+        punti.append({"lat": s.lat, "lon": s.lon, "nome": s.nome, "dove": s.dove or "", "tipo": "partner",
+                      "dealer": ", ".join(dealer), "auto": sum(auto.get(x.id, 0) for x in lista), "condiviso": len(dealer) > 1})
+    partner.sort(key=lambda p: (not p["condiviso"], -len(p["dealer"]), -p["auto"], p["nome"]))
+    legenda = [(clienti_ok[oid].nome, colori[oid]) for oid in sorted(clienti_ok, key=lambda x: clienti_ok[x].nome)]
+    return {"punti": punti, "partner": partner, "legenda": legenda}
+
+
+# ---------------------------------------------------------------- glossario dei termini (02/12/2026, proposta)
+
+NOMI_PROPOSTI = {"admin": "Amministratore", "backoffice": "Ufficio logistica", "venditore": "Venditore",
+                 "consegne": "Consegnatore", "preparatore": "Preparatore", "resp_commerciale": "Responsabile vendite",
+                 "fornitore": "Partner lavorazioni"}
+
+GLOSSARIO = [
+    ("Chi usa Getvingo", [
+        ("Dealer", "Il cliente di Getvingo: un'azienda che vende auto. È una concessionaria o un rivenditore."),
+        ("Concessionaria", "Dealer con il mandato di uno o più marchi: vende auto nuove di quei marchi e usate."),
+        ("Rivenditore", "Dealer senza mandato: vende soprattutto usato, spesso di più marchi."),
+        ("Rete del dealer", "Il dealer con tutte le sue sedi, i piazzali e i partner con cui lavora."),
+        ("Sede", "Un luogo del dealer con persone e auto (salone, officina). La sede legale è quella dei documenti."),
+        ("Piazzale", "Area del dealer dove stanno le auto in attesa. Per Getvingo è una sede senza salone."),
+        ("Partner lavorazioni", "Azienda esterna che lavora sulle auto: carrozzeria, officina, allestitore, detailing. "
+                                "Può lavorare per più dealer: per ognuno ha un accesso suo."),
+    ]),
+    ("Persone del dealer (mansioni)", [
+        ("Amministratore", "Gestisce il portale del dealer: persone, sedi, partner, dati aziendali."),
+        ("Ufficio logistica", "Oggi \"Backoffice\": organizza spostamenti, DDT da ritirare, rientri dai partner e solleciti."),
+        ("Consegnatore", "Oggi \"Consegne\": sposta le auto tra sedi e partner e le consegna al cliente."),
+        ("Preparatore", "Prepara l'auto alla consegna: controllo, preparazione, lavaggio."),
+        ("Venditore", "Vende le auto: vede le sue vetture e quelle libere, fissa le consegne dei suoi clienti."),
+        ("Responsabile vendite", "Oggi \"Responsabile commerciale\": segue i venditori, le consegne e le statistiche."),
+    ]),
+    ("Persone di Getvingo", [
+        ("Gestore Getvingo", "Governa la piattaforma dalla console: dealer, pacchetti, prezzi, incassi, analisi."),
+        ("Consulente Getvingo", "Il venditore del servizio Getvingo (non va confuso con il Venditore del dealer): "
+                                "qualifica il dealer, prepara la demo, mostra il valore, segue l'onboarding."),
+        ("Supporto Getvingo", "L'accesso del Gestore dentro un dealer per assistenza, solo col suo consenso."),
+    ]),
+    ("Parole del lavoro", [
+        ("Tocco", "Avvicinare il telefono all'adesivo NFC dell'auto: aggiorna la posizione e apre quello che c'è da fare."),
+        ("Movimentazione", "Uno spostamento di un'auto da un luogo all'altro, sempre con il suo DDT."),
+        ("DDT da ritirare", "DDT preparato prima, che una persona incaricata prende in carico sul posto."),
+        ("Lavorazione", "Il lavoro di un partner su un'auto, con la fine prevista."),
+        ("Pacchetto", "Insieme di funzioni, mansioni, limiti e prezzo che il dealer acquista."),
+    ]),
+]
+
+
+def salva_nomi_ruoli(nomi):
+    org, dati = impostazioni()
+    dati["nomi_ruoli"] = {k: (v or "").strip()[:40] for k, v in nomi.items() if (v or "").strip()}
+    org.impostazioni = json.dumps(dati, ensure_ascii=False)

@@ -38,6 +38,14 @@ class Organizzazione(db.Model):
     funzioni = db.Column(db.Text)
     # 02/12/2026, console Getvingo: l'organizzazione interna di Getvingo (account della console, mai un cliente)
     piattaforma = db.Column(db.Boolean, default=False)
+    # concessionaria di prova / demo di Getvingo: il gestore ci entra senza consenso, fuori da incassi e analisi
+    prova = db.Column(db.Boolean, default=False)
+    # 02/12/2026: che tipo di cliente è. Concessionaria = mandato di uno o più marchi (nuovo e usato);
+    # rivenditore = usato, spesso multimarca, senza mandato
+    tipo_cliente = db.Column(db.String(20), default="concessionaria")
+    marchi_mandato = db.Column(db.String(300), default="")   # "Volkswagen, Audi" (solo concessionarie)
+    limite_adesivi = db.Column(db.Integer)                    # adesivi NFC compresi nel contratto (vuoto = senza limite)
+    TIPI_CLIENTE = {"concessionaria": "Concessionaria", "rivenditore": "Rivenditore"}
     # contratto e prezzo personalizzato (in centesimi); piano = nome del piano applicato (Piano.nome) o "Su misura"
     piano = db.Column(db.String(60), default="")
     canone_cent = db.Column(db.Integer)          # canone mensile di listino per questo cliente
@@ -1073,6 +1081,36 @@ class Piano(db.Model):
     limite_utenti = db.Column(db.Integer)
     funzioni = db.Column(db.Text)  # JSON {chiave: bool}; mancanti = accese
     creato_at = db.Column(db.DateTime, default=adesso)
+    # 02/12/2026: pacchetti completi
+    ruoli = db.Column(db.Text)                 # JSON [ruolo, …] mansioni comprese (admin sempre); vuoto = tutte
+    per_sede_cent = db.Column(db.Integer)      # ogni sede in più oltre quelle comprese
+    sedi_incluse = db.Column(db.Integer)
+    adesivi_inclusi = db.Column(db.Integer)
+    destinato = db.Column(db.String(20), default="tutti")   # tutti · concessionaria · rivenditore
+    ordine = db.Column(db.Integer, default=0)
+
+    def prezzo_per(self, sedi):
+        """Canone mensile in centesimi per un cliente con N sedi (sedi in più oltre quelle comprese)."""
+        extra = max(0, (sedi or 1) - (self.sedi_incluse or 1))
+        return (self.canone_cent or 0) + extra * (self.per_sede_cent or 0)
+
+
+class Fattura(db.Model):
+    """Fattura emessa a un cliente: il file (PDF o immagine) resta nella cartella dei dati del portale."""
+    id = db.Column(db.Integer, primary_key=True)
+    cliente_id = db.Column(db.Integer, db.ForeignKey("organizzazione.id"), nullable=False, index=True)
+    pagamento_id = db.Column(db.Integer, db.ForeignKey("pagamento.id"))
+    numero = db.Column(db.String(40), default="")
+    data = db.Column(db.Date)
+    importo_cent = db.Column(db.Integer)
+    descrizione = db.Column(db.String(200), default="")
+    file = db.Column(db.String(200), nullable=False)        # percorso relativo nella cartella fatture
+    nome_file = db.Column(db.String(200), default="")
+    caricata_at = db.Column(db.DateTime, default=adesso)
+    caricata_da = db.Column(db.String(200), default="")
+
+    cliente = db.relationship("Organizzazione")
+    pagamento = db.relationship("Pagamento", backref="fatture")
 
 
 class Pagamento(db.Model):
@@ -1152,6 +1190,17 @@ class Prospect(db.Model):
     cliente_id = db.Column(db.Integer, db.ForeignKey("organizzazione.id"))
     creato_at = db.Column(db.DateTime, default=adesso)
     aggiornato_at = db.Column(db.DateTime, default=adesso)
+    # 02/12/2026: scheda commerciale (pre-onboarding, demo, valore, proposta, onboarding)
+    tipo_cliente = db.Column(db.String(20), default="concessionaria")
+    sedi_nomi = db.Column(db.Text, default="")             # una sede o piazzale per riga
+    movimentazioni_mese = db.Column(db.Integer)            # spostamenti con documento al mese
+    ricerche_giorno = db.Column(db.Integer)                # volte al giorno che si cerca un'auto in piazzale
+    partner_n = db.Column(db.Integer)                      # carrozzerie, officine, detailing con cui lavora
+    persone_n = db.Column(db.Integer)                      # persone che spostano o preparano le auto
+    problemi = db.Column(db.Text, default="")              # cosa li fa perdere tempo oggi (dalle loro parole)
+    piano_id = db.Column(db.Integer, db.ForeignKey("piano.id"))
+    demo_id = db.Column(db.Integer, db.ForeignKey("organizzazione.id"))
+    onboarding = db.Column(db.Text)                        # JSON {passo: data}
 
 
 class Comunicazione(db.Model):
@@ -1182,7 +1231,7 @@ class AzioneGestore(db.Model):
 
 def assistenza_aperta(org):
     """Il gestore può entrare: consenso fisso del cliente oppure una richiesta approvata e non scaduta."""
-    if org.assistenza_consentita:
+    if org.assistenza_consentita or org.prova:
         return True
     return RichiestaAccesso.query.filter(RichiestaAccesso.cliente_id == org.id, RichiestaAccesso.stato == "approvata",
                                          RichiestaAccesso.scade_at > adesso()).first() is not None

@@ -83,6 +83,9 @@ class Base(unittest.TestCase):
     def entra(self, chi):
         self.c.post("/logout")
         self.c.post("/login", data={"email": f"{chi}@t.it", "password": "pw"})
+        if f"{chi}@t.it" in (self.app.config.get("GESTORI") or ""):
+            # 02/12/2026: il gestore atterra sulla console; per lavorare da concessionaria apre la sua vista
+            self.c.post("/piattaforma/1/entra")
 
     def _id(self, modello, **filtro):
         with self.app.app_context():
@@ -2100,6 +2103,7 @@ class TestAccessi(Base):
     def setUp(self):
         super().setUp()
         self.app.config.update(POSTA_ATTIVA=True, GESTORI="admin@t.it", BASE_URL="https://getvingo.com")
+        self.c.post("/piattaforma/1/entra")  # il gestore apre la vista della sua concessionaria
         self.posta = self.app.extensions.setdefault("posta_inviata", [])
         self.posta.clear()
 
@@ -2204,10 +2208,10 @@ class TestAccessi(Base):
     def test_cambio_password_scollega_gli_altri_dispositivi(self):
         altro = self.app.test_client()
         altro.post("/login", data={"email": "admin@t.it", "password": "pw"})
-        self.assertEqual(altro.get("/").status_code, 200)
+        self.assertEqual(altro.get("/piattaforma/").status_code, 200)  # il gestore atterra sulla console
         self.c.post("/password", data={"attuale": "pw", "nuova": "nuovapw12", "conferma": "nuovapw12"})
         self.assertEqual(self.c.get("/").status_code, 200)   # chi l'ha cambiata resta dentro
-        self.assertEqual(altro.get("/ddt").status_code, 302)    # l'altro dispositivo no
+        self.assertIn("/login", altro.get("/piattaforma/").headers.get("Location", ""))  # l'altro dispositivo è fuori
 
     def test_pannello_solo_per_il_gestore(self):
         self.entra("ufficio")
@@ -2274,6 +2278,7 @@ class TestUtenzaMaster(Base):
     def setUp(self):
         super().setUp()
         self.app.config.update(POSTA_ATTIVA=False, GESTORI="admin@t.it", BASE_URL="https://getvingo.com")
+        self.c.post("/piattaforma/1/entra")  # il gestore apre la vista della sua concessionaria
         with self.app.app_context():
             org2 = servizi.crea_organizzazione("Altra Auto S.r.l.", "admin@altra.it", "password2")
             db.session.add_all([Sede(nome="Sede Altra", tipo="propria"), Tag(codice="ZZZZ9999")])
@@ -2310,6 +2315,8 @@ class TestUtenzaMaster(Base):
         self.assertEqual(self.c.get(f"/admin/utenti/{sup.id}").status_code, 302)
         # torna al Pannello con il proprio account
         self.assertEqual(self.c.post("/piattaforma/torna").headers["Location"], f"/piattaforma/cliente/{self.org2}?scheda=assistenza")
+        self.assertEqual(self.c.get("/stock").status_code, 302)  # di nuovo nella console
+        self.c.post("/piattaforma/1/entra")                       # vista della propria concessionaria
         self.assertIn("Golf", self.c.get("/stock").get_data(as_text=True))
         self.assertEqual(self.c.get(f"/veicolo/{self.v2}").status_code, 404)
 
@@ -2378,11 +2385,12 @@ class TestUtenzaMaster(Base):
         self.c.post(f"/piattaforma/{self.org2}/entra")
         self._cliente().post("/admin/assistenza", data={"consenti": "0"})
         r = self.c.get("/stock")
-        self.assertEqual(r.status_code, 200)
-        testo = r.get_data(as_text=True)
-        self.assertIn("Golf", testo)            # di nuovo nella sua concessionaria
+        self.assertEqual(r.status_code, 302)  # di nuovo col suo account: la console
+        self.assertIn("ha tolto il consenso", self.c.get(r.headers["Location"]).get_data(as_text=True))
+        self.c.post("/piattaforma/1/entra")
+        testo = self.c.get("/stock").get_data(as_text=True)
+        self.assertIn("Golf", testo)            # la sua concessionaria
         self.assertNotIn("Panda", testo)
-        self.assertIn("ha tolto il consenso", testo)
 
     def test_ingressi_registrati_e_visibili_al_cliente(self):
         self.app.config["POSTA_ATTIVA"] = True
@@ -2392,6 +2400,7 @@ class TestUtenzaMaster(Base):
         self.assertEqual([m["a"] for m in posta], ["admin@altra.it"])
         self.assertIn("accesso dell'assistenza", posta[0]["oggetto"])
         self.c.post("/piattaforma/torna")
+        self.c.post("/piattaforma/1/entra")
         pagina = self._cliente().get("/admin/assistenza").get_data(as_text=True)
         self.assertIn("admin@t.it", pagina)
         self.assertIn("Assistenza consentita", pagina)
@@ -4815,6 +4824,7 @@ class TestFunzioniPerConcessionaria(Base):
     def setUp(self):
         super().setUp()
         self.app.config.update(POSTA_ATTIVA=False, GESTORI="admin@t.it")
+        self.c.post("/piattaforma/1/entra")  # il gestore apre la vista della sua concessionaria
         with self.app.app_context():
             org2 = servizi.crea_organizzazione("Altra Auto S.r.l.", "admin@altra.it", "password2")
             db.session.commit()
@@ -4887,6 +4897,8 @@ class TestConsoleGetvingo(Base):
         email = "console@getvingo.com" if chi == "console" else (chi if "@" in chi else f"{chi}@t.it")
         self.c.post("/logout")
         self.c.post("/login", data={"email": email, "password": "password2" if chi == "admin@altra.it" else "pw"})
+        if chi == "admin":
+            self.c.post("/piattaforma/1/entra")  # gestore con una concessionaria: apre la sua vista
 
     def test_account_console_vede_solo_la_console(self):
         r = self.c.get("/stock")
@@ -4986,3 +4998,86 @@ class TestConsoleGetvingo(Base):
         self.assertEqual(self.c.get("/piattaforma/").status_code, 302)
         self.c.post("/login/codice", data={"codice": totp._codice(segreto, int(time.time() // 30))})
         self.assertEqual(self.c.get("/piattaforma/").status_code, 200)
+
+
+class TestConsoleVendite(TestConsoleGetvingo):
+    """02/12/2026 sera: pacchetti proposti, mansioni comprese, limite adesivi, fatture, rete e mappa, glossario,
+    vendite con demo e passaggio a cliente."""
+
+    def test_pacchetti_proposti_e_mansioni_comprese(self):
+        from getvingo.models import Piano
+        self.assertEqual(self.c.get("/piattaforma/piani").status_code, 200)  # la prima volta nascono i pacchetti
+        with self.app.app_context():
+            nomi = [p.nome for p in Piano.query.order_by(Piano.ordine)]
+            self.assertEqual(nomi, ["Piazzale", "Dealer", "Gruppo"])
+            piazzale = Piano.query.filter_by(nome="Piazzale").one()
+            self.assertEqual(piazzale.prezzo_per(3), 14900 + 2 * 7900)
+            pid = piazzale.id
+        self.c.post("/piattaforma/1/prezzo", data={"azione": "piano", "piano_id": pid})
+        with self.app.app_context():
+            o = db.session.get(Organizzazione, 1)
+            self.assertEqual((o.piano, o.limite_adesivi), ("Piazzale", 150))
+            from getvingo import funzioni
+            self.assertEqual(funzioni.ruoli_attivi(o), {"admin", "consegne", "preparatore", "fornitore"})
+        # il dealer non può creare un account di una mansione non compresa
+        self.entra("admin")
+        self.c.post("/admin/aziende/concessionaria", data={"azione": "utente", "nome": "Uff", "email": "uff2@t.it",
+                                                          "ruolo": "backoffice", "password": "password9"})
+        with self.app.app_context():
+            self.assertIsNone(Utente.query.filter_by(email="uff2@t.it").first())
+
+    def test_limite_adesivi(self):
+        with self.app.app_context():
+            o = db.session.get(Organizzazione, 1)
+            o.limite_adesivi = 2
+            db.session.commit()
+        self.entra("admin")
+        self.c.post("/admin/adesivi/iphone", data={"quanti": "5"})
+        with self.app.app_context():
+            from getvingo.models import Tag
+            self.assertEqual(Tag.query.filter_by(org_id=1).count(), 1)  # c'era già ABCD2345: nessuno nuovo oltre il limite
+
+    def test_fatture(self):
+        import io as _io
+        from getvingo.models import Fattura
+        r = self.c.post("/piattaforma/1/fattura", data={"numero": "7/2026", "importo": "149", "csrf": "x",
+                                                        "file": (_io.BytesIO(b"%PDF-1.4 prova"), "fattura.pdf")},
+                        content_type="multipart/form-data")
+        self.assertEqual(r.status_code, 302)
+        with self.app.app_context():
+            fid = Fattura.query.one().id
+        self.assertEqual(self.c.get(f"/piattaforma/fattura/{fid}").data, b"%PDF-1.4 prova")
+        self.c.post(f"/piattaforma/fattura/{fid}/elimina")
+        with self.app.app_context():
+            self.assertEqual(Fattura.query.count(), 0)
+
+    def test_rete_mappa_analisi_glossario(self):
+        for url in ("/piattaforma/cliente/1?scheda=rete", "/piattaforma/cliente/1?scheda=analisi", "/piattaforma/mappa",
+                    "/piattaforma/glossario", "/piattaforma/analisi"):
+            self.assertEqual(self.c.get(url).status_code, 200, url)
+        self.assertIn("Statistiche complete", self.c.get("/piattaforma/cliente/1?scheda=analisi").get_data(as_text=True))
+        self.c.post("/piattaforma/glossario", data={"azione": "proposta"})
+        self.entra("admin")
+        self.assertIn("Consegnatore", self.c.get("/admin/aziende/concessionaria").get_data(as_text=True))
+
+    def test_vendita_demo_e_cliente(self):
+        from getvingo.models import Prospect
+        self.c.get("/piattaforma/piani")
+        r = self.c.post("/piattaforma/nuovi-clienti", data={"nome": "Autosalone Verdi", "provincia": "PD"})
+        pid = int(r.headers["Location"].rsplit("/", 1)[1])
+        self.c.post(f"/piattaforma/vendite/{pid}", data={"azione": "qualifica", "tipo_cliente": "rivenditore", "marchi": "Fiat, Toyota",
+                                                         "sedi_nomi": "Salone\nPiazzale", "movimentazioni_mese": "30", "ricerche_giorno": "8"})
+        self.c.post(f"/piattaforma/vendite/{pid}", data={"azione": "demo"})
+        with self.app.app_context():
+            p = db.session.get(Prospect, pid)
+            demo = db.session.get(Organizzazione, p.demo_id)
+            self.assertTrue(demo.prova)
+            self.assertEqual(demo.tipo_cliente, "rivenditore")
+        for fase in ("qualifica", "demo", "valore", "proposta", "onboarding"):
+            self.assertEqual(self.c.get(f"/piattaforma/vendite/{pid}?fase={fase}").status_code, 200, fase)
+        self.c.post(f"/piattaforma/vendite/{pid}/cliente", data={"nome": "Mario Verdi", "email": "mario@verdi.it"})
+        with self.app.app_context():
+            p = db.session.get(Prospect, pid)
+            self.assertEqual(p.fase, "vinta")
+            cli = db.session.get(Organizzazione, p.cliente_id)
+            self.assertEqual((cli.nome, cli.tipo_cliente, cli.prova), ("Autosalone Verdi", "rivenditore", False))

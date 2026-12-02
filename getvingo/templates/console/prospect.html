@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i %}
 {% from "console/_macro.html" import numero, testa %}
-{% block titolo %}Nuovi clienti · Console Getvingo{% endblock %}
+{% block titolo %}Vendite · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
-{{ testa('Console Getvingo', 'Nuovi clienti', 'Le concessionarie da acquisire, zona per zona: cosa usano oggi, a che punto è la trattativa, il prossimo passo. Nelle Analisi le trovi accanto ai numeri dei clienti della stessa provincia.') }}
+{{ testa('Console Getvingo', 'Vendite e onboarding', 'I dealer da acquisire, zona per zona: cosa usano oggi, a che punto è la trattativa, il prossimo passo. Ogni dealer apre la sua scheda: qualifica, demo con i suoi dati, valore, proposta, onboarding.') }}
 
 <div class="cs-numeri">
   {% for k, n in fasi.items() if k not in ('persa',) %}
@@ -30,7 +30,7 @@
   {% if elenco %}
   <div class="ios-gruppo">
     {% for p in elenco %}
-    <a class="ios-riga ios-riga-link {{ 'attivo' if modifica and modifica.id == p.id }}" href="{{ url_for('piattaforma.prospect', modifica=p.id, fase=fase, provincia=provincia) }}">
+    <a class="ios-riga ios-riga-link" href="{{ url_for('piattaforma.vendita', pid=p.id) }}">
       <span class="ios-avatar">{{ p.nome|iniziali }}</span>
       <span class="ios-testo"><b>{{ p.nome }}</b>
         <small>{{ p.comune }}{{ ' (' ~ p.provincia ~ ')' if p.provincia }}{{ ' · ' ~ p.marchi if p.marchi }}{{ ' · ~' ~ p.auto_stimate ~ ' veicoli' if p.auto_stimate }}{{ ' · usa ' ~ p.concorrente if p.concorrente }}</small>
@@ -49,7 +49,7 @@
 </div>
 
 <section class="scheda cs-modulo-lato">
-  <h2>{{ 'Modifica ' ~ modifica.nome if modifica else 'Aggiungi una concessionaria' }}</h2>
+  <h2>{{ 'Modifica ' ~ modifica.nome if modifica else 'Aggiungi un dealer da contattare' }}</h2>
   {% set p = modifica %}
   <form method="post" action="{{ url_for('piattaforma.prospect', fase=fase) }}" class="cs-griglia-campi">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">{% if p %}<input type="hidden" name="id" value="{{ p.id }}">{% endif %}

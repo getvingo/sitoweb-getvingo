@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i %}
+{% from "console/_macro.html" import testa %}
+{% block titolo %}Glossario · Console Getvingo{% endblock %}
+{% block larghezza %}largo{% endblock %}
+{% block contenuto %}
+{{ testa('Console Getvingo', 'Glossario', 'Un nome per ogni figura e ogni ruolo, uguale ovunque: nel portale, nella console, nelle demo e nei contratti. È una proposta: i nomi delle mansioni si cambiano qui sotto per tutto il portale; ogni dealer può poi averne di suoi (scheda Funzioni e mansioni).') }}
+
+<div class="cs-due cs-due-larga">
+<div>
+  {% for gruppo, voci in glossario %}
+  <h3 class="ios-sezione">{{ gruppo }}</h3>
+  <dl class="ios-gruppo cs-glossario">
+    {% for nome, spiega in voci %}<div class="ios-riga"><dt>{{ nome }}</dt><dd>{{ spiega }}</dd></div>{% endfor %}
+  </dl>
+  {% endfor %}
+</div>
+
+<section class="scheda cs-modulo-lato">
+  <h2>Nomi delle mansioni</h2>
+  <p class="tenue piccolo">Valgono per tutto il portale (menu, elenchi, inviti). Vuoto = nome originale.</p>
+  <form method="post" class="cs-griglia-campi">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    {% for r, base_nome in base.items() %}
+    <label class="campo cs-largo"><span>{{ base_nome }}{% if proposti[r] != base_nome %} · <i class="tenue">proposta: {{ proposti[r] }}</i>{% endif %}</span>
+      <input name="nome_{{ r }}" value="{{ attuali[r] if attuali[r] != base_nome else '' }}" placeholder="{{ base_nome }}" maxlength="40"></label>
+    {% endfor %}
+    <div class="cs-azioni-campi">
+      <button class="btn" name="azione" value="proposta" onclick="return confirm('Usare i nomi proposti in tutto il portale? (Consegnatore, Ufficio logistica, Responsabile vendite…)')">Usa i nomi proposti</button>
+      <button class="btn primario">Salva</button>
+    </div>
+  </form>
+</section>
+</div>
+{% endblock %}

@@ -1429,7 +1429,10 @@ def tap_unico():
     if tag is None:
         if not g.utente.interno:
             abort(403, "Adesivo nuovo: lo registra la concessionaria al primo tocco.")
-        tag = servizi.primo_adesivo_libero(uid, "link_unico", g.utente)
+        try:
+            tag = servizi.primo_adesivo_libero(uid, "link_unico", g.utente)
+        except servizi.Vietato as e:
+            abort(403, str(e))
         try:
             db.session.commit()
         except IntegrityError:  # doppio tocco nello stesso istante: l'adesivo è già stato registrato

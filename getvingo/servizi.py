@@ -480,9 +480,21 @@ def sigla_valida(sigla, org_id):
     return sigla
 
 
-def nuovi_codici_adesivi(quanti, org_id=None):
-    """Codici progressivi della concessionaria (quella attiva o org_id): SIGLA-0001, SIGLA-0002… (si riparte dal più alto)."""
+def adesivi_usati(org):
+    """Adesivi della concessionaria che contano per il limite del contratto (quelli di prova "-P" no)."""
+    return Tag.query.filter(Tag.org_id == org.id, ~Tag.codice.like("%-P%")).execution_options(
+        tutte_le_organizzazioni=True).count()
+
+
+def nuovi_codici_adesivi(quanti, org_id=None, controlla_limite=True):
+    """Codici progressivi della concessionaria (quella attiva o org_id): SIGLA-0001, SIGLA-0002… (si riparte dal più alto).
+    02/12/2026: rispetta il limite di adesivi del contratto (Organizzazione.limite_adesivi, vuoto = senza limite)."""
     org = db.session.get(Organizzazione, org_id or g.org_id)
+    if controlla_limite and org.limite_adesivi:
+        usati = adesivi_usati(org)
+        if usati + quanti > org.limite_adesivi:
+            raise Vietato(f"Avete già {usati} adesivi NFC su {org.limite_adesivi} previsti dal vostro piano Getvingo: "
+                          "per aggiungerne altri chiedete a Getvingo di aumentare il limite.")
     if not org.sigla:
         org.sigla = genera_sigla(org.nome)
     prefisso = org.sigla + "-"
@@ -622,7 +634,7 @@ def trasferisci_veicolo(v, org, utente):
     db.session.flush()
     vecchio = tag_dell_auto(v)
     if vecchio is not None:
-        codice = nuovi_codici_adesivi(1, org_id=org.id)[0]
+        codice = nuovi_codici_adesivi(1, org_id=org.id, controlla_limite=False)[0]
         db.session.flush()
         t = Tag.query.filter_by(codice=codice).execution_options(**tutte).first()
         uid, vecchio.uid = vecchio.uid, None

@@ -103,7 +103,9 @@ def _popola(treviso, villorba, carrozzeria, officina, detailing, proprio, estern
     create = []  # auto di questa simulazione (per riallineare gli orari del registro alla fine)
 
     def foto_demo(seme):
-        nome = f"demo-danno-{seme}.png"
+        # 02/12/2026: il nome porta la concessionaria, così la simulazione si carica in più concessionarie (prima
+        # la seconda andava in errore per il nome del file già usato)
+        nome = f"demo-danno-{g.org_id or 0}-{seme}.png"
         with open(os.path.join(current_app.config["FOTO_DIR"], nome), "wb") as f:
             f.write(b64.b64decode(_png_firma(seme).split(",", 1)[1]))
         return nome
