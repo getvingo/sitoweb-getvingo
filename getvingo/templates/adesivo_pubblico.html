@@ -7,7 +7,7 @@
 {% block corpo %}
 <main class="pub">
   <header class="pub-testa">
-    <picture class="logo-tema pub-logo"><source srcset="{{ url_for('static', filename='logo-negativo.svg') }}" media="(prefers-color-scheme: dark)"><img src="{{ url_for('static', filename='logo.svg') }}" alt="getvingo"></picture>
+    <span class="logo-tema pub-logo"><img class="logo-chiaro" src="{{ url_for('static', filename='logo.svg') }}" alt="getvingo"><img class="logo-scuro" src="{{ url_for('static', filename='logo-negativo.svg') }}" alt="" aria-hidden="true"></span>
   </header>
 
   {% if v %}

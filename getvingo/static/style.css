@@ -47,8 +47,7 @@
   --bordo-stato: 5px;
   color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
+:where(html)[data-tema="scuro"] {
     --segnale: #00D68F; --segnale-scuro: #5FE6B4; --segnale-tenue: #0E2A20;
     --primario: #00D68F; --primario-hover: #3FE3A9; --primario-testo: #11171D;
     --superficie: #0B0F13; --carta: #151B21; --testo: #EEF0EC; --testo-2: #9BA6AF;
@@ -65,7 +64,6 @@
     --ombra: none;
     color-scheme: dark;
   }
-}
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }  /* hidden vince sempre, anche su elementi con display proprio */
@@ -137,7 +135,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 16px 16px calc(var(--barra-so
 .badge.in_sede, .badge.chiuso { background: var(--ok-tenue); color: var(--ok); }
 .badge.multiplo { background: var(--spento-tenue); color: var(--inchiostro); font-size: var(--fs-12); padding: 2px 8px; vertical-align: middle; }
 .badge.multiplo::before { display: none; }
-@media (prefers-color-scheme: dark) { .badge.multiplo { color: var(--testo); } }
+:where([data-tema="scuro"]) .badge.multiplo { color: var(--testo); }
 .badge.in_viaggio, .badge.aperto { background: var(--viaggio-tenue); color: var(--viaggio); }
 .badge.consegnato, .badge.annullato { background: var(--spento-tenue); color: var(--spento); }
 .badge.predisposto { background: var(--segnale-tenue); color: var(--segnale); }
@@ -174,7 +172,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 16px 16px calc(var(--barra-so
 .btn.primario { background: var(--primario); border-color: var(--primario); color: var(--primario-testo);
   box-shadow: 0 1px 2px rgba(17, 23, 29, .12), 0 4px 12px rgba(17, 23, 29, .18); }
 .btn.primario:hover { background: var(--primario-hover); border-color: var(--primario-hover); }
-@media (prefers-color-scheme: dark) { .btn, .btn.primario { box-shadow: none; } }
+:where([data-tema="scuro"]) .btn, :where([data-tema="scuro"]) .btn.primario { box-shadow: none; }
 .btn.pieno { width: 100%; min-height: 56px; font-size: var(--fs-17); }
 .btn.piccolo { min-height: 44px; padding: 0 16px; font-size: var(--fs-15); }
 .btn-link { background: none; border: 0; padding: 0; color: var(--segnale); font: inherit; cursor: pointer; }
@@ -332,7 +330,7 @@ code { font-family: var(--mono); font-size: var(--fs-13); word-break: break-all;
 .gruppo-testa { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .gruppo-testa h3 { display: flex; align-items: center; gap: 8px; }
 .conteggio { font-size: var(--fs-13); font-weight: 700; background: var(--inchiostro); color: #fff; border-radius: var(--r-pillola); padding: 2px 9px; }
-@media (prefers-color-scheme: dark) { .conteggio { background: var(--segnale); color: var(--notte); } }
+:where([data-tema="scuro"]) .conteggio { background: var(--segnale); color: var(--notte); }
 
 /* Scadenza ritiro */
 .scadenza { font-weight: 700; color: var(--segnale); }
@@ -351,7 +349,7 @@ code { font-family: var(--mono); font-size: var(--fs-13); word-break: break-all;
 
 /* ---------- v4: menu utente, icone di stato, tempi ---------- */
 :root { --prep: var(--st-prep-pieno); --prep-tenue: #DDF3F0; --ritiro: #C2410C; --ritiro-tenue: #FFEDE3; }
-@media (prefers-color-scheme: dark) { :root { --prep: #5EEAD4; --prep-tenue: #10302D; --ritiro: #FF9F6E; --ritiro-tenue: #3B2215; } }
+:where(html)[data-tema="scuro"] { --prep: #5EEAD4; --prep-tenue: #10302D; --ritiro: #FF9F6E; --ritiro-tenue: #3B2215; }
 
 .nav-alto a { display: inline-flex; align-items: center; gap: 7px; }
 .menu-utente { position: relative; }
@@ -471,7 +469,7 @@ h2.importante { color: var(--arancio-testo); display: flex; align-items: center;
 h2.importante .icona { color: var(--arancio); width: 18px; height: 18px; }
 .conta-arancio { background: var(--arancio); color: #fff; border-radius: var(--r-pillola); padding: 1px 9px; font-size: var(--fs-12);
   letter-spacing: 0; }
-@media (prefers-color-scheme: dark) { .conta-arancio { color: #1A1206; } }
+:where([data-tema="scuro"]) .conta-arancio { color: #1A1206; }
 
 /* assistente: detta il DDT */
 .assistente { background: linear-gradient(135deg, var(--segnale-tenue), var(--carta)); border: 1px solid var(--bordo);
@@ -551,19 +549,14 @@ h2.importante .icona { color: var(--arancio); width: 18px; height: 18px; }
 .in_viaggio { --fase: var(--st-viaggio); } .lavorazione { --fase: var(--st-lavoro); } .da_ritirare { --fase: var(--st-ritiro); }
 .preparazione { --fase: var(--st-prep); } .pronta { --fase: var(--st-pronta); } .in_sede { --fase: var(--st-sede); }
 .consegnato { --fase: #94A3B8; }
-@media (prefers-color-scheme: dark) {
-  .in_viaggio { --fase: #A78BFA; } .lavorazione { --fase: #FACC15; } .da_ritirare { --fase: #F472B6; }
-  .preparazione { --fase: #2DD4BF; } .pronta { --fase: #4ADE80; } .in_sede { --fase: #94A3B8; }
-  .consegnato { --fase: #64748B; }
-}
+:where([data-tema="scuro"]) .in_viaggio { --fase: #A78BFA; } :where([data-tema="scuro"]) .lavorazione { --fase: #FACC15; } :where([data-tema="scuro"]) .da_ritirare { --fase: #F472B6; }
+  :where([data-tema="scuro"]) .preparazione { --fase: #2DD4BF; } :where([data-tema="scuro"]) .pronta { --fase: #4ADE80; } :where([data-tema="scuro"]) .in_sede { --fase: #94A3B8; }
+  :where([data-tema="scuro"]) .consegnato { --fase: #64748B; }
 .tondo.in_viaggio, .tondo.lavorazione, .tondo.da_ritirare, .tondo.preparazione, .tondo.pronta, .tondo.in_sede, .tondo.consegnato {
   background: var(--fase); color: #fff; }
 .badge.in_viaggio, .badge.lavorazione, .badge.da_ritirare, .badge.preparazione, .badge.pronta, .badge.in_sede, .badge.consegnato {
   background: var(--fase); color: #fff; }
-@media (prefers-color-scheme: dark) {
-  .tondo.lavorazione, .badge.lavorazione, .tondo.in_viaggio, .badge.in_viaggio, .tondo.pronta, .badge.pronta,
-  .tondo.da_ritirare, .badge.da_ritirare, .tondo.preparazione, .badge.preparazione { color: var(--notte); }
-}
+:where([data-tema="scuro"]) .tondo.lavorazione, :where([data-tema="scuro"]) .badge.lavorazione, :where([data-tema="scuro"]) .tondo.in_viaggio, :where([data-tema="scuro"]) .badge.in_viaggio, :where([data-tema="scuro"]) .tondo.pronta, :where([data-tema="scuro"]) .badge.pronta, :where([data-tema="scuro"]) .tondo.da_ritirare, :where([data-tema="scuro"]) .badge.da_ritirare, :where([data-tema="scuro"]) .tondo.preparazione, :where([data-tema="scuro"]) .badge.preparazione { color: var(--notte); }
 .voce.fase { border-left: var(--bordo-stato) solid var(--fase); }
 .legenda { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0 4px; font-size: var(--fs-13); color: var(--testo-2); }
 .legenda span { display: inline-flex; align-items: center; gap: 6px; }
@@ -662,7 +655,7 @@ a, button, summary, label { -webkit-tap-highlight-color: transparent; }
   display: grid; place-items: center; overflow: hidden; }
 .logo-marca img { width: 34px; height: 34px; object-fit: contain; }
 .logo-marca.sigla { background: var(--spento-tenue); color: var(--inchiostro); font-weight: 800; font-size: var(--fs-14); }
-@media (prefers-color-scheme: dark) { .logo-marca.sigla { color: var(--testo); } }
+:where([data-tema="scuro"]) .logo-marca.sigla { color: var(--testo); }
 
 /* Danni: negli elenchi solo i dati (scheda cliccabile), le foto grandi nella pagina del danno */
 .scheda-danno.aperto { border-left: var(--bordo-stato) solid var(--danno); }
@@ -682,7 +675,7 @@ a, button, summary, label { -webkit-tap-highlight-color: transparent; }
 .blocco-danno { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; padding: 12px 14px; border-radius: var(--r-s);
   background: var(--danno-tenue); color: var(--danno-scuro); border: 1px solid var(--danno); font-size: var(--fs-15); }
 .blocco-danno:hover { text-decoration: none; background: var(--danno); color: #fff; }
-@media (prefers-color-scheme: dark) { .blocco-danno { color: #FFB3BA; } }
+:where([data-tema="scuro"]) .blocco-danno { color: #FFB3BA; }
 
 /* DDT multiplo: scelta del metodo di aggiunta e auto caricate */
 .metodi { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -741,7 +734,7 @@ a, button, summary, label { -webkit-tap-highlight-color: transparent; }
 .azioni-veloci { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
 .btn-danno { color: var(--danno-scuro); border-color: var(--danno); }
 .btn-danno:hover { background: var(--danno-tenue); border-color: var(--danno); }
-@media (prefers-color-scheme: dark) { .btn-danno { color: #FF8A94; } }
+:where([data-tema="scuro"]) .btn-danno { color: #FF8A94; }
 
 /* Gestione: schede in griglia */
 @media (min-width: 1024px) {
@@ -907,7 +900,7 @@ details.ripiega > summary, details.dettagli-auto > summary, details.filtri-ripie
 }
 /* azioni pericolose (cancella DDT, elimina auto): sempre rosse e staccate dal resto */
 details.zona-pericolo > summary { color: var(--danno-scuro); font-weight: 650; }
-@media (prefers-color-scheme: dark) { details.zona-pericolo > summary { color: #FF8A94; } }
+:where([data-tema="scuro"]) details.zona-pericolo > summary { color: #FF8A94; }
 .zona-pericolo { margin-top: 32px !important; padding-top: 16px; border-top: 1px dashed var(--bordo-forte); }
 /* su computer il pulsante principale sta nel modulo senza il riquadro della barra fissa del telefono */
 @media (min-width: 1024px) {
@@ -989,7 +982,7 @@ details.zona-pericolo > summary { color: var(--danno-scuro); font-weight: 650; }
 /* Da fare: ogni gruppo ha la sua famiglia di colore, con la stessa scala di gravità
    (lavorazioni e ritiri = arancio · preparazione = verde acqua, il colore della preparazione) */
 :root { --prep-1: #0F5F59; --prep-2: var(--st-prep); --prep-3: #99DDD4; --prep-3-fondo: #E3F6F3; --prep-testo: #0B5C55; }
-@media (prefers-color-scheme: dark) { :root { --prep-1: #5EEAD4; --prep-2: #2DD4BF; --prep-3: #2C6B64; --prep-3-fondo: #12302D; --prep-testo: #7EE8D8; } }
+:where(html)[data-tema="scuro"] { --prep-1: #5EEAD4; --prep-2: #2DD4BF; --prep-3: #2C6B64; --prep-3-fondo: #12302D; --prep-testo: #7EE8D8; }
 .gruppo-preparazione .da-fare .voce { border-left-color: var(--prep-3); }
 .gruppo-preparazione .da-fare .voce.l1 { border-color: var(--prep-1); }
 .gruppo-preparazione .da-fare .voce.l2 { border-color: var(--prep-2); }
@@ -997,7 +990,7 @@ details.zona-pericolo > summary { color: var(--danno-scuro); font-weight: 650; }
 .gruppo-preparazione .liv.l1 { background: var(--prep-1); color: #fff; }
 .gruppo-preparazione .liv.l2 { background: var(--prep-2); color: #fff; }
 .gruppo-preparazione .liv.l3 { background: var(--prep-3-fondo); color: var(--prep-testo); }
-@media (prefers-color-scheme: dark) { .gruppo-preparazione .liv.l1, .gruppo-preparazione .liv.l2 { color: #062421; } }
+:where([data-tema="scuro"]) .gruppo-preparazione .liv.l1, :where([data-tema="scuro"]) .gruppo-preparazione .liv.l2 { color: #062421; }
 /* Lavorazioni e Preparazione: filtro vetture / commerciali e un pulsante per tipo di lavorazione */
 .filtro-tipologia { margin: 0 0 12px; }
 .pulsanti-lavorazione { margin: 0 0 16px; flex-wrap: wrap; }
@@ -1031,7 +1024,7 @@ details.zona-pericolo > summary { color: var(--danno-scuro); font-weight: 650; }
 .badge.usato { background: var(--spento); color: #fff; }
 .badge.da-indicare { background: transparent; color: var(--testo-2); border: 1px dashed var(--bordo-forte); }
 .badge.da-indicare::before { display: none; }
-@media (prefers-color-scheme: dark) { .badge.nuovo, .badge.usato { color: var(--notte); } }
+:where([data-tema="scuro"]) .badge.nuovo, :where([data-tema="scuro"]) .badge.usato { color: var(--notte); }
 .etichetta-campo { display: block; font-size: var(--fs-14); font-weight: 650; color: var(--testo-2); margin: 4px 0 6px; }
 .condizione-mancante { width: 100%; align-items: center; padding: 8px 12px; border: 1px dashed var(--bordo-forte); border-radius: var(--r-s); }
 
@@ -1080,11 +1073,9 @@ details.zona-pericolo > summary { color: var(--danno-scuro); font-weight: 650; }
 .tondo.in_viaggio, .tondo.lavorazione, .tondo.da_ritirare, .tondo.preparazione, .tondo.pronta, .tondo.in_sede, .tondo.consegnato,
 .badge.in_viaggio, .badge.lavorazione, .badge.da_ritirare, .badge.preparazione, .badge.pronta, .badge.in_sede, .badge.consegnato {
   background: var(--fase-pieno, var(--fase)); }
-@media (prefers-color-scheme: dark) {
-  .in_viaggio, .lavorazione, .da_ritirare, .preparazione, .pronta, .in_sede, .consegnato { --fase-pieno: var(--fase); }
-  .tondo.in_sede, .badge.in_sede { color: var(--notte); }
-  .liv.l1, .gruppo-preparazione .liv.l1 { color: var(--notte); }
-}
+:where([data-tema="scuro"]) .in_viaggio, :where([data-tema="scuro"]) .lavorazione, :where([data-tema="scuro"]) .da_ritirare, :where([data-tema="scuro"]) .preparazione, :where([data-tema="scuro"]) .pronta, :where([data-tema="scuro"]) .in_sede, :where([data-tema="scuro"]) .consegnato { --fase-pieno: var(--fase); }
+  :where([data-tema="scuro"]) .tondo.in_sede, :where([data-tema="scuro"]) .badge.in_sede { color: var(--notte); }
+  :where([data-tema="scuro"]) .liv.l1, :where([data-tema="scuro"]) .gruppo-preparazione .liv.l1 { color: var(--notte); }
 /* arancio pieno: testo scuro sopra (il bianco non si legge) */
 .conta-arancio, .liv.l2 { color: #2A1600; }
 /* stato del DDT con gli stessi colori dello stato dell'auto */
@@ -1092,15 +1083,13 @@ details.zona-pericolo > summary { color: var(--danno-scuro); font-weight: 650; }
 .badge.predisposto, .tondo.predisposto { background: var(--st-ritiro-pieno); color: #fff; }
 .badge.scaduto { background: var(--liv-1); color: #fff; }
 .badge.chiuso { background: var(--ok-tenue); color: var(--ok); }
-@media (prefers-color-scheme: dark) {
-  .badge.aperto { background: #A78BFA; color: var(--notte); }
-  .badge.predisposto, .tondo.predisposto { background: #F472B6; color: var(--notte); }
-  .badge.scaduto { color: var(--notte); }
-}
+:where([data-tema="scuro"]) .badge.aperto { background: #A78BFA; color: var(--notte); }
+  :where([data-tema="scuro"]) .badge.predisposto, :where([data-tema="scuro"]) .tondo.predisposto { background: #F472B6; color: var(--notte); }
+  :where([data-tema="scuro"]) .badge.scaduto { color: var(--notte); }
 /* giorni in lavorazione: oltre soglia = urgente (arancio scuro), il rosso resta ai danni */
 .giorni.alto { background: var(--liv-1-fondo); color: var(--liv-1-testo); }
 .giorni.alto b { color: var(--liv-1-testo); }
-@media (prefers-color-scheme: dark) { .giorni.alto, .giorni.alto b { color: #FFB088; } }
+:where([data-tema="scuro"]) .giorni.alto, :where([data-tema="scuro"]) .giorni.alto b { color: #FFB088; }
 /* pagina DDT: mittente e destinatario allineati */
 .ddt-parti > .scheda + .scheda { margin-top: 0; }
 
@@ -1129,8 +1118,8 @@ details.zona-pericolo > summary { color: var(--danno-scuro); font-weight: 650; }
 .btn-fatto .testo-fatto { display: flex; flex-direction: column; line-height: 1.2; }
 .btn-fatto .testo-fatto small { font-size: var(--fs-12); font-weight: 600; opacity: .9; }
 .btn-fatto .testo-fatto b { font-size: var(--fs-17); }
-@media (prefers-color-scheme: dark) { .btn.btn-fatto { color: #062B28; } .btn-fatto .spunta-tonda { background: #062B28; color: var(--prep); }
-  .btn.btn-fatto.finale { color: #fff; } }
+:where([data-tema="scuro"]) .btn.btn-fatto { color: #062B28; } :where([data-tema="scuro"]) .btn-fatto .spunta-tonda { background: #062B28; color: var(--prep); }
+  :where([data-tema="scuro"]) .btn.btn-fatto.finale { color: #fff; }
 /* riquadro della preparazione: si apre toccando lo sfondo o i dati dell'auto */
 .voce.apribile { cursor: pointer; }
 .voce.apribile:hover { border-color: var(--bordo-forte); }
@@ -1146,7 +1135,7 @@ details.zona-pericolo > summary { color: var(--danno-scuro); font-weight: 650; }
 @keyframes pulsa-tocco { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--prep) 45%, transparent); }
   50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--prep) 0%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .attesa-tocco .spunta-tonda { animation: none; } }
-@media (prefers-color-scheme: dark) { .attesa-tocco .spunta-tonda { color: #062B28; } }
+:where([data-tema="scuro"]) .attesa-tocco .spunta-tonda { color: #062B28; }
 .simula-tocco { display: inline-block; margin-top: 6px; }
 
 /* Tocco NFC su auto ferma: due sole scelte; poi la destinazione con un tocco */
@@ -1739,11 +1728,10 @@ input.campo-errore { border-color: var(--errore) !important; box-shadow: 0 0 0 3
         --in-tempo: #0284C7; --in-tempo-tenue: #E0F2FE; --in-tempo-testo: #0369A1;
         --in-ritardo: #DC4B3E; --in-ritardo-tenue: #FDE8E5; --in-ritardo-testo: #B42318;
         --pronta-verde: #16A34A; --consegnata-verde: #14532D; }
-@media (prefers-color-scheme: dark) {
-  :root { --st-viaggio-tenue: #261A47; --st-viaggio-testo: #C4B5FD;
+:where(html)[data-tema="scuro"] { --st-viaggio-tenue: #261A47; --st-viaggio-testo: #C4B5FD;
           --in-tempo: #38BDF8; --in-tempo-tenue: #0C2A3D; --in-tempo-testo: #7DD3FC;
           --in-ritardo: #F87171; --in-ritardo-tenue: #3A1714; --in-ritardo-testo: #FCA5A5;
-          --pronta-verde: #4ADE80; --consegnata-verde: #22C55E; } }
+          --pronta-verde: #4ADE80; --consegnata-verde: #22C55E; }
 .barra-lavoro .barra-avanzamento { background: var(--in-tempo-tenue); }
 .barra-lavoro .barra-avanzamento span { background: var(--in-tempo); }
 .barra-lavoro b { color: var(--in-tempo-testo); }
@@ -1877,7 +1865,7 @@ input.campo-errore { border-color: var(--errore) !important; box-shadow: 0 0 0 3
 }
 
 /* Pericolo leggibile anche nel tema scuro (rosso chiaro: il testo diventa scuro) */
-@media (prefers-color-scheme: dark) { .btn.pericolo { color: var(--notte); } }
+:where([data-tema="scuro"]) .btn.pericolo { color: var(--notte); }
 .btn.pericolo:hover { filter: brightness(.94); background: var(--errore); border-color: var(--errore); }
 
 /* Trova (Panoramica, 11/11/2026): risultati sotto la barra, raggruppati (Auto · DDT · Adesivi NFC) */
@@ -2568,7 +2556,7 @@ body.con-trova .nav-basso, body.con-trova .testata { display: none; }
 .badge-comm { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 0 7px; border-radius: var(--r-xs);
   font-size: 11px; font-weight: 700; line-height: 18px; background: #FEF3C7; color: #92400E; vertical-align: 1px; }
 .badge-comm .icona { width: 13px; height: 13px; }
-@media (prefers-color-scheme: dark) { .badge-comm { background: #3A2A0B; color: #FCD34D; } }
+:where([data-tema="scuro"]) .badge-comm { background: #3A2A0B; color: #FCD34D; }
 /* DDT e Danni a righe (13/11/2026 notte) */
 .riga-stock.ddt-predisposto { --fase: var(--st-ritiro); } .riga-stock.ddt-aperto { --fase: var(--st-viaggio); }
 .riga-stock.ddt-chiuso { --fase: var(--pronta-verde); } .riga-stock.ddt-scaduto { --fase: var(--liv-1); }
@@ -3120,9 +3108,7 @@ details.filtri-stock:has(.filtri-n) > summary { border-color: var(--segnale); }
    Fondo sempre chiaro: dove la carta è scura (tema scuro) sta in un riquadro chiaro. */
 .con-impronta { display: inline-flex; align-items: center; gap: 10px; flex-wrap: nowrap; }
 .impronta { flex: none; display: block; }
-@media (prefers-color-scheme: dark) {
-  .con-impronta .impronta { background: var(--riquadro); border-radius: 22%; padding: 3px; box-sizing: content-box; }
-}
+:where([data-tema="scuro"]) .con-impronta .impronta { background: var(--riquadro); border-radius: 22%; padding: 3px; box-sizing: content-box; }
 /* in alto a destra nell'intestazione dell'auto (scura): versione nel riquadro chiaro, già arrotondata */
 /* 15/11/2026: stessa misura e stessa altezza del logo della marca a sinistra (72 px da computer, 56 dal telefono),
    centrata in verticale come il logo, con lo stesso arrotondamento e la stessa ombra */
@@ -3315,8 +3301,7 @@ details.filtri-stock.con-filtro > summary { border-color: var(--segnale); }  /* 
 .na-nu button.usata { background: var(--carta); color: var(--testo); border-color: var(--testo); }
 .na-nu button .icona { width: 24px; height: 24px; }
 .na-nu button.spento, .na-nu button:disabled { opacity: .35; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .na-nu button:not(.usata) { background: var(--primario); border-color: var(--primario); color: var(--primario-testo); } }
-:root[data-theme="dark"] .na-nu button:not(.usata) { background: var(--primario); border-color: var(--primario); color: var(--primario-testo); }
+:where([data-tema="scuro"]) .na-nu button:not(.usata) { background: var(--primario); border-color: var(--primario); color: var(--primario-testo); }
 @media (prefers-reduced-motion: reduce) { .na-riga-scan, .na-tappe li.ora .p, .na-campo.lampeggia { animation: none; } }
 
 /* =====================================================================================================
@@ -3512,7 +3497,7 @@ html.con-foglio-firma, html.con-foglio-firma body { overflow: hidden; }
 .y-riempi span { display: block; height: 100%; background: var(--inchiostro-fisso); border-radius: 999px; }
 .y-riempi span.att { background: var(--attenzione); }
 /* 24/11/2026: nel tema scuro la parte piena era asfalto su fondo chiaro e sembrava al contrario */
-@media (prefers-color-scheme: dark) { .y-riempi { background: var(--asfalto-3); } .y-riempi span:not(.att) { background: var(--testo); } }
+:where([data-tema="scuro"]) .y-riempi { background: var(--asfalto-3); } :where([data-tema="scuro"]) .y-riempi span:not(.att) { background: var(--testo); }
 .y-registro { list-style: none; margin: 0; padding: 0; }
 .y-registro li { display: grid; grid-template-columns: 48px 1fr; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--linea); font-size: 14px; }
 .y-registro li > span { font-size: 12.5px; color: var(--testo-2); }
@@ -3861,8 +3846,7 @@ input[name=codice]:not([type=checkbox]), .na-vin input:not([type=checkbox]) { fo
 .badge.importato { background: #1F4AA8; color: #fff; }
 .carta-auto .badge.importato { background: #fff; color: #1F4AA8; }
 .anagrafica-dati .badge.importato { background: #E6EDFA; color: #1F4AA8; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .badge.importato { background: #9DB7F0; color: var(--notte); } }
-:root[data-theme="dark"] .badge.importato { background: #9DB7F0; color: var(--notte); }
+:where([data-tema="scuro"]) .badge.importato { background: #9DB7F0; color: var(--notte); }
 .condizione.importato { color: #1F4AA8; border-color: #1F4AA8; background: #E6EDFA; }
 .km-auto { display: block; white-space: nowrap; margin-top: 4px; font-size: var(--fs-13); font-weight: 650; color: var(--testo-2); }
 .km-breve { width: 110px; min-height: 36px; padding: 4px 10px; border: 1px solid var(--bordo-forte); border-radius: var(--r-s); font: inherit; }
@@ -3911,8 +3895,7 @@ input[name=codice]:not([type=checkbox]), .na-vin input:not([type=checkbox]) { fo
   --riempimento: rgba(118, 118, 128, .12); --riempimento-2: rgba(118, 118, 128, .2);
   --anello: 0 0 0 4px rgba(0, 122, 78, .18);
 }
-@media (prefers-color-scheme: dark) {
-  :root {
+:where(html)[data-tema="scuro"] {
     --superficie: #000000; --fondo-pagina: #000000; --carta: #1C1C1E; --riquadro: #2C2C2E;
     --testo: #F5F5F7; --testo-2: #98989D; --testo-3: #C7C7CC;
     --bordo: #38383A; --linea: #38383A; --bordo-forte: #48484A;
@@ -3922,7 +3905,6 @@ input[name=codice]:not([type=checkbox]), .na-vin input:not([type=checkbox]) { fo
     --riempimento: rgba(118, 118, 128, .24); --riempimento-2: rgba(118, 118, 128, .36);
     --anello: 0 0 0 4px rgba(0, 214, 143, .25);
   }
-}
 
 /* caratteri e titoli: SF Pro, titoli grandi e compatti come in iOS/macOS */
 body { font-family: var(--font-testo); background: var(--superficie); color: var(--testo); letter-spacing: -.01em;
@@ -3951,9 +3933,7 @@ h3 { font-weight: 600; letter-spacing: -.01em; }
 .scheda, .y-box, .y-num, .ddt-sezione, .note-interne, .info-striscia, .vuoto, .oggi-pronte, .calendario, .tabella-stock, .y-marca, .v-marca {
   border-left-color: transparent; }
 .carta-auto, .carta-auto.anagrafica, .ddt-testata { border-radius: 20px !important; box-shadow: var(--ombra) !important; }
-@media (prefers-color-scheme: dark) {
-  .scheda, .y-box, .y-num, .y-marca, .v-marca, .ddt-sezione, .note-interne, .info-striscia, .tabella-stock, .voce, .carta-lavoro { box-shadow: none !important; }
-}
+:where([data-tema="scuro"]) .scheda, :where([data-tema="scuro"]) .y-box, :where([data-tema="scuro"]) .y-num, :where([data-tema="scuro"]) .y-marca, :where([data-tema="scuro"]) .v-marca, :where([data-tema="scuro"]) .ddt-sezione, :where([data-tema="scuro"]) .note-interne, :where([data-tema="scuro"]) .info-striscia, :where([data-tema="scuro"]) .tabella-stock, :where([data-tema="scuro"]) .voce, :where([data-tema="scuro"]) .carta-lavoro { box-shadow: none !important; }
 .tabella-stock thead th { background: transparent; border-bottom: 1px solid var(--bordo); }
 .riga-stock:hover > td, .vend-consegna:hover { background: var(--riempimento); }
 

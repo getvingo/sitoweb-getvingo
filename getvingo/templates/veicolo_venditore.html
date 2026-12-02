@@ -40,7 +40,7 @@
 
 <div class="azioni">
   <a class="btn" href="{{ url_for('main.dati_auto', veicolo_id=v.id) }}">{{ i('doc', 's') }} Tutti i dati dell'auto</a>
-  <a class="btn solo-telefono" href="{{ url_for('main.trova', veicolo_id=v.id) }}">{{ i('pin', 's') }} Trova l'auto</a>
-  <a class="btn btn-danno-riga" href="{{ url_for('main.nuovo_danno', veicolo_id=v.id) }}">{{ i('attenzione', 's') }} Segnala un danno</a>
+  {% if funzione('trova_auto') %}<a class="btn solo-telefono" href="{{ url_for('main.trova', veicolo_id=v.id) }}">{{ i('pin', 's') }} Trova l'auto</a>{% endif %}
+  {% if funzione('danni') %}<a class="btn btn-danno-riga" href="{{ url_for('main.nuovo_danno', veicolo_id=v.id) }}">{{ i('attenzione', 's') }} Segnala un danno</a>{% endif %}
 </div>
 {% endblock %}

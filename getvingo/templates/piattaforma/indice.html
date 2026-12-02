@@ -6,7 +6,10 @@
 <div class="titolo-pagina">
   <div><div class="sopratitolo">Gestore della piattaforma</div><h1>Pannello Getvingo</h1>
     <p class="descrizione-pagina">Le concessionarie clienti: ognuna ha dati completamente separati. Qui ne crei di nuove, inviti il loro amministratore e ne sospendi l'accesso. Puoi entrare in una concessionaria per assistenza solo se il cliente lo ha consentito: ogni ingresso resta registrato e visibile a lui.</p></div>
-  <a class="btn primario" href="{{ url_for('piattaforma.nuova') }}">{{ i('utente', 's') }} Nuova concessionaria</a>
+  <div class="azioni-titolo">
+    <a class="btn" href="{{ url_for('piattaforma.funzioni_pagina') }}">{{ i('gestione', 's') }} Funzioni per concessionaria</a>
+    <a class="btn primario" href="{{ url_for('piattaforma.nuova') }}">{{ i('utente', 's') }} Nuova concessionaria</a>
+  </div>
 </div>
 
 <div class="lista-clienti">
@@ -32,6 +35,7 @@
       <div><dt>Utenti attivi</dt><dd>{{ utenti.get(o.id, 0) }}</dd></div>
       <div><dt>Auto in gestione</dt><dd>{{ auto.get(o.id, 0) }}</dd></div>
       <div><dt>DDT emessi</dt><dd>{{ ddt.get(o.id, 0) }}</dd></div>
+      <div><dt>Funzioni</dt><dd><a href="{{ url_for('piattaforma.funzioni_pagina', org=o.id) }}">{{ attive[o.id] }} di {{ totale_funzioni }}</a></dd></div>
       <div><dt>Ultimo accesso</dt><dd class="piccolo">{{ ultimo.get(o.id)|da_quanto if ultimo.get(o.id) else 'mai' }}</dd></div>
     </dl>
     <div class="cliente-admin">

@@ -33,8 +33,8 @@
   <div class="barra-auto-pulsanti">
     {% if con_emissione and v.sede and v.sede.esterna and not g.utente.interno %}<a class="btn primario" href="{{ url_for('main.sposta', veicolo_id=v.id) }}">{{ i('ritiro') }} Crea DDT di rientro</a>{% endif %}
     {% if con_emissione and puo_predisporre %}<button type="button" class="btn btn-predisponi" data-pannello="predisponi" aria-expanded="false" aria-controls="predisponi">{{ i('orologio') }} Predisponi DDT da ritirare</button>{% endif %}
-    {% if con_emissione and puo_preparare %}<button type="button" class="btn btn-prepara" data-pannello="prepara" aria-expanded="false" aria-controls="prepara">{{ i('brilla') }} Metti in preparazione</button>{% endif %}
-    {% if btn_danno %}<a class="btn btn-danno" href="{{ url_for('main.nuovo_danno', veicolo_id=v.id) }}">{{ i('attenzione') }} Segnala danno</a>{% endif %}
+    {% if con_emissione and puo_preparare and funzione('preparazione') %}<button type="button" class="btn btn-prepara" data-pannello="prepara" aria-expanded="false" aria-controls="prepara">{{ i('brilla') }} Metti in preparazione</button>{% endif %}
+    {% if btn_danno and funzione('danni') %}<a class="btn btn-danno" href="{{ url_for('main.nuovo_danno', veicolo_id=v.id) }}">{{ i('attenzione') }} Segnala danno</a>{% endif %}
     {% if g.utente.interno and simili %}<a class="chip barra-auto-simili" href="{{ url_for('main.cerca', marca=v.marca, modello=v.modello) }}">{{ i('simili') }} {{ simili }} {{ 'simile' if simili == 1 else 'simili' }}</a>{% endif %}
   </div>
   {% if con_emissione and puo_predisporre %}
@@ -349,7 +349,7 @@
 
 {# 22/11/2026: trasferimento a un altro dealer Getvingo sotto Segnala danno. Il dealer si cerca per nome (solo quelli
    configurati in Getvingo); l'auto si toglie dallo stock solo dopo il DDT in uscita verso di lui (servizi.ddt_uscita_dealer) #}
-{% if g.utente.ruolo == 'admin' and not v.trasferita_a %}{% set m_usc, dealer_usc = uscita_dealer %}
+{% if g.utente.ruolo == 'admin' and not v.trasferita_a and funzione('trasferimento') %}{% set m_usc, dealer_usc = uscita_dealer %}
 {% if dealer_usc %}
 <div class="scheda pila" id="trasferisci" style="margin-top:14px">
   <p style="margin:0"><b>Trasferimento a {{ dealer_usc.nome }}</b></p>

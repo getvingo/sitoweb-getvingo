@@ -8,7 +8,7 @@ from functools import wraps
 from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, session, url_for
 from sqlalchemy import func
 
-from . import accessi, anagrafica, posta, servizi
+from . import accessi, anagrafica, funzioni, posta, servizi
 from .auth import gestore, login_richiesto
 from .models import AccessoSupporto, Azienda, Ddt, Organizzazione, Utente, Veicolo, adesso, db
 
@@ -45,8 +45,59 @@ def indice():
     for u in Utente.query.filter_by(ruolo="admin", supporto=False).order_by(Utente.id) \
             .execution_options(tutte_le_organizzazioni=True):
         admin.setdefault(u.org_id, []).append(u)
+    attive = {o.id: funzioni.attive(o) for o in org}
     return render_template("piattaforma/indice.html", organizzazioni=org, utenti=utenti, auto=auto, ddt=ddt,
-                           ultimo=ultimo, admin=admin)
+                           ultimo=ultimo, admin=admin, attive=attive, totale_funzioni=len(funzioni.CHIAVI))
+
+
+# ---------------------------------------------------------------- funzioni per concessionaria (02/12/2026)
+
+@bp.route("/funzioni")
+@solo_gestore
+def funzioni_pagina():
+    """Interruttori di ogni funzione, una concessionaria alla volta (elenco a sinistra)."""
+    elenco = Organizzazione.query.order_by(Organizzazione.nome).all()
+    if not elenco:
+        abort(404)
+    scelta = request.args.get("org", type=int)
+    org = next((o for o in elenco if o.id == scelta), elenco[0])
+    aree = []
+    for chiave, area, nome, descrizione, icona, _ in funzioni.CATALOGO:
+        if not aree or aree[-1][0] != area:
+            aree.append((area, []))
+        aree[-1][1].append(dict(chiave=chiave, nome=nome, descrizione=descrizione, icona=icona))
+    return render_template("piattaforma/funzioni.html", elenco=elenco, org=org, aree=aree,
+                           stato=funzioni.stato(org), storia=funzioni.storia(org), nomi=funzioni.NOMI,
+                           attive={o.id: funzioni.attive(o) for o in elenco}, totale=len(funzioni.CHIAVI))
+
+
+@bp.route("/<int:org_id>/funzioni", methods=["POST"])
+@solo_gestore
+def funzioni_salva(org_id):
+    """Un interruttore (chiave + attiva, dalla pagina senza ricaricare) o tutto il modulo insieme."""
+    org = _organizzazione(org_id)
+    tutte = request.form.get("tutte")
+    if tutte in ("accendi", "spegni"):
+        nuovo = {k: tutte == "accendi" for k in funzioni.CHIAVI}
+    elif request.form.get("chiave"):
+        chiave = request.form["chiave"]
+        if chiave not in funzioni.CHIAVI:
+            abort(400)
+        nuovo = {chiave: request.form.get("attiva") == "1"}
+    else:
+        nuovo = {k: request.form.get("f_" + k) == "1" for k in funzioni.CHIAVI}
+    cambi = funzioni.imposta(org, nuovo, g.utente.nome or g.utente.email)
+    db.session.commit()
+    current_app.logger.warning("Gestore %s cambia le funzioni di %s: %s", g.utente.email, org.nome, cambi)
+    if request.headers.get("X-Richiesta") == "fetch":
+        return {"ok": True, "attive": funzioni.attive(org), "totale": len(funzioni.CHIAVI),
+                "cambi": [{"funzione": funzioni.NOMI[k], "accesa": a} for k, a in cambi]}
+    if cambi:
+        testo = ", ".join(f"{funzioni.NOMI[k]} · {'accesa' if a else 'spenta'}" for k, a in cambi[:3])
+        if len(cambi) > 3:
+            testo += f" e altre {len(cambi) - 3}"
+        flash(f"{org.nome}: {testo}.", "ok")
+    return redirect(url_for("piattaforma.funzioni_pagina", org=org.id))
 
 
 @bp.route("/nuova", methods=["GET", "POST"])

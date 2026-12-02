@@ -13,13 +13,13 @@
 {% macro altro(con_preparazione=True) %}
 {# le altre due cose che si fanno sul posto: preparazione e danno (dal 12/11/2026 sera niente "Altro") #}
 <div class="tocco-fondo">
-  {% if con_preparazione and not no_preparazione %}
+  {% if con_preparazione and not no_preparazione and funzione('preparazione') %}
   <form method="post" action="{{ url_for('main.avvia_preparazione', veicolo_id=v.id) }}" data-una-volta>
     {{ csrf_input() }}<input type="hidden" name="torna" value="{{ url_for('main.tocco_scelta', veicolo_id=v.id) }}">
     <button type="submit" class="btn pieno btn-prepara-larga">{{ i('brilla') }} Metti in preparazione</button>
   </form>
   {% endif %}
-  <a class="btn pieno btn-danno-larga" href="{{ url_for('main.nuovo_danno', veicolo_id=v.id) }}">{{ i('attenzione') }} Segnala un danno</a>
+  {% if funzione('danni') %}<a class="btn pieno btn-danno-larga" href="{{ url_for('main.nuovo_danno', veicolo_id=v.id) }}">{{ i('attenzione') }} Segnala un danno</a>{% endif %}
   <a class="btn-link altra-destinazione solo-computer" href="{{ url_for('main.veicolo', veicolo_id=v.id) }}">Apri la scheda completa</a>
 </div>
 {% endmacro %}

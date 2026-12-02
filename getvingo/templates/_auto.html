@@ -164,7 +164,7 @@
 {% if s and not s.risposta_at %}
 <p class="sollecito-stato attesa">{{ i('orologio', 's') }} Sollecito inviato il {{ s.at|data('%d/%m alle %H:%M') }} da {{ s.utente.nome }} · in attesa di risposta</p>
 {% endif %}
-{% if puo_sollecitare(m) and g.utente.puo('fornitori') %}
+{% if puo_sollecitare(m) and g.utente.puo('fornitori') and funzione('lavorazioni') %}
 <a class="btn pieno btn-sollecito" href="{{ url_for('main.sollecito_pagina', mov_id=m.id) }}">{{ i('invia', 's') }} Sollecita {{ m.sede_arrivo_effettiva.nome }} · chiedi il motivo del ritardo</a>
 {% endif %}
 {% endmacro %}

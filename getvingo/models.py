@@ -34,6 +34,8 @@ class Organizzazione(db.Model):
     sigla = db.Column(db.String(5), unique=True)
     # 22/11/2026: per i test (Gestione) le firme col dito e timbro e sigla del vettore non sono obbligatorie
     firme_facoltative = db.Column(db.Boolean, default=False)
+    # 02/12/2026: funzioni accese/spente dal Pannello Getvingo (JSON, vedi funzioni.py; vuoto = tutte accese)
+    funzioni = db.Column(db.Text)
 
 
 def org_attiva():

@@ -110,7 +110,7 @@
   {% set primo, ultimo = calendario[0][0], calendario[-1][0] %}
   <section class="y-box">
     <div class="y-box-testa"><div><h2>Calendario della settimana</h2><span>Quando le vetture saranno pronte: fine lavori dai fornitori e preparazioni in sede · sabato e domenica scorrendo di lato</span></div>
-      <div class="y-frecce"><a class="btn piccolo" href="{{ url_for('main.calendario_completo') }}">{{ i('orologio', 's') }} Calendario completo</a><a href="{{ url_for('main.home', dal=(primo - timedelta(days=7)).isoformat(), periodo=periodo, sede=sede_id) }}" aria-label="Settimana precedente">‹</a>
+      <div class="y-frecce">{% if funzione('calendario') %}<a class="btn piccolo" href="{{ url_for('main.calendario_completo') }}">{{ i('orologio', 's') }} Calendario completo</a>{% endif %}<a href="{{ url_for('main.home', dal=(primo - timedelta(days=7)).isoformat(), periodo=periodo, sede=sede_id) }}" aria-label="Settimana precedente">‹</a>
         <b>{{ primo.day }}{{ ' ' ~ mesi[primo.month - 1] if primo.month != ultimo.month }}–{{ ultimo.day }} {{ mesi[ultimo.month - 1] }}</b>
         <a href="{{ url_for('main.home', dal=(primo + timedelta(days=7)).isoformat(), periodo=periodo, sede=sede_id) }}" aria-label="Settimana successiva">›</a></div></div>
     <div class="y-box-dentro">

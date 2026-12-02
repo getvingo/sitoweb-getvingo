@@ -4806,3 +4806,58 @@ class TestRichieste23Novembre(Base):
             db.session.commit()
         self.assertEqual(self.c.get(f"/ddt/{d}").status_code, 200)
         self.assertEqual(self.c.get("/ddt").status_code, 200)
+
+
+class TestFunzioniPerConcessionaria(Base):
+    """02/12/2026: dal Pannello Getvingo il gestore accende e spegne ogni funzione per ogni concessionaria."""
+    def setUp(self):
+        super().setUp()
+        self.app.config.update(POSTA_ATTIVA=False, GESTORI="admin@t.it")
+        with self.app.app_context():
+            org2 = servizi.crea_organizzazione("Altra Auto S.r.l.", "admin@altra.it", "password2")
+            db.session.commit()
+            self.org2 = org2.id
+
+    def test_di_base_tutte_accese(self):
+        self.assertEqual(self.c.get("/danni").status_code, 200)
+        pagina = self.c.get("/piattaforma/funzioni").get_data(as_text=True)
+        self.assertIn("Funzioni per concessionaria", pagina)
+        self.assertIn('data-funzione="danni"', pagina)
+        self.assertIn("14 di 14", self.c.get("/piattaforma/").get_data(as_text=True))
+
+    def test_spenta_sparisce_e_si_blocca_solo_per_quella_concessionaria(self):
+        r = self.c.post("/piattaforma/1/funzioni", data={"chiave": "danni", "attiva": "0"},
+                        headers={"X-Richiesta": "fetch"})
+        self.assertEqual(r.get_json()["attive"], 13)
+        home = self.c.get("/").get_data(as_text=True)
+        self.assertNotIn('<span>Danni</span>', home)
+        r = self.c.get("/danni")
+        self.assertEqual(r.status_code, 403)
+        self.assertIn("Danni non è attiva", r.get_data(as_text=True))
+        # le azioni (POST) tornano indietro con l'avviso, le API rispondono 403
+        self.c.post("/piattaforma/1/funzioni", data={"chiave": "assistente_ia", "attiva": "0"})
+        self.assertEqual(self.c.post("/api/assistente/chat", json={"testo": "ciao"}).status_code, 403)
+        # la storia ricorda chi e cosa
+        self.assertIn("Danni · spenta", self.c.get("/piattaforma/funzioni?org=1").get_data(as_text=True))
+        # l'altra concessionaria non cambia
+        with self.app.app_context():
+            from getvingo import funzioni
+            self.assertTrue(funzioni.stato(db.session.get(Organizzazione, self.org2))["danni"])
+        # riaccesa: torna tutto
+        self.c.post("/piattaforma/1/funzioni", data={"chiave": "danni", "attiva": "1"})
+        self.assertEqual(self.c.get("/danni").status_code, 200)
+
+    def test_spegni_e_accendi_tutte(self):
+        self.c.post(f"/piattaforma/{self.org2}/funzioni", data={"tutte": "spegni"})
+        with self.app.app_context():
+            from getvingo import funzioni
+            self.assertEqual(funzioni.attive(db.session.get(Organizzazione, self.org2)), 0)
+        self.c.post(f"/piattaforma/{self.org2}/funzioni", data={"tutte": "accendi"})
+        with self.app.app_context():
+            from getvingo import funzioni
+            self.assertEqual(funzioni.attive(db.session.get(Organizzazione, self.org2)), len(funzioni.CHIAVI))
+
+    def test_solo_il_gestore(self):
+        self.entra("ufficio")
+        self.assertEqual(self.c.get("/piattaforma/funzioni").status_code, 404)
+        self.assertEqual(self.c.post("/piattaforma/1/funzioni", data={"tutte": "spegni"}).status_code, 404)

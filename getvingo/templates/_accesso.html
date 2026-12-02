@@ -2,7 +2,7 @@
 {% macro cornice() %}
 <div class="accesso">
   <div style="width:100%;max-width:400px">
-    <div class="marchio"><picture class="logo-tema"><source srcset="{{ url_for('static', filename='logo-negativo.svg') }}" media="(prefers-color-scheme: dark)"><img src="{{ url_for('static', filename='logo.svg') }}" alt="Getvingo"></picture></div>
+    <div class="marchio"><span class="logo-tema"><img class="logo-chiaro" src="{{ url_for('static', filename='logo.svg') }}" alt="Getvingo"><img class="logo-scuro" src="{{ url_for('static', filename='logo-negativo.svg') }}" alt="" aria-hidden="true"></span></div>
     <p class="payoff">Ogni auto, sempre al suo posto.</p>
     <div class="scheda">
       {% for categoria, messaggio in get_flashed_messages(with_categories=true) %}

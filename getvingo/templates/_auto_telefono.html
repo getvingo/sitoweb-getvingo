@@ -42,13 +42,13 @@
   {% set lf = lavoro_fatto if (preparazione or v.da_consegnare) else none %}
   {% if lf %}<p class="fase-tel-fatto">{{ i('check', 's') }} <span><b>{{ lf.m.lavorazione }}</b> da {{ lf.fornitore }}: finita {{ lf.fine|data('%d/%m') if lf.fine else '' }}{% if lf.oltre is not none %}, {{ 'in ritardo di ' ~ lf.oltre ~ (' giorno' if lf.oltre == 1 else ' giorni') if lf.oltre > 0 else 'nei tempi' }}{% endif %}</span></p>{% endif %}
   {% if v.stato not in ('in_viaggio', 'consegnato') and v.lat is not none %}
-  <a class="btn btn-trova pieno" href="{{ url_for('main.trova', veicolo_id=v.id) }}">{{ i('pin') }} Trova l'auto</a>
+  {% if funzione('trova_auto') %}<a class="btn btn-trova pieno" href="{{ url_for('main.trova', veicolo_id=v.id) }}">{{ i('pin') }} Trova l'auto</a>{% endif %}
   {% elif mov %}
   <a class="btn pieno" href="{{ url_for('main.ddt_anteprima', ddt_id=mov.ddt.id) }}">{{ i('doc') }} Vedi il DDT</a>
   {% endif %}
   {% if v.stato != 'consegnato' %}
   <p class="istruzione">{{ i('nfc', 's') }} Per spostarla, prepararla o consegnarla: tocca l'adesivo sul parabrezza.</p>
-  <a class="btn pieno btn-danno-larga" href="{{ url_for('main.nuovo_danno', veicolo_id=v.id) }}">{{ i('attenzione') }} Segnala un danno</a>
+  {% if funzione('danni') %}<a class="btn pieno btn-danno-larga" href="{{ url_for('main.nuovo_danno', veicolo_id=v.id) }}">{{ i('attenzione') }} Segnala un danno</a>{% endif %}
   {% endif %}
   {{ storico_solleciti(v) }}
 </div>

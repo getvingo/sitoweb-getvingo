@@ -1,0 +1,427 @@
+/* =====================================================================================================
+   GETVINGO · DESIGN SYSTEM iOS (02/12/2026, richiesta dell'utente: "l'applicazione deve sembrare un prodotto
+   Apple di fascia alta", ispirato alle Human Interface Guidelines). Si carica DOPO style.css e vince su di lui.
+
+   1. Token       colori (chiaro/scuro), tipografia, spaziature, raggi, ombre, materiali, movimento
+   2. Base        pagina, titoli, collegamenti, fuoco da tastiera, transizioni tra pagine
+   3. Componenti  barra di navigazione, barra a schede, barra laterale, carte, pulsanti, campi, interruttori,
+                  controlli segmentati, menu, tabelle ed elenchi, badge, avvisi, stati vuoti, caricamento,
+                  fogli e finestre, notifiche a comparsa
+   4. Pagine      Funzioni per concessionaria (Pannello), tema nel profilo
+
+   Tema: html[data-tema="chiaro|scuro"], deciso dallo script in testa a base.html (Automatico · Chiaro · Scuro).
+   Colori di funzione invariati: stati dell'auto (--st-*), arancio delle cose da fare, rosso dei danni.
+   Colore primario distintivo: il verde del marchio (#007A4E su chiaro, #00D68F su scuro).
+   ===================================================================================================== */
+
+/* ---------------------------------------------------------------- 1. TOKEN */
+:root {
+  /* colori di sistema (come systemGroupedBackground, label, separator, fill di iOS) */
+  --ios-sfondo: #F2F2F7;           /* fondo della pagina */
+  --ios-superficie: #FFFFFF;       /* carte, elenchi raggruppati */
+  --ios-superficie-2: #F2F2F7;     /* riquadri dentro le carte */
+  --ios-superficie-alta: #FFFFFF;  /* menu, fogli, notifiche */
+  --ios-testo: #1D1D1F;
+  --ios-testo-2: #6E6E73;          /* secondario (contrasto 4,5 sul fondo) */
+  --ios-testo-3: #8E8E93;          /* terziario, solo per segni non essenziali */
+  --ios-separatore: rgba(60, 60, 67, .18);
+  --ios-separatore-forte: #D1D1D6;
+  --ios-riempimento: rgba(118, 118, 128, .12);
+  --ios-riempimento-2: rgba(118, 118, 128, .2);
+  --ios-riempimento-3: rgba(118, 118, 128, .08);
+  --ios-tinta: #007A4E;            /* primario: pulsanti pieni, link, interruttori, fuoco */
+  --ios-tinta-hover: #006843;
+  --ios-tinta-testo: #FFFFFF;
+  --ios-tinta-tenue: rgba(0, 122, 78, .1);
+  --ios-verde: #1F9D55; --ios-rosso: #E5322D; --ios-arancio: #E8830C; --ios-blu: #0A6CDF; --ios-grigio: #8E8E93;
+  --ios-materiale: rgba(250, 250, 252, .78);         /* barre in vetro */
+  --ios-materiale-spesso: rgba(255, 255, 255, .88);  /* barra a schede fluttuante */
+  --ios-filo-vetro: rgba(255, 255, 255, .7);          /* riflesso del vetro (Liquid Glass, con misura) */
+  --ios-velo: rgba(0, 0, 0, .32);                     /* sotto fogli e finestre */
+
+  /* tipografia: scala di iOS (Large Title → Caption) */
+  --ios-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --ios-font-titoli: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --ios-t-grande: clamp(28px, 1.1rem + 1.6vw, 34px);  /* Large Title */
+  --ios-t-1: 28px; --ios-t-2: 22px; --ios-t-3: 20px;
+  --ios-t-titolo: 17px;    /* Headline (semibold) */
+  --ios-t-corpo: 17px; --ios-t-callout: 16px; --ios-t-sotto: 15px; --ios-t-nota: 13px; --ios-t-didascalia: 12px;
+
+  /* spaziature: griglia di 4 */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px; --sp-8: 32px; --sp-10: 40px; --sp-12: 48px;
+
+  /* raggi */
+  --ios-r-xs: 6px; --ios-r-s: 10px; --ios-r-comando: 12px; --ios-r-carta: 16px; --ios-r-grande: 22px; --ios-r-pillola: 999px;
+
+  /* ombre: leggere, a strati */
+  --ios-ombra-1: 0 1px 2px rgba(0, 0, 0, .04), 0 0 0 .5px rgba(0, 0, 0, .03);
+  --ios-ombra-2: 0 1px 2px rgba(0, 0, 0, .04), 0 4px 16px rgba(0, 0, 0, .05), 0 0 0 .5px rgba(0, 0, 0, .03);
+  --ios-ombra-3: 0 10px 40px rgba(0, 0, 0, .14), 0 2px 8px rgba(0, 0, 0, .06), 0 0 0 .5px rgba(0, 0, 0, .05);
+  --ios-anello: 0 0 0 4px rgba(0, 122, 78, .2);
+
+  /* movimento: curve morbide come le molle di iOS */
+  --ios-curva: cubic-bezier(.2, .8, .2, 1);
+  --ios-curva-molla: cubic-bezier(.34, 1.36, .64, 1);
+  --ios-breve: .16s; --ios-medio: .26s; --ios-lungo: .4s;
+  --ios-vetro: saturate(180%) blur(22px);
+
+  /* i nomi già usati da style.css puntano ai token: un'unica fonte per tutto il portale */
+  --superficie: var(--ios-sfondo); --fondo-pagina: var(--ios-sfondo); --carta: var(--ios-superficie);
+  --riquadro: var(--ios-superficie-2);
+  --testo: var(--ios-testo); --testo-2: var(--ios-testo-2); --testo-3: #424245;
+  --bordo: #E5E5EA; --linea: #E5E5EA; --bordo-forte: var(--ios-separatore-forte);
+  --primario: var(--ios-tinta); --primario-hover: var(--ios-tinta-hover); --primario-testo: var(--ios-tinta-testo);
+  --segnale: var(--ios-tinta); --segnale-tenue: #E3F3EB;
+  --riempimento: var(--ios-riempimento); --riempimento-2: var(--ios-riempimento-2);
+  --vetro: var(--ios-materiale-spesso); --vetro-barra: var(--ios-materiale);
+  --ombra: var(--ios-ombra-2); --ombra-alta: var(--ios-ombra-3); --anello: var(--ios-anello);
+  --raggio: var(--ios-r-carta); --r: var(--ios-r-carta); --r-s: var(--ios-r-comando); --r-m: var(--ios-r-comando); --r-l: var(--ios-r-grande);
+  --font-testo: var(--ios-font); --font-testi: var(--ios-font); --font-titoli: var(--ios-font-titoli);
+}
+:where(html)[data-tema="scuro"] {
+  --ios-sfondo: #000000;
+  --ios-superficie: #1C1C1E;
+  --ios-superficie-2: #2C2C2E;
+  --ios-superficie-alta: #2C2C2E;
+  --ios-testo: #F5F5F7;
+  --ios-testo-2: #98989F;
+  --ios-testo-3: #636366;
+  --ios-separatore: rgba(84, 84, 88, .55);
+  --ios-separatore-forte: #3A3A3C;
+  --ios-riempimento: rgba(118, 118, 128, .24);
+  --ios-riempimento-2: rgba(118, 118, 128, .36);
+  --ios-riempimento-3: rgba(118, 118, 128, .16);
+  --ios-tinta: #00D68F;
+  --ios-tinta-hover: #3FE3A9;
+  --ios-tinta-testo: #000000;
+  --ios-tinta-tenue: rgba(0, 214, 143, .14);
+  --ios-verde: #30D158; --ios-rosso: #FF453A; --ios-arancio: #FF9F0A; --ios-blu: #0A84FF; --ios-grigio: #8E8E93;
+  --ios-materiale: rgba(22, 22, 24, .76);
+  --ios-materiale-spesso: rgba(44, 44, 46, .82);
+  --ios-filo-vetro: rgba(255, 255, 255, .1);
+  --ios-velo: rgba(0, 0, 0, .55);
+  --ios-ombra-1: 0 0 0 .5px rgba(255, 255, 255, .06);
+  --ios-ombra-2: 0 0 0 .5px rgba(255, 255, 255, .07);
+  --ios-ombra-3: 0 16px 48px rgba(0, 0, 0, .6), 0 0 0 .5px rgba(255, 255, 255, .1);
+  --ios-anello: 0 0 0 4px rgba(0, 214, 143, .28);
+  --bordo: #38383A; --linea: #38383A; --testo-3: #C7C7CC; --segnale-tenue: #0E2A20;
+  color-scheme: dark;
+}
+
+/* ---------------------------------------------------------------- 2. BASE */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { background: var(--ios-sfondo); color: var(--ios-testo); font-family: var(--ios-font);
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+h1, h2, h3, h4 { font-family: var(--ios-font-titoli); color: var(--ios-testo); }
+h1 { font-size: var(--ios-t-grande); font-weight: 700; line-height: 1.12; letter-spacing: -.022em; }
+h2 { font-size: var(--ios-t-3); font-weight: 650; line-height: 1.25; letter-spacing: -.016em; }
+h3 { font-size: var(--ios-t-titolo); font-weight: 600; line-height: 1.3; letter-spacing: -.012em; }
+a { color: var(--ios-tinta); }
+::selection { background: color-mix(in srgb, var(--ios-tinta) 24%, transparent); }
+.tenue { color: var(--ios-testo-2); }
+
+/* intestazione della pagina: titolo grande, una riga che spiega, azioni a destra */
+.titolo-pagina { margin-bottom: var(--sp-6); gap: var(--sp-3) var(--sp-4); align-items: flex-end; }
+.titolo-pagina h1 { margin: var(--sp-1) 0 0; }
+.sopratitolo { font-size: var(--ios-t-nota) !important; font-weight: 600 !important; color: var(--ios-testo-2) !important; }
+.descrizione-pagina { margin: var(--sp-2) 0 0; max-width: 72ch; font-size: var(--ios-t-sotto); line-height: 1.5; color: var(--ios-testo-2); }
+.azioni-titolo { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+
+/* fuoco da tastiera: anello nella tinta, mai al tocco */
+:focus { outline: none; }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--ios-tinta) 55%, transparent); outline-offset: 2px; border-radius: 6px; }
+.btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offset: 1px; }
+
+/* transizione morbida tra le pagine (Safari 18.2+, Chrome 126+); altrove le pagine si aprono come prima */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: ios-esce .16s var(--ios-curva) both; }
+::view-transition-new(root) { animation: ios-entra .24s var(--ios-curva) both; }
+@keyframes ios-esce { to { opacity: 0; } }
+@keyframes ios-entra { from { opacity: 0; transform: translateY(6px); } }
+/* cambio di tema: colori che sfumano per un attimo */
+html.tema-in-cambio, html.tema-in-cambio * { transition: background-color var(--ios-lungo) ease, color var(--ios-lungo) ease,
+  border-color var(--ios-lungo) ease, fill var(--ios-lungo) ease !important; }
+
+/* ---------------------------------------------------------------- 3. COMPONENTI */
+
+/* Barra di navigazione (telefono): vetro sottile con un filo */
+.testata { background: var(--ios-materiale) !important; color: var(--ios-testo);
+  -webkit-backdrop-filter: var(--ios-vetro); backdrop-filter: var(--ios-vetro);
+  border-bottom: .5px solid var(--ios-separatore); box-shadow: none; }
+.nav-alto a, .nav-alto button { border-radius: var(--ios-r-s); transition: background-color var(--ios-breve), color var(--ios-breve); }
+.nav-alto a.attivo { color: var(--ios-tinta); background: var(--ios-tinta-tenue); }
+.avatar { background: linear-gradient(160deg, color-mix(in srgb, var(--ios-tinta) 82%, #fff), var(--ios-tinta)); color: var(--ios-tinta-testo);
+  font-weight: 600; letter-spacing: 0; }
+
+/* Logo: positivo sul chiaro, negativo sullo scuro (segue il tema scelto, non solo quello del telefono) */
+.logo-tema img.logo-scuro { display: none; }
+:where([data-tema="scuro"]) .logo-tema img.logo-chiaro { display: none; }
+:where([data-tema="scuro"]) .logo-tema img.logo-scuro { display: block; }
+
+/* Barra a schede (telefono): capsula fluttuante in vetro, la scheda attiva su una pillola tinta */
+@media (max-width: 1023px) {
+  .nav-basso { left: var(--sp-3); right: var(--sp-3); bottom: calc(var(--sp-2) + env(safe-area-inset-bottom));
+    height: 64px !important; padding: 6px !important; gap: 4px; border-radius: 32px;
+    background: var(--ios-materiale-spesso) !important; border: .5px solid var(--ios-separatore) !important;
+    -webkit-backdrop-filter: var(--ios-vetro); backdrop-filter: var(--ios-vetro);
+    box-shadow: inset 0 1px 0 var(--ios-filo-vetro), 0 8px 30px rgba(0, 0, 0, .12), 0 1px 3px rgba(0, 0, 0, .06); }
+  .nav-basso a { border-radius: 26px; gap: 2px !important; font-size: 10.5px !important; font-weight: 600 !important;
+    color: var(--ios-testo-2) !important; transition: background-color var(--ios-medio) var(--ios-curva), color var(--ios-breve), transform .12s; }
+  .nav-basso a .icona { width: 24px; height: 24px; }
+  .nav-basso a.attivo { color: var(--ios-tinta) !important; background: var(--ios-tinta-tenue); }
+  .nav-basso a.attivo::before { display: none !important; }
+  .nav-basso a:active { transform: scale(.94); }
+  main { padding-bottom: calc(64px + var(--sp-8) + env(safe-area-inset-bottom)) !important; }
+}
+
+/* Barra laterale (computer): come la barra laterale di macOS, voce attiva tinta */
+@media (min-width: 1024px) {
+  .barra-laterale { background: var(--ios-materiale) !important; border-right: .5px solid var(--ios-separatore) !important; }
+  .bl-menu a { transition: background-color var(--ios-breve), color var(--ios-breve); }
+  .bl-menu a.attivo { background: var(--ios-tinta-tenue) !important; color: var(--ios-tinta) !important; }
+  .bl-menu a.attivo .icona { color: var(--ios-tinta); }
+  .bl-menu a .icona { color: var(--ios-testo-2); }
+  .bl-utente .avatar { background: linear-gradient(160deg, color-mix(in srgb, var(--ios-tinta) 82%, #fff), var(--ios-tinta)) !important;
+    color: var(--ios-tinta-testo) !important; }
+  body.con-barra main { padding: var(--sp-8) var(--sp-10) var(--sp-12); }
+}
+
+/* Carte e contenitori: superficie bianca (grigio scuro nello scuro), ombra a strati leggera */
+.scheda, .y-box, .voce, .vuoto, .ddt-sezione, .note-interne, .info-striscia, .oggi-pronte, .calendario, .y-num,
+.scheda-danno, .blocco-fase, .blocco-lavoro, .carta-lavoro, .tabella-stock, .df-auto, .df-elenco, .df-perche, .df-passi,
+.df-modulo, .pub-eroe, .pub-elenco, .pub-accedi, .ai-elenco {
+  background-color: var(--ios-superficie); }
+.scheda { border-radius: var(--ios-r-carta) !important; box-shadow: var(--ios-ombra-2) !important; }
+.scheda h2:first-child, .scheda h3:first-child { margin-top: 0; }
+.y-box { border-radius: var(--ios-r-carta) !important; }
+main h2 { margin-top: var(--sp-8); margin-bottom: var(--sp-3); }
+.titolo-pagina h2, .scheda h2, .y-box h2, .ff h2 { margin-top: 0; }
+
+/* Pulsanti: pieni e morbidi, risposta immediata al tocco, stati chiari */
+.btn { min-height: 44px; border-radius: var(--ios-r-comando) !important; font: 600 15px/1.2 var(--ios-font); letter-spacing: -.01em;
+  background: var(--ios-riempimento); border: 1px solid transparent; color: var(--ios-testo);
+  transition: background-color var(--ios-breve) ease, box-shadow var(--ios-breve) ease, transform .12s var(--ios-curva), opacity var(--ios-breve);
+  -webkit-user-select: none; user-select: none; }
+.btn:hover { background: var(--ios-riempimento-2); text-decoration: none; }
+.btn:active { transform: scale(.97); opacity: .86; }
+.btn.primario { background: var(--ios-tinta); border-color: var(--ios-tinta); color: var(--ios-tinta-testo);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .08), inset 0 1px 0 rgba(255, 255, 255, .12); }
+.btn.primario:hover { background: var(--ios-tinta-hover); border-color: var(--ios-tinta-hover); }
+.btn.pericolo { background: var(--ios-rosso); border-color: var(--ios-rosso); color: #fff; }
+.btn.piccolo { min-height: 34px; border-radius: var(--ios-r-s) !important; font-size: 13px; padding-left: 12px; padding-right: 12px; }
+.btn.pieno { min-height: 52px; font-size: var(--ios-t-titolo); border-radius: 14px !important; }
+.btn:disabled, .btn[aria-disabled="true"], .btn.disattivo { opacity: .4; pointer-events: none; transform: none; box-shadow: none; }
+.btn .icona { flex: none; }
+.btn-link { color: var(--ios-tinta); font-weight: 500; }
+/* pulsanti di stato: riempimento tenue nel loro colore (come i pulsanti "tinted" di iOS) */
+.btn-predisponi { background-color: color-mix(in srgb, var(--st-ritiro) 13%, transparent) !important; }
+.btn-prepara, .btn.btn-prepara-larga { background-color: color-mix(in srgb, var(--st-prep) 13%, transparent) !important; }
+.btn-sollecito { background-color: color-mix(in srgb, var(--arancio) 15%, transparent) !important; }
+.btn-danno, .btn.btn-danno-larga, .btn-danno-riga { background-color: color-mix(in srgb, var(--danno) 11%, transparent) !important; }
+
+/* Campi e moduli */
+input:where(:not([type=checkbox], [type=radio], [type=file], [type=hidden], [type=range], [type=color])), select, textarea {
+  min-height: 44px; border: 1px solid var(--ios-separatore-forte); border-radius: var(--ios-r-comando) !important;
+  background-color: var(--ios-superficie); color: var(--ios-testo); font-family: var(--ios-font);
+  transition: border-color var(--ios-breve), box-shadow var(--ios-breve), background-color var(--ios-breve); }
+input:where(:not([type=checkbox], [type=radio])):hover, select:hover, textarea:hover { border-color: color-mix(in srgb, var(--ios-testo-2) 45%, var(--ios-separatore-forte)); }
+input:where(:not([type=checkbox], [type=radio])):focus, select:focus, textarea:focus {
+  border-color: var(--ios-tinta) !important; box-shadow: var(--ios-anello) !important; outline: none; }
+input:disabled, select:disabled, textarea:disabled { background-color: var(--ios-riempimento-3); color: var(--ios-testo-2); }
+input[aria-invalid="true"], input:user-invalid, select:user-invalid { border-color: var(--ios-rosso); }
+::placeholder { color: var(--ios-testo-3); opacity: 1; }
+input[type=checkbox], input[type=radio] { accent-color: var(--ios-tinta); }
+.campo > span, .etichetta-campo { color: var(--ios-testo-2); }
+.ricerca input { background-color: var(--ios-riempimento) !important; border-color: transparent !important; }
+.ricerca input:focus { background-color: var(--ios-superficie) !important; }
+fieldset { border: 1px solid var(--ios-separatore); border-radius: var(--ios-r-carta); }
+
+/* Interruttore iOS: <input type="checkbox" class="ios-switch" role="switch"> */
+input.ios-switch { -webkit-appearance: none; appearance: none; flex: none; position: relative; margin: 0; padding: 0; border: 0;
+  width: 51px !important; height: 31px !important; min-width: 51px; min-height: 0 !important; max-height: 31px; box-sizing: border-box;
+  border-radius: 999px; background: var(--ios-riempimento-2); cursor: pointer;
+  transition: background-color var(--ios-medio) var(--ios-curva); }
+.ios-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%;
+  background: #fff; box-shadow: 0 3px 8px rgba(0, 0, 0, .15), 0 3px 1px rgba(0, 0, 0, .06);
+  transition: transform var(--ios-medio) var(--ios-curva-molla), width .12s; }
+.ios-switch:checked { background: var(--ios-verde); }
+.ios-switch:checked::after { transform: translateX(20px); }
+.ios-switch:active::after { width: 31px; }
+.ios-switch:checked:active::after { transform: translateX(16px); }
+.ios-switch:disabled { opacity: .5; cursor: progress; }
+.ios-switch:focus-visible { outline-offset: 3px; border-radius: 999px; }
+
+/* Controllo segmentato */
+.ios-segmenti { display: inline-flex; gap: 2px; }
+.ios-segmenti, .interruttore, .y-segmenti { padding: 2px !important; border: 0 !important;
+  border-radius: 9px !important; background: var(--ios-riempimento) !important; }
+.ios-segmenti button { flex: 1; min-height: 30px; padding: 4px 14px; border: 0; border-radius: 7px; background: transparent;
+  color: var(--ios-testo); font: 500 13px var(--ios-font); cursor: pointer; white-space: nowrap;
+  transition: background-color var(--ios-medio) var(--ios-curva), box-shadow var(--ios-medio); }
+.ios-segmenti button.attivo, .ios-segmenti button[aria-checked="true"], .interruttore a.attivo, .y-segmenti a[aria-pressed="true"] {
+  background: var(--ios-superficie-alta) !important; color: var(--ios-testo) !important; font-weight: 600;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, .12), 0 3px 1px rgba(0, 0, 0, .04) !important; }
+:where([data-tema="scuro"]) .ios-segmenti button.attivo, :where([data-tema="scuro"]) .ios-segmenti button[aria-checked="true"],
+:where([data-tema="scuro"]) .interruttore a.attivo, :where([data-tema="scuro"]) .y-segmenti a[aria-pressed="true"] { background: #636366 !important; }
+.interruttore a, .y-segmenti a, .interruttore button { border-radius: 7px !important; transition: background-color var(--ios-medio) var(--ios-curva); }
+
+/* Menu e tendine: superficie alta, ombra marcata, entrata a molla dall'angolo */
+.menu-tendina, .bl-tendina { background: var(--ios-superficie-alta) !important; border: 0 !important; border-radius: 14px !important;
+  box-shadow: var(--ios-ombra-3) !important; padding: 6px !important; transform-origin: top right; }
+.bl-tendina { transform-origin: bottom left; }
+details[open] > .menu-tendina, details[open] > .bl-tendina { animation: ios-pop .22s var(--ios-curva-molla); }
+.menu-tendina a, .menu-tendina button, .bl-tendina a, .bl-tendina button { border-radius: 8px; min-height: 40px;
+  transition: background-color var(--ios-breve); }
+.menu-tendina a:hover, .menu-tendina button:hover, .bl-tendina a:hover, .bl-tendina button:hover { background: var(--ios-riempimento) !important; }
+.menu-separatore { background: var(--ios-separatore) !important; height: .5px !important; margin: 6px 8px !important; }
+@keyframes ios-pop { from { opacity: 0; transform: scale(.92); } }
+/* sezioni ripiegabili: il contenuto compare sfumando */
+details[open] > :not(summary):not(.menu-tendina):not(.bl-tendina) { animation: ios-compare .22s var(--ios-curva); }
+@keyframes ios-compare { from { opacity: 0; transform: translateY(-4px); } }
+
+/* Tabelle ed elenchi */
+.tabella-stock thead th, .tabella-analisi thead th, .tabella thead th, .y-tab thead th, .y-fare thead th, .tabella-fasi thead th {
+  color: var(--ios-testo-2) !important; background: transparent; border-bottom: .5px solid var(--ios-separatore) !important; }
+.tabella-stock td, .tabella-analisi td, .tabella td, .y-tab td, .y-fare td, .tabella-fasi td { border-color: var(--ios-separatore); }
+.riga-stock > td, .y-tab tbody tr > td { transition: background-color var(--ios-breve); }
+.riga-stock:hover > td, .y-tab tbody tr:hover > td { background: var(--ios-riempimento-3) !important; }
+/* elenchi di voci (Gestione, profilo): elenco raggruppato come nelle Impostazioni */
+.menu-gestione { background: var(--ios-superficie); border-radius: var(--ios-r-carta); box-shadow: var(--ios-ombra-2); overflow: hidden; }
+.menu-gestione .voce { border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: transparent;
+  transition: background-color var(--ios-breve); }
+.menu-gestione .voce + .voce { border-top: .5px solid var(--ios-separatore) !important; }
+.menu-gestione .voce:hover { background: var(--ios-riempimento-3); text-decoration: none; }
+.voce { border-radius: var(--ios-r-carta); transition: background-color var(--ios-breve), transform .12s var(--ios-curva); }
+.voce > .icona:first-child { color: var(--ios-tinta); }
+a.voce:hover { text-decoration: none; }
+
+/* Badge e pillole: capsule compatte */
+.badge, .ios-badge { border-radius: var(--ios-r-pillola); font-weight: 600; letter-spacing: -.005em; }
+.ios-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; font-size: 12px; line-height: 18px;
+  background: var(--ios-riempimento); color: var(--ios-testo-2); }
+.ios-badge.verde { background: color-mix(in srgb, var(--ios-verde) 15%, transparent); color: var(--ok); }
+.ios-badge.grigio { background: var(--ios-riempimento); color: var(--ios-testo-2); }
+.nav-conta { background: var(--ios-rosso) !important; color: #fff !important; }
+
+/* Avvisi: banner morbidi con l'icona nel colore del messaggio; quelli della pagina entrano dall'alto */
+.avviso { border: 0 !important; border-radius: 14px; padding: var(--sp-3) var(--sp-4); align-items: center;
+  box-shadow: var(--ios-ombra-1); font-size: var(--ios-t-sotto); line-height: 1.4; }
+.avviso > .icona:first-child { flex: none; width: 22px; height: 22px; }
+.avviso[role="status"] { animation: ios-banner .42s var(--ios-curva-molla); }
+@keyframes ios-banner { from { opacity: 0; transform: translateY(-10px) scale(.98); } }
+
+/* Stati vuoti: icona in un cerchio, titolo, una riga che spiega */
+.vuoto { border-radius: var(--ios-r-carta) !important; padding: var(--sp-8) var(--sp-5) !important; color: var(--ios-testo-2); }
+.vuoto .icona { width: 28px !important; height: 28px !important; padding: 14px; box-sizing: content-box; border-radius: 50%;
+  background: var(--ios-riempimento); color: var(--ios-testo-2) !important; margin: 0 auto var(--sp-3) !important; }
+.ios-vuoto { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: var(--sp-8) var(--sp-5);
+  background: var(--ios-superficie); border-radius: var(--ios-r-carta); box-shadow: var(--ios-ombra-2); color: var(--ios-testo-2); }
+.ios-vuoto > .icona { width: 28px; height: 28px; padding: 14px; box-sizing: content-box; border-radius: 50%;
+  background: var(--ios-riempimento); color: var(--ios-testo-2); margin-bottom: 6px; }
+.ios-vuoto b { font-size: var(--ios-t-titolo); color: var(--ios-testo); }
+.ios-vuoto span { max-width: 46ch; font-size: var(--ios-t-sotto); line-height: 1.45; }
+.ios-vuoto .btn { margin-top: var(--sp-4); }
+.ios-vuoto-pagina { max-width: 560px; margin: 10vh auto 0; padding: var(--sp-10) var(--sp-6); }
+
+/* Caricamento: barra sottile in cima tra una pagina e l'altra, indicatore di attività, segnaposto */
+.ios-progresso { position: fixed; z-index: 200; top: 0; left: 0; right: 0; height: 3px; pointer-events: none; opacity: 0;
+  background: linear-gradient(90deg, transparent, var(--ios-tinta) 40%, var(--ios-tinta) 60%, transparent) 0 0 / 40% 100% no-repeat;
+  transition: opacity .2s; }
+.ios-progresso.attiva { opacity: 1; animation: ios-progresso 1.1s var(--ios-curva) infinite; }
+@keyframes ios-progresso { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+.ios-attivita { display: inline-block; width: 20px; height: 20px; border-radius: 50%; vertical-align: middle;
+  border: 2.5px solid var(--ios-riempimento-2); border-top-color: var(--ios-testo-2); animation: ios-gira .8s linear infinite; }
+@keyframes ios-gira { to { transform: rotate(360deg); } }
+.ios-scheletro { border-radius: 8px; background: linear-gradient(90deg, var(--ios-riempimento-3), var(--ios-riempimento), var(--ios-riempimento-3)) 0 0 / 200% 100%;
+  animation: ios-luccica 1.4s ease-in-out infinite; color: transparent !important; }
+@keyframes ios-luccica { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+form[data-una-volta].inviato .btn[type=submit], form[data-una-volta] button[disabled] { opacity: .6; }
+
+/* Fogli e finestre: angoli grandi, maniglia, velo che sfoca il fondo, entrata a molla */
+dialog.foglio { background: var(--ios-superficie-alta); color: var(--ios-testo); border-radius: var(--ios-r-grande) var(--ios-r-grande) 0 0 !important;
+  box-shadow: var(--ios-ombra-3); }
+dialog.foglio::backdrop { background: var(--ios-velo); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+dialog.foglio[open] { animation: ios-foglio .42s var(--ios-curva-molla) !important; }
+dialog.foglio .maniglia { width: 36px; height: 5px; background: var(--ios-riempimento-2); }
+@media (min-width: 1024px) {
+  dialog.foglio { border-radius: var(--ios-r-grande) !important; }
+  dialog.foglio[open] { animation: ios-pop .3s var(--ios-curva-molla) !important; }
+}
+@keyframes ios-foglio { from { transform: translateY(100%); } }
+.foglio-nfc { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+
+/* Notifiche a comparsa (window.getvingoAvviso) */
+.ios-toast-pila { position: fixed; z-index: 300; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; width: max-content; max-width: calc(100vw - 32px); }
+@media (min-width: 1024px) { .ios-toast-pila { bottom: 32px; } }
+.ios-toast { padding: 11px 18px; border-radius: 999px; background: var(--ios-materiale-spesso); color: var(--ios-testo);
+  -webkit-backdrop-filter: var(--ios-vetro); backdrop-filter: var(--ios-vetro);
+  box-shadow: var(--ios-ombra-3); font: 600 15px var(--ios-font); opacity: 0; transform: translateY(12px) scale(.96);
+  transition: opacity .25s var(--ios-curva), transform .35s var(--ios-curva-molla); }
+.ios-toast::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 10px; vertical-align: 1px;
+  background: var(--ios-verde); }
+.ios-toast.errore::before { background: var(--ios-rosso); }
+.ios-toast.dentro { opacity: 1; transform: none; }
+
+/* Elenco raggruppato (come le Impostazioni di iOS): .ios-gruppo > .ios-riga */
+.ios-sezione { margin: var(--sp-6) var(--sp-4) var(--sp-2); font: 600 var(--ios-t-nota) var(--ios-font) !important;
+  color: var(--ios-testo-2) !important; letter-spacing: -.005em; }
+.ios-gruppo { list-style: none; margin: 0; padding: 0; background: var(--ios-superficie); border-radius: var(--ios-r-carta);
+  box-shadow: var(--ios-ombra-2); overflow: hidden; }
+.ios-riga { display: flex; align-items: center; gap: var(--sp-3); min-height: 52px; padding: 10px var(--sp-4); position: relative;
+  color: var(--ios-testo); text-decoration: none; }
+.ios-riga + .ios-riga::before { content: ""; position: absolute; top: 0; right: 0; left: 60px; height: .5px; background: var(--ios-separatore); }
+label.ios-riga { cursor: pointer; }
+.ios-riga-link { transition: background-color var(--ios-breve); }
+.ios-riga-link:hover { background: var(--ios-riempimento-3); text-decoration: none; }
+.ios-riga-link:active { background: var(--ios-riempimento); }
+.ios-riga-link.attivo { background: var(--ios-tinta-tenue); }
+.ios-riga-link > .icona:last-child { flex: none; color: var(--ios-testo-3); width: 16px; height: 16px; }
+.ios-testo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ios-testo b { font-size: var(--ios-t-sotto); font-weight: 500; }
+.ios-testo small { font-size: var(--ios-t-nota); color: var(--ios-testo-2); line-height: 1.35; }
+.ios-icona { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px;
+  background: var(--ios-tinta); color: var(--ios-tinta-testo); }
+.ios-icona .icona { width: 18px; height: 18px; }
+.ios-avatar { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+  background: var(--ios-riempimento-2); color: var(--ios-testo); font: 600 13px var(--ios-font); }
+.ios-riga-link.attivo .ios-avatar { background: var(--ios-tinta); color: var(--ios-tinta-testo); }
+.ios-punto { flex: none; width: 10px; height: 10px; border-radius: 50%; margin: 0 10px; background: var(--ios-grigio); }
+.ios-punto.verde { background: var(--ios-verde); }
+.ios-nota { margin: var(--sp-2) var(--sp-4) 0; font-size: var(--ios-t-nota); color: var(--ios-testo-2); line-height: 1.45; }
+
+/* ---------------------------------------------------------------- 4. PAGINE */
+
+/* Funzioni per concessionaria (Pannello Getvingo) */
+.ff { display: grid; grid-template-columns: minmax(260px, 320px) minmax(0, 1fr); gap: var(--sp-8); align-items: start; }
+.ff-clienti { position: sticky; top: var(--sp-6); max-height: calc(100vh - 48px); overflow-y: auto; }
+.ff-dettaglio { min-width: 0; max-width: 760px; }
+.ff-testa { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--sp-4); flex-wrap: wrap;
+  padding: 0 var(--sp-1) var(--sp-2); }
+.ff-testa h2 { margin: 0; font-size: var(--ios-t-2); }
+.ff-testa p { display: flex; align-items: center; gap: var(--sp-2); margin: 6px 0 0; color: var(--ios-testo-2); font-size: var(--ios-t-sotto); }
+.ff-testa p b { color: var(--ios-testo); }
+.ff-tutte { display: flex; gap: var(--sp-2); }
+.ff-tutte form { margin: 0; }
+.ff-salva { margin-top: var(--sp-5); }
+form.con-js .ff-salva { display: none; }
+.ff-storia .ios-riga { min-height: 48px; }
+.ff-storia .ios-riga + .ios-riga::before { left: 46px; }
+@media (max-width: 860px) {
+  .ff { grid-template-columns: 1fr; gap: var(--sp-5); }
+  .ff-clienti { position: static; max-height: none; }
+}
+
+/* Il mio profilo → Aspetto */
+.profilo-tema { flex-wrap: wrap; }
+.profilo-tema .corpo { flex: 1 1 200px; }
+.profilo-tema .ios-segmenti { flex: 0 1 auto; }
+@media (max-width: 559px) { .profilo-tema .ios-segmenti { flex-basis: 100%; } }
+
+/* ---------------------------------------------------------------- MOVIMENTO RIDOTTO */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  .btn:active, .voce:active { transform: none; }
+}

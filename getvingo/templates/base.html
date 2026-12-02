@@ -4,8 +4,15 @@
 <head>{% if false %}{% block classe_pagina %}{% endblock %}{% endif %}
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#F5F5F7" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F2F2F7">
+  {# 02/12/2026: tema Automatico (segue il telefono) · Chiaro · Scuro, scelto in Il mio profilo e ricordato su questo
+     dispositivo. Si applica prima che la pagina si disegni, così non lampeggia #}
+  <script>(function(){var d=document.documentElement,t=null,m=window.matchMedia('(prefers-color-scheme: dark)');
+    try{t=localStorage.getItem('getvingo-tema')}catch(e){}
+    function a(){var s=t==='scuro'||(t!=='chiaro'&&m.matches);d.setAttribute('data-tema',s?'scuro':'chiaro');d.setAttribute('data-tema-scelto',t||'auto');
+      d.style.colorScheme=s?'dark':'light';var c=document.querySelector('meta[name=theme-color]');if(c)c.content=s?'#000000':'#F2F2F7'}
+    a();if(m.addEventListener)m.addEventListener('change',a);
+    window.getvingoTema=function(n){t=(n==='chiaro'||n==='scuro')?n:null;try{t?localStorage.setItem('getvingo-tema',t):localStorage.removeItem('getvingo-tema')}catch(e){}a()};})();</script>
   <title>{% block titolo %}Getvingo{% endblock %}</title>
   <link rel="icon" href="{{ url_for('static', filename='icone/icona-96.png') }}" sizes="96x96" type="image/png">
   <link rel="icon" href="{{ url_for('static', filename='icona.svg') }}" type="image/svg+xml">
@@ -13,6 +20,8 @@
   <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
   {# 29/11/2026, stile Apple: caratteri di sistema (SF Pro su Apple, Segoe UI su Windows, Roboto su Android) #}
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v=versione_statici) }}">
+  {# 02/12/2026: design system in stile iOS (token e componenti), vince su style.css #}
+  <link rel="stylesheet" href="{{ url_for('static', filename='ios.css', v=versione_statici) }}">
   {% block head %}{% endblock %}
 </head>
 {% set classe_corpo = self.classe_pagina() | trim %}
@@ -74,25 +83,25 @@
 {# 22/11/2026, design B1: da computer la barra laterale fissa (menu, vetture per stato, chi sei);
    dal telefono resta la testata in alto e il menu in basso #}
 <aside class="barra-laterale" aria-label="Menu principale">
-  <a class="bl-marchio" href="{{ url_for('main.home') }}"><picture class="logo-tema"><source srcset="{{ url_for('static', filename='logo-negativo.svg') }}" media="(prefers-color-scheme: dark)"><img src="{{ url_for('static', filename='logo.svg') }}" alt="getvingo"></picture></a>
+  <a class="bl-marchio" href="{{ url_for('main.home') }}"><span class="logo-tema"><img class="logo-chiaro" src="{{ url_for('static', filename='logo.svg') }}" alt="getvingo"><img class="logo-scuro" src="{{ url_for('static', filename='logo-negativo.svg') }}" alt="" aria-hidden="true"></span></a>
   <nav class="bl-menu">
     {% if g.utente.venditore %}
     {# 23/11/2026: il venditore vede le sue vetture, quelle libere e le sue consegne #}
     <a href="{{ url_for('main.home') }}" class="{{ 'attivo' if ep == 'main.home' }}">{{ i('home') }}<span>Le mie vetture</span></a>
     <a href="{{ url_for('main.piazzale') }}" class="{{ 'attivo' if ep in ('main.piazzale', 'main.cerca', 'main.veicolo') and request.args.get('vista') != 'libere' }}">{{ i('pin') }}<span>Veicoli in stock</span></a>
     <a href="{{ url_for('main.piazzale', vista='libere') }}" class="{{ 'attivo' if ep == 'main.piazzale' and request.args.get('vista') == 'libere' }}">{{ i('auto') }}<span>Vetture libere</span></a>
-    <a href="{{ url_for('main.consegne') }}" class="{{ 'attivo' if ep == 'main.consegne' }}">{{ i('bandiera') }}<span>Consegne</span></a>
+    {% if funzione('consegne') %}<a href="{{ url_for('main.consegne') }}" class="{{ 'attivo' if ep == 'main.consegne' }}">{{ i('bandiera') }}<span>Consegne</span></a>{% endif %}
     {# 23/11/2026 sera: i DDT delle sue auto vendute e delle movimentazioni fatte da lui #}
     <a href="{{ url_for('main.archivio_ddt') }}" class="{{ 'attivo' if ep.startswith('main.ddt') or ep == 'main.archivio_ddt' }}">{{ i('doc') }}<span>DDT</span></a>
     {% elif g.utente.interno %}
     <a href="{{ url_for('main.home') }}" class="{{ 'attivo' if ep in ('main.home', 'main.calendario_completo') }}">{{ i('home') }}<span>Home</span></a>
     <a href="{{ url_for('main.piazzale') }}" class="{{ 'attivo' if ep in ('main.piazzale', 'main.cerca', 'main.veicolo', 'main.nuova_auto', 'main.modifica_auto') }}">{{ i('auto') }}<span>Veicoli in stock</span></a>
-    <a href="{{ url_for('main.lavorazioni') }}" class="{{ 'attivo' if ep == 'main.lavorazioni' }}">{{ i('chiave') }}<span>Lavorazioni</span></a>
-    <a href="{{ url_for('main.preparazione') }}" class="{{ 'attivo' if ep == 'main.preparazione' }}">{{ i('brilla') }}<span>Preparazioni</span></a>
+    {% if funzione('lavorazioni') %}<a href="{{ url_for('main.lavorazioni') }}" class="{{ 'attivo' if ep == 'main.lavorazioni' }}">{{ i('chiave') }}<span>Lavorazioni</span></a>{% endif %}
+    {% if funzione('preparazione') %}<a href="{{ url_for('main.preparazione') }}" class="{{ 'attivo' if ep == 'main.preparazione' }}">{{ i('brilla') }}<span>Preparazioni</span></a>{% endif %}
     <a href="{{ url_for('main.archivio_ddt') }}" class="{{ 'attivo' if ep.startswith('main.ddt') or ep == 'main.archivio_ddt' }}">{{ i('doc') }}<span>DDT</span></a>
-    <a href="{{ url_for('main.danni') }}" class="{{ 'attivo' if ep in ('main.danni', 'main.nuovo_danno', 'main.danno') }}">{{ i('attenzione') }}<span>Danni</span>{% if danni_aperti_n %}<span class="nav-conta" aria-label="{{ danni_aperti_n }} da verificare">{{ danni_aperti_n }}</span>{% endif %}</a>
-    {% if g.utente.puo('fissare_consegne') %}<a href="{{ url_for('main.consegne') }}" class="{{ 'attivo' if ep == 'main.consegne' }}">{{ i('bandiera') }}<span>Consegne</span></a>{% endif %}
-    {% if g.utente.puo('statistiche') %}<span class="bl-linea" role="separator"></span>
+    {% if funzione('danni') %}<a href="{{ url_for('main.danni') }}" class="{{ 'attivo' if ep in ('main.danni', 'main.nuovo_danno', 'main.danno') }}">{{ i('attenzione') }}<span>Danni</span>{% if danni_aperti_n %}<span class="nav-conta" aria-label="{{ danni_aperti_n }} da verificare">{{ danni_aperti_n }}</span>{% endif %}</a>{% endif %}
+    {% if g.utente.puo('fissare_consegne') and funzione('consegne') %}<a href="{{ url_for('main.consegne') }}" class="{{ 'attivo' if ep == 'main.consegne' }}">{{ i('bandiera') }}<span>Consegne</span></a>{% endif %}
+    {% if g.utente.puo('statistiche') and funzione('statistiche') %}<span class="bl-linea" role="separator"></span>
     <a href="{{ url_for('main.analisi') }}" class="{{ 'attivo' if ep == 'main.analisi' }}">{{ i('cronometro') }}<span>Statistiche</span></a>{% endif %}
     {% else %}
     <a href="{{ url_for('main.home') }}" class="{{ 'attivo' if ep == 'main.home' }}">{{ i('chiave') }}<span>Lavorazioni</span></a>
@@ -122,16 +131,16 @@
 </aside>
 <header class="testata">
   <div class="testata-dentro">
-    <a class="marchio" href="{{ url_for('main.home') }}"><picture class="logo-tema"><source srcset="{{ url_for('static', filename='logo-negativo.svg') }}" media="(prefers-color-scheme: dark)"><img src="{{ url_for('static', filename='logo.svg') }}" alt="getvingo"></picture></a>
+    <a class="marchio" href="{{ url_for('main.home') }}"><span class="logo-tema"><img class="logo-chiaro" src="{{ url_for('static', filename='logo.svg') }}" alt="getvingo"><img class="logo-scuro" src="{{ url_for('static', filename='logo-negativo.svg') }}" alt="" aria-hidden="true"></span></a>
     <nav class="nav-alto">
       <a href="{{ url_for('main.home') }}" class="{{ 'attivo' if ep in ('main.home', 'main.calendario_completo') }}">{{ i('home', 's') }} {{ 'Home' if g.utente.interno else 'Lavorazioni' }}</a>
       {% if g.utente.interno %}
       <a href="{{ url_for('main.piazzale') }}" class="{{ 'attivo' if ep in ('main.piazzale', 'main.cerca', 'main.veicolo') }}">{{ i('auto', 's') }} Veicoli in stock</a>
-      <a href="{{ url_for('main.lavorazioni') }}" class="{{ 'attivo' if ep == 'main.lavorazioni' }}">{{ i('chiave', 's') }} Lavorazioni</a>
-      <a href="{{ url_for('main.preparazione') }}" class="{{ 'attivo' if ep == 'main.preparazione' }}">{{ i('brilla', 's') }} Preparazione</a>
+      {% if funzione('lavorazioni') %}<a href="{{ url_for('main.lavorazioni') }}" class="{{ 'attivo' if ep == 'main.lavorazioni' }}">{{ i('chiave', 's') }} Lavorazioni</a>{% endif %}
+      {% if funzione('preparazione') %}<a href="{{ url_for('main.preparazione') }}" class="{{ 'attivo' if ep == 'main.preparazione' }}">{{ i('brilla', 's') }} Preparazione</a>{% endif %}
       {% endif %}
       <a href="{{ url_for('main.archivio_ddt') }}" class="{{ 'attivo' if ep.startswith('main.ddt') or ep == 'main.archivio_ddt' }}">{{ i('doc', 's') }} DDT</a>
-      {% if g.utente.interno %}<a href="{{ url_for('main.danni') }}" class="{{ 'attivo' if ep in ('main.danni', 'main.nuovo_danno', 'main.danno') }}">{{ i('attenzione', 's') }} Danni{% if danni_aperti_n %} <span class="nav-conta" aria-label="{{ danni_aperti_n }} da verificare">{{ danni_aperti_n }}</span>{% endif %}</a>{% endif %}
+      {% if g.utente.interno and funzione('danni') %}<a href="{{ url_for('main.danni') }}" class="{{ 'attivo' if ep in ('main.danni', 'main.nuovo_danno', 'main.danno') }}">{{ i('attenzione', 's') }} Danni{% if danni_aperti_n %} <span class="nav-conta" aria-label="{{ danni_aperti_n }} da verificare">{{ danni_aperti_n }}</span>{% endif %}</a>{% endif %}
     </nav>
     <div style="display:flex;align-items:center;gap:10px">
     <details class="menu-utente">
@@ -140,7 +149,7 @@
         <div class="menu-chi"><b>{{ g.utente.nome }}</b><span>{{ g.utente.RUOLI[g.utente.ruolo] }} · {{ g.utente.sede.nome if g.utente.ruolo == 'fornitore' and g.utente.sede else g.utente.organizzazione.nome }}</span><span class="menu-email">{{ g.utente.email }}</span></div>
         <a href="{{ url_for('main.profilo') }}">{{ i('utente', 's') }} Il mio profilo</a>
         {% if g.utente.ruolo == 'admin' %}<a class="solo-telefono" href="{{ url_for('admin.aziende') }}">{{ i('gestione', 's') }} Utenti e partner</a>{% endif %}
-        {% if g.utente.puo('statistiche') %}<a class="solo-computer" href="{{ url_for('main.analisi') }}">{{ i('cronometro', 's') }} Statistiche</a>{% endif %}
+        {% if g.utente.puo('statistiche') and funzione('statistiche') %}<a class="solo-computer" href="{{ url_for('main.analisi') }}">{{ i('cronometro', 's') }} Statistiche</a>{% endif %}
         {% if g.utente.ruolo == 'admin' or gestore() %}<div class="menu-separatore solo-computer" role="separator"></div>{% endif %}
         {% if g.utente.ruolo == 'admin' %}<a class="solo-computer" href="{{ url_for('admin.indice') }}">{{ i('gestione', 's') }} Gestione</a>{% endif %}
         {% if gestore() %}<a class="solo-computer" href="{{ url_for('piattaforma.indice') }}">{{ i('sede', 's') }} Pannello Getvingo</a>{% endif %}
@@ -215,10 +224,10 @@
 {% if g.utente %}
 {# Dal telefono tre voci (13/11/2026): Home, Cerca, i tuoi DDT; tutto il resto si fa toccando l'adesivo dell'auto #}
 {% if g.utente.interno %}
-<nav class="nav-basso" aria-label="Navigazione" style="grid-template-columns:repeat({{ 4 if g.utente.venditore else 3 }}, 1fr)">
+<nav class="nav-basso" aria-label="Navigazione" style="grid-template-columns:repeat({{ 4 if g.utente.venditore and funzione('consegne') else 3 }}, 1fr)">
   <a href="{{ url_for('main.home') }}" class="{{ 'attivo' if ep == 'main.home' }}">{{ i('home') }}Home</a>
   <a href="{{ url_for('main.cerca') }}" class="{{ 'attivo' if ep in ('main.cerca', 'main.veicolo', 'main.trova') }}">{{ i('cerca') }}Cerca</a>
-  {% if g.utente.venditore %}<a href="{{ url_for('main.consegne') }}" class="{{ 'attivo' if ep == 'main.consegne' }}">{{ i('bandiera') }}Consegne</a>{% endif %}
+  {% if g.utente.venditore and funzione('consegne') %}<a href="{{ url_for('main.consegne') }}" class="{{ 'attivo' if ep == 'main.consegne' }}">{{ i('bandiera') }}Consegne</a>{% endif %}
   <a href="{{ url_for('main.miei_ddt') }}" class="{{ 'attivo' if ep in ('main.miei_ddt', 'main.miei_ddt_chiusi', 'main.ddt_dettaglio') }}">{{ i('doc') }}DDT</a>
 </nav>
 {% endif %}

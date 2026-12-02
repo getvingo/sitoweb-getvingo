@@ -196,7 +196,9 @@ def aggiungi_colonne():
              # 22/11/2026: firme facoltative per i test
              ("organizzazione", "firme_facoltative", "BOOLEAN DEFAULT FALSE"),
              # 23/11/2026: chilometri delle auto usate e importate
-             ("veicolo", "km", "INTEGER")]
+             ("veicolo", "km", "INTEGER"),
+             # 02/12/2026: funzioni per concessionaria (Pannello Getvingo)
+             ("organizzazione", "funzioni", "TEXT")]
     for tabella, colonna, tipo in nuove:
         if colonna not in [c["name"] for c in inspect(db.engine).get_columns(tabella)]:
             with db.engine.begin() as conn:

@@ -586,3 +586,105 @@
     });
   })();
 })();
+
+// ---------------------------------------------------------------------------------------------------
+// Design system iOS (02/12/2026): tema, notifiche a comparsa, interruttori che salvano subito,
+// barra di caricamento tra le pagine. Tutto senza dipendenze; rispetta "riduci movimento".
+// ---------------------------------------------------------------------------------------------------
+(function () {
+  var html = document.documentElement;
+
+  // Notifica a comparsa in basso (come i banner di iOS): window.getvingoAvviso('testo', 'ok'|'errore')
+  var pila = null;
+  window.getvingoAvviso = function (testo, tipo) {
+    if (!pila) {
+      pila = document.createElement('div');
+      pila.className = 'ios-toast-pila';
+      pila.setAttribute('role', 'status');
+      pila.setAttribute('aria-live', 'polite');
+      document.body.appendChild(pila);
+    }
+    var t = document.createElement('div');
+    t.className = 'ios-toast ' + (tipo || 'ok');
+    t.textContent = testo;
+    pila.appendChild(t);
+    requestAnimationFrame(function () { t.classList.add('dentro'); });
+    setTimeout(function () {
+      t.classList.remove('dentro');
+      setTimeout(function () { t.remove(); }, 350);
+    }, 3200);
+  };
+
+  // Tema: Automatico · Chiaro · Scuro (la scelta vive su questo dispositivo, vedi base.html)
+  function segnaTema() {
+    var scelto = html.getAttribute('data-tema-scelto') || 'auto';
+    document.querySelectorAll('[data-tema-scegli]').forEach(function (b) {
+      var si = b.getAttribute('data-tema-scegli') === scelto;
+      b.setAttribute('aria-checked', si ? 'true' : 'false');
+      b.classList.toggle('attivo', si);
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-tema-scegli]');
+    if (!b || !window.getvingoTema) return;
+    html.classList.add('tema-in-cambio');
+    window.getvingoTema(b.getAttribute('data-tema-scegli'));
+    segnaTema();
+    setTimeout(function () { html.classList.remove('tema-in-cambio'); }, 400);
+  });
+  segnaTema();
+
+  // Funzioni per concessionaria (Pannello Getvingo): ogni interruttore salva subito
+  document.querySelectorAll('form[data-funzioni]').forEach(function (form) {
+    form.classList.add('con-js');
+    var orgId = form.getAttribute('data-funzioni');
+    form.addEventListener('change', function (e) {
+      var sw = e.target;
+      if (!sw.matches('[data-funzione]')) return;
+      var dati = new FormData();
+      dati.append('csrf', window.DOVIN_CSRF || '');
+      dati.append('chiave', sw.getAttribute('data-funzione'));
+      dati.append('attiva', sw.checked ? '1' : '0');
+      sw.disabled = true;
+      fetch(form.action, { method: 'POST', body: dati, credentials: 'same-origin',
+                           headers: { 'X-Richiesta': 'fetch', 'X-CSRF': window.DOVIN_CSRF || '' } })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function (j) {
+          document.querySelectorAll('[data-conta="' + orgId + '"] b').forEach(function (b) { b.textContent = j.attive; });
+          document.querySelectorAll('[data-conta-org="' + orgId + '"]').forEach(function (b) { b.textContent = j.attive; });
+          window.getvingoAvviso(sw.getAttribute('data-nome') + (sw.checked ? ' · accesa' : ' · spenta'), 'ok');
+        })
+        .catch(function () {
+          sw.checked = !sw.checked;
+          window.getvingoAvviso('Non salvato: controlla la connessione e riprova.', 'errore');
+        })
+        .then(function () { sw.disabled = false; });
+    });
+  });
+
+  // Barra di caricamento sottile in cima quando si cambia pagina (solo se l'attesa supera 200 ms)
+  var barra = document.createElement('div');
+  barra.className = 'ios-progresso';
+  barra.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(barra);
+  var attesa = null;
+  function avvia() {
+    clearTimeout(attesa);
+    attesa = setTimeout(function () { barra.classList.add('attiva'); }, 200);
+    setTimeout(ferma, 10000); // download o pagine che non cambiano: la barra non resta appesa
+  }
+  function ferma() { clearTimeout(attesa); barra.classList.remove('attiva'); }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href]');
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (a.target === '_blank' || a.hasAttribute('download') || a.hasAttribute('data-scarica-pdf')) return;
+    var dest = new URL(a.href, location.href);
+    if (dest.origin !== location.origin || (dest.pathname === location.pathname && dest.hash)) return;
+    if (/\.pdf$/.test(dest.pathname)) return;
+    avvia();
+  });
+  document.addEventListener('submit', function (e) {
+    setTimeout(function () { if (!e.defaultPrevented) avvia(); }, 0);
+  });
+  window.addEventListener('pageshow', ferma);
+})();

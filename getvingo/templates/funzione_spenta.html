@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i %}
+{% block titolo %}{{ nome }} non attiva · Getvingo{% endblock %}
+{% block contenuto %}
+{# 02/12/2026: pagina di una funzione spenta dal Pannello Getvingo per questa concessionaria (funzioni.py) #}
+<div class="ios-vuoto ios-vuoto-pagina">
+  {{ i('chiave') }}
+  <b>{{ nome }} non è attiva</b>
+  <span>{{ messaggio }}</span>
+  <a class="btn primario" href="{{ url_for('main.home') }}">{{ i('home', 's') }} Torna alla Home</a>
+</div>
+{% endblock %}

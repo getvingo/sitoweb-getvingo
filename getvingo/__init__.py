@@ -128,6 +128,8 @@ def create_app(config=None):
                        NotFound.description)
     app.register_blueprint(piattaforma.bp)
     auth.init_app(app)
+    from . import funzioni
+    funzioni.init_app(app)  # dopo auth: serve g.utente
     archivio.init_app(app)
     filtri.init_app(app)
 

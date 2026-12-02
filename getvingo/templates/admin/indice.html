@@ -28,7 +28,8 @@
   <section class="gruppo-gestione">
     <h2>{{ i(icona_gruppo) }} {{ titolo_gruppo }}</h2>
     <div class="menu-gestione">
-      {% for ep, icona, titolo, testo in voci %}
+      {% set da_funzione = {'admin.importa': 'import_gestionale', 'admin.catalogo': 'catalogo', 'admin.uniforma_auto': 'catalogo'} %}
+      {% for ep, icona, titolo, testo in voci if funzione(da_funzione.get(ep, '')) %}
       <a class="voce" href="{{ url_for(ep) }}">{{ i(icona) }}<div class="corpo"><h3>{{ titolo }}</h3><div class="tenue piccolo">{{ testo }}</div></div>{{ i('freccia', 's') }}</a>
       {% endfor %}
     </div>
@@ -36,6 +37,7 @@
 {% endfor %}
 </div>
 {# 22/11/2026: in fondo, separato, lo svuotamento per ripartire con un test #}
+{% if funzione('strumenti_test') %}
 <div class="zona-pericolo-gestione" id="test" style="margin-top:32px;padding-top:16px;border-top:1px dashed var(--bordo-forte)">
   <h2>Strumenti per i test</h2>
   {% set facoltative = firme_facoltative() %}
@@ -63,4 +65,5 @@
   </div>
   <p class="tenue piccolo" style="margin-top:8px">Le vetture di prova si aggiungono a quelle che ci sono (niente viene cancellato); "Svuota" toglie auto, DDT, adesivi e tutto ciò che è "(prova)".</p>
 </div>
+{% endif %}
 {% endblock %}
