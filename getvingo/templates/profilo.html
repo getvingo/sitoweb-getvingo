@@ -10,7 +10,7 @@
   <span class="avatar grande">{{ u.nome|iniziali }}</span>
   <div>
     <h2 class="profilo-nome">{{ u.nome }}</h2>
-    <div class="tenue">{{ u.RUOLI[u.ruolo] }} · {{ u.sede.nome if u.ruolo == 'fornitore' and u.sede else u.organizzazione.nome }}</div>
+    <div class="tenue">{{ nome_ruolo(u.ruolo) }} · {{ u.sede.nome if u.ruolo == 'fornitore' and u.sede else u.organizzazione.nome }}</div>
     <div class="profilo-email">{{ u.email }}</div>
     {% if u.ultimo_accesso_at %}<div class="tenue piccolo">Ultimo accesso: {{ u.ultimo_accesso_at|data('%d/%m/%Y alle %H:%M') }}</div>{% endif %}
   </div>

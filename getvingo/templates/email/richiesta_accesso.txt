@@ -1,0 +1,7 @@
+Ciao {{ utente.nome }},
+
+l'assistenza Getvingo chiede di entrare nel portale di {{ azienda }} per {{ ore }} ore{% if motivo %}, per questo motivo: {{ motivo }}{% endif %}.
+
+Per rispondere entra in Getvingo: trovi la richiesta in cima alla pagina (o in Gestione → Assistenza Getvingo) e puoi approvarla o rifiutarla con un tocco. Senza la tua approvazione l'assistenza non entra.
+-- 
+Getvingo · email automatica, non rispondere.

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i %}
+{% from "console/_macro.html" import testa %}
+{% block titolo %}Sicurezza · Console Getvingo{% endblock %}
+{% block contenuto %}
+{{ testa('Console Getvingo', 'Sicurezza', 'Chi può usare la console e come si protegge l\'accesso. Questo account può entrare in tutte le concessionarie: va protetto più degli altri.') }}
+
+<h3 class="ios-sezione">Verifica in due passaggi · {{ u.email }}</h3>
+<section class="scheda">
+  {% if u.totp_attivo %}
+  <p class="avviso ok">{{ i('check') }}<span><b>Attiva.</b> A ogni accesso, dopo la password, serve il codice a 6 cifre dell'app sul tuo telefono.</span></p>
+  <form method="post" class="cs-riga-form">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="spegni">
+    <label class="campo"><span>Per spegnerla: codice dell'app</span><input name="codice" inputmode="numeric" autocomplete="one-time-code" maxlength="7" class="codice-2fa"></label>
+    <button class="btn">Spegni</button>
+  </form>
+  {% elif chiave %}
+  <ol class="df-passi cs-passi-2fa">
+    <li><span>1</span><p>Sul telefono apri <b>Password</b> (iPhone) o <b>Google Authenticator</b> / <b>Microsoft Authenticator</b>.</p></li>
+    <li><span>2</span><p>Dal telefono tocca <a href="{{ link }}"><b>Aggiungi a un'app di autenticazione</b></a>, oppure nell'app scegli "Inserisci la chiave" e scrivi:<br><code class="cs-chiave">{{ chiave }}</code></p></li>
+    <li><span>3</span><p>Scrivi qui il codice a 6 cifre che compare nell'app.</p></li>
+  </ol>
+  <form method="post" class="cs-riga-form">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="conferma">
+    <label class="campo"><span>Codice dell'app</span><input name="codice" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required class="codice-2fa" autofocus></label>
+    <button class="btn primario">Attiva</button>
+  </form>
+  {% else %}
+  <p class="tenue">Dopo la password ti chiediamo un codice che cambia ogni 30 secondi, generato dal tuo telefono: senza il telefono nessuno entra, anche se conosce la password.</p>
+  <form method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="prepara">
+    <button class="btn primario">{{ i('chiave', 's') }} Attiva la verifica in due passaggi</button></form>
+  {% endif %}
+</section>
+
+<h3 class="ios-sezione">Gestori di Getvingo</h3>
+<div class="ios-gruppo">
+  {% for e in emails %}
+  {% set a = account[e] %}
+  <div class="ios-riga">
+    <span class="ios-avatar">{{ e[:2]|upper }}</span>
+    <span class="ios-testo"><b>{{ e }}</b>
+      <small>{% if not a %}Nessun account ancora{% elif a.organizzazione.piattaforma %}Account della console{{ ' · invito in attesa' if a.invito_in_attesa }}{{ ' · verifica in due passaggi attiva' if a.totp_attivo }}{% else %}Account di {{ a.organizzazione.nome }} (vede anche la console){% endif %}</small></span>
+    {% if not a %}
+    <form method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="account_console"><input type="hidden" name="email" value="{{ e }}">
+      <button class="btn piccolo primario">Crea l'account della console</button></form>
+    {% endif %}
+  </div>
+  {% else %}
+  <div class="ios-riga"><span class="ios-testo"><b>Nessun gestore</b><small>Aggiungi le email in GETVINGO_GESTORI su Render.</small></span></div>
+  {% endfor %}
+</div>
+<p class="ios-nota">I gestori si decidono su Render (Environment → <b>GETVINGO_GESTORI</b>, email separate da virgola), non da qui: così nessuno può diventarlo dal portale. Un'email aggiunta senza account compare qui col pulsante per crearlo e mandare l'invito.</p>
+{% endblock %}

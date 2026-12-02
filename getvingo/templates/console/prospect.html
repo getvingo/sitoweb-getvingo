@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i %}
+{% from "console/_macro.html" import numero, testa %}
+{% block titolo %}Nuovi clienti · Console Getvingo{% endblock %}
+{% block larghezza %}largo{% endblock %}
+{% block contenuto %}
+{{ testa('Console Getvingo', 'Nuovi clienti', 'Le concessionarie da acquisire, zona per zona: cosa usano oggi, a che punto è la trattativa, il prossimo passo. Nelle Analisi le trovi accanto ai numeri dei clienti della stessa provincia.') }}
+
+<div class="cs-numeri">
+  {% for k, n in fasi.items() if k not in ('persa',) %}
+  {{ numero(n, conta[k], '', 'attivo' if fase == k else '', url_for('piattaforma.prospect', fase=k)) }}
+  {% endfor %}
+  {{ numero('Valore pesato', pesato|euro ~ '/mese', 'canoni stimati × probabilità') }}
+</div>
+
+<div class="cs-due cs-due-larga">
+<div>
+  <div class="cs-filtri">
+    <div class="ios-segmenti" role="group" aria-label="Fase">
+      <a href="{{ url_for('piattaforma.prospect', provincia=provincia) }}" class="cs-seg {{ 'attivo' if not fase }}">Tutte</a>
+      {% for k, n in fasi.items() %}<a href="{{ url_for('piattaforma.prospect', fase=k, provincia=provincia) }}" class="cs-seg {{ 'attivo' if fase == k }}">{{ n }}</a>{% endfor %}
+    </div>
+    {% if province %}
+    <div class="ios-segmenti" role="group" aria-label="Provincia">
+      <a href="{{ url_for('piattaforma.prospect', fase=fase) }}" class="cs-seg {{ 'attivo' if not provincia }}">Tutte</a>
+      {% for p in province %}<a href="{{ url_for('piattaforma.prospect', fase=fase, provincia=p) }}" class="cs-seg {{ 'attivo' if provincia == p }}">{{ p }}</a>{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% if elenco %}
+  <div class="ios-gruppo">
+    {% for p in elenco %}
+    <a class="ios-riga ios-riga-link {{ 'attivo' if modifica and modifica.id == p.id }}" href="{{ url_for('piattaforma.prospect', modifica=p.id, fase=fase, provincia=provincia) }}">
+      <span class="ios-avatar">{{ p.nome|iniziali }}</span>
+      <span class="ios-testo"><b>{{ p.nome }}</b>
+        <small>{{ p.comune }}{{ ' (' ~ p.provincia ~ ')' if p.provincia }}{{ ' · ' ~ p.marchi if p.marchi }}{{ ' · ~' ~ p.auto_stimate ~ ' veicoli' if p.auto_stimate }}{{ ' · usa ' ~ p.concorrente if p.concorrente }}</small>
+        {% if p.prossimo_passo or p.prossimo_il %}<small class="{{ 'cs-rosso' if p.prossimo_il and p.prossimo_il < oggi }}">{{ i('orologio', 's') }} {{ p.prossimo_il.strftime('%d/%m') if p.prossimo_il }} {{ p.prossimo_passo }}</small>{% endif %}</span>
+      <span class="ios-badge {{ 'verde' if p.fase == 'vinta' else 'grigio' if p.fase == 'persa' else 'blu' }}">{{ fasi[p.fase] }}</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="ios-vuoto">{{ i('bandiera') }}<b>Nessuna concessionaria in elenco</b><span>Aggiungi qui a destra quelle che vuoi contattare.</span></div>
+  {% endif %}
+  {% if concorrenti %}
+  <h3 class="ios-sezione">Cosa usano oggi</h3>
+  <div class="cs-chip">{% for c, k in concorrenti %}<span class="ios-badge">{{ c }} · {{ k }}</span>{% endfor %}</div>
+  {% endif %}
+</div>
+
+<section class="scheda cs-modulo-lato">
+  <h2>{{ 'Modifica ' ~ modifica.nome if modifica else 'Aggiungi una concessionaria' }}</h2>
+  {% set p = modifica %}
+  <form method="post" action="{{ url_for('piattaforma.prospect', fase=fase) }}" class="cs-griglia-campi">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">{% if p %}<input type="hidden" name="id" value="{{ p.id }}">{% endif %}
+    <label class="campo cs-largo"><span>Nome</span><input name="nome" required value="{{ p.nome if p else '' }}"></label>
+    <label class="campo"><span>Comune</span><input name="comune" value="{{ p.comune if p else '' }}"></label>
+    <label class="campo"><span>Provincia (sigla)</span><input name="provincia" maxlength="4" value="{{ p.provincia if p else '' }}" placeholder="TV"></label>
+    <label class="campo"><span>Marchi</span><input name="marchi" value="{{ p.marchi if p else '' }}" placeholder="Es. Volkswagen, Audi"></label>
+    <label class="campo"><span>Veicoli in stock (stima)</span><input name="auto_stimate" inputmode="numeric" value="{{ p.auto_stimate if p and p.auto_stimate else '' }}"></label>
+    <label class="campo"><span>Sedi</span><input name="sedi" inputmode="numeric" value="{{ p.sedi if p and p.sedi else '' }}"></label>
+    <label class="campo"><span>Cosa usa oggi (concorrente)</span><input name="concorrente" value="{{ p.concorrente if p else '' }}" placeholder="Es. carta, gestionale, altro software"></label>
+    <label class="campo"><span>Fase</span><select name="fase">{% for k, n in fasi.items() %}<option value="{{ k }}" {{ 'selected' if p and p.fase == k }}>{{ n }}</option>{% endfor %}</select></label>
+    <label class="campo"><span>Canone stimato (€/mese)</span><input name="valore" inputmode="decimal" value="{{ '%.2f'|format(p.valore_cent / 100) if p and p.valore_cent else '' }}"></label>
+    <label class="campo cs-largo"><span>Contatto</span><input name="contatto" value="{{ p.contatto if p else '' }}" placeholder="Nome, telefono, email"></label>
+    <label class="campo"><span>Prossimo passo</span><input name="prossimo_passo" value="{{ p.prossimo_passo if p else '' }}" placeholder="Es. demo in sede"></label>
+    <label class="campo"><span>Quando</span><input type="date" name="prossimo_il" value="{{ p.prossimo_il.isoformat() if p and p.prossimo_il else '' }}"></label>
+    <label class="campo cs-largo"><span>Note</span><textarea name="note" rows="3">{{ p.note if p else '' }}</textarea></label>
+    <div class="cs-azioni-campi">
+      {% if p %}<a class="btn" href="{{ url_for('piattaforma.prospect', fase=fase) }}">Nuova</a>
+      <button class="btn" name="azione" value="elimina" onclick="return confirm('Eliminare {{ p.nome }}?')">Elimina</button>{% endif %}
+      <button class="btn primario">Salva</button>
+    </div>
+  </form>
+</section>
+</div>
+{% endblock %}

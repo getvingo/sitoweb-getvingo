@@ -107,23 +107,112 @@ def imposta(org, nuovo, chi):
     return cambi
 
 
+# ---------------------------------------------------------------- mansioni (02/12/2026)
+# Per ogni concessionaria il gestore può rinominare una mansione (es. "Piazzalista" al posto di "Consegne"),
+# fissare quanti account può avere e spegnere funzioni solo per lei. Salvato in "ruoli" dello stesso JSON.
+
+def mansioni(org):
+    """{ruolo: {"nome", "nome_base", "max", "spente"}} per tutte le mansioni (interne + partner)."""
+    from .models import Utente
+    salvate = _leggi(org).get("ruoli", {})
+    out = {}
+    for ruolo, base in Utente.RUOLI.items():
+        r = salvate.get(ruolo, {})
+        out[ruolo] = {"nome": (r.get("nome") or "").strip() or base, "nome_base": base,
+                      "max": r.get("max"), "spente": [k for k in r.get("spente", []) if k in CHIAVI]}
+    return out
+
+
+def imposta_mansioni(org, nuove, chi):
+    """nuove = {ruolo: {"nome", "max", "spente"}}; annota i cambi nella storia. Ritorna quanti cambi."""
+    dati = _leggi(org)
+    prima = mansioni(org)
+    ruoli = dati.setdefault("ruoli", {})
+    cambi = 0
+    for ruolo, v in nuove.items():
+        if ruolo not in prima:
+            continue
+        nome = (v.get("nome") or "").strip()[:40]
+        nome = "" if nome == prima[ruolo]["nome_base"] else nome
+        massimo = v.get("max")
+        spente = sorted(k for k in v.get("spente", []) if k in CHIAVI)
+        vecchio = prima[ruolo]
+        if (nome or vecchio["nome_base"]) != vecchio["nome"] or massimo != vecchio["max"] or spente != sorted(vecchio["spente"]):
+            ruoli[ruolo] = {"nome": nome, "max": massimo, "spente": spente}
+            cambi += 1
+            dati["storia"].append({"quando": adesso().strftime("%d/%m/%Y %H:%M"), "chi": chi,
+                                   "funzione": "mansione:" + ruolo, "accesa": True,
+                                   "testo": f"Mansione {nome or vecchio['nome_base']}: "
+                                            f"{'max ' + str(massimo) + ' account' if massimo else 'account illimitati'}"
+                                            f"{', spente: ' + ', '.join(NOMI[k] for k in spente) if spente else ''}"})
+    if cambi:
+        dati["storia"] = dati["storia"][-STORIA_MAX:]
+        org.funzioni = json.dumps(dati, ensure_ascii=False)
+    return cambi
+
+
+def nome_ruolo(ruolo, org=None):
+    """Nome della mansione come l'ha chiamata la concessionaria (di base quello di Getvingo)."""
+    from .models import Utente
+    if org is None:
+        utente = g.get("utente")
+        org = utente.organizzazione if utente is not None else None
+    if org is None:
+        return Utente.RUOLI.get(ruolo, ruolo)
+    if "_mansioni" not in g or g._mansioni[0] != org.id:
+        g._mansioni = (org.id, mansioni(org))
+    return g._mansioni[1].get(ruolo, {}).get("nome") or Utente.RUOLI.get(ruolo, ruolo)
+
+
+def posti_mansione(org, ruolo):
+    """(account attivi con quella mansione, massimo o None)."""
+    from .models import Utente
+    n = Utente.query.filter_by(org_id=org.id, ruolo=ruolo, attivo=True, supporto=False, eliminato=False) \
+        .execution_options(tutte_le_organizzazioni=True).count()
+    return n, mansioni(org)[ruolo]["max"] if ruolo in mansioni(org) else None
+
+
+def controlla_posti(org, ruolo, escluso_id=None):
+    """Errore (testo) se la mansione ha già tutti gli account previsti, altrimenti None."""
+    from .models import Utente
+    massimo = mansioni(org).get(ruolo, {}).get("max")
+    if not massimo:
+        return None
+    q = Utente.query.filter_by(org_id=org.id, ruolo=ruolo, attivo=True, supporto=False, eliminato=False) \
+        .execution_options(tutte_le_organizzazioni=True)
+    if escluso_id:
+        q = q.filter(Utente.id != escluso_id)
+    if q.count() >= massimo:
+        return (f"Avete già {massimo} account con la mansione {nome_ruolo(ruolo, org)}: è il numero previsto dal "
+                "vostro contratto. Disattivane uno o chiedi a Getvingo di aumentarli.")
+    return None
+
+
 def accesa(chiave):
-    """Per la concessionaria di chi sta usando il portale (senza utente: tutto acceso)."""
+    """Per la concessionaria e la mansione di chi sta usando il portale (senza utente: tutto acceso)."""
     if "_funzioni" not in g:
         utente = g.get("utente")
-        g._funzioni = stato(utente.organizzazione) if utente is not None else None
+        if utente is None or utente.organizzazione.piattaforma:
+            g._funzioni = None
+        else:
+            st = stato(utente.organizzazione)
+            for k in mansioni(utente.organizzazione).get(utente.ruolo, {}).get("spente", []):
+                st[k] = False
+            g._funzioni = st
     return True if g._funzioni is None else g._funzioni.get(chiave, True)
 
 
 def init_app(app):
     app.jinja_env.globals["funzione"] = accesa
+    app.jinja_env.globals["nome_ruolo"] = nome_ruolo
 
     @app.before_request
     def blocca_funzioni_spente():
         chiave = _PER_ENDPOINT.get(request.endpoint or "")
         if chiave is None or g.get("utente") is None or accesa(chiave):
             return None
-        messaggio = (f"Per {g.utente.organizzazione.nome} questa funzione è spenta: "
+        messaggio = (f"Per {g.utente.organizzazione.nome} questa funzione è spenta"
+                     f"{'' if stato(g.utente.organizzazione).get(chiave, True) is False else ' per la tua mansione'}: "
                      "per attivarla scrivi all'assistenza Getvingo.")
         if request.path.startswith("/api/") or request.is_json:
             return {"errore": messaggio}, 403

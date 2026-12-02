@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i %}
+{% from "console/_macro.html" import numero, barre, testa %}
+{% block titolo %}Analisi e previsioni · Console Getvingo{% endblock %}
+{% block larghezza %}largo{% endblock %}
+{% block contenuto %}
+{{ testa('Console Getvingo', 'Analisi e previsioni', 'Getvingo come insieme, ogni concessionaria a confronto, le zone e le stime per i prossimi 12 mesi. Solo dati di Getvingo e quelli che inserisci tu in Nuovi clienti.') }}
+
+<div class="cs-numeri">
+  {{ numero('Canoni al mese', tot.mrr|euro, 'all\'anno ' ~ (tot.mrr * 12)|euro) }}
+  {{ numero('Canone medio', tot.arpu|euro, tot.clienti ~ ' concessionarie attive') }}
+  {{ numero('Veicoli gestiti', tot.auto, tot.ddt ~ ' DDT in 30 giorni') }}
+  {{ numero('Risparmio per i clienti (stima)', tot.ore ~ ' h', 'in 30 giorni · ' ~ tot.euro ~ ' €') }}
+</div>
+
+<section class="scheda">
+  <h2>Getvingo negli ultimi 12 mesi</h2>
+  <div class="cs-grafici">{% for nome, valori in serie.items() %}{{ barre(nome, valori, mesi) }}{% endfor %}</div>
+</section>
+
+<section class="scheda">
+  <h2>Previsione dei canoni · prossimi 12 mesi</h2>
+  <p class="tenue piccolo">Clienti di oggi + nuovi clienti in trattativa pesati per la probabilità della fase (contattata 15%, demo 35%, offerta 60%), dal mese del loro prossimo passo. È una stima, non un impegno.</p>
+  {% set massimo = previsioni|map(attribute='totale')|max if previsioni else 0 %}
+  <div class="cs-previsione">
+    {% for r in previsioni %}
+    <div class="cs-prev-col" title="{{ r.mese }}: {{ r.totale|euro }} (di cui {{ r.nuovi|euro }} da nuovi clienti)">
+      <span class="cs-prev-barra"><i class="base" style="height:{{ (100 * r.base / massimo)|round(1) if massimo else 0 }}%"></i><i class="nuovi" style="height:{{ (100 * r.nuovi / massimo)|round(1) if massimo else 0 }}%"></i></span>
+      <b>{{ (r.totale / 100)|round|int }} €</b><small>{{ r.mese }}</small>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="cs-legenda"><span class="base"></span> clienti di oggi <span class="nuovi"></span> nuovi clienti (stima)</p>
+</section>
+
+<section class="scheda">
+  <h2>Concessionarie a confronto · ultimi 30 giorni</h2>
+  <div class="tabella-scorre">
+  <table class="cs-tabella">
+    <thead><tr><th>Concessionaria</th><th>Prov.</th><th class="num">Veicoli</th><th class="num">DDT</th><th class="num">DDT per veicolo</th><th class="num">Tocchi</th><th class="num">Km</th><th class="num">Canone</th><th class="num">€ per veicolo</th><th class="num">Risparmio</th><th class="num">Risparmio / canone</th></tr></thead>
+    <tbody>
+    {% for r in righe %}
+    <tr>
+      <td><a href="{{ url_for('piattaforma.cliente', org_id=r.o.id, scheda='utilizzo') }}"><b>{{ r.o.nome }}</b></a></td>
+      <td>{{ r.provincia }}</td>
+      <td class="num">{{ r.n.get('auto', 0) }}</td><td class="num">{{ r.n.get('ddt_30', 0) }}</td><td class="num">{{ r.ddt_auto }}</td>
+      <td class="num">{{ r.n.get('tocchi_30', 0) }}</td><td class="num">{{ (r.n.get('km_30', 0) or 0)|round|int }}</td>
+      <td class="num">{{ r.o.canone_netto_cent|euro if r.o.canone_netto_cent else '—' }}</td>
+      <td class="num">{{ ('%.2f €'|format(r.euro_auto)) if r.euro_auto else '—' }}</td>
+      <td class="num">{{ r.rispar.ore }} h · {{ r.rispar.euro }} €</td>
+      <td class="num">{% if r.roi %}<b class="{{ 'verde' if r.roi >= 3 else '' }}">{{ r.roi }}×</b>{% else %}—{% endif %}</td>
+    </tr>
+    {% else %}<tr><td colspan="11" class="cs-niente">Nessuna concessionaria.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="scheda">
+  <h2>Per zona</h2>
+  <p class="tenue piccolo">Clienti e numeri di Getvingo per provincia, con i nuovi clienti in trattativa e i concorrenti che usano (inseriti da te). Utile per scegliere dove cercare i prossimi clienti e con quali numeri presentarti.</p>
+  <div class="tabella-scorre">
+  <table class="cs-tabella">
+    <thead><tr><th>Provincia</th><th class="num">Clienti</th><th class="num">Veicoli</th><th class="num">DDT 30 gg</th><th class="num">Canoni</th><th class="num">In trattativa</th><th class="num">Valore trattative</th><th>Concorrenti</th></tr></thead>
+    <tbody>
+    {% for nome, z in zone %}
+    <tr>
+      <td><b>{{ nome }}</b></td><td class="num">{{ z.clienti }}</td><td class="num">{{ z.auto }}</td><td class="num">{{ z.ddt }}</td>
+      <td class="num">{{ z.mrr|euro if z.mrr else '—' }}</td>
+      <td class="num">{% if z.prospect %}<a href="{{ url_for('piattaforma.prospect', provincia=nome) }}">{{ z.prospect }}</a>{% else %}0{% endif %}</td>
+      <td class="num">{{ z.valore|euro if z.valore else '—' }}</td>
+      <td>{% for c, k in z.concorrenti.items() %}<span class="ios-badge">{{ c }} · {{ k }}</span> {% else %}<span class="tenue">—</span>{% endfor %}</td>
+    </tr>
+    {% else %}<tr><td colspan="8" class="cs-niente">Nessun dato di zona.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="scheda" id="ipotesi">
+  <h2>Ipotesi del risparmio stimato</h2>
+  <p class="tenue piccolo">Il risparmio è una stima: DDT emessi × minuti per compilarne uno a mano + tocchi NFC × minuti per trovare l'auto senza Getvingo, per il costo orario. Metti i tuoi valori: valgono per tutte le pagine della console.</p>
+  <form method="post" class="cs-griglia-campi">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    {% for k, v in ip.items() %}
+    <label class="campo"><span>{{ etichette[k] }}</span><input name="{{ k }}" inputmode="decimal" value="{{ v|round(1) }}"></label>
+    {% endfor %}
+    <div class="cs-azioni-campi"><button class="btn primario">Salva le ipotesi</button></div>
+  </form>
+</section>
+{% endblock %}

@@ -198,7 +198,15 @@ def aggiungi_colonne():
              # 23/11/2026: chilometri delle auto usate e importate
              ("veicolo", "km", "INTEGER"),
              # 02/12/2026: funzioni per concessionaria (Pannello Getvingo)
-             ("organizzazione", "funzioni", "TEXT")]
+             ("organizzazione", "funzioni", "TEXT"),
+             # 02/12/2026: console Getvingo (contratto, prezzo, limiti) e verifica in due passaggi
+             ("organizzazione", "piattaforma", "BOOLEAN DEFAULT FALSE"), ("organizzazione", "piano", "VARCHAR(60) DEFAULT ''"),
+             ("organizzazione", "canone_cent", "INTEGER"), ("organizzazione", "sconto_pct", "INTEGER"),
+             ("organizzazione", "attivazione_cent", "INTEGER"), ("organizzazione", "prezzo_note", "TEXT"),
+             ("organizzazione", "contratto_dal", "DATE"), ("organizzazione", "prova_fino", "DATE"),
+             ("organizzazione", "limite_auto", "INTEGER"), ("organizzazione", "limite_utenti", "INTEGER"),
+             ("organizzazione", "stripe_cliente", "VARCHAR(80)"), ("organizzazione", "impostazioni", "TEXT"),
+             ("utente", "totp_segreto", "VARCHAR(64)"), ("utente", "totp_attivo", "BOOLEAN DEFAULT FALSE")]
     for tabella, colonna, tipo in nuove:
         if colonna not in [c["name"] for c in inspect(db.engine).get_columns(tabella)]:
             with db.engine.begin() as conn:

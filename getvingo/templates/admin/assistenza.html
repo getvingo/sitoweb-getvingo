@@ -27,6 +27,40 @@
   {% endif %}
 </form>
 
+{# 02/12/2026: richieste di accesso mandate dalla console Getvingo, da approvare a tempo #}
+{% set attese = richieste|selectattr('stato', 'equalto', 'attesa')|list %}
+{% set aperte = richieste|selectattr('aperta')|list %}
+{% if attese or aperte %}
+<h2>{{ i('chiave') }} Richieste di accesso</h2>
+<div class="ios-gruppo">
+  {% for r in attese %}
+  <div class="ios-riga richiesta-riga">
+    <span class="ios-icona">{{ i('chiave', 's') }}</span>
+    <span class="ios-testo"><b>Getvingo chiede di entrare per {{ r.ore }} ore</b>
+      <small>{{ r.chiesta_at|data('%d/%m alle %H:%M') }}{% if r.motivo %} · {{ r.motivo }}{% endif %}</small></span>
+    {% if not g.utente.supporto %}
+    <form method="post" class="richiesta-azioni">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="richiesta" value="{{ r.id }}">
+      <button class="btn piccolo" name="risposta" value="rifiuta">Rifiuta</button>
+      <button class="btn piccolo primario" name="risposta" value="approva">Approva</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endfor %}
+  {% for r in aperte %}
+  <div class="ios-riga richiesta-riga">
+    <span class="ios-icona">{{ i('check', 's') }}</span>
+    <span class="ios-testo"><b>Accesso aperto fino a {{ r.scade_at|data('%d/%m alle %H:%M') }}</b>
+      <small>Approvato da {{ r.decisa_da }}{% if r.motivo %} · {{ r.motivo }}{% endif %}</small></span>
+    {% if not g.utente.supporto %}
+    <form method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="richiesta" value="{{ r.id }}">
+      <button class="btn piccolo" name="risposta" value="chiudi">Chiudi ora</button></form>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
 <h2>{{ i('orologio') }} Ingressi dell'assistenza</h2>
 {% if accessi_supporto %}
 <div class="scheda">

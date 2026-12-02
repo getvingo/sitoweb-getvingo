@@ -36,6 +36,26 @@ class Organizzazione(db.Model):
     firme_facoltative = db.Column(db.Boolean, default=False)
     # 02/12/2026: funzioni accese/spente dal Pannello Getvingo (JSON, vedi funzioni.py; vuoto = tutte accese)
     funzioni = db.Column(db.Text)
+    # 02/12/2026, console Getvingo: l'organizzazione interna di Getvingo (account della console, mai un cliente)
+    piattaforma = db.Column(db.Boolean, default=False)
+    # contratto e prezzo personalizzato (in centesimi); piano = nome del piano applicato (Piano.nome) o "Su misura"
+    piano = db.Column(db.String(60), default="")
+    canone_cent = db.Column(db.Integer)          # canone mensile di listino per questo cliente
+    sconto_pct = db.Column(db.Integer)           # sconto in % sul canone
+    attivazione_cent = db.Column(db.Integer)     # costo di attivazione una tantum
+    prezzo_note = db.Column(db.Text)
+    contratto_dal = db.Column(db.Date)
+    prova_fino = db.Column(db.Date)              # in prova fino a (compreso)
+    limite_auto = db.Column(db.Integer)          # auto in stock comprese nel piano (avviso oltre)
+    limite_utenti = db.Column(db.Integer)        # account comprese nel piano (avviso oltre)
+    stripe_cliente = db.Column(db.String(80))    # predisposto per l'incasso automatico (Stripe)
+    impostazioni = db.Column(db.Text)            # JSON: ipotesi delle analisi (solo sull'organizzazione Getvingo)
+
+    @property
+    def canone_netto_cent(self):
+        if not self.canone_cent:
+            return 0
+        return round(self.canone_cent * (100 - (self.sconto_pct or 0)) / 100)
 
 
 def org_attiva():
@@ -142,6 +162,9 @@ class Utente(PerOrganizzazione, db.Model):
     # "Supporto Getvingo": utente con cui il gestore della piattaforma entra in questa concessionaria
     # (dal Pannello Getvingo). Non entra mai con una password.
     supporto = db.Column(db.Boolean, default=False)
+    # 02/12/2026: verifica in due passaggi (codice a 6 cifre da un'app di autenticazione), per ora nella console
+    totp_segreto = db.Column(db.String(64))
+    totp_attivo = db.Column(db.Boolean, default=False)
     # eliminato dall'admin ma presente nello storico (DDT, movimenti): non entra e non compare negli elenchi
     eliminato = db.Column(db.Boolean, default=False)
 
@@ -1031,3 +1054,135 @@ def _impronta_alle_auto_nuove(sessione, contesto, istanze):
     gen = impronte.liberi(usati)
     for v in nuove:
         v.impronta = next(gen)
+
+
+
+# ---------------------------------------------------------------------------------------------------
+# Console Getvingo (02/12/2026): dati del gestore della piattaforma. NON sono PerOrganizzazione: le
+# concessionarie non li vedono mai (tranne Comunicazione e RichiestaAccesso, lette solo per la propria).
+# ---------------------------------------------------------------------------------------------------
+
+class Piano(db.Model):
+    """Piano pronto: insieme di funzioni, limiti e prezzo da applicare a un cliente con un clic."""
+    id = db.Column(db.Integer, primary_key=True)
+    nome = db.Column(db.String(60), nullable=False, unique=True)
+    descrizione = db.Column(db.String(300), default="")
+    canone_cent = db.Column(db.Integer, default=0)
+    attivazione_cent = db.Column(db.Integer, default=0)
+    limite_auto = db.Column(db.Integer)
+    limite_utenti = db.Column(db.Integer)
+    funzioni = db.Column(db.Text)  # JSON {chiave: bool}; mancanti = accese
+    creato_at = db.Column(db.DateTime, default=adesso)
+
+
+class Pagamento(db.Model):
+    """Rata o fattura di un cliente: registro manuale, predisposto per Stripe (stripe_id)."""
+    METODI = ["Bonifico", "RID/SEPA", "Carta", "Stripe", "Altro"]
+    id = db.Column(db.Integer, primary_key=True)
+    cliente_id = db.Column(db.Integer, db.ForeignKey("organizzazione.id"), nullable=False, index=True)
+    periodo = db.Column(db.String(7))            # "2026-12" per i canoni mensili
+    descrizione = db.Column(db.String(200), default="")
+    importo_cent = db.Column(db.Integer, nullable=False)
+    scadenza = db.Column(db.Date, nullable=False)
+    pagato_il = db.Column(db.Date)
+    metodo = db.Column(db.String(20), default="")
+    fattura = db.Column(db.String(40), default="")
+    stripe_id = db.Column(db.String(80))
+    note = db.Column(db.String(300), default="")
+    creato_at = db.Column(db.DateTime, default=adesso)
+
+    cliente = db.relationship("Organizzazione")
+
+    @property
+    def stato(self):
+        if self.pagato_il:
+            return "pagato"
+        return "scaduto" if self.scadenza < adesso().date() else "da_pagare"
+
+
+class NotaCliente(db.Model):
+    """Storico del rapporto con il cliente: chiamate, richieste, cambi di piano (scritto dal gestore)."""
+    TIPI = {"nota": "Nota", "chiamata": "Chiamata", "richiesta": "Richiesta del cliente", "piano": "Piano e prezzo",
+            "problema": "Problema risolto"}
+    id = db.Column(db.Integer, primary_key=True)
+    cliente_id = db.Column(db.Integer, db.ForeignKey("organizzazione.id"), nullable=False, index=True)
+    at = db.Column(db.DateTime, nullable=False, default=adesso)
+    autore = db.Column(db.String(200), default="")
+    tipo = db.Column(db.String(20), default="nota")
+    testo = db.Column(db.Text, nullable=False)
+
+
+class RichiestaAccesso(db.Model):
+    """Il gestore chiede di entrare per assistenza; un amministratore del cliente approva (a tempo) o rifiuta."""
+    id = db.Column(db.Integer, primary_key=True)
+    cliente_id = db.Column(db.Integer, db.ForeignKey("organizzazione.id"), nullable=False, index=True)
+    chiesta_at = db.Column(db.DateTime, nullable=False, default=adesso)
+    chiesta_da = db.Column(db.String(200), default="")
+    motivo = db.Column(db.String(500), default="")
+    ore = db.Column(db.Integer, default=24)
+    stato = db.Column(db.String(12), default="attesa")  # attesa · approvata · rifiutata · annullata
+    decisa_at = db.Column(db.DateTime)
+    decisa_da = db.Column(db.String(120), default="")
+    scade_at = db.Column(db.DateTime)
+
+    @property
+    def aperta(self):
+        return self.stato == "approvata" and self.scade_at is not None and self.scade_at > adesso()
+
+
+class Prospect(db.Model):
+    """Concessionaria da acquisire (dati inseriti a mano dal gestore), con la fase della trattativa."""
+    FASI = {"da_contattare": "Da contattare", "contattata": "Contattata", "demo": "Demo fatta",
+            "offerta": "Offerta inviata", "vinta": "Cliente", "persa": "Persa"}
+    PROBABILITA = {"da_contattare": 5, "contattata": 15, "demo": 35, "offerta": 60, "vinta": 100, "persa": 0}
+    id = db.Column(db.Integer, primary_key=True)
+    nome = db.Column(db.String(200), nullable=False)
+    comune = db.Column(db.String(120), default="")
+    provincia = db.Column(db.String(4), default="")
+    marchi = db.Column(db.String(200), default="")
+    auto_stimate = db.Column(db.Integer)
+    sedi = db.Column(db.Integer)
+    concorrente = db.Column(db.String(120), default="")   # cosa usano oggi (gestionale, carta, altro software)
+    fase = db.Column(db.String(20), default="da_contattare")
+    valore_cent = db.Column(db.Integer)                   # canone mensile stimato
+    contatto = db.Column(db.String(200), default="")
+    prossimo_passo = db.Column(db.String(200), default="")
+    prossimo_il = db.Column(db.Date)
+    note = db.Column(db.Text, default="")
+    cliente_id = db.Column(db.Integer, db.ForeignKey("organizzazione.id"))
+    creato_at = db.Column(db.DateTime, default=adesso)
+    aggiornato_at = db.Column(db.DateTime, default=adesso)
+
+
+class Comunicazione(db.Model):
+    """Avviso di Getvingo ai clienti, mostrato in cima al portale nel periodo indicato."""
+    TIPI = {"novita": "Novità", "manutenzione": "Manutenzione", "importante": "Importante"}
+    id = db.Column(db.Integer, primary_key=True)
+    titolo = db.Column(db.String(120), nullable=False)
+    testo = db.Column(db.String(600), default="")
+    tipo = db.Column(db.String(20), default="novita")
+    dal = db.Column(db.DateTime, nullable=False, default=adesso)
+    al = db.Column(db.DateTime)
+    solo_admin = db.Column(db.Boolean, default=False)
+    clienti = db.Column(db.Text)   # JSON [id, …]; vuoto = tutti
+    creato_at = db.Column(db.DateTime, default=adesso)
+    creato_da = db.Column(db.String(200), default="")
+
+
+class AzioneGestore(db.Model):
+    """Registro di ogni modifica fatta dalla console (chi, quando, su quale cliente, cosa)."""
+    id = db.Column(db.Integer, primary_key=True)
+    at = db.Column(db.DateTime, nullable=False, default=adesso, index=True)
+    gestore = db.Column(db.String(200), default="")
+    cliente_id = db.Column(db.Integer, db.ForeignKey("organizzazione.id"))
+    cosa = db.Column(db.String(300), nullable=False)
+
+    cliente = db.relationship("Organizzazione")
+
+
+def assistenza_aperta(org):
+    """Il gestore può entrare: consenso fisso del cliente oppure una richiesta approvata e non scaduta."""
+    if org.assistenza_consentita:
+        return True
+    return RichiestaAccesso.query.filter(RichiestaAccesso.cliente_id == org.id, RichiestaAccesso.stato == "approvata",
+                                         RichiestaAccesso.scade_at > adesso()).first() is not None

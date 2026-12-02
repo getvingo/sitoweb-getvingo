@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i %}
+{% from "console/_macro.html" import testa %}
+{% block titolo %}Registro · Console Getvingo{% endblock %}
+{% block larghezza %}largo{% endblock %}
+{% block contenuto %}
+{{ testa('Console Getvingo', 'Registro', 'Ogni modifica fatta dalla console e ogni ingresso per assistenza: chi, quando, su quale concessionaria.') }}
+
+<div class="cs-due cs-due-larga">
+<div>
+  <h3 class="ios-sezione">Modifiche dalla console{% if cliente_id %} · {{ nomi.get(cliente_id, '') }} · <a href="{{ url_for('piattaforma.registro') }}">tutte</a>{% endif %}</h3>
+  {% if azioni %}
+  <ul class="ios-gruppo">
+    {% for a in azioni %}
+    <li class="ios-riga"><span class="ios-testo"><b>{{ a.cosa }}</b>
+      <small>{{ a.at|data('%d/%m/%Y %H:%M') }} · {{ a.gestore }}{% if a.cliente_id %} · <a href="{{ url_for('piattaforma.registro', cliente=a.cliente_id) }}">{{ nomi.get(a.cliente_id, 'n. ' ~ a.cliente_id) }}</a>{% endif %}</small></span></li>
+    {% endfor %}
+  </ul>
+  {% else %}<div class="ios-vuoto">{{ i('archivio') }}<b>Nessuna modifica</b></div>{% endif %}
+</div>
+<div>
+  <h3 class="ios-sezione">Ingressi per assistenza</h3>
+  {% if ingressi %}
+  <ul class="ios-gruppo">
+    {% for a in ingressi %}
+    <li class="ios-riga"><span class="ios-testo"><b>{{ nomi.get(a.org_id, 'n. ' ~ a.org_id) }}</b><small>{{ a.at|data('%d/%m/%Y %H:%M') }} · {{ a.gestore }}</small></span></li>
+    {% endfor %}
+  </ul>
+  {% else %}<div class="ios-vuoto">{{ i('chiave') }}<b>Nessun ingresso</b></div>{% endif %}
+</div>
+</div>
+{% endblock %}

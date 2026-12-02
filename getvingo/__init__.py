@@ -130,6 +130,9 @@ def create_app(config=None):
     auth.init_app(app)
     from . import funzioni
     funzioni.init_app(app)  # dopo auth: serve g.utente
+    from . import console
+    console.init_app(app)
+    piattaforma.init_app(app)  # l'account della console vede solo la console
     archivio.init_app(app)
     filtri.init_app(app)
 
@@ -177,6 +180,30 @@ def create_app(config=None):
     def nuovo_cliente(azienda, admin_email, admin_password):
         """Aggiunge una concessionaria al portale: dati separati da tutte le altre."""
         _nuovo_cliente(azienda, admin_email, admin_password)
+
+    @app.cli.command("account-console")
+    @click.option("--email", prompt="Email del gestore (deve essere in GETVINGO_GESTORI)")
+    @click.option("--password", prompt="Password (almeno 10 caratteri)", hide_input=True, confirmation_prompt=True)
+    def account_console(email, password):
+        """Crea l'account dedicato della console Getvingo (02/12/2026): vede solo la console."""
+        from flask import g as _g
+        from . import console
+        from .auth import gestore
+        from .models import Utente
+        email = email.strip().lower()
+        if not gestore(Utente(email=email, attivo=True)):
+            raise click.ClickException("Prima aggiungi l'email a GETVINGO_GESTORI (Render → Environment).")
+        if len(password) < 10:
+            raise click.ClickException("La password deve avere almeno 10 caratteri.")
+        if console._tutte(Utente.query.filter_by(email=email)).first():
+            raise click.ClickException("Esiste già un account con questa email.")
+        org = console.piattaforma_org()
+        _g.org_id = org.id
+        u = Utente(org_id=org.id, nome="Getvingo", email=email, ruolo="admin")
+        u.imposta_password(password)
+        db.session.add(u)
+        db.session.commit()
+        click.echo(f"Account della console creato: {email}. Entra da /login: vedrai solo la console Getvingo.")
 
     @app.cli.command("backup")
     @click.option("--cartella", default=None, help="Dove salvare (predefinito: instance/backup)")

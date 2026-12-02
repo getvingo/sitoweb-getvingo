@@ -6,8 +6,8 @@ from functools import wraps
 from flask import (Blueprint, Response, abort, current_app, flash, g, redirect, render_template,
                    request, send_from_directory, session, url_for)
 
-from . import accessi, posta
-from .models import Utente, adesso, db
+from . import accessi, posta, totp
+from .models import Utente, adesso, assistenza_aperta, db
 
 bp = Blueprint("auth", __name__)
 
@@ -75,7 +75,7 @@ def init_app(app):
                     or g.utente is None or not g.utente.supporto:
                 session.clear()
                 g.utente = None
-            elif not g.utente.organizzazione.assistenza_consentita:
+            elif not assistenza_aperta(g.utente.organizzazione):
                 # il cliente ha tolto il consenso: il gestore torna subito al suo account
                 session.clear()
                 session.permanent = True
@@ -179,8 +179,14 @@ def login():
             flash("L'accesso della tua azienda a Getvingo è sospeso: contatta Getvingo.", "errore")
             return render_template("login.html")
         if u and u.verifica_password(request.form["password"]):
-            _entra(u)
             dest = request.args.get("next", "")
+            if u.totp_attivo and u.totp_segreto:
+                # 02/12/2026: verifica in due passaggi, la sessione si apre solo dopo il codice
+                session.clear()
+                session.update(attesa_2fa=u.id, attesa_2fa_ph=u.password_hash[-16:], attesa_2fa_at=time.time(),
+                               attesa_2fa_dest=dest)
+                return redirect(url_for("auth.codice"))
+            _entra(u)
             # solo percorsi interni, per evitare redirect verso altri siti
             if not dest.startswith("/") or dest.startswith("//"):
                 dest = url_for("main.home")
@@ -188,6 +194,32 @@ def login():
         _fallito(*chiavi)
         flash("Email o password errati.", "errore")
     return render_template("login.html")
+
+
+@bp.route("/login/codice", methods=["GET", "POST"])
+def codice():
+    """Secondo passaggio dell'accesso: il codice a 6 cifre dell'app di autenticazione (valido 5 minuti)."""
+    uid = session.get("attesa_2fa")
+    u = Utente.query.filter_by(id=uid, attivo=True).first() if uid else None
+    if (u is None or session.get("attesa_2fa_ph") != u.password_hash[-16:]
+            or time.time() - session.get("attesa_2fa_at", 0) > 300):
+        session.clear()
+        flash("Accesso scaduto: inserisci di nuovo email e password.", "errore")
+        return redirect(url_for("auth.login"))
+    if request.method == "POST":
+        chiave = "2fa:" + str(u.id)
+        if _bloccato(chiave):
+            flash("Troppi codici sbagliati: riprova tra 15 minuti.", "errore")
+            return render_template("login_codice.html"), 429
+        if totp.verifica(u.totp_segreto, request.form.get("codice")):
+            dest = session.get("attesa_2fa_dest", "")
+            _entra(u)
+            if not dest.startswith("/") or dest.startswith("//"):
+                dest = url_for("main.home")
+            return redirect(dest)
+        _fallito(chiave)
+        flash("Codice non corretto: controlla l'app e riprova.", "errore")
+    return render_template("login_codice.html")
 
 
 @bp.route("/password", methods=["GET", "POST"])

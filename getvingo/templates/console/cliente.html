@@ -1,0 +1,319 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i, indietro %}
+{% from "console/_macro.html" import numero, barre, salute as badge_salute, stato as badge_stato %}
+{% block titolo %}{{ org.nome }} · Console Getvingo{% endblock %}
+{% block larghezza %}largo{% endblock %}
+{% block contenuto %}
+{# 02/12/2026: una pagina per ogni concessionaria e il suo ecosistema (piattaforma.cliente) #}
+{{ indietro(url_for('piattaforma.clienti')) }}
+<header class="cs-cliente-testa">
+  <span class="ios-avatar grande">{{ org.nome|iniziali }}</span>
+  <div class="cs-cliente-titolo">
+    <div class="sopratitolo">Concessionaria n. {{ org.id }} · cliente dal {{ (org.contratto_dal or org.creata_at)|data('%d/%m/%Y') if (org.contratto_dal or org.creata_at) else '—' }}</div>
+    <h1>{{ org.nome }}</h1>
+    <p>{{ badge_stato(stato) }} {{ badge_salute(salute) }} <span class="tenue">{{ org.piano or 'Nessun piano' }}{% if org.canone_netto_cent %} · {{ org.canone_netto_cent|euro }}/mese{% endif %}</span></p>
+  </div>
+  <div class="azioni-titolo">
+    {% if aperta %}
+    <form method="post" action="{{ url_for('piattaforma.entra', org_id=org.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button class="btn primario">{{ i('freccia', 's') }} Entra per assistenza</button></form>
+    {% else %}
+    <a class="btn" href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='assistenza') }}">{{ i('chiave', 's') }} Assistenza a distanza</a>
+    {% endif %}
+  </div>
+</header>
+
+<nav class="cs-schede" aria-label="Sezioni">
+  {% for k, nome, icona in schede %}
+  <a href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda=k) }}" class="{{ 'attivo' if scheda == k }}" {{ 'aria-current=page' if scheda == k }}>{{ i(icona, 's') }}{{ nome }}</a>
+  {% endfor %}
+</nav>
+
+{# ------------------------------------------------------------------ RIEPILOGO #}
+{% if scheda == 'riepilogo' %}
+<div class="cs-numeri">
+  {{ numero('Veicoli in stock', n.get('auto', 0), (n.get('auto_30', 0) ~ ' entrati in 30 giorni') ~ ((' · limite ' ~ org.limite_auto) if org.limite_auto else ''), 'rosso' if org.limite_auto and n.get('auto', 0) > org.limite_auto else '') }}
+  {{ numero('DDT ultimi 30 giorni', n.get('ddt_30', 0), 'mese prima: ' ~ n.get('ddt_prec', 0)) }}
+  {{ numero('Account attivi', n.get('utenti', 0), (n.get('utenti_30', 0) ~ ' entrati in 30 giorni') ~ ((' · limite ' ~ org.limite_utenti) if org.limite_utenti else ''), 'rosso' if org.limite_utenti and n.get('utenti', 0) > org.limite_utenti else '') }}
+  {{ numero('Tempo risparmiato (stima)', rispar.ore ~ ' h', 'ultimi 30 giorni · ' ~ rispar.euro ~ ' €') }}
+</div>
+<div class="cs-due">
+  <section class="scheda">
+    <h2>Salute del cliente</h2>
+    <p class="cs-salute-grande">{{ badge_salute(salute) }}</p>
+    {% if salute[3] %}<ul class="cs-motivi">{% for m in salute[3] %}<li>{{ i('attenzione', 's') }} {{ m }}</li>{% endfor %}</ul>
+    {% else %}<p class="tenue">Usa Getvingo con regolarità e non ha pagamenti scaduti.</p>{% endif %}
+    <p class="tenue piccolo">Ultimo accesso: {{ n.ultimo|da_quanto if n.get('ultimo') else 'mai' }} · {{ n.get('tocchi_30', 0) }} tocchi NFC e {{ n.get('prep_30', 0) }} preparazioni in 30 giorni.</p>
+  </section>
+  <section class="scheda">
+    <h2>Avvio · {{ avvio }}%</h2>
+    <div class="cs-avvio grande"><i style="width:{{ avvio }}%"></i></div>
+    <ul class="cs-passi">
+      {% for k, nome, nota in passi_avvio %}
+      <li class="{{ 'fatto' if passi.get(k) }}"><span>{{ i('check', 's') if passi.get(k) else loop.index }}</span><div><b>{{ nome }}</b><small>{{ nota }}</small></div></li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+<section class="scheda">
+  <h2>Contratto e limiti</h2>
+  <form method="post" action="{{ url_for('piattaforma.cliente_dati', org_id=org.id) }}" class="cs-griglia-campi">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label class="campo"><span>Nome</span><input name="nome" value="{{ org.nome }}"></label>
+    <label class="campo"><span>Cliente dal</span><input type="date" name="contratto_dal" value="{{ org.contratto_dal.isoformat() if org.contratto_dal else '' }}"></label>
+    <label class="campo"><span>In prova fino al</span><input type="date" name="prova_fino" value="{{ org.prova_fino.isoformat() if org.prova_fino else '' }}"></label>
+    <label class="campo"><span>Veicoli compresi</span><input name="limite_auto" inputmode="numeric" value="{{ org.limite_auto or '' }}" placeholder="illimitati"></label>
+    <label class="campo"><span>Account compresi</span><input name="limite_utenti" inputmode="numeric" value="{{ org.limite_utenti or '' }}" placeholder="illimitati"></label>
+    <div class="cs-azioni-campi"><button class="btn primario">Salva</button></div>
+  </form>
+  <p class="tenue piccolo">Oltre i limiti il portale non si blocca: gli amministratori del cliente vedono un avviso e qui la salute lo segnala.</p>
+  <div class="cs-pericolo">
+    <form method="post" action="{{ url_for('piattaforma.cambia_stato', org_id=org.id) }}"
+          onsubmit="return confirm('{{ ('Sospendere ' ~ org.nome ~ '? Nessuno dei suoi utenti potrà più entrare finché non la riattivi. I dati restano.') if org.attiva else ('Riattivare ' ~ org.nome ~ '?') }}')">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button class="btn piccolo {{ 'pericolo' if org.attiva }}">{{ 'Sospendi l\'accesso' if org.attiva else 'Riattiva l\'accesso' }}</button></form>
+  </div>
+</section>
+{% endif %}
+
+{# ------------------------------------------------------------------ ACCOUNT #}
+{% if scheda == 'account' %}
+<p class="descrizione-pagina">Tutte le persone che usano il portale di {{ org.nome }}: concessionaria e partner lavorazioni. Puoi rimandare l'invito, mandare un link per una nuova password o disattivare un account. Utenti nuovi e mansioni li crea il loro amministratore (o tu, entrando per assistenza).</p>
+{% for gruppo, titolo in [('interni', 'Concessionaria'), ('partner', 'Partner lavorazioni')] %}
+{% set elenco = utenti|selectattr('ruolo', 'ne', 'fornitore')|list if gruppo == 'interni' else utenti|selectattr('ruolo', 'equalto', 'fornitore')|list %}
+<h3 class="ios-sezione">{{ titolo }} · {{ elenco|length }}</h3>
+{% if elenco %}
+<div class="ios-gruppo">
+  {% for u in elenco %}
+  <div class="ios-riga {{ 'spento' if not u.attivo }}">
+    <span class="ios-avatar">{{ u.nome|iniziali }}</span>
+    <span class="ios-testo"><b>{{ u.nome }}</b>
+      <small>{{ mansioni[u.ruolo].nome if u.ruolo in mansioni else u.ruolo }}{% if u.ruolo == 'fornitore' and u.sede %} · {{ u.sede.nome }}{% endif %} · {{ u.email }}</small></span>
+    <span class="cs-stato-acc">{% if not u.attivo %}<span class="ios-badge grigio">Disattivato</span>{% elif u.invito_in_attesa %}<span class="ios-badge arancio">Invito in attesa</span>{% else %}<small class="tenue">{{ u.ultimo_accesso_at|da_quanto if u.ultimo_accesso_at else 'mai entrato' }}</small>{% endif %}</span>
+    <span class="cs-azioni-riga">
+      {% if u.attivo %}
+      <form method="post" action="{{ url_for('piattaforma.rimanda_invito', org_id=org.id, utente_id=u.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <button class="btn piccolo">{{ 'Rimanda invito' if u.invito_in_attesa else 'Link password' }}</button></form>
+      {% endif %}
+      <form method="post" action="{{ url_for('piattaforma.utente_attivo', org_id=org.id, utente_id=u.id) }}"
+            onsubmit="return confirm('{{ ('Disattivare ' ~ u.nome ~ '? Non potrà più entrare.') if u.attivo else ('Riattivare ' ~ u.nome ~ '?') }}')">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <button class="btn piccolo">{{ 'Disattiva' if u.attivo else 'Riattiva' }}</button></form>
+    </span>
+  </div>
+  {% endfor %}
+</div>
+{% else %}<p class="ios-nota">Nessuno.</p>{% endif %}
+{% endfor %}
+{% endif %}
+
+{# ------------------------------------------------------------------ FUNZIONI E MANSIONI #}
+{% if scheda == 'funzioni' %}
+<div class="ff-testa">
+  <div><h2>Funzioni di {{ org.nome }}</h2>
+    <p><span data-conta="{{ org.id }}"><b>{{ stato_f.values()|select|list|length }}</b> di {{ totale }} funzioni accese</span></p></div>
+  <div class="ff-tutte">
+    <form method="post" action="{{ url_for('piattaforma.funzioni_salva', org_id=org.id) }}" onsubmit="return confirm('Accendere tutte le funzioni per {{ org.nome }}?')">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="tutte" value="accendi"><button class="btn piccolo">Accendi tutte</button></form>
+    <form method="post" action="{{ url_for('piattaforma.funzioni_salva', org_id=org.id) }}" onsubmit="return confirm('Spegnere tutte le funzioni per {{ org.nome }}? Restano le basi: stock, tocco NFC e DDT.')">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="tutte" value="spegni"><button class="btn piccolo">Spegni tutte</button></form>
+  </div>
+</div>
+<div class="cs-due cs-due-larga">
+<form method="post" action="{{ url_for('piattaforma.funzioni_salva', org_id=org.id) }}" data-funzioni="{{ org.id }}">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  {% for area, voci in aree %}
+  <h3 class="ios-sezione">{{ area }}</h3>
+  <div class="ios-gruppo">
+    {% for f in voci %}
+    <label class="ios-riga">
+      <span class="ios-icona">{{ i(f.icona, 's') }}</span>
+      <span class="ios-testo"><b>{{ f.nome }}</b><small>{{ f.descrizione }}</small></span>
+      <input type="checkbox" class="ios-switch" role="switch" name="f_{{ f.chiave }}" value="1"
+             data-funzione="{{ f.chiave }}" data-nome="{{ f.nome }}" {{ 'checked' if stato_f[f.chiave] }}>
+    </label>
+    {% endfor %}
+  </div>
+  {% endfor %}
+  <p class="ios-nota">Sempre attive per tutti: veicoli in stock, tocco NFC, nuova auto, DDT e arrivi, Gestione, profilo.</p>
+  <div class="ff-salva"><button class="btn primario">Salva le funzioni</button></div>
+</form>
+<div>
+  <h3 class="ios-sezione">Ultime modifiche</h3>
+  {% if storia %}
+  <ul class="ios-gruppo ff-storia">
+    {% for s in storia[:15] %}
+    <li class="ios-riga"><span class="ios-punto {{ 'verde' if s.accesa else 'grigio' }}" aria-hidden="true"></span>
+      <span class="ios-testo"><b>{{ s.testo if s.testo else (nomi.get(s.funzione, s.funzione) ~ ' · ' ~ ('accesa' if s.accesa else 'spenta')) }}</b><small>{{ s.quando }} · {{ s.chi }}</small></span></li>
+    {% endfor %}
+  </ul>
+  {% else %}<div class="ios-vuoto">{{ i('orologio') }}<b>Nessuna modifica</b><span>Ha tutte le funzioni di base.</span></div>{% endif %}
+</div>
+</div>
+
+<h2 id="mansioni">Mansioni</h2>
+<p class="descrizione-pagina">Per ogni mansione: il nome che usa questa concessionaria, quanti account può avere e quali funzioni non vede. Le funzioni spente sopra valgono per tutti.</p>
+<form method="post" action="{{ url_for('piattaforma.mansioni_salva', org_id=org.id) }}" class="scheda cs-mansioni">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <div class="tabella-scorre">
+  <table class="cs-tabella cs-tab-mansioni">
+    <thead><tr><th>Mansione</th><th>Nome per {{ org.nome }}</th><th class="num">Account</th><th class="num">Massimo</th>
+      {% for c in catalogo %}<th class="cs-verticale" title="{{ c[3] }}"><span>{{ c[2] }}</span></th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for ruolo, m in mansioni.items() %}
+    <tr>
+      <td><b>{{ m.nome_base }}</b></td>
+      <td><input name="nome_{{ ruolo }}" value="{{ m.nome if m.nome != m.nome_base else '' }}" placeholder="{{ m.nome_base }}" maxlength="40"></td>
+      <td class="num">{{ conta_ruoli.get(ruolo, 0) }}</td>
+      <td class="num"><input name="max_{{ ruolo }}" value="{{ m.max or '' }}" inputmode="numeric" placeholder="∞" class="cs-corto"></td>
+      {% for c in catalogo %}
+      <td class="cs-spunta" title="{{ c[2] }} per {{ m.nome }}">
+        <input type="checkbox" name="spenta_{{ ruolo }}_{{ c[0] }}" value="1" {{ 'checked' if c[0] in m.spente }}
+               {{ 'disabled' if not stato_f[c[0]] }} aria-label="Spegni {{ c[2] }} per {{ m.nome }}"></td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="ios-nota">Spunta = funzione <b>spenta</b> per quella mansione. Nomi vuoti = nome di Getvingo. Massimo vuoto = account illimitati.</p>
+  <button class="btn primario">Salva le mansioni</button>
+</form>
+{% endif %}
+
+{# ------------------------------------------------------------------ PREZZO E PAGAMENTI #}
+{% if scheda == 'prezzo' %}
+<div class="cs-due">
+  <section class="scheda">
+    <h2>Prezzo</h2>
+    {% if piani %}
+    <form method="post" action="{{ url_for('piattaforma.prezzo_salva', org_id=org.id) }}" class="cs-riga-form"
+          onsubmit="return confirm('Applicare il piano? Prezzo, limiti e funzioni prendono quelli del piano.')">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="piano">
+      <label class="campo"><span>Applica un piano</span><select name="piano_id">
+        {% for p in piani %}<option value="{{ p.id }}" {{ 'selected' if org.piano.startswith(p.nome) }}>{{ p.nome }} · {{ p.canone_cent|euro }}/mese</option>{% endfor %}</select></label>
+      <button class="btn">Applica</button>
+    </form>
+    {% else %}<p class="tenue piccolo">Nessun piano pronto: puoi crearli in <a href="{{ url_for('piattaforma.piani') }}">Piani</a>.</p>{% endif %}
+    <form method="post" action="{{ url_for('piattaforma.prezzo_salva', org_id=org.id) }}" class="cs-griglia-campi">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label class="campo"><span>Canone mensile (€)</span><input name="canone" inputmode="decimal" value="{{ '%.2f'|format(org.canone_cent / 100) if org.canone_cent else '' }}"></label>
+      <label class="campo"><span>Sconto (%)</span><input name="sconto" inputmode="numeric" value="{{ org.sconto_pct or '' }}"></label>
+      <label class="campo"><span>Attivazione una tantum (€)</span><input name="attivazione" inputmode="decimal" value="{{ '%.2f'|format(org.attivazione_cent / 100) if org.attivazione_cent else '' }}"></label>
+      <label class="campo"><span>Cliente Stripe (quando attivo)</span><input name="stripe_cliente" value="{{ org.stripe_cliente or '' }}" placeholder="cus_…"></label>
+      <label class="campo cs-largo"><span>Note sul prezzo</span><input name="prezzo_note" value="{{ org.prezzo_note or '' }}" placeholder="Es. prezzo bloccato 12 mesi, 2 sedi incluse"></label>
+      <div class="cs-azioni-campi"><button class="btn primario">Salva il prezzo</button></div>
+    </form>
+    <p class="cs-netto">Canone netto: <b>{{ org.canone_netto_cent|euro if org.canone_netto_cent else '—' }}</b>/mese · {{ (org.canone_netto_cent * 12)|euro if org.canone_netto_cent else '—' }}/anno</p>
+  </section>
+  <section class="scheda">
+    <h2>Nuovo pagamento</h2>
+    <form method="post" action="{{ url_for('piattaforma.pagamento_nuovo', org_id=org.id) }}" class="cs-griglia-campi">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label class="campo cs-largo"><span>Descrizione</span><input name="descrizione" placeholder="Es. Canone dicembre 2026 / Attivazione"></label>
+      <label class="campo"><span>Importo (€)</span><input name="importo" inputmode="decimal" required value="{{ '%.2f'|format(org.canone_netto_cent / 100) if org.canone_netto_cent else '' }}"></label>
+      <label class="campo"><span>Scadenza</span><input type="date" name="scadenza" required value="{{ oggi.isoformat() }}"></label>
+      <label class="campo"><span>Periodo (mese)</span><input type="month" name="periodo"></label>
+      <label class="campo"><span>N. fattura</span><input name="fattura"></label>
+      <label class="campo"><span>Già pagato il</span><input type="date" name="pagato_il"></label>
+      <label class="campo"><span>Metodo</span><select name="metodo"><option value=""></option>{% for m in metodi %}<option>{{ m }}</option>{% endfor %}</select></label>
+      <div class="cs-azioni-campi"><button class="btn primario">Aggiungi</button></div>
+    </form>
+  </section>
+</div>
+<h3 class="ios-sezione">Pagamenti</h3>
+{% include "console/_pagamenti.html" %}
+{% endif %}
+
+{# ------------------------------------------------------------------ UTILIZZO #}
+{% if scheda == 'utilizzo' %}
+<p class="descrizione-pagina">Solo numeri della concessionaria: nessun dato di singole persone, auto o clienti.</p>
+<div class="cs-numeri">
+  {{ numero('DDT ultimi 30 giorni', n.get('ddt_30', 0), 'totali ' ~ n.get('ddt', 0)) }}
+  {{ numero('Tocchi NFC 30 giorni', n.get('tocchi_30', 0)) }}
+  {{ numero('Veicoli entrati 30 giorni', n.get('auto_30', 0), 'in stock ora ' ~ n.get('auto', 0)) }}
+  {{ numero('Km stimati 30 giorni', (n.get('km_30', 0) or 0)|round|int) }}
+  {{ numero('Preparazioni 30 giorni', n.get('prep_30', 0)) }}
+  {{ numero('Danni segnalati 30 giorni', n.get('danni_30', 0)) }}
+  {{ numero('Partner collegati', n.get('partner', 0)) }}
+  {{ numero('Account entrati 30 giorni', n.get('utenti_30', 0) ~ ' / ' ~ n.get('utenti', 0)) }}
+</div>
+<section class="scheda">
+  <h2>Ultimi 12 mesi</h2>
+  <div class="cs-grafici">{% for nome, valori in serie.items() %}{{ barre(nome, valori, mesi) }}{% endfor %}</div>
+</section>
+<section class="scheda">
+  <h2>Risparmio stimato · ultimi 30 giorni</h2>
+  <p class="cs-netto"><b>{{ rispar.ore }} ore</b> di lavoro · circa <b>{{ rispar.euro }} €</b>{% if org.canone_netto_cent %} · <b>{{ (rispar.euro / (org.canone_netto_cent / 100))|round(1) }}×</b> il canone{% endif %}</p>
+  <p class="tenue piccolo">Stima con le tue ipotesi ({{ ipotesi.minuti_ddt|round|int }} min per DDT a mano, {{ ipotesi.minuti_ricerca|round|int }} min per trovare un'auto, {{ ipotesi.costo_ora|round|int }} €/h): le cambi in <a href="{{ url_for('piattaforma.analisi') }}#ipotesi">Analisi</a>. Utile da mostrare al cliente e alle concessionarie della stessa zona.</p>
+</section>
+{% endif %}
+
+{# ------------------------------------------------------------------ ASSISTENZA #}
+{% if scheda == 'assistenza' %}
+<div class="cs-due">
+  <section class="scheda">
+    <h2>Assistenza a distanza</h2>
+    {% if aperta %}
+    <p class="avviso ok">{{ i('check') }}<span>{{ 'Il cliente ha consentito l\'assistenza.' if org.assistenza_consentita else 'Il cliente ha approvato la tua richiesta.' }} Entri come suo amministratore: ogni azione resta firmata "Supporto Getvingo" e l'ingresso è registrato.</span></p>
+    <form method="post" action="{{ url_for('piattaforma.entra', org_id=org.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button class="btn primario pieno">{{ i('freccia', 's') }} Entra in {{ org.nome }}</button></form>
+    {% else %}
+    <p class="tenue">{{ org.nome }} non ha consentito l'assistenza. Manda una richiesta: gli amministratori la vedono in cima al portale (e per email) e la approvano con un tocco per il tempo che scegli.</p>
+    <form method="post" action="{{ url_for('piattaforma.richiesta_accesso', org_id=org.id) }}" class="cs-griglia-campi">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label class="campo cs-largo"><span>Motivo (lo legge il cliente)</span><input name="motivo" maxlength="500" placeholder="Es. Controllo del DDT 45 che non si chiude"></label>
+      <label class="campo"><span>Per quanto tempo</span><select name="ore"><option value="2">2 ore</option><option value="8">8 ore</option><option value="24" selected>24 ore</option><option value="72">3 giorni</option></select></label>
+      <div class="cs-azioni-campi"><button class="btn primario">{{ i('invia', 's') }} Chiedi l'accesso</button></div>
+    </form>
+    {% endif %}
+  </section>
+  <section class="scheda">
+    <h2>Richieste</h2>
+    <ul class="cs-lista">
+      {% for r in richieste %}
+      <li><span class="ios-punto {{ 'verde' if r.aperta else 'grigio' }}"></span>
+        <span class="ios-testo"><b>{{ {'attesa': 'In attesa', 'approvata': ('Aperta fino a ' ~ r.scade_at|data('%d/%m %H:%M')) if r.aperta else 'Approvata, scaduta', 'rifiutata': 'Rifiutata', 'annullata': 'Chiusa'}[r.stato] }}</b>
+          <small>{{ r.chiesta_at|data('%d/%m/%Y %H:%M') }} · {{ r.ore }} ore{% if r.decisa_da %} · {{ r.decisa_da }}{% endif %}{% if r.motivo %} · {{ r.motivo }}{% endif %}</small></span>
+        {% if r.stato == 'attesa' or r.aperta %}
+        <form method="post" action="{{ url_for('piattaforma.richiesta_annulla', rid=r.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <button class="btn piccolo">{{ 'Annulla' if r.stato == 'attesa' else 'Chiudi' }}</button></form>
+        {% endif %}</li>
+      {% else %}<li class="cs-niente">Nessuna richiesta.</li>{% endfor %}
+    </ul>
+    <h3 class="ios-sezione">Ingressi</h3>
+    <ul class="cs-lista">
+      {% for a in ingressi %}<li><span class="ios-testo"><b>{{ a.at|data('%d/%m/%Y alle %H:%M') }}</b><small>{{ a.gestore }}</small></span></li>
+      {% else %}<li class="cs-niente">Mai entrati.</li>{% endfor %}
+    </ul>
+  </section>
+</div>
+{% endif %}
+
+{# ------------------------------------------------------------------ NOTE #}
+{% if scheda == 'note' %}
+<div class="cs-due">
+  <section class="scheda">
+    <h2>Nuova nota</h2>
+    <form method="post" action="{{ url_for('piattaforma.nota', org_id=org.id) }}" class="pila">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <div class="ios-segmenti cs-tipi">{% for k, n in tipi.items() %}<label><input type="radio" name="tipo" value="{{ k }}" {{ 'checked' if loop.first }}><span>{{ n }}</span></label>{% endfor %}</div>
+      <label class="campo"><span>Testo</span><textarea name="testo" rows="4" required placeholder="Es. Chiamato Mario: vuole le consegne da gennaio"></textarea></label>
+      <button class="btn primario">Salva la nota</button>
+    </form>
+    <h3 class="ios-sezione">Storico</h3>
+    <ul class="cs-lista cs-note">
+      {% for x in note %}<li><span class="ios-badge">{{ tipi.get(x.tipo, x.tipo) }}</span><span class="ios-testo"><b>{{ x.testo }}</b><small>{{ x.at|data('%d/%m/%Y %H:%M') }} · {{ x.autore }}</small></span></li>
+      {% else %}<li class="cs-niente">Nessuna nota.</li>{% endfor %}
+    </ul>
+  </section>
+  <section class="scheda">
+    <h2>Modifiche fatte dalla console</h2>
+    <ul class="cs-lista">
+      {% for a in azioni %}<li><span class="ios-testo"><b>{{ a.cosa }}</b><small>{{ a.at|data('%d/%m/%Y %H:%M') }} · {{ a.gestore }}</small></span></li>
+      {% else %}<li class="cs-niente">Nessuna modifica.</li>{% endfor %}
+    </ul>
+  </section>
+</div>
+{% endif %}
+{% endblock %}

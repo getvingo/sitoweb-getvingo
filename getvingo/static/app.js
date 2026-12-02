@@ -688,3 +688,18 @@
   });
   window.addEventListener('pageshow', ferma);
 })();
+
+// Comunicazioni di Getvingo ai clienti (02/12/2026): si chiudono con la ✕ e restano chiuse su questo dispositivo
+(function () {
+  document.querySelectorAll('[data-comunicazione]').forEach(function (box) {
+    var chiave = 'getvingo-com-' + box.getAttribute('data-comunicazione');
+    var chiusa = false;
+    try { chiusa = localStorage.getItem(chiave) === '1'; } catch (e) { /* niente */ }
+    if (!chiusa) box.hidden = false;
+    var x = box.querySelector('[data-chiudi-comunicazione]');
+    if (x) x.addEventListener('click', function () {
+      box.hidden = true;
+      try { localStorage.setItem(chiave, '1'); } catch (e) { /* niente */ }
+    });
+  });
+})();

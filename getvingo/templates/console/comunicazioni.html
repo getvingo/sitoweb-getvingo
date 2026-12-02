@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i %}
+{% from "console/_macro.html" import testa %}
+{% block titolo %}Comunicazioni · Console Getvingo{% endblock %}
+{% block larghezza %}largo{% endblock %}
+{% block contenuto %}
+{{ testa('Console Getvingo', 'Comunicazioni', 'Avvisi in cima al portale dei clienti: novità, manutenzioni, cose importanti. Ognuno lo chiude con la ✕ e non lo rivede su quel dispositivo.') }}
+
+<div class="cs-due cs-due-larga">
+<div>
+  {% if elenco %}
+  <div class="ios-gruppo">
+    {% for c in elenco %}
+    {% set attiva = c.dal <= ora and (not c.al or c.al > ora) %}
+    <div class="ios-riga">
+      <span class="ios-punto {{ 'verde' if attiva else 'grigio' }}"></span>
+      <span class="ios-testo"><b>{{ c.titolo }}</b>
+        <small>{{ tipi.get(c.tipo, c.tipo) }} · dal {{ c.dal|data('%d/%m %H:%M') }}{{ ' al ' ~ c.al|data('%d/%m %H:%M') if c.al }} ·
+          {% if c.clienti %}{% set ids = json.loads(c.clienti) %}{% for x in ids %}{{ nomi.get(x, 'n. ' ~ x) }}{{ ', ' if not loop.last }}{% endfor %}{% else %}tutti{% endif %}{{ ' · solo amministratori' if c.solo_admin }}</small>
+        {% if c.testo %}<small>{{ c.testo }}</small>{% endif %}</span>
+      {% if attiva %}
+      <form method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ c.id }}">
+        <button class="btn piccolo" name="azione" value="chiudi">Chiudi</button></form>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="ios-vuoto">{{ i('chat') }}<b>Nessuna comunicazione</b><span>Scrivi la prima qui a destra.</span></div>
+  {% endif %}
+</div>
+<section class="scheda cs-modulo-lato">
+  <h2>Nuova comunicazione</h2>
+  <form method="post" class="cs-griglia-campi">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label class="campo cs-largo"><span>Titolo</span><input name="titolo" maxlength="120" required placeholder="Es. Nuovo: DDT multiplo"></label>
+    <label class="campo cs-largo"><span>Testo</span><textarea name="testo" maxlength="600" rows="3"></textarea></label>
+    <label class="campo"><span>Tipo</span><select name="tipo">{% for k, n in tipi.items() %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></label>
+    <label class="campo"><span>Dal</span><input type="datetime-local" name="dal"></label>
+    <label class="campo"><span>Al (vuoto = finché non la chiudi)</span><input type="datetime-local" name="al"></label>
+    <label class="campo"><span>Chi la vede</span><select name="solo_admin"><option value="0">Tutti gli utenti</option><option value="1">Solo gli amministratori</option></select></label>
+    <label class="campo cs-largo"><span>Concessionarie (nessuna scelta = tutte)</span>
+      <select name="clienti" multiple size="5">{% for o in clienti %}<option value="{{ o.id }}">{{ o.nome }}</option>{% endfor %}</select></label>
+    <div class="cs-azioni-campi"><button class="btn primario">{{ i('invia', 's') }} Pubblica</button></div>
+  </form>
+</section>
+</div>
+{% endblock %}

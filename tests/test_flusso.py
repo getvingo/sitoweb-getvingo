@@ -1,6 +1,7 @@
 """Test dei flussi Getvingo: abbinamento, DDT, firme, fornitori, preparazione, annullamento."""
 import io
 import tempfile
+import time
 import unittest
 from datetime import datetime, timedelta
 
@@ -2211,9 +2212,9 @@ class TestAccessi(Base):
     def test_pannello_solo_per_il_gestore(self):
         self.entra("ufficio")
         self.assertEqual(self.c.get("/piattaforma/").status_code, 404)
-        self.assertNotIn("Pannello Getvingo", self.c.get("/").get_data(as_text=True))
+        self.assertNotIn("Console Getvingo", self.c.get("/").get_data(as_text=True))
         self.entra("admin")
-        self.assertIn("Pannello Getvingo", self.c.get("/").get_data(as_text=True))
+        self.assertIn("Console Getvingo", self.c.get("/").get_data(as_text=True))
         self.assertEqual(self.c.get("/piattaforma/").status_code, 200)
 
     def test_nuova_concessionaria_separata_e_sospesa(self):
@@ -2308,7 +2309,7 @@ class TestUtenzaMaster(Base):
         self.assertIn("Accesso dell'assistenza Getvingo", gruppo)
         self.assertEqual(self.c.get(f"/admin/utenti/{sup.id}").status_code, 302)
         # torna al Pannello con il proprio account
-        self.assertEqual(self.c.post("/piattaforma/torna").headers["Location"], "/piattaforma/")
+        self.assertEqual(self.c.post("/piattaforma/torna").headers["Location"], f"/piattaforma/cliente/{self.org2}?scheda=assistenza")
         self.assertIn("Golf", self.c.get("/stock").get_data(as_text=True))
         self.assertEqual(self.c.get(f"/veicolo/{self.v2}").status_code, 404)
 
@@ -2363,9 +2364,10 @@ class TestUtenzaMaster(Base):
         cliente = self._cliente()
         cliente.post("/admin/assistenza", data={"consenti": "0"})
         r = self.c.post(f"/piattaforma/{self.org2}/entra")
-        self.assertEqual(r.headers["Location"], "/piattaforma/")
+        self.assertEqual(r.headers["Location"], f"/piattaforma/cliente/{self.org2}?scheda=assistenza")
         self.assertEqual(self.c.get(f"/veicolo/{self.v2}").status_code, 404)
-        self.assertIn("Assistenza non consentita", self.c.get("/piattaforma/").get_data(as_text=True))
+        self.assertIn("non ha consentito l'assistenza",
+                      self.c.get(f"/piattaforma/cliente/{self.org2}?scheda=assistenza").get_data(as_text=True).replace("&#39;", "'"))
         # il cliente lo riattiva: si entra
         cliente.post("/admin/assistenza", data={"consenti": "1"})
         self.c.post(f"/piattaforma/{self.org2}/entra")
@@ -4820,10 +4822,10 @@ class TestFunzioniPerConcessionaria(Base):
 
     def test_di_base_tutte_accese(self):
         self.assertEqual(self.c.get("/danni").status_code, 200)
-        pagina = self.c.get("/piattaforma/funzioni").get_data(as_text=True)
-        self.assertIn("Funzioni per concessionaria", pagina)
+        self.assertEqual(self.c.get("/piattaforma/funzioni").status_code, 302)  # ora è una scheda del cliente
+        pagina = self.c.get("/piattaforma/cliente/1?scheda=funzioni").get_data(as_text=True)
         self.assertIn('data-funzione="danni"', pagina)
-        self.assertIn("14 di 14", self.c.get("/piattaforma/").get_data(as_text=True))
+        self.assertIn("di 14 funzioni accese", pagina)
 
     def test_spenta_sparisce_e_si_blocca_solo_per_quella_concessionaria(self):
         r = self.c.post("/piattaforma/1/funzioni", data={"chiave": "danni", "attiva": "0"},
@@ -4838,7 +4840,7 @@ class TestFunzioniPerConcessionaria(Base):
         self.c.post("/piattaforma/1/funzioni", data={"chiave": "assistente_ia", "attiva": "0"})
         self.assertEqual(self.c.post("/api/assistente/chat", json={"testo": "ciao"}).status_code, 403)
         # la storia ricorda chi e cosa
-        self.assertIn("Danni · spenta", self.c.get("/piattaforma/funzioni?org=1").get_data(as_text=True))
+        self.assertIn("Danni · spenta", self.c.get("/piattaforma/cliente/1?scheda=funzioni").get_data(as_text=True))
         # l'altra concessionaria non cambia
         with self.app.app_context():
             from getvingo import funzioni
@@ -4861,3 +4863,126 @@ class TestFunzioniPerConcessionaria(Base):
         self.entra("ufficio")
         self.assertEqual(self.c.get("/piattaforma/funzioni").status_code, 404)
         self.assertEqual(self.c.post("/piattaforma/1/funzioni", data={"tutte": "spegni"}).status_code, 404)
+
+
+class TestConsoleGetvingo(Base):
+    """02/12/2026: console del gestore (account dedicato, una pagina per cliente, prezzo e pagamenti, mansioni,
+    richiesta di accesso approvata dal cliente, verifica in due passaggi)."""
+    def setUp(self):
+        super().setUp()
+        self.app.config.update(POSTA_ATTIVA=False, GESTORI="console@getvingo.com,admin@t.it")
+        with self.app.app_context():
+            from getvingo import console
+            org2 = servizi.crea_organizzazione("Altra Auto S.r.l.", "admin@altra.it", "password2")
+            self.org2 = org2.id
+            piatt = console.piattaforma_org()
+            g.org_id = piatt.id
+            u = Utente(org_id=piatt.id, nome="Getvingo", email="console@getvingo.com", ruolo="admin")
+            u.imposta_password("pw")
+            db.session.add(u)
+            db.session.commit()
+        self.entra("console")
+
+    def entra(self, chi):
+        email = "console@getvingo.com" if chi == "console" else (chi if "@" in chi else f"{chi}@t.it")
+        self.c.post("/logout")
+        self.c.post("/login", data={"email": email, "password": "password2" if chi == "admin@altra.it" else "pw"})
+
+    def test_account_console_vede_solo_la_console(self):
+        r = self.c.get("/stock")
+        self.assertEqual(r.status_code, 302)
+        self.assertIn("/piattaforma/", r.headers["Location"])
+        pag = self.c.get("/piattaforma/").get_data(as_text=True)
+        self.assertIn("Panoramica", pag)
+        self.assertNotIn("<b>Getvingo (console)</b>", self.c.get("/piattaforma/clienti").get_data(as_text=True))
+        for url in ("/piattaforma/clienti", f"/piattaforma/cliente/{self.org2}", "/piattaforma/analisi", "/piattaforma/incassi",
+                    "/piattaforma/nuovi-clienti", "/piattaforma/piani", "/piattaforma/comunicazioni", "/piattaforma/sistema",
+                    "/piattaforma/registro", "/piattaforma/sicurezza", "/piattaforma/nuova", "/piattaforma/incassi.csv"):
+            self.assertEqual(self.c.get(url).status_code, 200, url)
+        for scheda in ("riepilogo", "account", "funzioni", "prezzo", "utilizzo", "assistenza", "note"):
+            self.assertEqual(self.c.get(f"/piattaforma/cliente/1?scheda={scheda}").status_code, 200, scheda)
+
+    def test_chi_non_e_gestore_non_vede_la_console(self):
+        self.entra("ufficio")
+        self.assertEqual(self.c.get("/piattaforma/").status_code, 404)
+        self.assertEqual(self.c.get(f"/piattaforma/cliente/{self.org2}").status_code, 404)
+
+    def test_piano_prezzo_sconto_e_rate(self):
+        import json as _json
+        from getvingo.models import Pagamento, Piano
+        self.c.post("/piattaforma/piani", data={"nome": "Base", "canone": "149", "limite_auto": "40", "f_danni": "1"})
+        with self.app.app_context():
+            pid = Piano.query.filter_by(nome="Base").one().id
+        self.c.post("/piattaforma/1/prezzo", data={"azione": "piano", "piano_id": pid})
+        with self.app.app_context():
+            o = db.session.get(Organizzazione, 1)
+            self.assertEqual((o.piano, o.canone_cent, o.limite_auto), ("Base", 14900, 40))
+            from getvingo import funzioni
+            self.assertFalse(funzioni.stato(o)["statistiche"])  # non spuntata nel piano
+            self.assertTrue(funzioni.stato(o)["danni"])
+        self.c.post(f"/piattaforma/{self.org2}/prezzo", data={"canone": "199,00", "sconto": "10"})
+        self.c.post("/piattaforma/incassi", data={"mese": "2030-01"})
+        self.c.post("/piattaforma/incassi", data={"mese": "2030-01"})  # niente doppioni
+        with self.app.app_context():
+            rate = {p.cliente_id: p.importo_cent for p in Pagamento.query.filter_by(periodo="2030-01")}
+            self.assertEqual(rate, {1: 14900, self.org2: 17910})
+            pid = Pagamento.query.filter_by(cliente_id=1).one().id
+        self.c.post(f"/piattaforma/pagamento/{pid}", data={"azione": "pagato", "metodo": "Bonifico"})
+        with self.app.app_context():
+            self.assertIsNotNone(db.session.get(Pagamento, pid).pagato_il)
+        self.assertIn("Canone gen 2030", self.c.get("/piattaforma/incassi.csv").get_data(as_text=True))
+
+    def test_mansioni_nome_limite_e_funzione_spenta(self):
+        self.c.post("/piattaforma/1/mansioni", data={"nome_consegne": "Piazzalista", "max_backoffice": "1",
+                                                     "spenta_backoffice_danni": "1"})
+        self.entra("admin")
+        self.assertIn("Piazzalista", self.c.get("/admin/aziende/concessionaria").get_data(as_text=True))
+        # backoffice ha già 1 account: il secondo non si crea
+        self.c.post("/admin/aziende/concessionaria", data={"azione": "utente", "nome": "Nuovo", "email": "nuovo@t.it",
+                                                          "ruolo": "backoffice", "password": "password9"})
+        with self.app.app_context():
+            self.assertIsNone(Utente.query.filter_by(email="nuovo@t.it").first())
+        # danni spenti solo per il backoffice
+        self.assertEqual(self.c.get("/danni").status_code, 200)
+        self.entra("ufficio")
+        self.assertEqual(self.c.get("/danni").status_code, 403)
+
+    def test_richiesta_di_accesso_approvata_dal_cliente(self):
+        self.assertEqual(self.c.post(f"/piattaforma/{self.org2}/entra").status_code, 302)
+        self.assertIn("/piattaforma/cliente/", self.c.post(f"/piattaforma/{self.org2}/entra").headers["Location"])
+        self.c.post(f"/piattaforma/{self.org2}/richiesta", data={"motivo": "Controllo DDT", "ore": "2"})
+        self.entra("admin@altra.it")
+        home = self.c.get("/").get_data(as_text=True)
+        self.assertIn("Getvingo chiede di entrare per assistenza", home)
+        from getvingo.models import RichiestaAccesso
+        with self.app.app_context():
+            rid = RichiestaAccesso.query.one().id
+        self.c.post("/admin/assistenza", data={"richiesta": rid, "risposta": "approva"})
+        self.entra("console")
+        r = self.c.post(f"/piattaforma/{self.org2}/entra")
+        self.assertEqual(r.headers["Location"], "/")
+        self.assertIn("Sei dentro <b>Altra Auto S.r.l.</b>", self.c.get("/").get_data(as_text=True))
+        r = self.c.post("/piattaforma/torna")
+        self.assertIn(f"/piattaforma/cliente/{self.org2}", r.headers["Location"])
+
+    def test_comunicazione_ai_clienti(self):
+        self.c.post("/piattaforma/comunicazioni", data={"titolo": "Manutenzione stasera", "tipo": "manutenzione"})
+        self.entra("ufficio")
+        self.assertIn("Manutenzione stasera", self.c.get("/").get_data(as_text=True))
+
+    def test_verifica_in_due_passaggi(self):
+        from getvingo import totp
+        self.c.post("/piattaforma/sicurezza", data={"azione": "prepara"})
+        with self.app.app_context():
+            segreto = Utente.query.filter_by(email="console@getvingo.com").execution_options(
+                tutte_le_organizzazioni=True).one().totp_segreto
+        codice = totp._codice(segreto, int(time.time() // 30))
+        self.c.post("/piattaforma/sicurezza", data={"azione": "conferma", "codice": codice})
+        self.c.post("/logout")
+        r = self.c.post("/login", data={"email": "console@getvingo.com", "password": "pw"})
+        self.assertIn("/login/codice", r.headers["Location"])
+        self.assertEqual(self.c.get("/piattaforma/").status_code, 302)  # senza codice non si entra
+        self.c.post("/login/codice", data={"codice": "000000" if codice != "000000" else "111111"})
+        self.assertEqual(self.c.get("/piattaforma/").status_code, 302)
+        self.c.post("/login/codice", data={"codice": totp._codice(segreto, int(time.time() // 30))})
+        self.assertEqual(self.c.get("/piattaforma/").status_code, 200)

@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i, indietro, campi_indirizzo, campi_fiscali %}
-{% block titolo %}Nuova concessionaria · Pannello Getvingo{% endblock %}
+{% block titolo %}Nuova concessionaria · Console Getvingo{% endblock %}
 {% block contenuto %}
-{{ indietro(url_for('piattaforma.indice')) }}
-<div class="titolo-pagina"><div><div class="sopratitolo">Pannello Getvingo</div><h1>Nuova concessionaria</h1>
+{{ indietro(url_for('piattaforma.clienti')) }}
+<div class="titolo-pagina"><div><div class="sopratitolo">Console Getvingo</div><h1>Nuova concessionaria</h1>
   <p class="descrizione-pagina">Nasce un cliente con dati completamente separati dagli altri. Il suo amministratore riceve un invito per scegliere la password e poi crea da solo sedi, fornitori, utenti e adesivi.</p></div></div>
 <form method="post" class="scheda" data-una-volta>
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
@@ -16,6 +16,12 @@
   <div class="griglia-2">
     <label class="campo"><span>Nome e cognome</span><input name="nome" value="{{ f.nome or '' }}" required></label>
     <label class="campo"><span>Email</span><input type="email" name="email" value="{{ f.email or '' }}" required></label>
+  </div>
+  <span class="etichetta">Contratto</span>
+  <div class="griglia-2">
+    <label class="campo"><span>Piano</span><select name="piano_id"><option value="">Nessuno (lo scegli dopo)</option>
+      {% for p in piani %}<option value="{{ p.id }}">{{ p.nome }} · {{ p.canone_cent|euro }}/mese</option>{% endfor %}</select></label>
+    <label class="campo"><span>Prova gratuita (giorni)</span><input name="prova_giorni" inputmode="numeric" placeholder="Es. 30, vuoto = nessuna"></label>
   </div>
   <button class="btn primario pieno">{{ i('check') }} Crea e invita l'amministratore</button>
 </form>

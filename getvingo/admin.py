@@ -7,12 +7,12 @@ import secrets
 from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, url_for
 from sqlalchemy.exc import IntegrityError
 
-from . import accessi, anagrafica, posta, servizi, uniforma
+from . import accessi, anagrafica, funzioni, posta, servizi, uniforma
 from . import vin as vin_mod
 from .auth import ruolo_richiesto
 from datetime import datetime, timedelta
 
-from .models import AccessoSupporto, Azienda, CatalogoAuto, GiornoChiuso, Sede, Tag, Utente, Veicolo, Vettore, adesso, db
+from .models import AccessoSupporto, RichiestaAccesso, Azienda, CatalogoAuto, GiornoChiuso, Sede, Tag, Utente, Veicolo, Vettore, adesso, db
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 
@@ -326,6 +326,25 @@ def attiva(tipo, oggetto_id):
 def assistenza():
     """Il cliente decide se il gestore Getvingo può entrare per assistenza e vede ogni suo ingresso."""
     org = g.utente.organizzazione
+    if request.method == "POST" and request.form.get("richiesta"):
+        # 02/12/2026: risposta alla richiesta di accesso mandata dalla console Getvingo
+        r = RichiestaAccesso.query.filter_by(id=request.form.get("richiesta", type=int), cliente_id=org.id).first_or_404()
+        if g.utente.supporto:
+            flash("La richiesta la approva solo un amministratore della concessionaria.", "errore")
+        elif r.stato == "attesa" and request.form.get("risposta") == "approva":
+            r.stato, r.decisa_at, r.decisa_da = "approvata", adesso(), g.utente.nome
+            r.scade_at = adesso() + timedelta(hours=r.ore or 24)
+            db.session.commit()
+            flash(f"Accesso dell'assistenza Getvingo approvato fino a {r.scade_at:%d/%m alle %H:%M}.", "ok")
+        elif r.stato == "attesa" and request.form.get("risposta") == "rifiuta":
+            r.stato, r.decisa_at, r.decisa_da = "rifiutata", adesso(), g.utente.nome
+            db.session.commit()
+            flash("Richiesta rifiutata: l'assistenza Getvingo non entra.", "ok")
+        elif r.stato == "approvata" and request.form.get("risposta") == "chiudi":
+            r.stato, r.scade_at = "annullata", adesso()
+            db.session.commit()
+            flash("Accesso dell'assistenza chiuso.", "ok")
+        return redirect(request.form.get("torna") or url_for("admin.assistenza"))
     if request.method == "POST":
         if g.utente.supporto:
             flash("Il consenso all'assistenza lo decide solo un amministratore della concessionaria.", "errore")
@@ -337,7 +356,8 @@ def assistenza():
                   else "Assistenza Getvingo non consentita: da ora non può entrare.", "ok")
         return redirect(url_for("admin.assistenza"))
     accessi_supporto = AccessoSupporto.query.order_by(AccessoSupporto.at.desc()).limit(100).all()
-    return render_template("admin/assistenza.html", org=org, accessi_supporto=accessi_supporto)
+    richieste = RichiestaAccesso.query.filter_by(cliente_id=org.id).order_by(RichiestaAccesso.chiesta_at.desc()).limit(20).all()
+    return render_template("admin/assistenza.html", org=org, accessi_supporto=accessi_supporto, richieste=richieste)
 
 
 @bp.route("/utenti")
@@ -353,6 +373,11 @@ def utenti():
 RUOLI_INTERNI = {k: Utente.RUOLI[k] for k in Utente.RUOLI_INTERNI}
 
 
+def _ruoli_interni():
+    """Le mansioni con il nome scelto per questa concessionaria (02/12/2026)."""
+    return {k: funzioni.nome_ruolo(k) for k in Utente.RUOLI_INTERNI}
+
+
 def _crea_utente(ruolo, sede_id=None):
     """Nuovo utente del gruppo. Senza password riceve l'invito per sceglierla da sé (consigliato):
     ritorna la pagina con l'esito dell'invito; altrimenti None (si torna al gruppo)."""
@@ -366,6 +391,10 @@ def _crea_utente(ruolo, sede_id=None):
         return None
     if Utente.query.filter_by(email=email).execution_options(tutte_le_organizzazioni=True).first():
         flash("Email già registrata.", "errore")
+        return None
+    pieno = funzioni.controlla_posti(g.utente.organizzazione, ruolo)  # 02/12/2026: account per mansione da contratto
+    if pieno:
+        flash(pieno, "errore")
         return None
     if password:
         u = Utente(nome=_testo("nome"), email=email, ruolo=ruolo, sede_id=sede_id)
@@ -432,7 +461,7 @@ def gruppo_concessionaria():
         return redirect(url_for("admin.gruppo_concessionaria"))
     utenti = sorted((u for u in Utente.query.all() if u.interno and not u.eliminato), key=lambda u: (u.supporto, u.nome))
     return render_template("admin/gruppo.html", tipo="concessionaria", nome=a.ragione_sociale or "Concessionaria",
-                           dati=a, utenti=utenti, ruoli=RUOLI_INTERNI)
+                           dati=a, utenti=utenti, ruoli=_ruoli_interni())
 
 
 @bp.route("/aziende/fornitore/<int:sede_id>", methods=["GET", "POST"])
@@ -478,7 +507,7 @@ def gruppo_fornitore(sede_id):
         return redirect(url_for("admin.gruppo_fornitore", sede_id=sede.id))
     return render_template("admin/gruppo.html", tipo="fornitore", nome=sede.nome, dati=sede,
                            utenti=sorted((u for u in sede.utenti if not u.eliminato), key=lambda u: u.nome),
-                           ruoli={"fornitore": "Partner lavorazioni"})
+                           ruoli={"fornitore": funzioni.nome_ruolo("fornitore")})
 
 
 @bp.route("/utenti/<int:utente_id>", methods=["GET", "POST"])
@@ -531,8 +560,13 @@ def utente(utente_id):
             flash("La password deve avere almeno 8 caratteri.", "errore")
         else:
             u.nome, u.email = _testo("nome"), email
-            if u.ruolo != "fornitore" and request.form.get("ruolo") in RUOLI_INTERNI and u.id != g.utente.id:
-                u.ruolo = request.form["ruolo"]
+            nuovo_ruolo = request.form.get("ruolo")
+            pieno = (funzioni.controlla_posti(g.utente.organizzazione, nuovo_ruolo, escluso_id=u.id)
+                     if nuovo_ruolo in RUOLI_INTERNI and nuovo_ruolo != u.ruolo else None)
+            if pieno:
+                flash(pieno, "errore")
+            elif u.ruolo != "fornitore" and nuovo_ruolo in RUOLI_INTERNI and u.id != g.utente.id:
+                u.ruolo = nuovo_ruolo
             if u.ruolo == "fornitore" and request.form.get("sede_id", type=int):
                 nuova = db.session.get(Sede, request.form.get("sede_id", type=int))
                 if nuova is not None and nuova.esterna:
@@ -545,7 +579,7 @@ def utente(utente_id):
             db.session.commit()
             flash("Utente aggiornato.", "ok")
             return redirect(torna)
-    return render_template("admin/utente.html", u=u, ruoli=RUOLI_INTERNI, torna=torna, posta_attiva=posta.configurata(),
+    return render_template("admin/utente.html", u=u, ruoli=_ruoli_interni(), torna=torna, posta_attiva=posta.configurata(),
                            fornitori=[s for s in Sede.query.order_by(Sede.nome) if s.esterna])
 
 

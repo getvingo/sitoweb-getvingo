@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i %}
+{% from "console/_macro.html" import salute, stato, testa %}
+{% block titolo %}Concessionarie · Console Getvingo{% endblock %}
+{% block larghezza %}largo{% endblock %}
+{% block contenuto %}
+{% call testa('Console Getvingo', 'Concessionarie', 'Ogni concessionaria con il suo ecosistema (account, partner, funzioni, prezzo, utilizzo) ha una pagina sua.') %}
+<div class="azioni-titolo"><a class="btn primario" href="{{ url_for('piattaforma.nuova') }}">{{ i('piu', 's') }} Nuova concessionaria</a></div>
+{% endcall %}
+
+<form class="cs-filtri" method="get">
+  <label class="ricerca cs-cerca">{{ i('cerca', 's') }}<input type="search" name="q" value="{{ q }}" placeholder="Cerca per nome o provincia"></label>
+  <div class="ios-segmenti" role="group" aria-label="Filtro">
+    {% for k, n in [('', 'Tutte'), ('attiva', 'Attive'), ('prova', 'In prova'), ('rischio', 'A rischio'), ('sospesa', 'Sospese')] %}
+    <button name="filtro" value="{{ k }}" class="{{ 'attivo' if filtro == k }}">{{ n }}</button>
+    {% endfor %}
+  </div>
+</form>
+
+<div class="cs-carte">
+  {% for r in righe %}
+  <a class="cs-carta" href="{{ url_for('piattaforma.cliente', org_id=r.o.id) }}">
+    <div class="cs-carta-testa">
+      <span class="ios-avatar">{{ r.o.nome|iniziali }}</span>
+      <span class="ios-testo"><b>{{ r.o.nome }}</b><small>{{ r.provincia or 'provincia non indicata' }} · {{ r.o.piano or 'nessun piano' }}</small></span>
+      {{ stato(r.stato) }}
+    </div>
+    <dl class="cs-carta-numeri">
+      <div><dt>Veicoli</dt><dd>{{ r.n.get('auto', 0) }}</dd></div>
+      <div><dt>DDT 30 gg</dt><dd>{{ r.n.get('ddt_30', 0) }}</dd></div>
+      <div><dt>Account</dt><dd>{{ r.n.get('utenti', 0) }}</dd></div>
+      <div><dt>Canone</dt><dd>{{ r.o.canone_netto_cent|euro if r.o.canone_netto_cent else '—' }}</dd></div>
+    </dl>
+    <div class="cs-carta-piede">
+      {{ salute(r.salute) }}
+      <span class="cs-avvio" title="Avvio del cliente"><i style="width:{{ r.avvio }}%"></i></span><small>avvio {{ r.avvio }}%</small>
+      {% if r.insoluti %}<span class="ios-badge rosso">{{ r.insoluti[0] }} scadut{{ 'o' if r.insoluti[0] == 1 else 'i' }}</span>{% endif %}
+    </div>
+  </a>
+  {% else %}
+  <div class="ios-vuoto">{{ i('sede') }}<b>Nessuna concessionaria</b><span>{{ 'Nessun risultato con questi filtri.' if q or filtro else 'Crea la prima con "Nuova concessionaria".' }}</span></div>
+  {% endfor %}
+</div>
+{% endblock %}

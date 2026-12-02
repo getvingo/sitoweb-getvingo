@@ -1,0 +1,41 @@
+{# Console Getvingo (02/12/2026): pezzi comuni delle pagine del gestore #}
+{% from "_macro.html" import i %}
+
+{% macro numero(etichetta, valore, nota='', classe='', link=None) %}
+{% if link %}<a class="cs-num {{ classe }}" href="{{ link }}">{% else %}<div class="cs-num {{ classe }}">{% endif %}
+  <span class="cs-num-e">{{ etichetta }}</span>
+  <b class="cs-num-v">{{ valore }}</b>
+  {% if nota %}<small class="cs-num-n">{{ nota }}</small>{% endif %}
+{% if link %}</a>{% else %}</div>{% endif %}
+{% endmacro %}
+
+{% macro barre(titolo, valori, etichette, unita='') %}
+{% set massimo = (valori|max) if valori else 0 %}
+<figure class="cs-grafico">
+  <figcaption><b>{{ titolo }}</b><span>{{ valori|sum }}{{ unita }} in 12 mesi · ultimo mese {{ valori[-1] if valori else 0 }}{{ unita }}</span></figcaption>
+  <div class="cs-barre" role="img" aria-label="{{ titolo }}: {% for v in valori %}{{ etichette[loop.index0] }} {{ v }}{{ ', ' if not loop.last }}{% endfor %}">
+    {% for v in valori %}
+    <span class="cs-barra" title="{{ etichette[loop.index0] }}: {{ v }}{{ unita }}">
+      <i style="height:{{ (100 * v / massimo)|round(1) if massimo else 0 }}%"></i>
+      <small>{{ etichette[loop.index0].split(' ')[0] }}</small>
+    </span>
+    {% endfor %}
+  </div>
+</figure>
+{% endmacro %}
+
+{% macro salute(s) %}
+<span class="cs-salute {{ s[2] }}" title="{{ s[3]|join(' · ') if s[3] else 'Nessun segnale' }}"><i></i>{{ s[1] }}<small>{{ s[0] }}</small></span>
+{% endmacro %}
+
+{% macro stato(st) %}
+<span class="ios-badge {{ 'verde' if st[0] == 'attiva' else 'blu' if st[0] == 'prova' else 'grigio' }}">{{ st[1] }}</span>
+{% endmacro %}
+
+{% macro testa(sopra, titolo, descrizione='') %}
+<div class="titolo-pagina">
+  <div><div class="sopratitolo">{{ sopra }}</div><h1>{{ titolo }}</h1>
+    {% if descrizione %}<p class="descrizione-pagina">{{ descrizione }}</p>{% endif %}</div>
+  {{ caller() if caller }}
+</div>
+{% endmacro %}

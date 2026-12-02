@@ -1,0 +1,36 @@
+{# elenco dei pagamenti (scheda del cliente e Incassi); serve "pagamenti", "metodi" e "oggi" #}
+{% from "_macro.html" import i %}
+{% if pagamenti %}
+<div class="tabella-scorre">
+<table class="cs-tabella">
+  <thead><tr>{% if mostra_cliente %}<th>Concessionaria</th>{% endif %}<th>Descrizione</th><th class="num">Importo</th><th>Scadenza</th><th>Stato</th><th></th></tr></thead>
+  <tbody>
+  {% for p in pagamenti %}
+  <tr class="pag-{{ p.stato }}">
+    {% if mostra_cliente %}<td><a href="{{ url_for('piattaforma.cliente', org_id=p.cliente_id, scheda='prezzo') }}"><b>{{ p.cliente.nome }}</b></a></td>{% endif %}
+    <td>{{ p.descrizione or '—' }}<small>{{ ('Fattura ' ~ p.fattura) if p.fattura }}{{ ' · ' if p.fattura and p.periodo }}{{ p.periodo or '' }}</small></td>
+    <td class="num"><b>{{ p.importo_cent|euro }}</b></td>
+    <td>{{ p.scadenza.strftime('%d/%m/%Y') }}</td>
+    <td>{% if p.stato == 'pagato' %}<span class="ios-badge verde">Pagato il {{ p.pagato_il.strftime('%d/%m') }}{{ ' · ' ~ p.metodo if p.metodo }}</span>
+      {% elif p.stato == 'scaduto' %}<span class="ios-badge rosso">Scaduto da {{ (oggi - p.scadenza).days }} gg</span>
+      {% else %}<span class="ios-badge arancio">Da pagare</span>{% endif %}</td>
+    <td class="cs-azioni-riga">
+      <form method="post" action="{{ url_for('piattaforma.pagamento_aggiorna', pid=p.id) }}">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        {% if p.stato == 'pagato' %}
+        <button class="btn piccolo" name="azione" value="non_pagato">Riapri</button>
+        {% else %}
+        <select name="metodo" aria-label="Metodo" class="cs-corto-sel">{% for m in metodi %}<option>{{ m }}</option>{% endfor %}</select>
+        <button class="btn piccolo primario" name="azione" value="pagato">{{ i('check', 's') }} Pagato</button>
+        {% endif %}
+        <button class="btn piccolo" name="azione" value="elimina" onclick="return confirm('Eliminare questo pagamento?')" aria-label="Elimina">{{ i('x', 's') }}</button>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<div class="ios-vuoto">{{ i('doc') }}<b>Nessun pagamento</b><span>Aggiungili a mano o crea le rate del mese da Incassi.</span></div>
+{% endif %}

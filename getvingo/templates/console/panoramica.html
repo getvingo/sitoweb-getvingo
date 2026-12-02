@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i %}
+{% from "console/_macro.html" import numero, barre, salute, stato, testa %}
+{% block titolo %}Panoramica · Console Getvingo{% endblock %}
+{% block larghezza %}largo{% endblock %}
+{% block contenuto %}
+{% call testa('Console Getvingo', 'Panoramica', 'Tutte le concessionarie in un colpo d\'occhio: chi cresce, chi va seguito, cosa scade.') %}
+<div class="azioni-titolo"><a class="btn primario" href="{{ url_for('piattaforma.nuova') }}">{{ i('piu', 's') }} Nuova concessionaria</a></div>
+{% endcall %}
+
+{% if senza_2fa %}
+<a class="avviso info cs-avviso-link" href="{{ url_for('piattaforma.sicurezza') }}">{{ i('chiave') }}<span><b>Attiva la verifica in due passaggi.</b> Questo account può entrare in tutte le concessionarie: proteggilo con un codice dal telefono.</span>{{ i('chevron', 's') }}</a>
+{% endif %}
+
+<div class="cs-numeri">
+  {{ numero('Concessionarie attive', n_attivi, (n_prova ~ ' in prova · ' ~ n_sospesi ~ ' sospese'), link=url_for('piattaforma.clienti')) }}
+  {{ numero('Canoni al mese', mrr|euro, 'all\'anno ' ~ (mrr * 12)|euro, link=url_for('piattaforma.analisi')) }}
+  {{ numero('Incassato questo mese', incassato|euro, ('scaduto ' ~ scaduto|euro) if scaduto else 'nessun pagamento scaduto', 'rosso' if scaduto else '', link=url_for('piattaforma.incassi')) }}
+  {{ numero('Veicoli gestiti ora', totali.auto, totali.ddt_30 ~ ' DDT negli ultimi 30 giorni') }}
+  {{ numero('Account attivi', totali.utenti, totali.utenti_30 ~ ' entrati negli ultimi 30 giorni') }}
+  {{ numero('Tempo risparmiato (stima)', rispar.ore ~ ' h', 'ultimi 30 giorni · ' ~ rispar.euro ~ ' €', link=url_for('piattaforma.analisi') ~ '#ipotesi') }}
+</div>
+
+<div class="cs-due">
+  <section class="scheda">
+    <h2>Da seguire</h2>
+    {% if da_seguire %}
+    <ul class="cs-lista">
+      {% for r in da_seguire %}
+      <li><a href="{{ url_for('piattaforma.cliente', org_id=r.o.id) }}">
+        <span class="ios-avatar">{{ r.o.nome|iniziali }}</span>
+        <span class="ios-testo"><b>{{ r.o.nome }}</b><small>{{ r.salute[3]|join(' · ') if r.salute[3] else 'Punteggio basso' }}</small></span>
+        {{ salute(r.salute) }}</a></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="ios-vuoto cs-vuoto">{{ i('check') }}<b>Tutto in ordine</b><span>Nessuna concessionaria da seguire.</span></div>
+    {% endif %}
+  </section>
+  <section class="scheda">
+    <h2>In arrivo</h2>
+    <ul class="cs-lista">
+      {% for r in richieste %}
+      <li><a href="{{ url_for('piattaforma.cliente', org_id=r.cliente_id, scheda='assistenza') }}">
+        <span class="ios-icona">{{ i('chiave', 's') }}</span>
+        <span class="ios-testo"><b>Richiesta di accesso in attesa</b><small>{{ r.chiesta_at|data('%d/%m %H:%M') }} · {{ r.motivo or 'senza motivo' }}</small></span></a></li>
+      {% endfor %}
+      {% for p in scadenze %}
+      <li><a href="{{ url_for('piattaforma.cliente', org_id=p.cliente_id, scheda='prezzo') }}">
+        <span class="ios-icona {{ 'rossa' if p.stato == 'scaduto' }}">{{ i('doc', 's') }}</span>
+        <span class="ios-testo"><b>{{ p.cliente.nome }} · {{ p.importo_cent|euro }}</b><small>{{ 'Scaduto' if p.stato == 'scaduto' else 'Scade' }} il {{ p.scadenza.strftime('%d/%m') }} · {{ p.descrizione }}</small></span></a></li>
+      {% endfor %}
+      {% for p in prossimi %}
+      <li><a href="{{ url_for('piattaforma.prospect', modifica=p.id) }}">
+        <span class="ios-icona">{{ i('bandiera', 's') }}</span>
+        <span class="ios-testo"><b>{{ p.nome }}</b><small>{{ p.prossimo_il.strftime('%d/%m') }} · {{ p.prossimo_passo or 'prossimo passo' }}</small></span></a></li>
+      {% endfor %}
+      {% if not richieste and not scadenze and not prossimi %}<li class="cs-niente">Niente in scadenza nei prossimi giorni.</li>{% endif %}
+    </ul>
+  </section>
+</div>
+
+<section class="scheda">
+  <h2>Andamento di tutte le concessionarie</h2>
+  <div class="cs-grafici">
+    {% for nome, valori in serie.items() %}{{ barre(nome, valori, mesi) }}{% endfor %}
+  </div>
+</section>
+
+<section class="scheda">
+  <div class="cs-testa-sez"><h2>Concessionarie</h2><a class="btn piccolo" href="{{ url_for('piattaforma.clienti') }}">Vedi tutte</a></div>
+  <div class="tabella-scorre">
+  <table class="cs-tabella">
+    <thead><tr><th>Concessionaria</th><th>Stato</th><th>Salute</th><th class="num">Veicoli</th><th class="num">DDT 30 gg</th><th class="num">Canone</th><th>Ultimo accesso</th></tr></thead>
+    <tbody>
+      {% for r in righe|sort(attribute='salute.0') %}
+      <tr data-href="{{ url_for('piattaforma.cliente', org_id=r.o.id) }}">
+        <td><a href="{{ url_for('piattaforma.cliente', org_id=r.o.id) }}"><b>{{ r.o.nome }}</b></a><small>{{ r.o.piano or 'Nessun piano' }}</small></td>
+        <td>{{ stato(r.stato) }}</td><td>{{ salute(r.salute) }}</td>
+        <td class="num">{{ r.n.get('auto', 0) }}</td><td class="num">{{ r.n.get('ddt_30', 0) }}</td>
+        <td class="num">{{ r.o.canone_netto_cent|euro if r.o.canone_netto_cent else '—' }}</td>
+        <td>{{ r.n.ultimo|da_quanto if r.n.get('ultimo') else 'mai' }}</td>
+      </tr>
+      {% else %}<tr><td colspan="7" class="cs-niente">Nessuna concessionaria: creane una.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endblock %}

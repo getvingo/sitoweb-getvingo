@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i %}
+{% from "console/_macro.html" import numero, testa %}
+{% block titolo %}Incassi · Console Getvingo{% endblock %}
+{% block larghezza %}largo{% endblock %}
+{% block contenuto %}
+{% call testa('Console Getvingo', 'Incassi', 'Rate e fatture di tutte le concessionarie: chi ha pagato, chi è in ritardo, cosa scade. Per ora si segnano a mano; l\'incasso automatico con Stripe è predisposto.') %}
+<div class="azioni-titolo"><a class="btn" href="{{ url_for('piattaforma.incassi_csv') }}">{{ i('scarica', 's') }} Esporta per il commercialista</a></div>
+{% endcall %}
+
+<div class="cs-numeri">
+  {{ numero('Canoni attesi al mese', mrr|euro) }}
+  {{ numero('Incassato questo mese', tot.mese|euro, 'da inizio anno ' ~ tot.anno|euro) }}
+  {{ numero('Da incassare', tot.aperto|euro) }}
+  {{ numero('Scaduto', tot.scaduto|euro, '', 'rosso' if tot.scaduto else '') }}
+</div>
+
+<section class="scheda">
+  <h2>Crea le rate del mese</h2>
+  <form method="post" class="cs-riga-form">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label class="campo"><span>Mese</span><input type="month" name="mese" value="{{ mese_ora }}"></label>
+    <button class="btn primario">Crea le rate</button>
+  </form>
+  <p class="tenue piccolo">Una rata col canone netto per ogni concessionaria attiva che ha un canone e non è in prova quel mese. Quelle già create non si duplicano.</p>
+</section>
+
+<div class="cs-filtri">
+  <div class="ios-segmenti" role="group" aria-label="Filtro">
+    {% for k, n in [('aperti', 'Da incassare'), ('scaduti', 'Scaduti'), ('pagati', 'Pagati'), ('tutti', 'Tutti')] %}
+    <a href="{{ url_for('piattaforma.incassi', filtro=k) }}" class="cs-seg {{ 'attivo' if filtro == k }}">{{ n }}</a>
+    {% endfor %}
+  </div>
+</div>
+{% with mostra_cliente=True %}{% include "console/_pagamenti.html" %}{% endwith %}
+{% endblock %}

@@ -548,6 +548,7 @@ def cerca_dealer(testo):
         return []
     simili = "%" + testo.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
     return (Organizzazione.query.filter(Organizzazione.attiva.is_(True), Organizzazione.id != g.org_id,
+                                        Organizzazione.piattaforma.isnot(True),
                                         Organizzazione.nome.ilike(simili, escape="\\"))
             .order_by(Organizzazione.nome).limit(8).all())
 

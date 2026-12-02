@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i %}
+{% from "console/_macro.html" import testa %}
+{% block titolo %}Stato del sistema · Console Getvingo{% endblock %}
+{% block larghezza %}largo{% endblock %}
+{% block contenuto %}
+{{ testa('Console Getvingo', 'Stato del sistema', 'I servizi da cui dipende Getvingo e gli ultimi errori del portale. Versione ' ~ s.versione ~ ', avviato ' ~ (s.avvio|da_quanto) ~ '.') }}
+
+<h3 class="ios-sezione">Servizi</h3>
+<div class="ios-gruppo">
+  {% for c in s.controlli %}
+  <div class="ios-riga">
+    <span class="ios-icona {{ '' if c[1] else 'arancio' }}">{{ i('check' if c[1] else 'attenzione', 's') }}</span>
+    <span class="ios-testo"><b>{{ c[0] }}</b><small>{{ c[2] }}{% if c|length > 3 and c[3] %} · {{ c[3] }}{% endif %}</small></span>
+    <span class="ios-badge {{ 'verde' if c[1] else 'arancio' }}">{{ 'OK' if c[1] else 'Da controllare' }}</span>
+  </div>
+  {% endfor %}
+  <div class="ios-riga">
+    <span class="ios-icona {{ 'arancio' if s.richieste_attesa else '' }}">{{ i('chiave', 's') }}</span>
+    <span class="ios-testo"><b>Richieste di accesso in attesa</b><small>{{ s.richieste_attesa }} in attesa di risposta dei clienti</small></span>
+  </div>
+</div>
+
+<h3 class="ios-sezione">Ultimi errori · da quando il portale è acceso</h3>
+{% if s.errori %}
+<ul class="ios-gruppo">
+  {% for at, testo in s.errori %}
+  <li class="ios-riga"><span class="ios-punto rosso"></span><span class="ios-testo"><b class="cs-mono">{{ testo }}</b><small>{{ at|data('%d/%m %H:%M:%S') }}</small></span></li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="ios-vuoto">{{ i('check') }}<b>Nessun errore</b><span>Il registro completo resta su Render → Logs.</span></div>
+{% endif %}
+{% endblock %}

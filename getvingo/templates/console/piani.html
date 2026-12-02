@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i %}
+{% from "console/_macro.html" import testa %}
+{% block titolo %}Piani · Console Getvingo{% endblock %}
+{% block larghezza %}largo{% endblock %}
+{% block contenuto %}
+{{ testa('Console Getvingo', 'Piani', 'Pacchetti pronti di funzioni, limiti e prezzo. Si applicano a una concessionaria con un clic (scheda Prezzo e pagamenti) e poi si ritoccano: il piano diventa "su misura".') }}
+
+<div class="cs-due cs-due-larga">
+<div class="cs-piani">
+  {% for p in elenco %}
+  <a class="cs-piano {{ 'attivo' if modifica and modifica.id == p.id }}" href="{{ url_for('piattaforma.piani', modifica=p.id) }}">
+    <div class="cs-piano-testa"><b>{{ p.nome }}</b><span class="ios-badge">{{ usati.get(p.nome, 0) }} client{{ 'e' if usati.get(p.nome, 0) == 1 else 'i' }}</span></div>
+    <p class="cs-piano-prezzo">{{ p.canone_cent|euro }}<small>/mese</small></p>
+    {% if p.descrizione %}<p class="tenue piccolo">{{ p.descrizione }}</p>{% endif %}
+    <p class="tenue piccolo">{{ p.limite_auto or '∞' }} veicoli · {{ p.limite_utenti or '∞' }} account{% if p.attivazione_cent %} · attivazione {{ p.attivazione_cent|euro }}{% endif %}</p>
+    <ul class="cs-piano-f">{% for c in catalogo %}<li class="{{ 'si' if stati[p.id].get(c[0], True) else 'no' }}">{{ i('check' if stati[p.id].get(c[0], True) else 'x', 's') }}{{ c[2] }}</li>{% endfor %}</ul>
+  </a>
+  {% else %}
+  <div class="ios-vuoto">{{ i('gestione') }}<b>Nessun piano</b><span>Crea il primo qui a destra (es. Base, Completo).</span></div>
+  {% endfor %}
+</div>
+
+<section class="scheda cs-modulo-lato">
+  {% set p = modifica %}
+  {% set st = stati[p.id] if p else {} %}
+  <h2>{{ 'Modifica ' ~ p.nome if p else 'Nuovo piano' }}</h2>
+  <form method="post" class="cs-griglia-campi">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">{% if p %}<input type="hidden" name="id" value="{{ p.id }}">{% endif %}
+    <label class="campo cs-largo"><span>Nome</span><input name="nome" required value="{{ p.nome if p else '' }}" placeholder="Es. Completo"></label>
+    <label class="campo cs-largo"><span>Descrizione</span><input name="descrizione" value="{{ p.descrizione if p else '' }}"></label>
+    <label class="campo"><span>Canone mensile (€)</span><input name="canone" inputmode="decimal" value="{{ '%.2f'|format(p.canone_cent / 100) if p else '' }}"></label>
+    <label class="campo"><span>Attivazione (€)</span><input name="attivazione" inputmode="decimal" value="{{ '%.2f'|format(p.attivazione_cent / 100) if p and p.attivazione_cent else '' }}"></label>
+    <label class="campo"><span>Veicoli compresi</span><input name="limite_auto" inputmode="numeric" value="{{ p.limite_auto if p and p.limite_auto else '' }}" placeholder="illimitati"></label>
+    <label class="campo"><span>Account compresi</span><input name="limite_utenti" inputmode="numeric" value="{{ p.limite_utenti if p and p.limite_utenti else '' }}" placeholder="illimitati"></label>
+    <div class="cs-largo">
+      <h3 class="ios-sezione">Funzioni comprese</h3>
+      <div class="ios-gruppo">
+        {% for c in catalogo %}
+        <label class="ios-riga"><span class="ios-icona">{{ i(c[4], 's') }}</span><span class="ios-testo"><b>{{ c[2] }}</b><small>{{ c[1] }}</small></span>
+          <input type="checkbox" class="ios-switch" role="switch" name="f_{{ c[0] }}" value="1" {{ 'checked' if st.get(c[0], True) }}></label>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="cs-azioni-campi">
+      {% if p %}<a class="btn" href="{{ url_for('piattaforma.piani') }}">Nuovo</a>
+      <button class="btn" name="azione" value="elimina" onclick="return confirm('Eliminare il piano {{ p.nome }}? I clienti che lo hanno tengono prezzo e funzioni.')">Elimina</button>{% endif %}
+      <button class="btn primario">Salva il piano</button>
+    </div>
+  </form>
+</section>
+</div>
+{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "email/_base.html" %}
+{% block corpo %}
+<p style="margin:0 0 12px">Ciao {{ utente.nome }},</p>
+<p style="margin:0 0 12px">l'assistenza Getvingo chiede di entrare nel portale di <b>{{ azienda }}</b> per <b>{{ ore }} ore</b>{% if motivo %}, per questo motivo: <i>{{ motivo }}</i>{% endif %}.</p>
+<p style="margin:0 0 12px">Entra in Getvingo: trovi la richiesta in cima alla pagina e la approvi o la rifiuti con un tocco.</p>
+{% endblock %}
+{% block nota %}Senza la tua approvazione l'assistenza non entra. Ogni ingresso resta registrato in <b>Gestione → Assistenza Getvingo</b>.{% endblock %}
