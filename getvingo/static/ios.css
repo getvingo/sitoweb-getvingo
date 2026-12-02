@@ -746,3 +746,19 @@ main .scheda > h2:first-child, main .scheda > h3:first-child { margin-bottom: va
 .tabella-ddt tr.riga-stock > td { background: transparent !important; }
 /* numeri dei documenti nei titoli: carattere dei titoli con cifre allineate (il monospaziato resta per telaio e codici) */
 h1.num, .ddt-testata-nome h1 { font-family: var(--ios-font-titoli) !important; font-variant-numeric: tabular-nums; letter-spacing: -.02em !important; }
+
+/* 6.9 · Secondo giro di controllo (02/12/2026) */
+/* "Tutto ok" scelto all'arrivo, nel tema scuro: testo nero sul verde chiaro (era bianco, illeggibile) */
+:where([data-tema="scuro"]) label.ok input:checked + span, :where([data-tema="scuro"]) label.ok input:checked + span .icona { color: #000 !important; }
+/* firme e timbro su carta bianca anche nel tema scuro: didascalie grigio scuro */
+.timbro-vettore .tenue, .timbro-vettore small, .timbro-vettore span { color: #5A6672 !important; }
+/* pannello Filtri dal telefono: si apre sotto il pulsante a tutta larghezza, campi uno sotto l'altro */
+@media (max-width: 760px) {
+  .stock-cerca .filtri-stock[open] > :not(summary), #filtri.stock-cerca .filtri-stock[open] > .scheda {
+    left: 0 !important; right: auto !important; width: calc(100vw - 32px) !important; max-width: calc(100vw - 32px) !important; }
+  .filtri-avanzati { grid-template-columns: 1fr !important; }
+}
+/* calendari e righe colorate: testi un tono più scuri sul chiaro per stare sopra 4,5:1 */
+:where([data-tema="chiaro"]) .y-ev small, :where([data-tema="chiaro"]) .y-ev b, :where([data-tema="chiaro"]) .stato-in-linea small,
+:where([data-tema="chiaro"]) .y-vin, :where([data-tema="chiaro"]) .y-vin .y-mono { color: #4A4A4F; }
+.cs-barra small { color: var(--ios-testo-2); }
