@@ -1,4 +1,4 @@
-// Lettura del VIN da foto: prima codice a barre (nativo o ZXing), poi OCR (Tesseract).
+// Lettura del VIN da foto: prima codice a barre (nativo o ZXing), poi l'assistente (Claude) se attivo, poi OCR (Tesseract).
 // 22/11/2026 (pagina Nuova auto a passi): la pagina segue la lettura con l'evento "vin-fase"
 // ({fase: 'foto', url} · 'caratteri' · 'controllo' · 'letto' {vin, metodo} · 'errore'); ZXing e Tesseract
 // si scaricano solo quando si scatta la foto (prima si scaricavano all'apertura, anche per chi scrive a mano).
@@ -63,19 +63,29 @@
     conta.textContent = n + '/17 caratteri' + (n === 17 ? ' ✓' : '');
     conta.classList.toggle('ok', n === 17);
   }
-  function trovato(vin, metodo) {
+  function trovato(vin, metodo, extra) {
     campo.value = vin;
     aggiornaConta();
     fase('letto', { vin: vin, metodo: metodo });
-    precompila(vin);
+    precompila(vin, extra);
   }
-  function precompila(vin) {
+  // dati scritti nella foto (libretto, etichetta) letti dall'assistente: riempiono solo i campi ancora vuoti
+  function completaDallaFoto(extra) {
+    if (!extra) return;
+    ['marca', 'modello', 'colore', 'targa'].forEach(function (k) {
+      var el = document.querySelector('[name=' + k + ']');
+      if (el && !el.value && extra[k]) el.value = extra[k];
+    });
+    var anno = document.querySelector('select[name=anno]');
+    if (anno && !anno.value && extra.anno && anno.querySelector('option[value="' + extra.anno + '"]')) anno.value = String(extra.anno);
+  }
+  function precompila(vin, extra) {
     // dati del gestionale (se l'auto è stata importata) e, per ciò che manca, quelli che il VIN dice con
     // certezza (marca, tipo, modello per le marche che lo codificano): vedi vin.decodifica sul server
     fetch('/api/veicolo?vin=' + encodeURIComponent(vin)).then(function (r) {
       return r.ok ? r.json() : null;
     }).then(function (d) {
-      if (!d) { setTimeout(function () { document.dispatchEvent(new CustomEvent('vin-precompilato', { detail: { vin: vin } })); }); return; }
+      if (!d) { completaDallaFoto(extra); setTimeout(function () { document.dispatchEvent(new CustomEvent('vin-precompilato', { detail: { vin: vin } })); }); return; }
       setTimeout(function () { document.dispatchEvent(new CustomEvent('vin-precompilato', { detail: d })); });
       ['marca', 'modello', 'versione', 'colore'].forEach(function (k) {
         var el = document.querySelector('[name=' + k + ']');
@@ -89,6 +99,7 @@
       if (alim && !alim.value && d.alimentazione) alim.value = d.alimentazione;
       var tipo = d.tipologia && document.querySelector('[name=tipologia][value=' + d.tipologia + ']');
       if (tipo) tipo.checked = true;
+      completaDallaFoto(extra);
     }).catch(function () { document.dispatchEvent(new CustomEvent('vin-precompilato', { detail: { vin: vin } })); });
   }
 
@@ -160,6 +171,29 @@
     return scelto;
   }
 
+  // 03/12/2026 sera: lettura con l'assistente (Claude, account Getvingo) quando sul server c'è la chiave.
+  // La foto si riduce a 1600 px in JPEG: basta per i caratteri e parte in un attimo anche col 4G.
+  function riduci(img) {
+    var scala = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    var c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * scala); c.height = Math.round(img.naturalHeight * scala);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return new Promise(function (ok) { c.toBlob(ok, 'image/jpeg', 0.88); });
+  }
+  async function assistente(img) {
+    if (!input.dataset.ia) return null;
+    try {
+      var dati = new FormData();
+      dati.append('foto', await riduci(img), 'vin.jpg');
+      var r = await fetch('/api/vin/leggi-foto', { method: 'POST', body: dati,
+                                                   headers: { 'X-CSRF': window.DOVIN_CSRF || '' } });
+      if (!r.ok) return null;  // assistente spento o non raggiungibile: si prova l'OCR sul telefono
+      var d = await r.json();
+      if (!d.vin) return d.nota ? { nota: d.nota } : null;
+      return d;
+    } catch (e) { return null; }
+  }
+
   if (input) input.addEventListener('change', async function () {
     var file = input.files[0];
     if (!file) return;
@@ -175,10 +209,15 @@
       vin = await barcodeZxing(url);
       if (vin) return trovato(vin, 'codice a barre');
       fase('caratteri');
+      var ai = await assistente(img);
+      if (ai && ai.vin) {
+        fase('controllo');
+        return trovato(ai.vin, ai.sicuro && ai.controllo !== false ? 'assistente' : 'assistente (da ricontrollare)', ai.dati);
+      }
       await carica('Tesseract');
       vin = await ocr(img, file);
       if (vin) { fase('controllo'); return trovato(vin, 'foto'); }
-      fase('errore');
+      fase('errore', ai && ai.nota ? { nota: ai.nota } : {});
     } catch (e) {
       fase('errore');
     } finally {

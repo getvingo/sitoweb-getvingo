@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i %}
+{% from "console/_macro.html" import testa %}
+{% block titolo %}Profilo · Console Getvingo{% endblock %}
+{% block contenuto %}
+{# 03/12/2026 sera, richiesta dell'utente: la sezione profilo della console #}
+{{ testa('Impostazioni', 'Il mio profilo') }}
+
+<section class="scheda cs-profilo-chi">
+  <span class="ios-avatar grande">{{ u.nome|iniziali }}</span>
+  <div>
+    <h2>{{ u.nome }}</h2>
+    <div class="tenue">{{ mansione[0] }} · Getvingo</div>
+    <div class="tenue piccolo">{{ u.email }}{% if u.ultimo_accesso_at %} · ultimo accesso {{ u.ultimo_accesso_at|data('%d/%m/%Y %H:%M') }}{% endif %}</div>
+  </div>
+</section>
+
+<h3 class="ios-sezione">Il tuo nome</h3>
+<form method="post" class="ios-gruppo cs-profilo-form">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <div class="ios-riga"><label class="campo" style="flex:1"><span class="cs-vh">Nome e cognome</span><input name="nome" value="{{ u.nome }}" required></label>
+    <button class="btn piccolo primario">Salva</button></div>
+</form>
+
+<h3 class="ios-sezione">Cosa puoi fare</h3>
+<div class="ios-gruppo">
+  <div class="ios-riga"><span class="ios-icona">{{ i('utente', 's') }}</span>
+    <span class="ios-testo"><b>{{ mansione[0] }}</b><small>{{ mansione[1] }}</small></span></div>
+  <div class="ios-riga"><span class="ios-icona">{{ i('check', 's') }}</span>
+    <span class="ios-testo"><b>Aree</b><small>Panoramica · {{ aree|join(' · ') }}</small></span></div>
+</div>
+
+<h3 class="ios-sezione">Aspetto</h3>
+<div class="ios-gruppo">
+  <div class="ios-riga profilo-tema"><span class="ios-icona">{{ i('sole', 's') }}</span>
+    <span class="ios-testo"><b>Tema</b><small>Automatico segue il telefono o il computer</small></span>
+    <div class="ios-segmenti" role="radiogroup" aria-label="Tema">
+      <button type="button" role="radio" data-tema-scegli="auto">Automatico</button>
+      <button type="button" role="radio" data-tema-scegli="chiaro">Chiaro</button>
+      <button type="button" role="radio" data-tema-scegli="scuro">Scuro</button>
+    </div></div>
+</div>
+
+<h3 class="ios-sezione">Sicurezza</h3>
+<div class="ios-gruppo">
+  <a class="ios-riga" href="{{ url_for('auth.cambia_password') }}"><span class="ios-icona">{{ i('chiave', 's') }}</span>
+    <span class="ios-testo"><b>Cambia password</b><small>Gli altri dispositivi vengono scollegati</small></span>{{ i('chevron', 's') }}</a>
+  <a class="ios-riga" href="{{ url_for('piattaforma.sicurezza') }}"><span class="ios-icona {{ 'arancio' if not u.totp_attivo }}">{{ i('chiave', 's') }}</span>
+    <span class="ios-testo"><b>Verifica in due passaggi</b><small>{{ 'Attiva' if u.totp_attivo else 'Non attiva: proteggi l\'accesso con un codice dal telefono' }}</small></span>{{ i('chevron', 's') }}</a>
+</div>
+
+<form method="post" action="{{ url_for('auth.logout') }}" class="cs-profilo-esci">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <button class="btn pieno">{{ i('esci', 's') }} Esci da Getvingo</button>
+</form>
+{% endblock %}

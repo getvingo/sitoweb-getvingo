@@ -105,6 +105,12 @@ def _barra_laterale():
 
 
 @bp.app_context_processor
+def _assistente():
+    """ia_disponibile(): l'assistente (Claude, account Getvingo) è attivo sul server (03/12/2026 sera)."""
+    return {"ia_disponibile": ia.disponibile}
+
+
+@bp.app_context_processor
 def _annulla_subito():
     def annulla_subito():
         """(azione, secondi rimasti) da offrire una volta sola nella pagina che segue l'azione, o None."""
@@ -2935,6 +2941,24 @@ def assistente_ddt():
         return jsonify(campi=ia.compila_ddt(dati.get("testo", ""), v, g.utente))
     except ia.ErroreIA as e:
         return jsonify(errore=str(e)), 503
+
+
+@bp.route("/api/vin/leggi-foto", methods=["POST"])
+@solo_interni
+def api_vin_foto():
+    """03/12/2026 sera: foto dell'etichetta, del parabrezza o del libretto -> VIN letto da Claude (account
+    Getvingo), già controllato con la cifra di controllo. Senza chiave risponde 503 e il telefono usa l'OCR."""
+    if not ia.disponibile():
+        return jsonify(errore="Assistente non attivo.", attivo=False), 503
+    f = request.files.get("foto")
+    if f is None:
+        return jsonify(errore="Manca la foto."), 400
+    try:
+        esito = ia.leggi_vin(f.read(), (f.mimetype or "").lower())
+    except ia.ErroreIA as e:
+        return jsonify(errore=str(e)), 503
+    current_app.logger.info("VIN da foto con l'assistente: %s (%s)", "letto" if esito["vin"] else "non letto", esito["dove"])
+    return jsonify(esito)
 
 
 @bp.route("/api/assistente/chat", methods=["POST"])

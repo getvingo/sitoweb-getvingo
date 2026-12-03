@@ -33,6 +33,76 @@ def _tutte(q):
     return q.execution_options(tutte_le_organizzazioni=True)
 
 
+# ---------------------------------------------------------------- team Getvingo (03/12/2026 sera)
+# Richiesta dell'utente: utenze secondarie per i collaboratori, che entrano nella console e fanno il lavoro loro.
+# Ogni mansione apre alcune aree; il titolare (le email di GETVINGO_GESTORI e gli account senza mansione creati
+# prima) vede tutto ed è l'unico che gestisce il team.
+MANSIONI_CONSOLE = {
+    "titolare": ("Titolare", "Tutto, compreso il team Getvingo",
+                 ("dealer", "incassi", "analisi", "acquisizione", "pacchetti", "demo", "comunicazioni", "impostazioni", "team")),
+    "commerciale": ("Commerciale", "Trattative, proposte, demo per i clienti e pacchetti; vede i dealer e le analisi",
+                    ("dealer", "analisi", "acquisizione", "pacchetti", "demo")),
+    "assistenza": ("Assistenza", "Dealer e loro account, assistenza a distanza, comunicazioni, demo",
+                   ("dealer", "comunicazioni", "demo")),
+    "amministrazione": ("Amministrazione", "Incassi, rate, fatture e prezzi; vede dealer e analisi",
+                        ("dealer", "incassi", "analisi", "pacchetti")),
+    "lettura": ("Sola lettura", "Vede tutto tranne il team, senza modificare nulla",
+                ("dealer", "incassi", "analisi", "acquisizione", "pacchetti", "demo", "comunicazioni", "impostazioni")),
+}
+
+# pagina della console → area (le altre, come Panoramica, Profilo e Sicurezza, sono di tutti)
+AREE_PAGINE = {
+    "dealer": ("clienti", "cliente", "cliente_dati", "nuova", "cambia_stato", "rimanda_invito", "utente_attivo",
+               "funzioni_pagina", "funzioni_salva", "mansioni_salva", "richiesta_accesso", "richiesta_annulla", "nota",
+               "entra", "mappa", "segna_prova"),
+    "incassi": ("incassi", "incassi_csv", "pagamento_nuovo", "pagamento_aggiorna", "prezzo_salva", "fattura_carica",
+                "fattura_scarica", "fattura_elimina", "cliente_fatturazione"),
+    "analisi": ("analisi",),
+    "acquisizione": ("prospect", "vendita", "vendita_elimina", "vendita_cliente", "analisi_proposta", "report_dealer",
+                     "demo_clienti", "proroga_demo"),
+    "pacchetti": ("piani",),
+    "demo": ("prova_demo", "prova_ripristina", "prova_nuova"),
+    "comunicazioni": ("comunicazioni",),
+    "impostazioni": ("glossario", "sistema", "registro"),
+    "team": ("team", "team_nuovo", "team_modifica", "team_invito"),
+}
+PAGINA_AREA = {pagina: area for area, pagine in AREE_PAGINE.items() for pagina in pagine}
+# anche chi ha la sola lettura usa queste (riguardano solo il proprio account o il ritorno alla console)
+SEMPRE_SCRIVIBILI = ("profilo", "sicurezza", "torna", "vista_esci")
+
+
+def mansione(utente):
+    """Chiave della mansione nella console: titolare per i gestori storici (GETVINGO_GESTORI) e per gli account
+    della console senza mansione; altrimenti quella scelta nel team."""
+    from .auth import gestore
+    if utente is None or not gestore(utente):
+        return None
+    m = utente.mansione_console
+    if m in MANSIONI_CONSOLE and m != "titolare":
+        elenco = current_app.config.get("GESTORI")
+        if elenco is None:
+            elenco = os.environ.get("GETVINGO_GESTORI", "")
+        if utente.email.lower() not in {e.strip().lower() for e in elenco.split(",") if e.strip()}:
+            return m
+    return "titolare"
+
+
+def puo(utente, area):
+    m = mansione(utente)
+    return bool(m and (area is None or area in MANSIONI_CONSOLE[m][2]))
+
+
+def puo_pagina(utente, endpoint, metodo="GET"):
+    """(permesso, area) per una pagina della console."""
+    pagina = (endpoint or "").split(".")[-1]
+    area = PAGINA_AREA.get(pagina)
+    if not puo(utente, area):
+        return False, area
+    if mansione(utente) == "lettura" and metodo == "POST" and pagina not in SEMPRE_SCRIVIBILI:
+        return False, area
+    return True, area
+
+
 def piattaforma_org():
     """L'organizzazione interna di Getvingo (account della console). Creata al primo bisogno."""
     org = _tutte(Organizzazione.query.filter_by(piattaforma=True)).first()

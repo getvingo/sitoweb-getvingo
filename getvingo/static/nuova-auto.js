@@ -45,7 +45,11 @@
     }
     if (d.fase === 'caratteri' || d.fase === 'controllo') tappa(d.fase);
     if (d.fase === 'letto') tappa('fine');
-    if (d.fase === 'errore') vai('errore');
+    if (d.fase === 'errore') {
+      var n = $('[data-nota-errore]');  // consiglio dell'assistente sulla foto, se c'è
+      if (n) n.textContent = d.nota || 'Capita: riprova così.';
+      vai('errore');
+    }
   });
 
   // dati dal server: auto già in stock → doppione; letto dalla foto → "È giusto?"; scritto a mano → dati

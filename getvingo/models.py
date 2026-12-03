@@ -211,6 +211,9 @@ class Utente(PerOrganizzazione, db.Model):
     # 02/12/2026: verifica in due passaggi (codice a 6 cifre da un'app di autenticazione), per ora nella console
     totp_segreto = db.Column(db.String(64))
     totp_attivo = db.Column(db.Boolean, default=False)
+    # 03/12/2026 sera, richiesta dell'utente: collaboratori di Getvingo con accesso alla console per il loro lavoro
+    # (console.MANSIONI_CONSOLE). Solo per gli account dell'organizzazione interna di Getvingo.
+    mansione_console = db.Column(db.String(20))
     # eliminato dall'admin ma presente nello storico (DDT, movimenti): non entra e non compare negli elenchi
     eliminato = db.Column(db.Boolean, default=False)
 

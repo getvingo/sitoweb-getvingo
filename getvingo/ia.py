@@ -274,3 +274,94 @@ def _veicoli_nella_risposta(testo, ids):
     if not nominati and len(ids) <= 3:
         nominati = [db.session.get(Veicolo, vid) for vid in ids]
     return [v.id for v in nominati if v][:6]
+
+
+# ---------------------------------------------------------------- lettura del VIN da foto (03/12/2026 sera)
+# Richiesta dell'utente: l'account Claude di Getvingo aiuta il lettore del telaio. Il telefono prova prima il
+# codice a barre; se non c'è, la foto arriva qui e Claude legge i 17 caratteri (anche storti, riflessi, punzonati
+# o sul libretto). Il risultato passa comunque dai controlli di vin.py: niente VIN inventati.
+
+TIPI_FOTO = {"image/jpeg", "image/png", "image/webp", "image/gif"}
+MAX_FOTO = 5 * 1024 * 1024  # l'API accetta immagini fino a 5 MB: il telefono le riduce prima di mandarle
+
+SCHEMA_VIN = {
+    "type": "object",
+    "properties": {
+        "vin": {"type": "string"},
+        "sicuro": {"type": "boolean"},
+        "dove": {"type": "string", "enum": ["etichetta", "parabrezza", "telaio punzonato", "libretto", "fattura o documento",
+                                            "schermo", "altro", "non trovato"]},
+        "caratteri_incerti": {"type": "string"},
+        "marca": {"type": "string"},
+        "modello": {"type": "string"},
+        "colore": {"type": "string"},
+        "targa": {"type": "string"},
+        "anno": {"type": "integer"},
+        "nota": {"type": "string"},
+    },
+    "required": ["vin", "sicuro", "dove", "caratteri_incerti", "marca", "modello", "colore", "targa", "anno", "nota"],
+    "additionalProperties": False,
+}
+
+SISTEMA_VIN = (
+    "Leggi il numero di telaio (VIN) da una foto scattata in un piazzale di auto o da un documento del veicolo.\n"
+    "- vin: i 17 caratteri esattamente come li vedi, in maiuscolo, senza spazi né trattini. Nei VIN non esistono "
+    "le lettere I, O e Q: dove sembrano esserci, sono 1 e 0. Stringa vuota se nella foto non c'è un VIN leggibile "
+    "per intero: non indovinare i caratteri che non si vedono.\n"
+    "- sicuro: true solo se ogni carattere è nitido.\n"
+    "- dove: dove sta il VIN nella foto.\n"
+    "- caratteri_incerti: le posizioni (da 1 a 17) dei caratteri dubbi e le alternative, es. \"8: B o 8\"; vuoto se nessuno.\n"
+    "- marca, modello, colore, targa, anno (immatricolazione o modello): solo se scritti chiaramente nella foto "
+    "(per esempio su un libretto o un'etichetta del costruttore); stringa vuota o 0 se non ci sono. Non dedurli dal VIN.\n"
+    "- nota: una frase breve in italiano per chi ha scattato, solo se serve (es. \"Foto mossa: rifalla più vicino\").\n"
+    "Non riportare nomi, indirizzi o altri dati di persone presenti nei documenti."
+)
+
+
+def leggi_vin(foto, tipo):
+    """Foto (bytes) → dict con vin già normalizzato e controllato, più i dati del veicolo scritti nella foto."""
+    import base64
+    if tipo not in TIPI_FOTO:
+        raise ErroreIA("Formato della foto non supportato: usa JPG o PNG.")
+    if not foto:
+        raise ErroreIA("La foto è vuota.")
+    if len(foto) > MAX_FOTO:
+        raise ErroreIA("Foto troppo grande per l'assistente: riprova, il telefono la ridurrà.")
+    risposta = _chiama(
+        max_tokens=4000,
+        system=SISTEMA_VIN,
+        output_config={"effort": "medium", "format": {"type": "json_schema", "schema": SCHEMA_VIN}},
+        messages=[{"role": "user", "content": [
+            {"type": "image", "source": {"type": "base64", "media_type": tipo,
+                                         "data": base64.standard_b64encode(foto).decode("ascii")}},
+            {"type": "text", "text": "Leggi il VIN di questo veicolo."},
+        ]}],
+    )
+    try:
+        dati = json.loads(_testo(risposta))
+    except ValueError:
+        raise ErroreIA("Non ho capito la risposta dell'assistente: riprova.")
+    letto = vin_mod.normalizza(dati.get("vin"))
+    esito = {"vin": "", "controllo": None, "corretto": False, "sicuro": bool(dati.get("sicuro")),
+             "dove": dati.get("dove") or "", "incerti": (dati.get("caratteri_incerti") or "").strip(),
+             "nota": (dati.get("nota") or "").strip(), "dati": {}}
+    for k in ("marca", "modello", "colore", "targa"):
+        val = (dati.get(k) or "").strip()
+        if val:
+            esito["dati"][k] = val[:60]
+    anno = dati.get("anno") or 0
+    if 1950 <= anno <= adesso().year + 1:
+        esito["dati"]["anno"] = anno
+    if not vin_mod.valido(letto):
+        esito["nota"] = esito["nota"] or "Non vedo un VIN completo in questa foto: avvicinati all'etichetta o scrivilo a mano."
+        return esito
+    if vin_mod.controllo_obbligatorio(letto) and not vin_mod.controllo_ok(letto):
+        # VIN nordamericano o cinese con cifra di controllo sbagliata: un carattere è letto male
+        corretto = vin_mod.correggi_ocr(letto)
+        if corretto:
+            letto, esito["corretto"] = corretto, True
+        else:
+            esito["sicuro"] = False
+    esito["vin"] = letto
+    esito["controllo"] = vin_mod.controllo_ok(letto)
+    return esito

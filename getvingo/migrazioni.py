@@ -227,7 +227,7 @@ def aggiungi_colonne():
              ("prospect", "partner_n", "INTEGER"), ("prospect", "analisi", "TEXT"), ("prospect", "persone_n", "INTEGER"), ("prospect", "problemi", "TEXT DEFAULT ''"),
              ("prospect", "piano_id", "INTEGER REFERENCES piano(id)"), ("prospect", "demo_id", "INTEGER REFERENCES organizzazione(id)"),
              ("prospect", "onboarding", "TEXT"),
-             ("utente", "totp_segreto", "VARCHAR(64)"), ("utente", "totp_attivo", "BOOLEAN DEFAULT FALSE")]
+             ("utente", "totp_segreto", "VARCHAR(64)"), ("utente", "totp_attivo", "BOOLEAN DEFAULT FALSE"), ("utente", "mansione_console", "VARCHAR(20)")]
     for tabella, colonna, tipo in nuove:
         if colonna not in [c["name"] for c in inspect(db.engine).get_columns(tabella)]:
             with db.engine.begin() as conn:

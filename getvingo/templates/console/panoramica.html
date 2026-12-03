@@ -41,7 +41,8 @@
   </details>
 </div>
 
-{# 2 · Soldi #}
+{# 2 · Soldi: solo per chi ha gli incassi (team Getvingo, 03/12) #}
+{% if puo_console('incassi') %}
 <h2 class="cs-titolo-gruppo">Quanto entra <small>{{ per.testo|lower if per.chiave != 'pers' else per.testo }}</small></h2>
 <div class="cs-numeri cs-numeri-4">
   {{ numero('Canoni al mese', mrr|euro, 'stima con i veicoli in stock oggi · ' ~ (mrr * 12)|euro ~ ' all\'anno', link=url_for('piattaforma.analisi')) }}
@@ -53,6 +54,7 @@
 <section class="scheda cs-grafici-gruppo"><div class="cs-grafici">
   {% for nome, valori in serie_getvingo.items() %}{{ barre(nome, valori, mesi) }}{% endfor %}
 </div></section>
+{% endif %}
 {% endif %}
 
 {# 3 · Uso dei dealer #}

@@ -5426,3 +5426,204 @@ class TestConsoleRichieste3Dicembre(TestConsoleGetvingo):
             pid = Sede.query.filter_by(nome="Piazzale retro").execution_options(tutte_le_organizzazioni=True).one().id
             lid = Sede.query.filter_by(nome="Sede legale", org_id=1).execution_options(tutte_le_organizzazioni=True).first().id
         self.assertEqual(self.c.get(f"/admin/sedi/{pid}").status_code, 200)
+
+
+class TestTeamGetvingo(TestConsoleGetvingo):
+    """03/12/2026 sera: profilo e team Getvingo, utenze secondarie dei collaboratori con mansione nella console."""
+    def collaboratore(self, email, mansione, pw="pw"):
+        with self.app.app_context():
+            from getvingo import console
+            piatt = console.piattaforma_org()
+            g.org_id = piatt.id
+            u = Utente(org_id=piatt.id, nome=email.split("@")[0].title(), email=email, ruolo="admin",
+                       mansione_console=mansione)
+            u.imposta_password(pw)
+            db.session.add(u)
+            db.session.commit()
+            return u.id
+
+    def utente(self, uid):
+        return Utente.query.filter_by(id=uid).execution_options(tutte_le_organizzazioni=True).one()
+
+    def test_titolare_crea_un_collaboratore_con_invito(self):
+        r = self.c.post("/piattaforma/team/nuovo", data={"nome": "Marta Rossi", "email": "Marta@Getvingo.com",
+                                                         "mansione": "commerciale"})
+        self.assertEqual(r.status_code, 200)
+        with self.app.app_context():
+            u = Utente.query.filter_by(email="marta@getvingo.com").execution_options(tutte_le_organizzazioni=True).one()
+            self.assertEqual(u.mansione_console, "commerciale")
+            self.assertTrue(u.organizzazione.piattaforma)
+            self.assertTrue(u.invito_in_attesa)
+        pag = self.c.get("/piattaforma/team").get_data(as_text=True)
+        self.assertIn("Marta Rossi", pag)
+        # stessa email due volte: rifiutata
+        self.c.post("/piattaforma/team/nuovo", data={"nome": "Doppia", "email": "marta@getvingo.com", "mansione": "lettura"})
+        with self.app.app_context():
+            self.assertEqual(Utente.query.filter_by(email="marta@getvingo.com")
+                             .execution_options(tutte_le_organizzazioni=True).count(), 1)
+
+    def test_commerciale_fa_solo_il_suo_lavoro(self):
+        self.collaboratore("marta@getvingo.com", "commerciale")
+        self.entra("marta@getvingo.com")
+        for url in ("/piattaforma/", "/piattaforma/nuovi-clienti", "/piattaforma/clienti", "/piattaforma/analisi",
+                    "/piattaforma/piani", "/piattaforma/vendite/demo", "/piattaforma/profilo"):
+            self.assertEqual(self.c.get(url).status_code, 200, url)
+        for url in ("/piattaforma/incassi", "/piattaforma/incassi.csv", "/piattaforma/team", "/piattaforma/sistema",
+                    "/piattaforma/comunicazioni"):
+            r = self.c.get(url)
+            self.assertEqual(r.status_code, 302, url)
+            self.assertTrue(r.headers["Location"].rstrip("/").endswith("/piattaforma"), url)
+        pano = self.c.get("/piattaforma/").get_data(as_text=True)
+        self.assertNotIn("Quanto entra", pano)
+        self.assertNotIn('href="/piattaforma/incassi"', pano)
+        self.assertNotIn("Team Getvingo", pano)
+        self.assertIn("Commerciale", pano)
+        # non può aggiungere collaboratori
+        self.c.post("/piattaforma/team/nuovo", data={"nome": "X", "email": "x@getvingo.com", "mansione": "titolare"})
+        with self.app.app_context():
+            self.assertIsNone(Utente.query.filter_by(email="x@getvingo.com")
+                              .execution_options(tutte_le_organizzazioni=True).first())
+
+    def test_amministrazione_vede_gli_incassi_ma_non_le_trattative(self):
+        self.collaboratore("conti@getvingo.com", "amministrazione")
+        self.entra("conti@getvingo.com")
+        self.assertEqual(self.c.get("/piattaforma/incassi").status_code, 200)
+        self.assertIn("Quanto entra", self.c.get("/piattaforma/").get_data(as_text=True))
+        self.assertEqual(self.c.get("/piattaforma/nuovi-clienti").status_code, 302)
+
+    def test_sola_lettura_non_modifica(self):
+        self.collaboratore("guarda@getvingo.com", "lettura")
+        self.entra("guarda@getvingo.com")
+        self.assertEqual(self.c.get("/piattaforma/incassi").status_code, 200)
+        self.assertEqual(self.c.get(f"/piattaforma/cliente/{self.org2}").status_code, 200)
+        r = self.c.post(f"/piattaforma/{self.org2}/nota", data={"testo": "prova"})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(self.c.get("/piattaforma/team").status_code, 302)
+        # il proprio profilo invece sì
+        self.c.post("/piattaforma/profilo", data={"nome": "Guido Bianchi"})
+        with self.app.app_context():
+            u = Utente.query.filter_by(email="guarda@getvingo.com").execution_options(tutte_le_organizzazioni=True).one()
+            self.assertEqual(u.nome, "Guido Bianchi")
+
+    def test_titolare_cambia_mansione_disattiva_e_toglie(self):
+        uid = self.collaboratore("luca@getvingo.com", "assistenza")
+        self.c.post(f"/piattaforma/team/{uid}", data={"azione": "mansione", "mansione": "amministrazione"})
+        with self.app.app_context():
+            self.assertEqual(self.utente(uid).mansione_console, "amministrazione")
+        self.c.post(f"/piattaforma/team/{uid}", data={"azione": "attivo"})
+        with self.app.app_context():
+            self.assertFalse(self.utente(uid).attivo)
+        self.entra("luca@getvingo.com")
+        self.assertNotEqual(self.c.get("/piattaforma/incassi").status_code, 200)
+        self.entra("console")
+        self.c.post(f"/piattaforma/team/{uid}", data={"azione": "elimina"})
+        with self.app.app_context():
+            self.assertTrue(self.utente(uid).eliminato)
+        self.assertNotIn("luca@getvingo.com", self.c.get("/piattaforma/team").get_data(as_text=True))
+
+    def test_non_si_tocca_se_stessi_ne_i_titolari_di_render(self):
+        with self.app.app_context():
+            me = Utente.query.filter_by(email="console@getvingo.com").execution_options(tutte_le_organizzazioni=True).one().id
+        self.c.post(f"/piattaforma/team/{me}", data={"azione": "attivo"})
+        with self.app.app_context():
+            self.assertTrue(self.utente(me).attivo)
+        # un titolare non-Render (account senza mansione) può però togliere un altro collaboratore
+        uid = self.collaboratore("capo2@getvingo.com", "titolare")
+        self.entra("capo2@getvingo.com")
+        self.assertEqual(self.c.get("/piattaforma/team").status_code, 200)
+        self.c.post(f"/piattaforma/team/{me}", data={"azione": "attivo"})
+        with self.app.app_context():
+            self.assertTrue(self.utente(me).attivo, "console@ è in GESTORI: non si disattiva dalla console")
+
+    def test_profilo(self):
+        pag = self.c.get("/piattaforma/profilo").get_data(as_text=True)
+        self.assertIn("Titolare", pag)
+        self.assertIn("console@getvingo.com", pag)
+        self.c.post("/piattaforma/profilo", data={"nome": "Enrico"})
+        self.assertIn("Enrico", self.c.get("/piattaforma/profilo").get_data(as_text=True))
+
+
+class TestVinDaFotoConAssistente(TestAssistenteIA):
+    """03/12/2026 sera: il lettore del telaio chiede aiuto a Claude (account Getvingo) quando il codice a barre non c'è."""
+    FOTO = b"\xff\xd8\xff\xe0finta-foto-jpeg"
+
+    def setUp(self):
+        super().setUp()
+        import os
+        self.chiave = os.environ.get("ANTHROPIC_API_KEY")
+        os.environ["ANTHROPIC_API_KEY"] = "chiave-di-prova"
+
+    def tearDown(self):
+        import os
+        if self.chiave is None:
+            os.environ.pop("ANTHROPIC_API_KEY", None)
+        else:
+            os.environ["ANTHROPIC_API_KEY"] = self.chiave
+        super().tearDown()
+
+    def leggi(self, **campi):
+        import io, json
+        base = {"vin": "", "sicuro": True, "dove": "etichetta", "caratteri_incerti": "", "marca": "", "modello": "",
+                "colore": "", "targa": "", "anno": 0, "nota": ""}
+        base.update(campi)
+        cliente = self.finto(_risposta(_Blocco(type="text", text=json.dumps(base))))
+        r = self.c.post("/api/vin/leggi-foto", data={"foto": (io.BytesIO(self.FOTO), "vin.jpg", "image/jpeg")},
+                        content_type="multipart/form-data")
+        return r, cliente
+
+    def test_legge_il_vin_e_i_dati_scritti(self):
+        r, cliente = self.leggi(vin="wvw zzz1kzaw 000123", dove="libretto", marca="Volkswagen", modello="Golf",
+                                colore="Grigio", targa="GA123BC", anno=2021)
+        self.assertEqual(r.status_code, 200, r.json)
+        self.assertEqual(r.json["vin"], "WVWZZZ1KZAW000123")
+        self.assertEqual(r.json["dati"], {"marca": "Volkswagen", "modello": "Golf", "colore": "Grigio",
+                                          "targa": "GA123BC", "anno": 2021})
+        richiesta = cliente.richieste[0]
+        self.assertEqual(richiesta["model"], "claude-opus-5-5")
+        self.assertEqual(richiesta["output_config"]["format"]["type"], "json_schema")
+        foto = richiesta["messages"][0]["content"][0]
+        self.assertEqual((foto["type"], foto["source"]["media_type"]), ("image", "image/jpeg"))
+        import base64
+        self.assertEqual(base64.b64decode(foto["source"]["data"]), self.FOTO)
+
+    def test_lettere_impossibili_e_cifra_di_controllo(self):
+        r, _ = self.leggi(vin="1HGCM82633AOO4352")  # O al posto di 0: corretto da normalizza
+        self.assertEqual(r.json["vin"], "1HGCM82633A004352")
+        self.assertTrue(r.json["controllo"])
+        r, _ = self.leggi(vin="1HGCM8Z633A004352")  # Z letto al posto di 2: la cifra di controllo lo trova
+        self.assertEqual(r.json["vin"], "1HGCM82633A004352")
+        self.assertTrue(r.json["corretto"])
+
+    def test_niente_vin_niente_invenzioni(self):
+        r, _ = self.leggi(vin="WVWZZZ1KZ", sicuro=False, dove="non trovato", nota="Foto mossa: rifalla più vicino")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json["vin"], "")
+        self.assertIn("Foto mossa", r.json["nota"])
+        r, _ = self.leggi(vin="", anno=1800, marca="")
+        self.assertNotIn("anno", r.json["dati"])
+
+    def test_senza_chiave_il_telefono_usa_l_ocr(self):
+        import io, os
+        os.environ.pop("ANTHROPIC_API_KEY", None)
+        r = self.c.post("/api/vin/leggi-foto", data={"foto": (io.BytesIO(self.FOTO), "vin.jpg", "image/jpeg")},
+                        content_type="multipart/form-data")
+        self.assertEqual(r.status_code, 503)
+        self.assertNotIn('data-ia="1"', self.c.get("/piazzale/nuova").get_data(as_text=True))
+
+    def test_pagina_con_assistente_e_formati(self):
+        import io
+        self.assertIn('data-ia="1"', self.c.get("/piazzale/nuova").get_data(as_text=True))
+        r = self.c.post("/api/vin/leggi-foto", data={"foto": (io.BytesIO(b"x"), "a.pdf", "application/pdf")},
+                        content_type="multipart/form-data")
+        self.assertEqual(r.status_code, 503)
+        self.assertIn("Formato", r.json["errore"])
+        self.assertEqual(self.c.post("/api/vin/leggi-foto").status_code, 400)
+        self.entra("carr")
+        self.assertNotEqual(self.c.post("/api/vin/leggi-foto").status_code, 200)  # solo personale interno
+
+    def test_rifiuto_dell_assistente(self):
+        import io
+        self.finto(_risposta(stop="refusal"))
+        r = self.c.post("/api/vin/leggi-foto", data={"foto": (io.BytesIO(self.FOTO), "vin.jpg", "image/jpeg")},
+                        content_type="multipart/form-data")
+        self.assertEqual(r.status_code, 503)

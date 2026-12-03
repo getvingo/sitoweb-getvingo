@@ -36,7 +36,13 @@ def gestore(utente):
     if elenco is None:
         elenco = os.environ.get("GETVINGO_GESTORI", "")
     emails = {e.strip().lower() for e in elenco.split(",") if e.strip()}
-    return bool(utente and utente.attivo and utente.email.lower() in emails)
+    if not (utente and utente.attivo) or getattr(utente, "eliminato", False):
+        return False
+    if utente.email.lower() in emails:
+        return True
+    # 03/12/2026 sera: anche i collaboratori creati dalla console (Impostazioni → Team Getvingo)
+    org = utente.organizzazione if utente.org_id else None
+    return bool(utente.mansione_console and org is not None and org.piattaforma)
 
 
 def _entra(u):

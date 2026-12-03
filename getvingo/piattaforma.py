@@ -17,6 +17,7 @@ import json
 from datetime import date, datetime, timedelta
 from functools import wraps
 
+from sqlalchemy import func
 from flask import (Blueprint, Response, abort, current_app, flash, g, redirect, render_template, request, session,
                    url_for)
 
@@ -34,6 +35,13 @@ def solo_gestore(view):
     def wrapper(*args, **kwargs):
         if not gestore(g.utente):
             abort(404)  # per gli altri la pagina non esiste
+        # 03/12/2026 sera: ogni collaboratore vede solo le aree della sua mansione (console.MANSIONI_CONSOLE)
+        ok, area = console.puo_pagina(g.utente, request.endpoint, request.method)
+        if not ok:
+            nome = console.MANSIONI_CONSOLE[console.mansione(g.utente)][0]
+            flash(f"Con la mansione {nome} non puoi {'modificare qui' if request.method == 'POST' else 'aprire questa pagina'}: "
+                  "chiedi al titolare di Getvingo.", "errore")
+            return redirect(url_for("piattaforma.indice"))
         return view(*args, **kwargs)
     return wrapper
 
@@ -140,6 +148,9 @@ def init_app(app):
         return console._tutte(Organizzazione.query.filter(Organizzazione.demo_getvingo.is_(True))).limit(1).all()
 
     app.jinja_env.globals["vista_concessionaria"] = vista_concessionaria
+    # 03/12/2026 sera: la barra della console mostra solo le aree della mansione di chi la usa
+    app.jinja_env.globals["puo_console"] = lambda area: console.puo(g.get("utente"), area)
+    app.jinja_env.globals["mansione_console"] = lambda: console.MANSIONI_CONSOLE.get(console.mansione(g.get("utente")) or "", ("", "", ()))[0]
     app.jinja_env.globals["concessionarie_prova"] = concessionarie_prova
 
     def avvisi_cliente():
@@ -1503,6 +1514,125 @@ def _crea_account_console(email):
     g.org_id = mia
     return render_template("admin/invito.html", u=u, scopo="invito", link=link, inviata=inviata, errore=errore,
                            torna=url_for("piattaforma.sicurezza"), durata_ore=168)
+
+
+# ================================================================ TEAM GETVINGO E PROFILO (03/12/2026 sera)
+
+def _gestori_env():
+    elenco = current_app.config.get("GESTORI")
+    if elenco is None:
+        import os
+        elenco = os.environ.get("GETVINGO_GESTORI", "")
+    return [e.strip().lower() for e in elenco.split(",") if e.strip()]
+
+
+def _membro(uid):
+    """Un collaboratore del team (account dell'organizzazione interna di Getvingo)."""
+    u = console._tutte(Utente.query.filter_by(id=uid)).first()
+    if u is None or not u.organizzazione.piattaforma or u.eliminato:
+        abort(404)
+    return u
+
+
+@bp.route("/team")
+@solo_gestore
+def team():
+    """Richiesta dell'utente: utenze secondarie per i collaboratori, ognuno con la sua mansione nella console."""
+    org = console.piattaforma_org()
+    db.session.commit()
+    env = _gestori_env()
+    membri = console._tutte(Utente.query.filter_by(org_id=org.id, eliminato=False, supporto=False)
+                            .order_by(Utente.attivo.desc(), Utente.nome)).all()
+    gia = {u.email.lower() for u in membri}
+    # i titolari storici con l'account in una concessionaria (email in GETVINGO_GESTORI)
+    altri = [u for u in console._tutte(Utente.query.filter(func.lower(Utente.email).in_(env))).all()
+             if u.email.lower() not in gia]
+    return render_template("console/team.html", membri=membri, altri=altri, env=set(env),
+                           mansioni=console.MANSIONI_CONSOLE, aree=_NOMI_AREE)
+
+
+_NOMI_AREE = {"dealer": "Dealer", "incassi": "Incassi", "analisi": "Analisi", "acquisizione": "Acquisizione",
+              "pacchetti": "Pacchetti", "demo": "Demo", "comunicazioni": "Comunicazioni",
+              "impostazioni": "Impostazioni", "team": "Team"}
+
+
+@bp.route("/team/nuovo", methods=["POST"])
+@solo_gestore
+def team_nuovo():
+    nome = (request.form.get("nome") or "").strip()
+    email = (request.form.get("email") or "").strip().lower()
+    mansione = request.form.get("mansione", "")
+    if not nome or "@" not in email or mansione not in console.MANSIONI_CONSOLE:
+        flash("Scrivi nome, email e scegli la mansione.", "errore")
+        return redirect(url_for("piattaforma.team"))
+    if console._tutte(Utente.query.filter(func.lower(Utente.email) == email)).first():
+        flash("Esiste già un account con questa email.", "errore")
+        return redirect(url_for("piattaforma.team"))
+    mia = g.org_id
+    org = console.piattaforma_org()
+    g.org_id = org.id
+    u = Utente(org_id=org.id, nome=nome, email=email, ruolo="admin", mansione_console=mansione, invito_in_attesa=True)
+    u.imposta_password(accessi.password_provvisoria())
+    db.session.add(u)
+    console.registra(f"Team Getvingo: aggiunto {nome} ({email}) come {console.MANSIONI_CONSOLE[mansione][0]}")
+    db.session.commit()
+    link, inviata, errore = accessi.invia_invito(u, invitato_da=g.utente.nome)
+    g.org_id = mia
+    return render_template("admin/invito.html", u=u, scopo="invito", link=link, inviata=inviata, errore=errore,
+                           torna=url_for("piattaforma.team"), durata_ore=168)
+
+
+@bp.route("/team/<int:uid>", methods=["POST"])
+@solo_gestore
+def team_modifica(uid):
+    u = _membro(uid)
+    if u.id == g.utente.id:
+        flash("La tua mansione e il tuo accesso li cambia un altro titolare.", "errore")
+        return redirect(url_for("piattaforma.team"))
+    if u.email.lower() in _gestori_env():
+        flash(f"{u.nome} è titolare da Render (GETVINGO_GESTORI): si cambia da lì.", "errore")
+        return redirect(url_for("piattaforma.team"))
+    azione = request.form.get("azione")
+    if azione == "mansione" and request.form.get("mansione") in console.MANSIONI_CONSOLE:
+        u.mansione_console = request.form["mansione"]
+        console.registra(f"Team Getvingo: {u.nome} ora è {console.MANSIONI_CONSOLE[u.mansione_console][0]}")
+        flash(f"{u.nome}: mansione {console.MANSIONI_CONSOLE[u.mansione_console][0]}.", "ok")
+    elif azione == "attivo":
+        u.attivo = not u.attivo
+        console.registra(f"Team Getvingo: {u.nome} {'riattivato' if u.attivo else 'disattivato'}")
+        flash(f"{u.nome}: {'può di nuovo entrare' if u.attivo else 'non entra più nella console'}.", "ok")
+    elif azione == "elimina":
+        u.eliminato, u.attivo = True, False
+        console.registra(f"Team Getvingo: eliminato {u.nome} ({u.email})")
+        flash(f"{u.nome} tolto dal team.", "ok")
+    db.session.commit()
+    return redirect(url_for("piattaforma.team"))
+
+
+@bp.route("/team/<int:uid>/invito", methods=["POST"])
+@solo_gestore
+def team_invito(uid):
+    u = _membro(uid)
+    link, inviata, errore = accessi.invia_invito(u, invitato_da=g.utente.nome)
+    return render_template("admin/invito.html", u=u, scopo="invito", link=link, inviata=inviata, errore=errore,
+                           torna=url_for("piattaforma.team"), durata_ore=168)
+
+
+@bp.route("/profilo", methods=["GET", "POST"])
+@solo_gestore
+def profilo():
+    """Il profilo di chi usa la console: nome, mansione e cosa può fare, tema, password, verifica in due passaggi."""
+    u = g.utente
+    if request.method == "POST":
+        nome = (request.form.get("nome") or "").strip()
+        if nome:
+            u.nome = nome[:120]
+            db.session.commit()
+            flash("Nome salvato.", "ok")
+        return redirect(url_for("piattaforma.profilo"))
+    m = console.mansione(u)
+    return render_template("console/profilo.html", u=u, mansione=console.MANSIONI_CONSOLE[m],
+                           aree=[_NOMI_AREE[a] for a in console.MANSIONI_CONSOLE[m][2]])
 
 
 # ================================================================ FATTURE (02/12/2026)

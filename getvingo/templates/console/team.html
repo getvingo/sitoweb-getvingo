@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i %}
+{% from "console/_macro.html" import testa %}
+{% block titolo %}Team Getvingo · Console Getvingo{% endblock %}
+{% block larghezza %}largo{% endblock %}
+{% block contenuto %}
+{# 03/12/2026 sera, richiesta dell'utente: utenze secondarie per i collaboratori, ognuno con la sua mansione #}
+{% call testa('Impostazioni', 'Team Getvingo', 'Chi lavora nella console e cosa può fare. Ognuno entra con il suo account e vede solo le aree della sua mansione.') %}
+<div class="azioni-titolo"><a class="btn primario" href="#nuovo-collaboratore" onclick="document.getElementById('nuovo-collaboratore').open = true">{{ i('piu', 's') }} Aggiungi collaboratore</a></div>
+{% endcall %}
+
+<h3 class="ios-sezione">Nel team · {{ membri|length + altri|length }}</h3>
+<div class="ios-gruppo cs-team">
+  {% for u in altri %}
+  <div class="ios-riga">
+    <span class="ios-avatar">{{ u.nome|iniziali }}</span>
+    <span class="ios-testo"><b>{{ u.nome }}</b><small>{{ u.email }} · titolare da Render (GETVINGO_GESTORI)</small></span>
+    <span class="ios-badge verde">Titolare</span>
+  </div>
+  {% endfor %}
+  {% for u in membri %}
+  {% set titolare_env = u.email|lower in env %}
+  {% set m = 'titolare' if titolare_env or not u.mansione_console else u.mansione_console %}
+  <div class="ios-riga {{ 'cs-spento' if not u.attivo }}">
+    <span class="ios-avatar">{{ u.nome|iniziali }}</span>
+    <span class="ios-testo"><b>{{ u.nome }}{% if u.id == g.utente.id %} <small class="cs-tu">(tu)</small>{% endif %}</b>
+      <small>{{ u.email }} · {{ 'non è ancora entrato' if u.invito_in_attesa else ('ultimo accesso ' ~ (u.ultimo_accesso_at|da_quanto) if u.ultimo_accesso_at else 'mai entrato') }}{{ ' · disattivato' if not u.attivo }}</small></span>
+    {% if titolare_env or u.id == g.utente.id %}
+    <span class="ios-badge verde">{{ mansioni[m][0] }}</span>
+    {% else %}
+    <form method="post" action="{{ url_for('piattaforma.team_modifica', uid=u.id) }}" class="cs-team-mansione">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="mansione">
+      <label class="cs-vh" for="mansione-{{ u.id }}">Mansione di {{ u.nome }}</label>
+      <select id="mansione-{{ u.id }}" name="mansione" onchange="this.form.submit()">
+        {% for k, v in mansioni.items() %}<option value="{{ k }}" {{ 'selected' if k == m }}>{{ v[0] }}</option>{% endfor %}
+      </select><noscript><button class="btn piccolo">Salva</button></noscript>
+    </form>
+    <details class="cs-menu-riga">
+      <summary aria-label="Altre azioni per {{ u.nome }}">•••</summary>
+      <div class="cs-menu-riga-voci">
+        {% if u.invito_in_attesa %}
+        <form method="post" action="{{ url_for('piattaforma.team_invito', uid=u.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <button>{{ i('invia', 's') }} Rimanda l'invito</button></form>
+        {% endif %}
+        <form method="post" action="{{ url_for('piattaforma.team_modifica', uid=u.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <input type="hidden" name="azione" value="attivo"><button>{{ i('chiave', 's') }} {{ 'Riattiva' if not u.attivo else 'Disattiva l\'accesso' }}</button></form>
+        <form method="post" action="{{ url_for('piattaforma.team_modifica', uid=u.id) }}" onsubmit="return confirm({{ ('Togliere ' ~ u.nome ~ ' dal team? Non entrerà più nella console.')|tojson }})">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="elimina">
+          <button class="rosso">{{ i('x', 's') }} Togli dal team</button></form>
+      </div>
+    </details>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+<details class="scheda cs-foglio" id="nuovo-collaboratore">
+  <summary><h2>{{ i('piu', 's') }} Aggiungi un collaboratore</h2></summary>
+  <form method="post" action="{{ url_for('piattaforma.team_nuovo') }}" class="cs-foglio-corpo" data-una-volta>
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label class="campo"><span>Nome e cognome</span><input name="nome" required autocomplete="off"></label>
+    <label class="campo"><span>Email</span><input type="email" name="email" required autocomplete="off"></label>
+    <fieldset class="cs-mansioni-scelta"><legend>Mansione</legend>
+      {% for k, v in mansioni.items() %}
+      <label class="cs-mansione-opz"><input type="radio" name="mansione" value="{{ k }}" {{ 'checked' if k == 'commerciale' }}>
+        <span><b>{{ v[0] }}</b><small>{{ v[1] }}</small></span></label>
+      {% endfor %}
+    </fieldset>
+    <button class="btn primario">{{ i('invia', 's') }} Crea e manda l'invito</button>
+    <p class="ios-nota">Riceve un'email con il link per scegliere la password (valido 7 giorni). Senza posta configurata, il link compare qui da copiare.</p>
+  </form>
+</details>
+
+<h3 class="ios-sezione">Cosa vede ogni mansione</h3>
+<div class="tabella-scorre">
+<table class="cs-tabella cs-tabella-mansioni">
+  <thead><tr><th>Mansione</th>{% for a, nome in aree.items() %}<th class="cent">{{ nome }}</th>{% endfor %}</tr></thead>
+  <tbody>
+    {% for k, v in mansioni.items() %}
+    <tr><td><b>{{ v[0] }}</b></td>{% for a in aree %}<td class="cent">{% if a in v[2] %}{{ i('check', 's') }}<span class="cs-vh">sì</span>{% else %}<span class="tenue">—</span>{% endif %}</td>{% endfor %}</tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="ios-nota">Panoramica, Profilo e Sicurezza li hanno tutti. Sola lettura vede ma non salva nulla.</p>
+{% endblock %}

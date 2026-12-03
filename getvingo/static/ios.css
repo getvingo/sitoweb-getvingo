@@ -1039,3 +1039,41 @@ input[type=search]:focus, .ricerca input:focus, .trova input:focus, .y-cerca inp
 .cs-demo-testa .ios-testo { flex: 1; min-width: 200px; }
 .cs-demo-azioni { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-4); }
 .cs-demo .ios-nota { margin-top: var(--sp-3); }
+
+/* 03/12/2026 sera: Team Getvingo e Profilo della console */
+.cs-team .ios-riga { gap: var(--sp-3); }
+.cs-team .ios-testo { flex: 1; min-width: 0; }
+.cs-spento { opacity: .55; }
+.cs-tu { font-weight: 400; color: var(--ios-testo-2); }
+.cs-team-mansione select { min-height: 36px; border-radius: var(--ios-r-s); padding: 4px 28px 4px 10px; font-size: var(--ios-t-sotto); }
+.cs-menu-riga { position: relative; }
+.cs-menu-riga > summary { list-style: none; cursor: pointer; min-width: 44px; min-height: 44px; display: grid; place-items: center;
+  border-radius: var(--ios-r-s); color: var(--ios-testo-2); font-weight: 700; letter-spacing: 1px; }
+.cs-menu-riga > summary::-webkit-details-marker { display: none; }
+.cs-menu-riga > summary:hover { background: var(--ios-riempimento-3); }
+.cs-menu-riga-voci { position: absolute; right: 0; top: 100%; z-index: 40; min-width: 220px; padding: 6px; border-radius: var(--ios-r-comando);
+  background: var(--ios-superficie-alta); box-shadow: var(--ios-ombra-3); }
+.cs-menu-riga-voci button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 12px; border: 0;
+  background: none; border-radius: var(--ios-r-s); font: inherit; font-size: var(--ios-t-sotto); color: var(--ios-testo); cursor: pointer; text-align: left; }
+.cs-menu-riga-voci button:hover { background: var(--ios-riempimento-3); }
+.cs-menu-riga-voci button.rosso { color: var(--ios-rosso); }
+.cs-foglio { margin: var(--sp-5) 0; }
+.cs-foglio > summary { list-style: none; cursor: pointer; }
+.cs-foglio > summary::-webkit-details-marker { display: none; }
+.cs-foglio > summary h2 { display: flex; align-items: center; gap: 8px; margin: 0; }
+.cs-foglio-corpo { display: grid; gap: var(--sp-4); margin-top: var(--sp-4); max-width: 640px; }
+.cs-mansioni-scelta { border: 0; padding: 0; margin: 0; display: grid; gap: var(--sp-2); }
+.cs-mansioni-scelta legend { font-size: var(--ios-t-nota); color: var(--ios-testo-2); margin-bottom: var(--sp-2); }
+.cs-mansione-opz { display: flex; gap: var(--sp-3); align-items: flex-start; padding: 12px; border-radius: var(--ios-r-comando);
+  background: var(--ios-superficie-2); cursor: pointer; }
+.cs-mansione-opz:has(input:checked) { box-shadow: inset 0 0 0 2px var(--ios-tinta); background: var(--ios-tinta-tenue); }
+.cs-mansione-opz span { display: grid; gap: 2px; }
+.cs-mansione-opz small { color: var(--ios-testo-2); font-size: var(--ios-t-nota); }
+.cs-tabella-mansioni .cent { text-align: center; }
+.cs-tabella-mansioni .cent .icona { color: var(--ios-tinta); }
+.cs-profilo-chi { display: flex; align-items: center; gap: var(--sp-4); }
+.cs-profilo-chi h2 { margin: 0 0 4px; }
+.ios-avatar.grande { width: 64px; height: 64px; font-size: 24px; }
+.cs-profilo-form .campo input { width: 100%; }
+.cs-profilo-esci { margin-top: var(--sp-6); }
+.cs-profilo-esci .btn { width: 100%; }

@@ -30,7 +30,7 @@
       <span class="na-riga-scan" aria-hidden="true"></span>
       <span class="na-mirino-t"><span class="na-tondo">{{ i('foto') }}</span><b>Inquadra l'etichetta del VIN</b>
         <small>Meglio il codice a barre: si legge prima e senza errori</small></span>
-      <input type="file" id="foto-vin" accept="image/*" capture="environment" hidden>
+      <input type="file" id="foto-vin" accept="image/*" capture="environment" hidden{% if ia_disponibile() %} data-ia="1"{% endif %}>
     </label>
     <div class="na-sez-t">Dove trovarlo</div>
     <div class="na-dove">
@@ -48,7 +48,7 @@
     <div class="na-foto"><span class="na-riga-scan" aria-hidden="true"></span><img alt="Foto dell'etichetta" data-foto></div>
     <ol class="na-tappe">
       <li data-tappa="barre"><span class="p"></span>Cerco il codice a barre</li>
-      <li data-tappa="caratteri"><span class="p"></span>Leggo i caratteri</li>
+      <li data-tappa="caratteri"><span class="p"></span>Leggo i caratteri{% if ia_disponibile() %} con l'assistente{% endif %}</li>
       <li data-tappa="controllo"><span class="p"></span>Controllo il VIN</li>
     </ol>
   </section>
@@ -85,7 +85,7 @@
   {# ---- foto non letta ---- #}
   <section class="na-sezione" data-sezione="errore">
     <h1>Non riesco a leggerlo</h1>
-    <p class="na-sotto">Capita: riprova così.</p>
+    <p class="na-sotto" data-nota-errore>Capita: riprova così.</p>
     <div class="na-consigli">
       <div><span class="ic">{{ i('zoom') }}</span><span><b>Avvicinati</b><small>l'etichetta deve riempire la foto</small></span></div>
       <div><span class="ic">{{ i('sole') }}</span><span><b>Evita i riflessi</b><small>fai ombra con la mano sul vetro</small></span></div>
