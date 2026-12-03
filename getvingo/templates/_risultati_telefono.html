@@ -1,8 +1,16 @@
 {# Auto trovate dalla scheda Cerca del telefono (anche mentre si scrive: /cerca?q=…&parziale=1) #}
 {% from "_auto.html" import auto_breve %}
+{% from "_macro.html" import i %}
 {% if f.q %}
 <div class="risultati-telefono">
-  {% for v in risultati[:20] %}<a href="{{ url_for('main.veicolo', veicolo_id=v.id) }}">{{ auto_breve(v) }}</a>
+  {# 03/12/2026: ogni auto trovata si vede anche sulla mappa qui sotto (la mappa mostra solo le auto trovate) #}
+  {% for v in risultati[:20] %}<div class="risultato-telefono" data-auto-id="{{ v.id }}">
+    <a href="{{ url_for('main.veicolo', veicolo_id=v.id) }}">{{ auto_breve(v) }}</a>
+    {% if v.lat is not none and v.stato != 'consegnato' %}<div class="risultato-azioni">
+      <button type="button" class="risultato-mappa" data-sulla-mappa="{{ v.id }}">{{ i('pin', 's') }} Vedi sulla mappa</button>
+      <a class="risultato-mappa" href="{{ url_for('main.trova', veicolo_id=v.id) }}">Trova l'auto ›</a>
+    </div>{% endif %}
+  </div>
   {% else %}<p class="vuoto-telefono">Nessuna auto trovata con “{{ f.q }}”.</p>{% endfor %}
 </div>
 {% if risultati|length > 20 %}<p class="istruzione">Sono {{ risultati|length }}: scrivi qualcosa in più (es. le ultime cifre del telaio).</p>{% endif %}

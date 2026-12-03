@@ -3840,6 +3840,11 @@ class TestTelefonoEssenziale(Base):
         self.assertNotIn(f"/veicolo/{vid}", self.c.get("/cerca?q=golf+rosso&parziale=1").get_data(as_text=True))
         pagina = self.c.get("/cerca").get_data(as_text=True)
         self.assertIn("mappa-telefono", pagina)
+        # 03/12/2026: dalla ricerca del telefono l'auto si vede sulla mappa e si trova con la freccia
+        trovata = self.c.get("/cerca?q=golf").get_data(as_text=True)
+        self.assertIn(f'data-auto-id="{vid}"', trovata)
+        self.assertIn(f"/veicolo/{vid}/trova", trovata)
+        self.assertIn("user-scalable=no", trovata)  # niente zoom della pagina dal telefono
         ddt = self.c.get("/miei-ddt").get_data(as_text=True)  # terza scheda: i DDT legati a chi guarda
         for testo in ("I tuoi DDT", "In corso · 1", "DDT 1/", "/miei-ddt/chiusi"):
             self.assertIn(testo, ddt)

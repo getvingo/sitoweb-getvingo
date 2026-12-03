@@ -3,7 +3,9 @@
 <html lang="it">
 <head>{% if false %}{% block classe_pagina %}{% endblock %}{% endif %}
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  {# 03/12/2026, richiesta dell'utente: dal telefono la pagina non si ingrandisce col pizzico né col doppio tocco
+     (le mappe restano zoomabili: lo zoom lo gestiscono loro). iPhone ignora user-scalable: vedi app.js "Niente zoom" #}
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#F2F2F7">
   {# 02/12/2026: tema Automatico (segue il telefono) · Chiaro · Scuro, scelto in Il mio profilo e ricordato su questo
      dispositivo. Si applica prima che la pagina si disegni, così non lampeggia #}

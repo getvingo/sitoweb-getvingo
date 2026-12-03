@@ -10,10 +10,10 @@
     placeholder="Telaio, targa, marca, modello, colore…" aria-label="Cerca un'auto"></form>
   <div data-risultati-vivo>{% include "_risultati_telefono.html" %}</div>
 
-  <h2 class="sezione-t">Auto sulla mappa</h2>
-  {% if luoghi_mappa %}
+  <h2 class="sezione-t" id="titolo-mappa">Auto sulla mappa</h2>
+  {% if luoghi_mappa or auto_mappa %}
   <div id="mappa-telefono" class="mappa-telefono"></div>
-  <p class="istruzione">Tocca un piazzale per vedere le auto, poi un'auto per aprirla.</p>
+  <p class="istruzione" data-mappa-istruzione>Tocca un piazzale per vedere le auto, poi un'auto per aprirla.</p>
   {% else %}<p class="vuoto-telefono">La mappa compare quando i piazzali hanno la loro posizione (si imposta dal computer).</p>{% endif %}
 
 </div>
@@ -74,10 +74,14 @@
       });
       form.addEventListener('submit', function (e) { e.preventDefault(); campo.blur(); });
     }
-    // mappa delle auto, come quella dello Stock (senza elenco)
+    // mappa delle auto, come quella dello Stock (senza elenco).
+    // 03/12/2026, richiesta dell'utente ("trovare il singolo mezzo sulla mappa"): con una ricerca la mappa mostra
+    // solo le auto trovate, a qualsiasi zoom; "Vedi sulla mappa" sotto un risultato vola sull'auto, la evidenzia e ne
+    // apre la scheda (Apri · Trova l'auto). Una sola auto trovata: la mappa va direttamente su di lei.
     var el = document.getElementById('mappa-telefono');
     if (!el || !window.L || getComputedStyle(el.parentElement).display === 'none') return;
-    var auto = {{ auto_mappa|tojson }}, piazzali = {{ luoghi_mappa|tojson }}, ZOOM_AUTO = 16;
+    var auto = {{ auto_mappa|tojson }}, piazzali = {{ luoghi_mappa|tojson }}, ZOOM_AUTO = 16, ZOOM_SINGOLA = 19;
+    var istruzione = document.querySelector('[data-mappa-istruzione]'), titolo = document.getElementById('titolo-mappa');
     var mappa = L.map(el, { zoomControl: true });
     if (window.bloccaMappa) bloccaMappa(mappa);
     GetvingoMappa.sfondo(mappa);
@@ -85,7 +89,7 @@
       var t = document.createElement('i'); t.className = fase; document.body.appendChild(t);
       var c = getComputedStyle(t).getPropertyValue('--fase').trim() || '#00A86B'; t.remove(); return c;
     }
-    var strato_luoghi = L.featureGroup(), strato_auto = L.featureGroup();
+    var strato_luoghi = L.featureGroup(), strato_auto = L.featureGroup(), segni = {}, filtro = null, evidenziata = null;
     piazzali.forEach(function (p) {
       L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', html: '<div class="marker-sede">' + p.n + '</div>', iconSize: [36, 36], iconAnchor: [18, 18] }) })
         .on('click', function () {
@@ -94,21 +98,82 @@
           mappa.flyToBounds(L.latLngBounds(punti).pad(0.35), { maxZoom: 19, duration: 0.8 });
         }).addTo(strato_luoghi);
     });
+    var STILE = { radius: 11, color: '#fff', weight: 3, fillOpacity: 1 }, STILE_SCELTA = { radius: 16, color: '#fff', weight: 5 };
     auto.forEach(function (a) {
       var d = document.createElement('div');
       var b = document.createElement('b'); b.textContent = a.titolo; d.appendChild(b);
       var s = document.createElement('div'); s.textContent = a.sotto + ' · ' + a.stato; d.appendChild(s);
-      var l = document.createElement('a'); l.href = a.url; l.textContent = 'Apri →'; d.appendChild(l);
-      L.circleMarker([a.lat, a.lon], { radius: 11, color: '#fff', weight: 3, fillColor: colore(a.fase), fillOpacity: 1 })
-        .bindPopup(d).addTo(strato_auto);
+      var r = document.createElement('div'); r.className = 'popup-azioni';
+      var l = document.createElement('a'); l.href = a.url; l.textContent = 'Apri →'; r.appendChild(l);
+      var t = document.createElement('a'); t.href = a.trova; t.textContent = 'Trova l’auto →'; r.appendChild(t);
+      d.appendChild(r);
+      var colore_fase = colore(a.fase);
+      segni[a.id] = L.circleMarker([a.lat, a.lon], L.extend({ fillColor: colore_fase }, STILE)).bindPopup(d);
+      segni[a.id].colore = colore_fase;
     });
     function strati() {
-      if (mappa.getZoom() >= ZOOM_AUTO) { mappa.removeLayer(strato_luoghi); strato_auto.addTo(mappa); }
+      var vicino = filtro || mappa.getZoom() >= ZOOM_AUTO;
+      if (vicino) { mappa.removeLayer(strato_luoghi); strato_auto.addTo(mappa); }
       else { mappa.removeLayer(strato_auto); strato_luoghi.addTo(mappa); }
     }
+    function riempi() {
+      strato_auto.clearLayers();
+      Object.keys(segni).forEach(function (id) { if (!filtro || filtro.indexOf(+id) >= 0) strato_auto.addLayer(segni[id]); });
+    }
+    function tuttiIPiazzali() {
+      var punti = piazzali.map(function (p) { return [p.lat, p.lon]; });
+      if (!punti.length) punti = auto.map(function (a) { return [a.lat, a.lon]; });
+      if (punti.length) mappa.fitBounds(L.latLngBounds(punti).pad(0.3), { maxZoom: 14 });
+    }
+    function togliEvidenza() {
+      if (evidenziata) { evidenziata.setStyle(L.extend({ fillColor: evidenziata.colore }, STILE)); evidenziata = null; }
+    }
+    function mostra(id, scorri) {
+      var m = segni[id];
+      if (!m) return;
+      togliEvidenza();
+      if (!strato_auto.hasLayer(m)) strato_auto.addLayer(m);
+      if (!filtro) { filtro = [+id]; riempi(); }
+      strati();
+      m.setStyle(STILE_SCELTA); m.bringToFront(); evidenziata = m;
+      if (scorri) (titolo || el).scrollIntoView({ behavior: 'smooth', block: 'start' });
+      mappa.flyTo(m.getLatLng(), ZOOM_SINGOLA, { duration: 0.8 });
+      mappa.once('moveend', function () { m.openPopup(); });
+    }
+    // le auto trovate dalla ricerca (anche mentre si scrive): solo loro sulla mappa
+    function seguiRicerca() {
+      var trovate = [].map.call(document.querySelectorAll('[data-auto-id]'), function (n) { return +n.dataset.autoId; })
+        .filter(function (id) { return segni[id]; });
+      var q = form && form.q ? form.q.value.trim() : '';
+      togliEvidenza(); mappa.closePopup();
+      if (!q) {
+        filtro = null; riempi(); strati(); tuttiIPiazzali();
+        if (istruzione) istruzione.textContent = 'Tocca un piazzale per vedere le auto, poi un’auto per aprirla.';
+        return;
+      }
+      filtro = trovate; riempi(); strati();
+      if (istruzione) istruzione.textContent = !trovate.length ? 'Nessuna delle auto trovate ha una posizione sulla mappa.'
+        : trovate.length === 1 ? 'Ecco dov’è: tocca il punto per aprirla o per trovarla con la freccia.'
+        : 'Sulla mappa solo le ' + trovate.length + ' auto trovate: tocca “Vedi sulla mappa” sotto quella che cerchi.';
+      if (trovate.length === 1) mostra(trovate[0], false);
+      else if (trovate.length) mappa.fitBounds(L.latLngBounds(trovate.map(function (id) { return segni[id].getLatLng(); })).pad(0.3), { maxZoom: ZOOM_SINGOLA });
+    }
     mappa.on('zoomend', strati);
-    mappa.fitBounds(L.latLngBounds(piazzali.map(function (p) { return [p.lat, p.lon]; })).pad(0.3), { maxZoom: 14 });
-    strati();
+    riempi(); tuttiIPiazzali(); strati();
+    if (box) {
+      box.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-sulla-mappa]');
+        if (b) { e.preventDefault(); mostra(b.dataset.sullaMappa, true); }
+      });
+      new MutationObserver(seguiRicerca).observe(box, { childList: true });
+    }
+    // se nella ricerca c'è un'auto senza posizione, il suo pulsante non serve
+    function nascondiSenzaPunto() {
+      document.querySelectorAll('[data-sulla-mappa]').forEach(function (b) { if (!segni[b.dataset.sullaMappa]) b.hidden = true; });
+    }
+    nascondiSenzaPunto();
+    if (box) new MutationObserver(nascondiSenzaPunto).observe(box, { childList: true });
+    if (form && form.q && form.q.value.trim()) seguiRicerca();
   })();
 </script>
 {% endblock %}

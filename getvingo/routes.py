@@ -1187,7 +1187,8 @@ def _dati_mappa(risultati):
     # una sola mappa: da lontano un punto per luogo (sedi e fornitori), avvicinandosi le singole auto
     auto = [{"lat": v.lat, "lon": v.lon, "fase": v.fase, "stato": Veicolo.FASI[v.fase], "sede": v.sede_id,
              "titolo": v.descrizione, "sotto": v.targa or "VIN …" + v.vin[-8:],
-             "url": url_for("main.veicolo", veicolo_id=v.id), "id": v.id} for v in risultati if v.lat is not None]
+             "url": url_for("main.veicolo", veicolo_id=v.id), "trova": url_for("main.trova", veicolo_id=v.id),
+             "id": v.id} for v in risultati if v.lat is not None]
     piazzali = []
     # tutti i piazzali con la posizione, anche vuoti, più i luoghi dove ci sono auto ferme
     luoghi = {v.sede for v in risultati if v.sede is not None and v.stato == "in_sede"}

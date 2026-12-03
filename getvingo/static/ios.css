@@ -109,7 +109,7 @@
 }
 
 /* ---------------------------------------------------------------- 2. BASE */
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; }  /* niente zoom col doppio tocco */
 body { background: var(--ios-sfondo); color: var(--ios-testo); font-family: var(--ios-font);
   -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
 h1, h2, h3, h4 { font-family: var(--ios-font-titoli); color: var(--ios-testo); }
@@ -918,3 +918,13 @@ label.cs-piano input[type=radio] { width: 20px; height: 20px; }
 .scheda.cs-grafici-gruppo { margin-top: 0; }
 .descrizione-pagina + .cs-rete { margin-top: var(--sp-4); }
 .cs-rete + .cs-due, .cs-rete + .scheda { margin-top: var(--sp-5); }
+
+/* Cerca dal telefono (03/12/2026): sotto ogni auto trovata "Vedi sulla mappa" e "Trova l'auto" */
+.risultato-telefono { display: grid; gap: var(--sp-2); }
+.risultato-azioni { display: flex; gap: var(--sp-2); }
+.risultato-mappa { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px;
+  padding: 0 var(--sp-3); border: 0; border-radius: 10px; background: var(--ios-riempimento, rgba(120,120,128,.12));
+  color: var(--primario); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; text-decoration: none; }
+.risultato-mappa:hover { text-decoration: none; }
+.risultati-telefono { gap: var(--sp-4); }
+.popup-azioni { display: flex; gap: var(--sp-3); margin-top: 6px; }

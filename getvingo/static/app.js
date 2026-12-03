@@ -111,6 +111,15 @@
     });
   });
 
+  // Niente zoom della pagina dal telefono (03/12/2026, richiesta dell'utente): iPhone ignora user-scalable=no del
+  // viewport, quindi si ferma qui il pizzico; dentro una mappa lo zoom resta (lo fa la mappa, non la pagina)
+  ['gesturestart', 'gesturechange'].forEach(function (tipo) {
+    document.addEventListener(tipo, function (e) { e.preventDefault(); }, { passive: false });
+  });
+  document.addEventListener('touchmove', function (e) {
+    if (e.touches && e.touches.length > 1 && !(e.target.closest && e.target.closest('.leaflet-container:not(.mappa-bloccata)'))) e.preventDefault();
+  }, { passive: false });
+
   // Mappe bloccate: si zooma con + e −; per trascinare o zoomare con rotella/dita si tocca prima la mappa.
   // Toccando fuori dalla mappa torna bloccata (la pagina scorre senza spostarla per sbaglio).
   window.bloccaMappa = function (mappa) {
