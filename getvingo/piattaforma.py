@@ -208,7 +208,10 @@ def _filtri_stat(endpoint, **fissi):
 @solo_gestore
 def indice():
     """03/12/2026, richiesta dell'utente: i numeri di Getvingo (dealer, canoni, incassi) separati dai numeri dei dealer
-    (veicoli gestiti ora, tempo e denaro risparmiati), tutti sul periodo di riferimento scelto."""
+    (veicoli gestiti ora, tempo e denaro risparmiati), tutti sul periodo di riferimento scelto.
+    03/12/2026, ridisegno (più chiara): in cima un solo elenco "Da fare" (richieste di accesso, pagamenti scaduti o in
+    scadenza, dealer a rischio, trattative con un passo vicino); poi quattro numeri per i soldi, quattro per l'uso dei
+    dealer, e la tabella dei dealer dal peggiore. I grafici vuoti non si mostrano."""
     from . import periodo as periodo_mod
     per = periodo_mod.leggi(request.args, predefinito="mese")
     if console.sposta_dealer_getvingo():
@@ -252,13 +255,44 @@ def indice():
     totali["stock_medio"] = stock_medio
     totali["nfc"] = sum(b for _, b in uso.values())
     serie, etichette = console.serie_totali_periodo(per["dal"], per["al"])
-    serie_getvingo = {k: serie[k] for k in ("Nuovi dealer", "Incassato (€)") if k in serie}
-    serie_dealer = {k: v for k, v in serie.items() if k not in serie_getvingo}
+    serie = {k: v for k, v in serie.items() if any(v)}   # un grafico tutto a zero non dice nulla
+    serie_getvingo = {k: serie[k] for k in ("Incassato (€)", "Nuovi dealer") if k in serie}
+    serie_dealer = dict(list((k, v) for k, v in serie.items() if k not in ("Incassato (€)", "Nuovi dealer"))[:2])
+    # "Da fare": una riga per cosa, la più urgente in alto (classe: rossa = in ritardo, arancio = presto)
+    da_fare = []
+    for r in richieste:
+        da_fare.append({"icona": "chiave", "classe": "arancio", "titolo": "Richiesta di accesso in attesa",
+                        "sotto": f"{r.chiesta_at:%d/%m %H:%M} · {r.motivo or 'senza motivo'}",
+                        "link": url_for("piattaforma.cliente", org_id=r.cliente_id, scheda="assistenza")})
+    for p in scadenze:
+        if p.cliente_id not in ids:
+            continue
+        ritardo = p.stato == "scaduto"
+        importo = current_app.jinja_env.filters["euro"](p.importo_cent)
+        da_fare.append({"icona": "doc", "classe": "rossa" if ritardo else "", "titolo":
+                        f"{'Sollecita' if ritardo else 'In scadenza'}: {p.cliente.nome} · {importo}",
+                        "sotto": f"{'Scaduto' if ritardo else 'Scade'} il {p.scadenza:%d/%m} · {p.descrizione}",
+                        "link": url_for("piattaforma.cliente", org_id=p.cliente_id, scheda="prezzo")})
+    chiamare = [r for r in da_seguire if r["salute"][0] < 50
+                or any(m.startswith(("Prova in scadenza", "Oltre il limite")) for m in r["salute"][3])]
+    for r in chiamare[:3]:   # i tre peggiori uno per uno, gli altri in una riga sola
+        da_fare.append({"icona": "attenzione", "classe": "rossa" if r["salute"][0] < 50 else "arancio",
+                        "titolo": f"Chiama {r['o'].nome}", "sotto": " · ".join(r["salute"][3][:2]) or "Usa poco Getvingo",
+                        "link": url_for("piattaforma.cliente", org_id=r["o"].id)})
+    if len(chiamare) > 3:
+        da_fare.append({"icona": "attenzione", "classe": "arancio", "titolo": f"Altri {len(chiamare) - 3} dealer da seguire",
+                        "sotto": ", ".join(r["o"].nome for r in chiamare[3:6]) + (" e altri" if len(chiamare) > 6 else ""),
+                        "link": url_for("piattaforma.clienti", filtro="rischio")})
+    for t in prossimi:
+        da_fare.append({"icona": "bandiera", "classe": "rossa" if t.prossimo_il < oggi else "",
+                        "titolo": f"{t.prossimo_passo or 'Prossimo passo'} · {t.nome}",
+                        "sotto": ("In ritardo dal " if t.prossimo_il < oggi else "Entro il ") + f"{t.prossimo_il:%d/%m}",
+                        "link": url_for("piattaforma.vendita", pid=t.id)})
     return render_template("console/panoramica.html", righe=righe, n_attivi=len(attivi),
                            n_prova=sum(1 for r in righe if r["stato"][0] == "prova"),
                            n_sospesi=sum(1 for r in righe if r["stato"][0] == "sospesa"),
                            mrr=mrr, incassato=incassato, fatturato=fatturato, scaduto=scaduto, variabile=variabile,
-                           nuovi=nuovi, da_seguire=da_seguire[:8],
+                           nuovi=nuovi, da_fare=da_fare, n_rischio=sum(1 for r in righe if r["salute"][0] < 50),
                            richieste=richieste, scadenze=scadenze, prossimi=prossimi, totali=totali,
                            serie_getvingo=serie_getvingo, serie_dealer=serie_dealer, mesi=etichette, per=per,
                            rispar=console.risparmio(totali["ddt_30"], totali["tocchi_30"]),

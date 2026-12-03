@@ -5271,6 +5271,19 @@ class TestConsoleRichieste3Dicembre(TestConsoleGetvingo):
         pag = self.c.get("/piattaforma/").get_data(as_text=True)
         self.assertIn("Denaro risparmiato", pag)
         self.assertIn("Incassato nel periodo", pag)
+        # 03/12/2026, Panoramica ridisegnata: in cima "Da fare", poi soldi e uso, filtri richiusi
+        for testo in ("Da fare", "Quanto entra", "Come usano Getvingo", "Filtra i dealer", "Veicoli in stock"):
+            self.assertIn(testo, pag)
+        self.assertLess(pag.index("Da fare"), pag.index("Quanto entra"))
+
+    def test_panoramica_da_fare_con_pagamento_scaduto(self):
+        from getvingo.models import Pagamento
+        with self.app.app_context():
+            db.session.add(Pagamento(cliente_id=self.org2, periodo="2026-10", descrizione="Canone", importo_cent=12300,
+                                     scadenza=datetime(2026, 10, 15).date()))
+            db.session.commit()
+        pag = self.c.get("/piattaforma/").get_data(as_text=True)
+        self.assertIn("Sollecita: Altra Auto S.r.l. · € 123", pag)
 
     def test_demo_getvingo_unica_e_fuori_dalle_statistiche(self):
         from getvingo import console

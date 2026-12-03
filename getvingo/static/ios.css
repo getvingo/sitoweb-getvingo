@@ -1015,3 +1015,21 @@ input[type=search]:focus, .ricerca input:focus, .trova input:focus, .y-cerca inp
   transition: background-color var(--ios-breve), color var(--ios-breve); }
 .cs-x:hover, .cs-x:focus-visible { background: color-mix(in srgb, var(--ios-rosso) 12%, transparent); color: var(--ios-rosso); }
 .cs-x .icona { width: 16px; height: 16px; }
+
+/* 03/12/2026: Panoramica della console più chiara (Da fare in cima, 4 numeri per gruppo, filtri richiusi) */
+.cs-da-fare { margin-bottom: var(--sp-6); }
+.cs-da-fare .cs-lista > li > a > .icona:last-child { margin-left: auto; color: var(--ios-testo-3, var(--ios-testo-2)); }
+.cs-testa-sez h2 small { margin-left: var(--sp-2); font-size: 13px; font-weight: 400; color: var(--ios-testo-2); }
+.cs-altri { margin: var(--sp-3) 0 0; font-size: var(--ios-t-nota); color: var(--ios-testo-2); }
+.cs-numeri-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .cs-numeri-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cs-periodo-riga { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-2) var(--sp-3); }
+.cs-periodo-riga .periodo-scelta { margin-bottom: 0; }
+.cs-filtri-chiusi { flex-basis: 100%; }
+.cs-filtri-chiusi > summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; padding: 6px 12px;
+  border-radius: 999px; background: var(--ios-riempimento-3); font-size: var(--ios-t-sotto); font-weight: 500; }
+.cs-filtri-chiusi > summary::-webkit-details-marker { display: none; }
+.cs-filtri-chiusi[open] > summary { margin-bottom: var(--sp-3); }
+.cs-filtri-chiusi .cs-filtri-stat-t { display: none; }
+.cs-tab-pano td:first-child { min-width: 170px; }
+@media (max-width: 760px) { .cs-periodo-riga .periodo-scelta { flex-basis: 100%; } }
