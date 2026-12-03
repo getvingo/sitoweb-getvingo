@@ -1578,7 +1578,23 @@ def analisi_proposta():
     salvati = json.loads(p.analisi or "{}") if p is not None and p.analisi else {}
     return render_template("console/analisi_proposta.html", p=p, st=st, aperte=aperte, tipi=Organizzazione.TIPI_CLIENTE,
                            dati_def=vendite.DATI_ANALISI, salvati=salvati,
-                           proposti={k: f(p) for k, _, _, f in vendite.DATI_ANALISI} if p is not None else {})
+                           proposti=vendite.dati_analisi(Prospect(), console.ipotesi())[0] if p is None else
+                           {k: v for k, v in vendite.dati_analisi(Prospect(nome=p.nome, auto_stimate=p.auto_stimate,
+                                                                           movimentazioni_mese=p.movimentazioni_mese,
+                                                                           persone_n=p.persone_n), console.ipotesi())[0].items()})
+
+
+@bp.route("/vendite/<int:pid>/report")
+@solo_gestore
+def report_dealer(pid):
+    """03/12/2026, richiesta dell'utente: report da generare per ogni dealer da acquisire, con il tempo risparmiato
+    attività per attività e quanto vale in denaro. Pagina pulita da stampare o salvare in PDF e lasciare al dealer."""
+    p = db.session.get(Prospect, pid) or abort(404)
+    piani = Piano.query.order_by(Piano.ordine, Piano.canone_cent).all()
+    st = vendite.statistiche_proposta(p, piani)
+    console.registra(f"Report generato per {p.nome}")
+    db.session.commit()
+    return render_template("console/report_dealer.html", p=p, st=st, oggi=adesso(), autore=g.utente.nome)
 
 
 @bp.route("/vendite/<int:pid>", methods=["GET", "POST"])

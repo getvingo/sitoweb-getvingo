@@ -4,26 +4,46 @@
 {% from "console/_macro.html" import numero %}
 {% set L, T, S, V = st.lavoro, st.tempo, st.soldi, st.leve %}
 {# 03/12/2026, richiesta dell'utente: argomenti che danno forza nella trattativa (tempo → denaro, e altri dati) #}
-<div class="azioni-titolo cs-stampa-no"><button type="button" class="btn" onclick="window.print()">{{ i('scarica', 's') }} Stampa per il dealer</button></div>
+<div class="azioni-titolo cs-stampa-no"><a class="btn primario" href="{{ url_for('piattaforma.report_dealer', pid=p.id) }}" target="_blank" rel="noopener">{{ i('doc', 's') }} Genera il report per {{ p.nome }}</a></div>
 
 <section class="tr-eroe">
-  <p class="tr-eroe-sopra">Cosa vale Getvingo per {{ p.nome }}</p>
+  <p class="tr-eroe-sopra">Il tempo che Getvingo restituisce a {{ p.nome }}</p>
   <div class="tr-eroe-numeri">
-    <div><b>{{ '{:,}'.format(st.euro_anno).replace(',', '.') }} €</b><span>all'anno, tra tempo, danni e stock</span></div>
-    <div><b>{{ '{:,}'.format(st.ore_anno).replace(',', '.') }} ore</b><span>di lavoro all'anno restituite alle persone{% if V %} · {{ V.giornate }} giornate{% endif %}</span></div>
+    <div><b>{{ st.ore_mese|string|replace('.', ',') }} ore</b><span>al mese su {{ st.ore_oggi|string|replace('.', ',') }} spese oggi in queste attività{% if V %} · {{ V.giornate }} giornate all'anno{% endif %}</span></div>
+    <div><b>{{ '{:,}'.format(st.euro_mese).replace(',', '.') }} €</b><span>al mese · {{ '{:,}'.format(st.euro_anno).replace(',', '.') }} € all'anno, a {{ st.dati.costo_ora|round|int }} € l'ora</span></div>
     {% if V and V.rende %}<div><b>{{ V.rende|string|replace('.', ',') }}×</b><span>ogni euro speso in Getvingo ({{ V.piano }}) ne rende {{ V.rende|string|replace('.', ',') }}</span></div>{% endif %}
   </div>
-  {% if st.manca or st.proposti %}<p class="tr-eroe-nota cs-stampa-no">{% if st.manca %}Mancano: {{ st.manca|join(', ') }}. {% endif %}{% if st.proposti %}{{ st.proposti|length }} dati sono valori proposti: chiedili al dealer per un'analisi più forte. {% endif %}<a href="{{ url_for('piattaforma.analisi_proposta', pid=p.id) }}">Completa i dati</a></p>{% endif %}
+  {% if st.manca or st.proposti %}<p class="tr-eroe-nota cs-stampa-no">{% if st.manca %}Mancano: {{ st.manca|join(', ') }}. {% endif %}{% if st.proposti %}{{ st.proposti|length }} dati sono valori proposti: chiedili al dealer per un report più forte. {% endif %}<a href="{{ url_for('piattaforma.analisi_proposta', pid=p.id) }}">Completa i dati</a></p>{% endif %}
 </section>
 
-<h2 class="tr-titolo">Gli argomenti</h2>
+<section class="scheda">
+  <h2>Tempo risparmiato, attività per attività</h2>
+  <div class="tabella-scorre">
+  <table class="cs-tabella">
+    <thead><tr><th>Attività</th><th class="num">Volte al mese</th><th class="num">Ore oggi</th><th class="num">Ore con Getvingo</th>
+      <th class="num">Ore risparmiate</th><th class="num">Al mese</th><th class="num">All'anno</th></tr></thead>
+    <tbody>
+    {% for a in st.argomenti %}
+    <tr><td><b>{{ a.titolo }}</b><small>{{ a.come }}</small></td><td class="num">{{ '{:,}'.format(a.volte).replace(',', '.') }}</td>
+      <td class="num">{{ a.ore_oggi|string|replace('.', ',') }}</td><td class="num">{{ a.ore_con|string|replace('.', ',') }}</td>
+      <td class="num"><b>{{ a.ore|string|replace('.', ',') }}</b></td><td class="num">{{ '{:,}'.format(a.euro).replace(',', '.') }} €</td>
+      <td class="num">{{ '{:,}'.format(a.anno).replace(',', '.') }} €</td></tr>
+    {% endfor %}
+    <tr class="cs-riga-scelta"><td><b>Totale</b></td><td></td><td class="num">{{ st.ore_oggi|string|replace('.', ',') }}</td><td></td>
+      <td class="num"><b>{{ st.ore_mese|string|replace('.', ',') }}</b></td><td class="num"><b>{{ '{:,}'.format(st.euro_mese).replace(',', '.') }} €</b></td>
+      <td class="num"><b>{{ '{:,}'.format(st.euro_anno).replace(',', '.') }} €</b></td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<h2 class="tr-titolo">Cosa dire al dealer</h2>
 <div class="tr-argomenti">
   {% for a in st.argomenti %}
   <article class="tr-arg">
     <header><span class="ios-icona">{{ i(a.icona, 's') }}</span><h3>{{ a.titolo }}</h3></header>
-    <p class="tr-arg-num"><b>{{ '{:,}'.format(a.anno).replace(',', '.') }} €</b> all'anno{% if a.ore %} · <b>{{ a.ore|string|replace('.', ',') }} h</b> al mese{% endif %}</p>
+    <p class="tr-arg-num"><b>{{ a.ore|string|replace('.', ',') }} h</b> al mese · <b>{{ '{:,}'.format(a.anno).replace(',', '.') }} €</b> all'anno</p>
     <p class="tr-arg-frase">“{{ a.frase }}”</p>
-    <p class="tr-arg-come">{{ a.come }}{% if a.ore %} · {{ st.ip.costo_ora|round|int }} € l'ora{% endif %}</p>
   </article>
   {% endfor %}
 </div>
@@ -98,4 +118,4 @@
 </section>
 </div>
 
-<p class="tenue piccolo tr-ipotesi">Come sono calcolati: numeri del dealer{{ ' (alcuni proposti)' if st.proposti }}; {{ st.ip.minuti_ddt|round|int }} minuti per un DDT a mano, {{ st.ip.minuti_ricerca|round|int }} per trovare un'auto, {{ st.ip.costo_ora|round|int }} € l'ora; con Getvingo {{ st.effetti.giorni_in_meno }} giorni in meno dalla vendita alla consegna, {{ (st.effetti.danni_attribuiti * 100)|round|int }}% dei danni addebitati a chi li ha fatti, {{ (st.effetti.telefonate_evitate * 100)|round|int }}% delle telefonate ai partner evitate. Sono stime prudenti, non un impegno.</p>
+<p class="tenue piccolo tr-ipotesi">Come sono calcolati: le volte al mese vengono dai numeri del dealer{{ ' (alcuni proposti)' if st.proposti }}, 21 giorni lavorativi al mese; i minuti di oggi e con Getvingo sono scritti accanto a ogni attività; {{ st.dati.costo_ora|round|int }} € per un'ora di lavoro. Sono stime prudenti, non un impegno.</p>

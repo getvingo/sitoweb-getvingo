@@ -15,6 +15,7 @@
       {% if p.marchi %}<span class="tenue">{{ p.marchi }}</span>{% endif %}
       {% if p.concorrente %}<span class="tenue">· oggi usa {{ p.concorrente }}</span>{% endif %}</p>
   </div>
+  <a class="btn primario" href="{{ url_for('piattaforma.report_dealer', pid=p.id) }}" target="_blank" rel="noopener">{{ i('doc', 's') }} Genera il report</a>
 </header>
 
 <nav class="cs-schede" aria-label="Passi">

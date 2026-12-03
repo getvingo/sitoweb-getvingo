@@ -163,29 +163,40 @@ def valore(movimentazioni_mese, ricerche_giorno, ipotesi=None, canone_cent=0):
 
 # ---------------------------------------------------------------- statistiche della proposta (03/12/2026)
 
-# 03/12/2026, richiesta dell'utente: argomenti che danno forza nella trattativa, tempo e quindi denaro risparmiato
-# "e altri dati". Dati chiesti al dealer (con un valore proposto se non li dà) ed effetti stimati di Getvingo.
+# 03/12/2026, richiesta dell'utente: report per ogni dealer da acquisire con il risparmio di TEMPO (si trovano prima
+# le vetture, si telefona meno, i DDT si fanno da soli…) e quindi di DENARO. Attività per attività: quante volte al
+# mese, minuti oggi, minuti con Getvingo. Dati chiesti al dealer (vuoti = valore proposto).
 # chiave, etichetta, unità, valore proposto (funzione del prospect)
 DATI_ANALISI = [
-    ("vendute_mese", "Auto vendute al mese", "auto", lambda p: max(1, round((p.auto_stimate or 40) / 2.5))),
-    ("valore_auto", "Valore medio di un'auto in stock", "€", lambda p: 22000),
-    ("margine_auto", "Margine medio su un'auto venduta", "€", lambda p: 900),
-    ("giorni_consegna", "Giorni oggi dalla vendita alla consegna", "giorni", lambda p: 10),
-    ("tasso_stock", "Costo del finanziamento dello stock", "% all'anno", lambda p: 6),
+    ("telefonate_interne", "Telefonate tra colleghi al giorno per sapere dov'è un'auto o se è pronta", "al giorno",
+     lambda p: max(2, (p.persone_n or 3) * 2)),
     ("lavori_partner", "Auto mandate ai partner al mese", "auto", lambda p: max(1, round((p.movimentazioni_mese or 30) / 3))),
     ("telefonate_lavoro", "Telefonate per sapere a che punto è un lavoro", "telefonate", lambda p: 2),
-    ("danni_mese", "Danni scoperti senza sapere chi o quando, al mese", "danni", lambda p: max(1, round((p.movimentazioni_mese or 30) / 30))),
-    ("costo_danno", "Costo medio di un danno", "€", lambda p: 350),
+    ("vendute_mese", "Auto consegnate ai clienti al mese", "auto", lambda p: max(1, round((p.auto_stimate or 40) / 2.5))),
+    ("costo_ora", "Costo di un'ora di lavoro del personale", "€", lambda p: None),
+    ("margine_auto", "Margine medio su un'auto venduta", "€", lambda p: 900),
 ]
-EFFETTI = {"giorni_in_meno": 2,        # giorni in meno dalla vendita alla consegna (fasi visibili, preparazioni, solleciti)
-           "danni_attribuiti": 0.6,    # danni con un responsabile grazie a foto, firme e ora di ogni passaggio
-           "telefonate_evitate": 0.8,  # telefonate ai partner evitate (avanzamento e solleciti dentro Getvingo)
-           "minuti_telefonata": 5}
+# chiave, attività, icona, minuti oggi, minuti con Getvingo, frase per il dealer
+ATTIVITA = [
+    ("ricerca", "Trovare le vetture in piazzale", "pin", None, 1,
+     "Ogni auto è sulla mappa con la sua posizione e il telefono porta fino a lei: niente più giri del piazzale."),
+    ("interne", "Telefonate tra colleghi (dov'è, è pronta?)", "chat", 3, 0.5,
+     "Dove si trova un'auto, chi l'ha spostata e a che punto è lo vedono tutti in Getvingo, senza chiedere."),
+    ("ddt", "Compilare i DDT", "doc", None, 1,
+     "Il DDT si fa con un tocco sull'adesivo: dati dell'auto, tratta e vettore già compilati, firme col dito."),
+    ("archivio", "Archiviare e ritrovare i documenti", "archivio", 3, 0.3,
+     "I DDT firmati restano archiviati in Getvingo e si ritrovano in un attimo per telaio, targa o numero."),
+    ("partner", "Telefonate ai partner per lo stato dei lavori", "chiave", 5, 1,
+     "L'avanzamento di carrozzerie e officine si vede in Getvingo e i ritardi si sollecitano da lì."),
+    ("consegne", "Coordinare preparazione e consegna", "bandiera", 8, 2,
+     "Preparazioni e consegne sono a calendario: chi prepara sa cosa fare e il venditore sa quando l'auto è pronta."),
+]
 
 
-def dati_analisi(p):
-    """{chiave: valore} dei dati della trattativa per gli argomenti, con i valori proposti dove mancano, e
-    l'elenco delle chiavi proposte (non date dal dealer)."""
+def dati_analisi(p, ip=None):
+    """{chiave: valore} dei dati della trattativa per il report, con i valori proposti dove mancano, e l'elenco delle
+    chiavi proposte (non date dal dealer)."""
+    ip = ip or console.ipotesi()
     try:
         salvati = json.loads(p.analisi or "{}")
     except ValueError:
@@ -195,6 +206,8 @@ def dati_analisi(p):
         v = salvati.get(k)
         if v in (None, ""):
             v = base(p)
+            if v is None and k == "costo_ora":
+                v = ip["costo_ora"]
             proposti.append(k)
         out[k] = float(v)
     return out, proposti
@@ -202,51 +215,31 @@ def dati_analisi(p):
 
 def _f(n, dec=0):
     """Numero all'italiana: 1.234 o 1.234,5."""
-    testo = f"{n:,.{dec}f}".replace(",", "X").replace(".", ",").replace("X", ".")
-    return testo
+    return f"{n:,.{dec}f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
 def argomenti_trattativa(p, ip, d):
-    """Gli argomenti per la trattativa, ognuno con ore e euro al mese, il numero da mostrare, come è calcolato e
-    la frase da dire al dealer."""
-    mov = p.movimentazioni_mese or 0
-    ric_m = (p.ricerche_giorno or 0) * 21
-    ora = ip["costo_ora"]
-    arg = []
-    h = mov * ip["minuti_ddt"] / 60
-    arg.append({"chiave": "ddt", "icona": "doc", "titolo": "Basta DDT scritti a mano", "ore": h, "euro": h * ora,
-                "come": f"{mov} DDT al mese × {ip['minuti_ddt']:.0f} minuti",
-                "frase": f"Ogni mese i suoi ragazzi passano {_f(h, 1)} ore a scrivere {mov} DDT. Con Getvingo il DDT si fa con "
-                         "un tocco sull'adesivo e si firma col dito, senza errori né fogli persi."})
-    h = ric_m * ip["minuti_ricerca"] / 60
-    arg.append({"chiave": "ricerca", "icona": "pin", "titolo": "Le auto si trovano subito", "ore": h, "euro": h * ora,
-                "come": f"{p.ricerche_giorno or 0} ricerche al giorno × 21 giorni × {ip['minuti_ricerca']:.0f} minuti",
-                "frase": f"Cercare le auto in piazzale gli costa {_f(h, 1)} ore al mese. Con Getvingo ogni auto è sulla mappa "
-                         "e il telefono porta fino a lei."})
-    h = d["lavori_partner"] * d["telefonate_lavoro"] * EFFETTI["minuti_telefonata"] * EFFETTI["telefonate_evitate"] / 60
-    arg.append({"chiave": "partner", "icona": "chiave", "titolo": "Sa sempre a che punto sono i partner", "ore": h, "euro": h * ora,
-                "come": f"{_f(d['lavori_partner'])} auto ai partner × {_f(d['telefonate_lavoro'])} telefonate × "
-                        f"{EFFETTI['minuti_telefonata']} minuti, {round(EFFETTI['telefonate_evitate'] * 100)}% evitate",
-                "frase": "Niente più telefonate alla carrozzeria per sapere se l'auto è pronta: l'avanzamento lo vede in "
-                         "Getvingo e i ritardi si sollecitano da lì."})
-    euro = d["danni_mese"] * d["costo_danno"] * EFFETTI["danni_attribuiti"]
-    arg.append({"chiave": "danni", "icona": "attenzione", "titolo": "Ogni danno ha un responsabile", "ore": 0, "euro": euro,
-                "come": f"{_f(d['danni_mese'])} {'danno' if round(d['danni_mese']) == 1 else 'danni'} al mese × {_f(d['costo_danno'])} €, "
-                        f"{round(EFFETTI['danni_attribuiti'] * 100)}% addebitati a chi li ha fatti",
-                "frase": (f"Oggi {_f(d['danni_mese'])} " + ("danno al mese resta" if round(d["danni_mese"]) == 1 else "danni al mese restano")
-                          + " a suo carico perché non sa chi li ha fatti. Con le foto e le firme a ogni passaggio sa chi "
-                            "aveva l'auto e quando.")})
-    giorni = min(EFFETTI["giorni_in_meno"], d["giorni_consegna"] * 0.3)
-    euro = d["vendute_mese"] * giorni * d["valore_auto"] * d["tasso_stock"] / 100 / 365
-    arg.append({"chiave": "stock", "icona": "orologio", "titolo": "Consegne più veloci, stock che costa meno", "ore": 0, "euro": euro,
-                "come": f"{_f(d['vendute_mese'])} auto vendute × {_f(giorni, 1)} giorni in meno × {_f(d['valore_auto'])} € "
-                        f"al {_f(d['tasso_stock'], 1)}% all'anno",
-                "frase": f"Con preparazioni e partner sotto controllo ogni auto venduta arriva al cliente circa {_f(giorni, 1)} "
-                         "giorni prima: lo stock costa meno e il cliente è più contento."})
-    for a in arg:
-        a["ore"], a["euro"] = round(a["ore"], 1), round(a["euro"])
-        a["anno"] = a["euro"] * 12
-    return [a for a in arg if a["euro"] > 0]
+    """Il tempo risparmiato attività per attività e quanto vale: volte al mese, minuti oggi e con Getvingo, ore e euro."""
+    volte = {"ricerca": (p.ricerche_giorno or 0) * 21, "interne": d["telefonate_interne"] * 21,
+             "ddt": p.movimentazioni_mese or 0, "archivio": p.movimentazioni_mese or 0,
+             "partner": d["lavori_partner"] * d["telefonate_lavoro"], "consegne": d["vendute_mese"]}
+    minuti_oggi = {"ricerca": ip["minuti_ricerca"], "ddt": ip["minuti_ddt"]}
+    out = []
+    for k, titolo, icona, oggi, con, frase in ATTIVITA:
+        oggi = minuti_oggi.get(k, oggi)
+        n = volte[k]
+        if not n:
+            continue
+        ore_oggi = n * oggi / 60
+        ore_con = n * con / 60
+        ore = ore_oggi - ore_con
+        out.append({"chiave": k, "titolo": titolo, "icona": icona, "volte": round(n), "min_oggi": oggi, "min_con": con,
+                    "ore_oggi": round(ore_oggi, 1), "ore_con": round(ore_con, 1), "ore": round(ore, 1),
+                    "euro": round(ore * d["costo_ora"]), "anno": round(ore * d["costo_ora"]) * 12,
+                    "come": f"{_f(n)} volte al mese × {_f(oggi, 1 if oggi % 1 else 0)} min oggi → "
+                            f"{_f(con, 1 if con % 1 else 0)} min con Getvingo",
+                    "frase": frase})
+    return out
 
 
 def statistiche_proposta(p, piani, ip=None):
@@ -264,10 +257,10 @@ def statistiche_proposta(p, piani, ip=None):
     nfc = nfc_mese_stimati(stock)
     ore_ddt = mov * ip["minuti_ddt"] / 60
     ore_ric = ric_m * ip["minuti_ricerca"] / 60
-    d, proposti = dati_analisi(p)
+    d, proposti = dati_analisi(p, ip)
     argomenti = argomenti_trattativa(p, ip, d)
     ore = sum(a["ore"] for a in argomenti)
-    euro = sum(a["euro"] for a in argomenti)  # 03/12/2026: tempo, danni e stock, non solo il tempo
+    euro = sum(a["euro"] for a in argomenti)  # 03/12/2026: il tempo risparmiato attività per attività, in euro
     lavoro = {"stock": stock, "sedi": sedi, "mov": mov, "ric_m": ric_m, "nfc": nfc, "persone": persone,
               "partner": partner, "kit": stock,
               "mov_per_auto": round(mov / stock, 2) if stock else None,
@@ -343,7 +336,8 @@ def statistiche_proposta(p, piani, ip=None):
                 "piano": scelto.nome}
     return {"argomenti": argomenti, "dati": d, "proposti": proposti, "leve": leve,
             "euro_anno": round(euro * 12), "ore_anno": round(ore * 12),
-            "dati_def": DATI_ANALISI, "effetti": EFFETTI, "lavoro": lavoro, "tempo": tempo, "soldi": soldi, "confronto": confronto, "simili": simili_d,
+            "dati_def": DATI_ANALISI, "ore_mese": round(ore, 1), "euro_mese": round(euro),
+            "ore_oggi": round(sum(a["ore_oggi"] for a in argomenti), 1), "lavoro": lavoro, "tempo": tempo, "soldi": soldi, "confronto": confronto, "simili": simili_d,
             "scelto": scelto, "proiezione": proiezione, "pareggio": pareggio, "ip": ip,
             "manca": [nome for campo, nome in (("auto_stimate", "veicoli in stock"), ("movimentazioni_mese", "spostamenti al mese"),
                                                ("ricerche_giorno", "auto cercate al giorno"), ("persone_n", "persone"),

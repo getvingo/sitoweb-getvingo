@@ -5175,11 +5175,11 @@ class TestConsoleNotte3Dicembre(TestConsoleGetvingo):
                                                          "auto_stimate": "120", "movimentazioni_mese": "60",
                                                          "ricerche_giorno": "10", "persone_n": "4", "partner_n": "12"})
         st = self.c.get(f"/piattaforma/vendite/{pid}?fase=statistiche").get_data(as_text=True)
-        for testo in ("Gli argomenti", "I pacchetti con i suoi numeri", "Primi 12 mesi",
+        for testo in ("Tempo risparmiato, attività per attività", "I pacchetti con i suoi numeri", "Primi 12 mesi",
                       "Dealer clienti simili", "ha 4 sedi, il pacchetto ne comprende 1", "lavora con 12 partner"):
             self.assertIn(testo, st)
-        # 60 DDT × 12 min = 12 h al mese
-        self.assertIn("<b>12,0 h</b> al mese", st)
+        # 60 DDT × (12 − 1) min = 11 h al mese risparmiate
+        self.assertIn("<b>11,0 h</b> al mese", st)
         vend = self.c.get("/piattaforma/nuovi-clienti").get_data(as_text=True)
         self.assertIn("Per zona", vend)
 
@@ -5199,20 +5199,29 @@ class TestConsoleNotte3Dicembre(TestConsoleGetvingo):
             pid = p.id
         self.assertIn(f"pid={pid}", r.headers["Location"])
         pagina = self.c.get(f"/piattaforma/vendite/analisi?pid={pid}").get_data(as_text=True)
-        for testo in ("Cosa vale Getvingo per Autosalone Rossi", "Gli argomenti", "Basta DDT scritti a mano",
-                      "Ogni danno ha un responsabile", "Perché decidere adesso", "ogni mese</em> che rimanda",
+        for testo in ("Il tempo che Getvingo restituisce a Autosalone Rossi", "Tempo risparmiato, attività per attività",
+                      "Trovare le vetture in piazzale", "Telefonate tra colleghi", "Compilare i DDT",
+                      "Telefonate ai partner per lo stato dei lavori", "Cosa dire al dealer", "Genera il report",
                       "I pacchetti con i suoi numeri", "Primi 12 mesi", "Ricalcola"):
             self.assertIn(testo, pagina)
-        # i dati del dealer per gli argomenti si salvano (vuoti = valore proposto)
+        self.assertNotIn("Ogni danno ha un responsabile", pagina)  # solo tempo → denaro
+        # i dati del dealer per il report si salvano (vuoti = valore proposto)
         self.c.post("/piattaforma/vendite/analisi", data={"pid": pid, "auto_stimate": "80", "movimentazioni_mese": "40",
-                                                          "a_margine_auto": "1.200", "a_danni_mese": "3"})
+                                                          "ricerche_giorno": "6", "a_costo_ora": "25", "a_telefonate_interne": "10"})
         with self.app.app_context():
-            self.assertEqual(json.loads(db.session.get(Prospect, pid).analisi), {"margine_auto": 1200.0, "danni_mese": 3.0})
-        self.assertIn("1200 € per auto", self.c.get(f"/piattaforma/vendite/analisi?pid={pid}").get_data(as_text=True))
+            self.assertEqual(json.loads(db.session.get(Prospect, pid).analisi), {"costo_ora": 25.0, "telefonate_interne": 10.0})
+        report = self.c.get(f"/piattaforma/vendite/{pid}/report").get_data(as_text=True)
+        for testo in ("Report del tempo risparmiato", "Autosalone Rossi", "Tempo risparmiato, attività per attività",
+                      "Cosa cambia per voi", "Stampa o salva in PDF", "a 25 € l'ora"):
+            self.assertIn(testo, report)
+        # 40 DDT × (12 − 1) min = 7,3 h; 10 telefonate × 21 × (3 − 0,5) min = 8,8 h
+        self.assertIn("<b>7,3 h</b>", report)
+        self.assertIn("<b>8,8 h</b>", report)
+        self.assertNotIn("barra-laterale", report)  # pagina pulita, senza menu
         self.c.post("/piattaforma/vendite/analisi", data={"pid": pid, "auto_stimate": "90"})
         with self.app.app_context():
             self.assertEqual(db.session.get(Prospect, pid).auto_stimate, 90)
-        self.assertIn("Cosa vale Getvingo per", self.c.get(f"/piattaforma/vendite/{pid}?fase=statistiche").get_data(as_text=True))
+        self.assertIn("Il tempo che Getvingo restituisce", self.c.get(f"/piattaforma/vendite/{pid}?fase=statistiche").get_data(as_text=True))
 
     def test_mappa_stock_luoghi_allo_stesso_indirizzo(self):
         self.entra("admin")

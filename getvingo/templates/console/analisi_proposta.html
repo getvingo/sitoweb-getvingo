@@ -41,14 +41,14 @@
     <label class="campo"><span>Persone che spostano o preparano</span><input name="persone_n" inputmode="numeric" value="{{ p.persone_n if p and p.persone_n else '' }}"></label>
     <label class="campo"><span>Partner (carrozzerie, officine…)</span><input name="partner_n" inputmode="numeric" value="{{ p.partner_n if p and p.partner_n else '' }}"></label>
   </div>
-  <h3 class="ios-sezione">Per gli argomenti della trattativa</h3>
+  <h3 class="ios-sezione">Per il report del tempo risparmiato</h3>
   <p class="tenue piccolo">Chiedili al dealer: più sono suoi, più l'analisi è forte. Se li lasci vuoti uso il valore proposto (scritto in grigio).</p>
   <div class="cs-griglia-campi cs-griglia-3">
     {% for k, etichetta, unita, _ in dati_def %}
     {% set v = salvati.get(k) %}
     <label class="campo"><span>{{ etichetta }} <small class="tenue">({{ unita }})</small></span>
       <input name="a_{{ k }}" inputmode="decimal" value="{{ ('%g'|format(v)).replace('.', ',') if v is not none else '' }}"
-             placeholder="{{ ('%g'|format(proposti[k])).replace('.', ',') if proposti else '' }}"></label>
+             placeholder="{{ ('%g'|format(proposti[k])).replace('.', ',') if proposti.get(k) is not none else '' }}"></label>
     {% endfor %}
   </div>
   <div class="cs-azioni-campi"><button class="btn primario">{{ i('cronometro', 's') }} {{ 'Ricalcola' if p else 'Calcola e salva la trattativa' }}</button></div>
