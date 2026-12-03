@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i, selettore_periodo %}
-{% from "console/_macro.html" import numero, barre, salute, stato, testa %}
+{% from "console/_macro.html" import filtri_dealer, numero, barre, salute, stato, testa %}
 {% block titolo %}Panoramica · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
@@ -12,7 +12,8 @@
 <a class="avviso info cs-avviso-link" href="{{ url_for('piattaforma.sicurezza') }}">{{ i('chiave') }}<span><b>Attiva la verifica in due passaggi.</b> Questo account può entrare in tutte le concessionarie: proteggilo con un codice dal telefono.</span>{{ i('chevron', 's') }}</a>
 {% endif %}
 
-{{ selettore_periodo(per, url_for('piattaforma.indice'), 'mese') }}
+{{ selettore_periodo(per, fs.base_periodo, 'mese') }}
+{{ filtri_dealer(fs.filtri, fs.opz, fs.quanti, fs.totale_dealer, url_for('piattaforma.indice'), fs.togli, fs.nascosti) }}
 
 <h2 class="cs-titolo-gruppo">Getvingo <small>dealer, canoni e incassi · {{ per.testo|lower if per.chiave != 'pers' else per.testo }}</small></h2>
 <div class="cs-numeri cs-numeri-6">
@@ -21,7 +22,6 @@
   {{ numero('Quota variabile del periodo', variabile|euro, totali.movimentate ~ ' auto movimentate · ' ~ totali.nfc ~ ' NFC attivati') }}
   {{ numero('Incassato nel periodo', incassato|euro, 'rate in scadenza nel periodo ' ~ fatturato|euro, link=url_for('piattaforma.incassi')) }}
   {{ numero('Scaduto da incassare', scaduto|euro, 'pagamenti oltre la scadenza' if scaduto else 'nessun pagamento scaduto', 'rosso' if scaduto else '', link=url_for('piattaforma.incassi')) }}
-  {{ numero('Trattative aperte', trattative, 'Vendite e onboarding', link=url_for('piattaforma.prospect')) }}
 </div>
 {% if serie_getvingo %}
 <section class="scheda cs-grafici-gruppo"><div class="cs-grafici">
@@ -73,12 +73,7 @@
         <span class="ios-icona {{ 'rossa' if p.stato == 'scaduto' }}">{{ i('doc', 's') }}</span>
         <span class="ios-testo"><b>{{ p.cliente.nome }} · {{ p.importo_cent|euro }}</b><small>{{ 'Scaduto' if p.stato == 'scaduto' else 'Scade' }} il {{ p.scadenza.strftime('%d/%m') }} · {{ p.descrizione }}</small></span></a></li>
       {% endfor %}
-      {% for p in prossimi %}
-      <li><a href="{{ url_for('piattaforma.prospect', modifica=p.id) }}">
-        <span class="ios-icona">{{ i('bandiera', 's') }}</span>
-        <span class="ios-testo"><b>{{ p.nome }}</b><small>{{ p.prossimo_il.strftime('%d/%m') }} · {{ p.prossimo_passo or 'prossimo passo' }}</small></span></a></li>
-      {% endfor %}
-      {% if not richieste and not scadenze and not prossimi %}<li class="cs-niente">Niente in scadenza nei prossimi giorni.</li>{% endif %}
+      {% if not richieste and not scadenze %}<li class="cs-niente">Niente in scadenza nei prossimi giorni.</li>{% endif %}
     </ul>
   </section>
 </div>

@@ -90,13 +90,17 @@
   <a class="bl-marchio" href="{{ url_for('main.home') }}"><span class="logo-tema"><img class="logo-chiaro" src="{{ url_for('static', filename='logo.svg') }}" alt="getvingo"><img class="logo-scuro" src="{{ url_for('static', filename='logo-negativo.svg') }}" alt="" aria-hidden="true"></span></a>
   <nav class="bl-menu">
     {% if console %}
-    <span class="bl-titolo">Console Getvingo</span>
+    {# 03/12/2026, richiesta dell'utente: i dealer già acquisiti separati da vendite e onboarding #}
+    <span class="bl-titolo">Dealer clienti</span>
     <a href="{{ url_for('piattaforma.indice') }}" class="{{ 'attivo' if ep == 'piattaforma.indice' }}">{{ i('home') }}<span>Panoramica</span></a>
     <a href="{{ url_for('piattaforma.clienti') }}" class="{{ 'attivo' if ep in ('piattaforma.clienti', 'piattaforma.cliente', 'piattaforma.nuova') }}">{{ i('sede') }}<span>Dealer</span></a>
     <a href="{{ url_for('piattaforma.analisi') }}" class="{{ 'attivo' if ep == 'piattaforma.analisi' }}">{{ i('cronometro') }}<span>Analisi e previsioni</span></a>
     <a href="{{ url_for('piattaforma.incassi') }}" class="{{ 'attivo' if ep == 'piattaforma.incassi' }}">{{ i('doc') }}<span>Incassi</span></a>
-    <a href="{{ url_for('piattaforma.prospect') }}" class="{{ 'attivo' if ep in ('piattaforma.prospect', 'piattaforma.vendita') }}">{{ i('bandiera') }}<span>Vendite e onboarding</span></a>
     <a href="{{ url_for('piattaforma.mappa') }}" class="{{ 'attivo' if ep == 'piattaforma.mappa' }}">{{ i('pin') }}<span>Mappa della rete</span></a>
+    <span class="bl-linea" role="separator"></span>
+    <span class="bl-titolo">Vendite e onboarding</span>
+    <a href="{{ url_for('piattaforma.prospect') }}" class="{{ 'attivo' if ep in ('piattaforma.prospect', 'piattaforma.vendita') }}">{{ i('bandiera') }}<span>Trattative e proposte</span></a>
+    <a href="{{ url_for('piattaforma.piani') }}" class="{{ 'attivo' if ep == 'piattaforma.piani' }}">{{ i('gestione') }}<span>Pacchetti</span></a>
     <span class="bl-linea" role="separator"></span>
     <span class="bl-titolo">Vista concessionaria</span>
     <a href="{{ url_for('piattaforma.prova_demo') }}" class="{{ 'attivo' if ep == 'piattaforma.prova_demo' }}">{{ i('auto') }}<span>Prova e demo</span></a>
@@ -105,7 +109,6 @@
       <button class="bl-voce-btn" title="Apri {{ o.nome }} come concessionaria">{{ i('freccia') }}<span>{{ o.nome }}</span></button></form>
     {% endfor %}
     <span class="bl-linea" role="separator"></span>
-    <a href="{{ url_for('piattaforma.piani') }}" class="{{ 'attivo' if ep == 'piattaforma.piani' }}">{{ i('gestione') }}<span>Pacchetti</span></a>
     <a href="{{ url_for('piattaforma.glossario') }}" class="{{ 'attivo' if ep == 'piattaforma.glossario' }}">{{ i('chat') }}<span>Glossario</span></a>
     <a href="{{ url_for('piattaforma.comunicazioni') }}" class="{{ 'attivo' if ep == 'piattaforma.comunicazioni' }}">{{ i('chat') }}<span>Comunicazioni</span></a>
     <a href="{{ url_for('piattaforma.sistema') }}" class="{{ 'attivo' if ep == 'piattaforma.sistema' }}">{{ i('sole') }}<span>Stato del sistema</span></a>

@@ -77,6 +77,11 @@ class Organizzazione(db.Model):
     impostazioni = db.Column(db.Text)            # JSON: ipotesi delle analisi (solo sull'organizzazione Getvingo)
 
     @property
+    def di_test(self):
+        """03/12/2026: concessionaria di test (es. il dealer Getvingo): di prova, senza essere una demo."""
+        return bool(self.prova and not self.demo_getvingo and self.demo_scade is None and not self.piattaforma)
+
+    @property
     def demo_valida(self):
         """03/12/2026: si usa come demo solo la Demo GETVINGO o una demo temporanea con i dati di un cliente non scaduta."""
         if self.demo_getvingo:
@@ -1270,7 +1275,7 @@ class AzioneGestore(db.Model):
 
 def assistenza_aperta(org):
     """Il gestore può entrare: consenso fisso del cliente oppure una richiesta approvata e non scaduta."""
-    if org.assistenza_consentita or org.demo_valida:  # 03/12/2026: senza consenso solo nelle demo
+    if org.assistenza_consentita or org.demo_valida or org.di_test:  # 03/12/2026: senza consenso solo demo e test
         return True
     return RichiestaAccesso.query.filter(RichiestaAccesso.cliente_id == org.id, RichiestaAccesso.stato == "approvata",
                                          RichiestaAccesso.scade_at > adesso()).first() is not None

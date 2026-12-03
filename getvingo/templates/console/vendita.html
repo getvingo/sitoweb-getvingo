@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i, indietro %}
+{% from "console/_macro.html" import numero %}
 {% block titolo %}{{ p.nome }} · Vendite · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
@@ -104,7 +105,96 @@
 </div>
 {% endif %}
 
-{# ---------------------------------------------------------------- 4 PROPOSTA #}
+{# ---------------------------------------------------------------- 4 STATISTICHE della proposta (03/12/2026) #}
+{% if fase == 'statistiche' and st %}
+{% set L, T, S = st.lavoro, st.tempo, st.soldi %}
+<p class="avviso info">{{ i('cronometro') }}<span><b>Statistiche con i dati di {{ p.nome }}.</b> Calcolate da quello che ha detto nella qualifica, con le ipotesi della console ({{ st.ip.minuti_ddt|round|int }} min per un DDT a mano, {{ st.ip.minuti_ricerca|round|int }} min per trovare un'auto, {{ st.ip.costo_ora|round|int }} € l'ora).{% if st.manca %} Mancano: {{ st.manca|join(', ') }} (<a href="{{ url_for('piattaforma.vendita', pid=p.id, fase='qualifica') }}">completa la qualifica</a>).{% endif %}</span></p>
+<div class="azioni-titolo cs-stampa-no"><button type="button" class="btn" onclick="window.print()">{{ i('scarica', 's') }} Stampa le statistiche</button></div>
+
+<section class="scheda">
+  <h2>Il suo lavoro oggi</h2>
+  <div class="cs-numeri">
+    {{ numero('Veicoli in stock', L.stock, L.sedi ~ (' sede' if L.sedi == 1 else ' sedi') ~ ' · ' ~ L.stock_per_sede ~ ' per sede') }}
+    {{ numero('Spostamenti con DDT', L.mov ~ '/mese', (L.mov_per_auto ~ ' per veicolo in stock') if L.mov_per_auto is not none else '') }}
+    {{ numero('Auto cercate in piazzale', L.ric_m ~ '/mese', (p.ricerche_giorno or 0) ~ ' al giorno') }}
+    {{ numero('Persone e partner', L.persone ~ ' + ' ~ L.partner, 'chi sposta o prepara · carrozzerie, officine') }}
+    {{ numero('Adesivi NFC', L.kit ~ ' kit iniziale', L.nfc ~ ' nuovi al mese (stima)') }}
+  </div>
+</section>
+
+<section class="scheda">
+  <h2>Tempo e soldi che risparmia</h2>
+  <div class="cs-numeri">
+    {{ numero('Ore al mese', T.ore, T.giorni ~ ' giornate di lavoro', 'verde') }}
+    {{ numero('Ore all\'anno', T.ore_anno, T.giorni_anno ~ ' giornate') }}
+    {{ numero('Per persona', (T.per_persona ~ ' h/mese') if T.per_persona is not none else '—', 'su ' ~ L.persone ~ ' persone' if L.persone else 'persone non indicate') }}
+    {{ numero('Euro al mese', S.mese|string ~ ' €', S.anno ~ ' € all\'anno', 'verde') }}
+    {{ numero('Per veicolo in stock', (S.per_auto ~ ' €/mese') if S.per_auto is not none else '—') }}
+  </div>
+  <div class="cs-dist-riga"><span>DDT compilati a mano evitati</span><i style="width:{{ T.quota_ddt }}%"></i><b>{{ T.ore_ddt }} h</b></div>
+  <div class="cs-dist-riga"><span>Ricerche in piazzale evitate</span><i style="width:{{ 100 - T.quota_ddt }}%"></i><b>{{ T.ore_ric }} h</b></div>
+</section>
+
+<section class="scheda">
+  <h2>I pacchetti con i suoi numeri</h2>
+  <div class="tabella-scorre">
+  <table class="cs-tabella">
+    <thead><tr><th>Pacchetto</th><th class="num">Al mese</th><th class="num">All'anno</th><th class="num">Attivazione</th><th class="num">Per spostamento</th>
+      <th class="num">Gli resta al mese</th><th class="num">Il primo anno</th><th class="num">Rende</th><th class="num">Attivazione ripagata in</th><th>Da sapere</th></tr></thead>
+    <tbody>
+    {% for c in st.confronto %}
+    <tr class="{{ 'cs-riga-scelta' if st.scelto and c.piano.id == st.scelto.id }}">
+      <td><b>{{ c.piano.nome }}</b>{% if st.scelto and c.piano.id == st.scelto.id %} <span class="ios-badge verde">{{ 'Scelto' if p.piano_id else 'Consigliato' }}</span>{% endif %}
+        <small>{{ c.piano.sedi_incluse ~ (' sede' if c.piano.sedi_incluse == 1 else ' sedi') ~ ' comprese' if c.piano.sedi_incluse else 'sedi illimitate' }}</small></td>
+      <td class="num">{{ c.mese }} €</td><td class="num">{{ c.anno }} €</td><td class="num">{{ c.attivazione }} €</td>
+      <td class="num">{{ (c.per_auto ~ ' €') if c.per_auto is not none else '—' }}</td>
+      <td class="num {{ 'cs-rosso' if c.netto_mese < 0 }}">{{ c.netto_mese }} €</td>
+      <td class="num {{ 'cs-rosso' if c.netto_anno < 0 }}">{{ c.netto_anno }} €</td>
+      <td class="num">{{ (c.volte ~ '×') if c.volte else '—' }}</td>
+      <td class="num">{{ 'subito' if c.rientro_giorni == 0 else ((c.rientro_giorni ~ ' giorni') if c.rientro_giorni is not none else 'non rientra') }}</td>
+      <td>{% for a in c.avvisi %}<span class="ios-badge arancio">{{ a }}</span> {% else %}<span class="tenue">—</span>{% endfor %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="tenue piccolo">"Gli resta" = risparmio stimato meno il costo del pacchetto; "Il primo anno" toglie anche l'attivazione. "Rende" = quante volte il risparmio copre il costo.</p>
+</section>
+
+<div class="cs-due">
+<section class="scheda">
+  <h2>Primi 12 mesi{{ ' con ' ~ st.scelto.nome if st.scelto }}</h2>
+  {% if st.proiezione %}
+  {% set mx = [st.proiezione[-1].risparmio, st.proiezione[-1].costo]|max %}
+  <div class="cs-proiezione" role="img" aria-label="Risparmio e costo cumulati per 12 mesi">
+    {% for r in st.proiezione %}
+    <div class="cs-proiezione-col" title="Mese {{ r.mese }}: risparmio {{ r.risparmio }} €, costo {{ r.costo }} €">
+      <span><i class="risparmio" style="height:{{ (100 * r.risparmio / mx)|round(1) if mx else 0 }}%"></i><i class="costo" style="height:{{ (100 * r.costo / mx)|round(1) if mx else 0 }}%"></i></span>
+      <small>{{ r.mese }}</small>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="cs-legenda"><span class="base"></span> risparmio cumulato <span class="costo-leg"></span> costo cumulato (con l'attivazione)</p>
+  <p><b>{{ ('In pari dal mese ' ~ st.pareggio) if st.pareggio else 'Nel primo anno il risparmio stimato non copre il costo' }}</b>{% if st.proiezione %} · dopo 12 mesi gli restano <b>{{ st.proiezione[-1].netto }} €</b>{% endif %}</p>
+  {% else %}<p class="tenue">Crea i pacchetti per vedere la proiezione.</p>{% endif %}
+</section>
+<section class="scheda">
+  <h2>Dealer clienti simili</h2>
+  {% set M = st.simili %}
+  <p class="tenue piccolo">Dimensione {{ M.dim|lower }} · {{ M.n }} dealer client{{ 'e' if M.n == 1 else 'i' }} Getvingo, ultimi 30 giorni.</p>
+  {% if M.n %}
+  <div class="cs-numeri cs-numeri-2">
+    {{ numero('Stock medio', M.stock_medio, 'lui: ' ~ L.stock) }}
+    {{ numero('DDT al mese', M.ddt_medi, 'lui: ' ~ L.mov) }}
+    {{ numero('DDT per veicolo', M.ddt_per_auto if M.ddt_per_auto is not none else '—', 'lui: ' ~ (L.mov_per_auto if L.mov_per_auto is not none else '—')) }}
+    {{ numero('Tocchi NFC al mese', M.tocchi_medi, 'ricerche evitate') }}
+  </div>
+  {% else %}<p class="tenue">Ancora nessun dealer cliente di questa dimensione: il confronto comparirà con i primi.</p>{% endif %}
+</section>
+</div>
+{% endif %}
+
+{# ---------------------------------------------------------------- 5 PROPOSTA #}
 {% if fase == 'proposta' %}
 <p class="avviso info">{{ i('attenzione') }}<span><b>Come si paga:</b> {{ tipo_prezzo }}</span></p>
 <form method="post" class="cs-piani cs-proposta">
@@ -131,7 +221,7 @@
 </details>
 {% endif %}
 
-{# ---------------------------------------------------------------- 5 ONBOARDING #}
+{# ---------------------------------------------------------------- 6 ONBOARDING #}
 {% if fase == 'onboarding' %}
 <div class="cs-due">
   <section class="scheda">

@@ -17,31 +17,43 @@ from .models import Azienda, Organizzazione, Piano, Sede, Utente, Veicolo, adess
 TUTTE = [c[0] for c in funzioni.CATALOGO]
 
 # 02/12/2026 notte, scelta dell'utente: fisso mensile + variabile per auto movimentata + per adesivo NFC attivato.
+# 03/12/2026, richiesta dell'utente: pacchetti a scalini.
+#  - Piazzale (base): DDT, auto in stock dal telefono, danni, Trova l'auto, 10 account per le lavorazioni esterne;
+#    niente preparazioni né calendari.
+#  - Dealer: + preparazioni, DDT multiplo, calendari, trasferimento ad altro dealer, account backoffice e venditore.
+#  - Gruppo (il più completo): + responsabile commerciale con statistiche e generazione file.
+#  - Assistente IA tolto da tutti, per il momento.
 # chiave, nome, a chi, descrizione, fisso €/mese, € per auto movimentata, € per NFC attivato, account, adesivi compresi
-# (tetto di sicurezza), attivazione €, mansioni comprese (None = tutte), funzioni accese
+# (tetto di sicurezza), attivazione €, sedi comprese, mansioni comprese (None = tutte), account massimi per mansione,
+# funzioni accese
+BASE = ["lavorazioni", "danni", "trova_auto", "adesivi_telefono"]
+SECONDO = BASE + ["preparazione", "consegne", "calendario", "ddt_multiplo", "trasferimento", "catalogo"]
+COMPLETO = SECONDO + ["statistiche", "file", "import_gestionale"]
 PACCHETTI = [
     ("piazzale", "Piazzale", "tutti",
-     "Per chi vuole sapere sempre dov'è ogni auto e spostarla con il DDT automatico: consegnatori, preparatori e partner.",
-     99, 1.50, 2.00, 10, 300, 290, ["consegne", "preparatore", "fornitore"],
-     ["lavorazioni", "preparazione", "danni", "trova_auto", "calendario", "adesivi_telefono"]),
-    ("dealer", "Dealer", "concessionaria",
-     "Per la concessionaria o il rivenditore organizzato: tutte le mansioni, consegne, statistiche, DDT multiplo e import dal gestionale.",
-     199, 1.20, 1.50, 30, 1000, 490, None,
-     [k for k in TUTTE if k not in ("assistente_ia", "strumenti_test")]),
+     "Il base: DDT con un tocco, auto in stock dal telefono, danni, Trova l'auto e 10 account per le lavorazioni esterne.",
+     99, 1.50, 2.00, 15, 300, 290, 1, ["consegne", "fornitore"], {"fornitore": 10}, BASE),
+    ("dealer", "Dealer", "tutti",
+     "Aggiunge preparazioni, calendari, DDT multiplo, trasferimento ad altro dealer e gli account backoffice e venditore.",
+     199, 1.20, 1.50, 40, 1000, 490, 3, ["consegne", "fornitore", "preparatore", "backoffice", "venditore"], {}, SECONDO),
     ("gruppo", "Gruppo", "concessionaria",
-     "Per i gruppi con più sedi e mandati: tutto compreso, trasferimenti tra dealer e assistente IA.",
-     399, 0.90, 1.00, None, None, 890, None,
-     [k for k in TUTTE if k != "strumenti_test"]),
+     "Il più completo: aggiunge il responsabile commerciale con statistiche e generazione dei file (Excel).",
+     399, 0.90, 1.00, None, None, 890, 10, None, {}, COMPLETO),
 ]
+VERSIONE_PACCHETTI = 2  # 03/12/2026: i pacchetti proposti già creati si aggiornano una volta a questa versione
+# Sempre comprese, in ogni pacchetto: non sono funzioni da accendere o spegnere
+SEMPRE = ["Tocca l'adesivo NFC", "DDT automatico con le firme", "Auto in stock dal telefono", "Mappa dei veicoli"]
 TIPO_PREZZO = ("Fisso mensile + una quota per ogni auto movimentata nel mese (auto diverse con almeno un DDT) + una quota "
                "per ogni adesivo NFC attivato (primo abbinamento a un'auto); attivazione una tantum con il kit di adesivi "
                "e la formazione. Il pacchetto fissa i prezzi di base; ogni dealer può avere i suoi.")
+AUTO_PER_SEDE = 50  # stima: auto movimentate al mese per sede (per la stima del costo mensile del pacchetto)
 
 
 def crea_pacchetti(sovrascrivi=False):
     """Crea (o riporta ai valori proposti) i pacchetti prestabiliti. Ritorna quanti ne ha toccati."""
     n = 0
-    for i, (chiave, nome, destinato, descr, fisso, per_auto, per_nfc, account, adesivi, attiv, ruoli, accese) in enumerate(PACCHETTI):
+    for i, (chiave, nome, destinato, descr, fisso, per_auto, per_nfc, account, adesivi, attiv, sedi, ruoli, massimi,
+            accese) in enumerate(PACCHETTI):
         p = Piano.query.filter_by(nome=nome).first()
         if p is not None and not sovrascrivi:
             continue
@@ -50,25 +62,80 @@ def crea_pacchetti(sovrascrivi=False):
             db.session.add(p)
         p.descrizione, p.destinato, p.ordine = descr, destinato, i
         p.canone_cent, p.per_auto_cent, p.per_nfc_cent = fisso * 100, round(per_auto * 100), round(per_nfc * 100)
-        p.per_sede_cent, p.sedi_incluse = None, None
+        p.per_sede_cent, p.sedi_incluse = None, sedi
         p.limite_auto, p.limite_utenti, p.adesivi_inclusi, p.attivazione_cent = None, account, adesivi, attiv * 100
-        p.ruoli = json.dumps(ruoli) if ruoli is not None else None
+        p.ruoli = salva_ruoli(ruoli, massimi)
         p.funzioni = json.dumps({k: k in accese for k in TUTTE})
         n += 1
     return n
 
 
-def ruoli_piano(p):
+def aggiorna_pacchetti():
+    """Una volta sola per versione: i pacchetti proposti già creati prendono i contenuti nuovi (03/12/2026)."""
+    org, dati = console.impostazioni()
+    if dati.get("versione_pacchetti", 1) >= VERSIONE_PACCHETTI:
+        return 0
+    n = crea_pacchetti(sovrascrivi=True) if Piano.query.first() else 0
+    dati["versione_pacchetti"] = VERSIONE_PACCHETTI
+    org.impostazioni = json.dumps(dati, ensure_ascii=False)
+    return n
+
+
+def salva_ruoli(ruoli, massimi=None):
+    """Mansioni comprese (None = tutte) e account massimi per mansione, in Piano.ruoli."""
+    massimi = {k: int(v) for k, v in (massimi or {}).items() if v}
+    if not massimi:
+        return json.dumps(ruoli) if ruoli is not None else None
+    return json.dumps({"ruoli": ruoli, "max": massimi})
+
+
+def _leggi_ruoli(p):
     try:
-        return json.loads(p.ruoli) if p.ruoli else None
+        dati = json.loads(p.ruoli) if p.ruoli else None
     except ValueError:
         return None
+    return dati if isinstance(dati, dict) else {"ruoli": dati, "max": {}}
+
+
+def ruoli_piano(p):
+    dati = _leggi_ruoli(p)
+    return dati.get("ruoli") if dati else None
+
+
+def massimi_piano(p):
+    """{mansione: account massimi} del pacchetto (es. 10 Partner lavorazioni nel Piazzale)."""
+    dati = _leggi_ruoli(p)
+    return {k: v for k, v in (dati.get("max") or {}).items() if v} if dati else {}
+
+
+def stima_mensile(p):
+    """Stima del costo al mese con tutte le sedi comprese in uso: 50 auto movimentate per sede, adesivi attivati
+    per metà delle auto (lo stock si rinnova in circa due mesi)."""
+    sedi = p.sedi_incluse or 1
+    auto = sedi * AUTO_PER_SEDE
+    nfc = nfc_mese_stimati(auto)
+    cent = (p.canone_cent or 0) + auto * (p.per_auto_cent or 0) + nfc * (p.per_nfc_cent or 0)
+    return {"sedi": sedi, "auto": auto, "nfc": nfc, "cent": cent}
+
+
+def funzioni_ordinate(piani, stati):
+    """Righe dell'elenco dei pacchetti: prima le funzioni comprese in tutti, poi le altre dal pacchetto più piccolo;
+    fuori quelle spente in tutti (es. Assistente IA, strumenti per i test). [(voce del catalogo, in tutti?)]"""
+    righe = []
+    for c in funzioni.CATALOGO:
+        dentro = [stati[p.id].get(c[0], True) for p in piani]
+        if not any(dentro):
+            continue
+        primo = next(i for i, x in enumerate(dentro) if x)
+        righe.append((0 if all(dentro) else 1, primo, c, all(dentro)))
+    righe.sort(key=lambda r: (r[0], r[1]))
+    return [(r[2], r[3]) for r in righe]
 
 
 def consiglia(tipo, sedi, veicoli):
-    """Pacchetto consigliato: piccolo o solo piazzale → Piazzale; più sedi/mandati → Gruppo; il resto → Dealer."""
+    """Pacchetto consigliato: piccolo o solo piazzale → Piazzale; più sedi di quelle del Dealer → Gruppo; il resto → Dealer."""
     piani = {p.nome: p for p in Piano.query.all()}
-    if (sedi or 1) >= 4 or (veicoli or 0) > 250:
+    if (sedi or 1) > 3 or (veicoli or 0) > 250:
         nome = "Gruppo"
     elif tipo == "rivenditore" and (veicoli or 0) <= 60 and (sedi or 1) <= 1:
         nome = "Piazzale"
@@ -92,6 +159,90 @@ def valore(movimentazioni_mese, ricerche_giorno, ipotesi=None, canone_cent=0):
     return {"ore": round(ore, 1), "euro": round(euro), "anno": round(euro * 12), "canone": round(canone),
             "netto": round(euro - canone), "volte": round(euro / canone, 1) if canone else None,
             "giorni": round(ore / 8, 1)}
+
+
+# ---------------------------------------------------------------- statistiche della proposta (03/12/2026)
+
+def statistiche_proposta(p, piani, ip=None):
+    """Statistiche dettagliate con i dati che il dealer dà nella proposta commerciale (qualifica): lavoro di oggi,
+    tempo e soldi che risparmia, ogni pacchetto a confronto (costo, sedi, account, rientro), confronto con i dealer
+    clienti della stessa dimensione e proiezione a 12 mesi. Tutte stime, con le ipotesi della console."""
+    ip = ip or console.ipotesi()
+    stock = p.auto_stimate or 0
+    sedi = p.sedi or 1
+    mov = p.movimentazioni_mese or 0
+    ric_g = p.ricerche_giorno or 0
+    persone = p.persone_n or 0
+    partner = p.partner_n or 0
+    ric_m = ric_g * 21
+    nfc = nfc_mese_stimati(stock)
+    ore_ddt = mov * ip["minuti_ddt"] / 60
+    ore_ric = ric_m * ip["minuti_ricerca"] / 60
+    ore = ore_ddt + ore_ric
+    euro = ore * ip["costo_ora"]
+    lavoro = {"stock": stock, "sedi": sedi, "mov": mov, "ric_m": ric_m, "nfc": nfc, "persone": persone,
+              "partner": partner, "kit": stock,
+              "mov_per_auto": round(mov / stock, 2) if stock else None,
+              "stock_per_sede": round(stock / sedi) if sedi else stock}
+    tempo = {"ore_ddt": round(ore_ddt, 1), "ore_ric": round(ore_ric, 1), "ore": round(ore, 1),
+             "giorni": round(ore / 8, 1), "ore_anno": round(ore * 12), "giorni_anno": round(ore * 12 / 8),
+             "per_persona": round(ore / persone, 1) if persone else None,
+             "quota_ddt": round(100 * ore_ddt / ore) if ore else 0}
+    soldi = {"mese": round(euro), "anno": round(euro * 12),
+             "per_auto": round(euro / stock, 2) if stock else None}
+    confronto = []
+    for x in piani:
+        mese = x.prezzo_per(mov, nfc) / 100
+        attiv = (x.attivazione_cent or 0) / 100
+        netto_mese = euro - mese
+        ruoli = ruoli_piano(x)
+        massimi = massimi_piano(x)
+        avvisi = []
+        if x.sedi_incluse and sedi > x.sedi_incluse:
+            avvisi.append(f"ha {sedi} sedi, il pacchetto ne comprende {x.sedi_incluse}")
+        if massimi.get("fornitore") and partner > massimi["fornitore"]:
+            avvisi.append(f"lavora con {partner} partner, il pacchetto ha {massimi['fornitore']} account partner")
+        if x.limite_utenti and persone + partner + 1 > x.limite_utenti:
+            avvisi.append(f"servono circa {persone + partner + 1} account, il pacchetto ne ha {x.limite_utenti}")
+        if x.adesivi_inclusi and stock > x.adesivi_inclusi:
+            avvisi.append(f"stock di {stock} veicoli, adesivi compresi {x.adesivi_inclusi}")
+        confronto.append({
+            "piano": x, "mese": round(mese), "anno": round(mese * 12), "attivazione": round(attiv),
+            "netto_mese": round(netto_mese), "netto_anno": round(netto_mese * 12 - attiv),
+            "volte": round(euro / mese, 1) if mese else None,
+            "rientro_giorni": round(attiv / (netto_mese / 30)) if netto_mese > 0 and attiv else (0 if not attiv else None),
+            "per_auto": round(mese / mov, 2) if mov else None,
+            "mansioni": "tutte" if ruoli is None else None, "avvisi": avvisi})
+    # dealer clienti della stessa dimensione (ultimi 30 giorni): quanti DDT per veicolo fanno davvero
+    profili = console.profili_dealer()
+    dim = next(k for k, _, a, b in console.DIMENSIONI if a <= stock <= b)
+    simili = [i for i, pr in profili.items() if pr["dim"] == dim]
+    n = console.numeri()
+    auto_s = sum(n.get(i, {}).get("auto", 0) for i in simili)
+    ddt_s = sum(n.get(i, {}).get("ddt_30", 0) for i in simili)
+    tocchi_s = sum(n.get(i, {}).get("tocchi_30", 0) for i in simili)
+    simili_d = {"dim": dict((k, nome) for k, nome, _, _ in console.DIMENSIONI)[dim], "n": len(simili),
+                "ddt_per_auto": round(ddt_s / auto_s, 2) if auto_s else None,
+                "ddt_medi": round(ddt_s / len(simili)) if simili else None,
+                "tocchi_medi": round(tocchi_s / len(simili)) if simili else None,
+                "stock_medio": round(auto_s / len(simili)) if simili else None}
+    # proiezione a 12 mesi con il pacchetto scelto (o consigliato): risparmio cumulato e costo cumulato
+    scelto = (next((x for x in piani if x.id == p.piano_id), None) if p.piano_id else None) or \
+        consiglia(p.tipo_cliente, p.sedi, p.auto_stimate)
+    proiezione = []
+    if scelto:
+        mese_c = scelto.prezzo_per(mov, nfc) / 100
+        costo, rispar = (scelto.attivazione_cent or 0) / 100, 0
+        for m in range(1, 13):
+            costo += mese_c
+            rispar += euro
+            proiezione.append({"mese": m, "costo": round(costo), "risparmio": round(rispar), "netto": round(rispar - costo)})
+    pareggio = next((r["mese"] for r in proiezione if r["netto"] >= 0), None)
+    return {"lavoro": lavoro, "tempo": tempo, "soldi": soldi, "confronto": confronto, "simili": simili_d,
+            "scelto": scelto, "proiezione": proiezione, "pareggio": pareggio, "ip": ip,
+            "manca": [nome for campo, nome in (("auto_stimate", "veicoli in stock"), ("movimentazioni_mese", "spostamenti al mese"),
+                                               ("ricerche_giorno", "auto cercate al giorno"), ("persone_n", "persone"),
+                                               ("partner_n", "partner")) if not getattr(p, campo)]}
 
 
 # ---------------------------------------------------------------- demo con i dati dell'azienda

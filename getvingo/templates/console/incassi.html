@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i, selettore_periodo %}
-{% from "console/_macro.html" import numero, testa %}
+{% from "console/_macro.html" import filtri_dealer, numero, testa %}
 {% block titolo %}Incassi · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
@@ -8,7 +8,8 @@
 <div class="azioni-titolo"><a class="btn" href="{{ url_for('piattaforma.incassi_csv') }}">{{ i('scarica', 's') }} Esporta per il commercialista</a></div>
 {% endcall %}
 
-{{ selettore_periodo(per, url_for('piattaforma.incassi', filtro=filtro), '12m') }}
+{{ selettore_periodo(per, fs.base_periodo, '12m') }}
+{{ filtri_dealer(fs.filtri, fs.opz, fs.quanti, fs.totale_dealer, url_for('piattaforma.incassi'), fs.togli, fs.nascosti) }}
 <div class="cs-numeri">
   {{ numero('Canoni fissi attesi al mese', mrr|euro) }}
   {{ numero('Incassato nel periodo', tot.mese|euro, 'rate in scadenza nel periodo ' ~ tot.anno|euro) }}

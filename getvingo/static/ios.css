@@ -928,3 +928,50 @@ label.cs-piano input[type=radio] { width: 20px; height: 20px; }
 .risultato-mappa:hover { text-decoration: none; }
 .risultati-telefono { gap: var(--sp-4); }
 .popup-azioni { display: flex; gap: var(--sp-3); margin-top: 6px; }
+
+/* Statistiche (03/12/2026): Scarica in Excel (Generazione file) */
+.esporta-file { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-4); }
+
+/* Pacchetti (03/12/2026): stima mensile, linea tra "in tutti" e il resto, account massimi per mansione */
+.cs-piano-stima { display: grid; gap: 2px; margin: var(--sp-2) 0; padding: var(--sp-2) var(--sp-3); border-radius: 10px;
+  background: var(--ios-riempimento-3); }
+.cs-piano-stima small { color: var(--ios-testo-2); font-size: 13px; }
+.cs-piano-f .cs-piano-f-primo { margin-top: var(--sp-2); padding-top: var(--sp-2); border-top: 1px solid var(--bordo); }
+.cs-max-account { width: 96px; margin-left: auto; margin-right: var(--sp-3); padding: 6px 8px; font: inherit; font-size: 14px;
+  text-align: right; border: 1px solid var(--bordo); border-radius: 8px; background: transparent; color: inherit; }
+
+/* 03/12/2026, richiesta dell'utente: nessun contorno nei campi di ricerca dopo averli toccati (solo il fondo si schiarisce) */
+input[type=search]:focus, .ricerca input:focus, .trova input:focus, .y-cerca input:focus, .cerca-veloce input:focus,
+#cerca-stock:focus {
+  box-shadow: none !important; outline: none !important; border-color: transparent !important; }
+.cerca-veloce:focus-within, .trova:focus-within, .y-cerca:focus-within, .ricerca:focus-within {
+  box-shadow: none !important; outline: none !important; }
+.cerca-veloce:focus-within { border-color: var(--ios-separatore, transparent) !important; }
+
+/* Console (03/12/2026): filtri dei dealer sopra le statistiche */
+.cs-filtri-stat { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-4); }
+.cs-filtri-stat-t { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--ios-testo-2); margin-right: var(--sp-1); }
+.cs-filtro select { min-height: 36px; padding: 6px 30px 6px 12px; border-radius: 999px; font-size: 14px; width: auto; }
+.cs-filtro.attivo select { border-color: var(--ios-tinta) !important; color: var(--ios-tinta); font-weight: 600; }
+.cs-filtri-stat-n { color: var(--ios-testo-2); font-size: 14px; margin-left: var(--sp-1); }
+.cs-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.cs-distribuzione { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--sp-6); margin-top: var(--sp-4); }
+.cs-dist-riga { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; align-items: center; gap: var(--sp-2);
+  padding: 4px 0; font-size: 14px; }
+.cs-dist-riga span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-dist-riga i { height: 8px; min-width: 4px; border-radius: 4px; background: var(--ios-tinta); }
+.cs-dist-riga b { font-variant-numeric: tabular-nums; }
+
+/* Vendite → Statistiche della proposta (03/12/2026) */
+.cs-riga-scelta td { background: color-mix(in srgb, var(--ios-tinta) 7%, transparent); }
+.cs-tabella td small { display: block; color: var(--ios-testo-2); font-size: 12px; }
+.cs-proiezione { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; height: 180px; align-items: end; margin: var(--sp-3) 0; }
+.cs-proiezione-col { display: grid; grid-template-rows: 1fr auto; height: 100%; gap: 4px; text-align: center; }
+.cs-proiezione-col span { display: flex; align-items: flex-end; justify-content: center; gap: 2px; height: 100%; }
+.cs-proiezione-col i { width: 42%; border-radius: 4px 4px 0 0; min-height: 2px; }
+.cs-proiezione-col i.risparmio { background: var(--ios-tinta); }
+.cs-proiezione-col i.costo { background: var(--ios-grigio); opacity: .55; }
+.cs-proiezione-col small { color: var(--ios-testo-2); font-size: 12px; }
+.cs-dist-riga + .cs-dist-riga { margin-top: 2px; }
+@media print { .cs-stampa-no, .cs-schede { display: none !important; } }
+.cs-legenda span.costo-leg { background: var(--ios-grigio); opacity: .55; margin-left: 10px; }

@@ -20,7 +20,7 @@ from functools import wraps
 from flask import (Blueprint, Response, abort, current_app, flash, g, redirect, render_template, request, session,
                    url_for)
 
-from . import accessi, anagrafica, console, funzioni, posta, servizi, totp
+from . import accessi, anagrafica, console, funzioni, posta, servizi, totp, vendite
 from .auth import gestore, login_richiesto
 from .models import (AccessoSupporto, AzioneGestore, Azienda, Comunicazione, Fattura, NotaCliente, Organizzazione, Pagamento,
                      Piano, Prospect, RichiestaAccesso, Sede, Utente, adesso, assistenza_aperta, db)
@@ -138,7 +138,9 @@ def init_app(app):
             return []
         elenco = console._tutte(Organizzazione.query.filter(Organizzazione.prova.is_(True))
                                 .order_by(Organizzazione.demo_getvingo.desc(), Organizzazione.nome)).all()
-        return [o for o in elenco if o.demo_valida]
+        # 03/12/2026: anche le concessionarie di test (es. il dealer Getvingo), subito dopo la Demo GETVINGO
+        return sorted([o for o in elenco if o.demo_valida or o.di_test],
+                      key=lambda o: (not o.demo_getvingo, not o.di_test, o.nome))
 
     app.jinja_env.globals["vista_concessionaria"] = vista_concessionaria
     app.jinja_env.globals["concessionarie_prova"] = concessionarie_prova
@@ -190,6 +192,18 @@ def init_app(app):
 
 # ================================================================ PANORAMICA
 
+def _filtri_stat(endpoint, **fissi):
+    """03/12/2026: filtri dei dealer per le statistiche (dimensione, zona, sedi e piazzali, tipo, pacchetto).
+    Li attiva per la richiesta e prepara quello che serve alla barra dei filtri e al selettore del periodo."""
+    f, profili, totale = console.applica_filtri(request.args)
+    attivi = {k: v for k, v in f.items() if v}
+    per_args = {k: request.args[k] for k in ("periodo", "dal", "al") if request.args.get(k)}
+    quanti = len(g.filtro_dealer) if g.get("filtro_dealer") is not None else totale
+    return {"filtri": f, "opz": console.opzioni_filtri(profili), "quanti": quanti, "totale_dealer": totale,
+            "togli": url_for(endpoint, **fissi, **per_args), "base_periodo": url_for(endpoint, **fissi, **attivi),
+            "profili": profili, "nascosti": {k: v for k, v in request.args.items() if k not in f}}
+
+
 @bp.route("/")
 @solo_gestore
 def indice():
@@ -197,6 +211,9 @@ def indice():
     (veicoli gestiti ora, tempo e denaro risparmiati), tutti sul periodo di riferimento scelto."""
     from . import periodo as periodo_mod
     per = periodo_mod.leggi(request.args, predefinito="mese")
+    if console.sposta_dealer_getvingo():
+        db.session.commit()
+    fs = _filtri_stat("piattaforma.indice")
     elenco = console.clienti()
     n = console.numeri()                       # salute e tabella: ultimi 30 giorni
     np = console.numeri(per["dal"], per["al"])  # numeri del periodo scelto
@@ -233,7 +250,6 @@ def indice():
         totali[k] = sum(np.get(o.id, {}).get(k, 0) for o in elenco)
     totali["movimentate"] = sum(a for a, _ in uso.values())
     totali["nfc"] = sum(b for _, b in uso.values())
-    trattative = Prospect.query.filter(Prospect.fase.notin_(("vinta", "persa"))).count()
     serie, etichette = console.serie_totali_periodo(per["dal"], per["al"])
     serie_getvingo = {k: serie[k] for k in ("Nuovi dealer", "Incassato (€)") if k in serie}
     serie_dealer = {k: v for k, v in serie.items() if k not in serie_getvingo}
@@ -241,11 +257,11 @@ def indice():
                            n_prova=sum(1 for r in righe if r["stato"][0] == "prova"),
                            n_sospesi=sum(1 for r in righe if r["stato"][0] == "sospesa"),
                            mrr=mrr, incassato=incassato, fatturato=fatturato, scaduto=scaduto, variabile=variabile,
-                           nuovi=nuovi, trattative=trattative, da_seguire=da_seguire[:8],
+                           nuovi=nuovi, da_seguire=da_seguire[:8],
                            richieste=richieste, scadenze=scadenze, prossimi=prossimi, totali=totali,
                            serie_getvingo=serie_getvingo, serie_dealer=serie_dealer, mesi=etichette, per=per,
                            rispar=console.risparmio(totali["ddt_30"], totali["tocchi_30"]),
-                           senza_2fa=not g.utente.totp_attivo)
+                           senza_2fa=not g.utente.totp_attivo, fs=fs)
 
 
 # ================================================================ CONCESSIONARIE
@@ -255,6 +271,8 @@ def indice():
 def clienti():
     q = (request.args.get("q") or "").strip().lower()
     filtro = request.args.get("filtro", "")
+    if console.sposta_dealer_getvingo():
+        db.session.commit()
     n = console.numeri()
     passi = console.avvio()
     insoluti = console.pagamenti_aperti()
@@ -665,6 +683,12 @@ def _applica_piano(org, piano):
         stato = {}
     funzioni.imposta(org, {k: bool(stato.get(k, True)) for k in funzioni.CHIAVI}, f"Piano {piano.nome}")
     funzioni.imposta_ruoli_attivi(org, vendite.ruoli_piano(piano), f"Piano {piano.nome}")
+    # 03/12/2026: account massimi per mansione del pacchetto (es. 10 Partner lavorazioni nel Piazzale)
+    massimi = vendite.massimi_piano(piano)
+    if massimi:
+        attuali = funzioni.mansioni(org)
+        funzioni.imposta_mansioni(org, {r: {"nome": attuali[r]["nome"], "max": m, "spente": attuali[r]["spente"]}
+                                        for r, m in massimi.items() if r in attuali}, f"Piano {piano.nome}")
 
 
 @bp.route("/<int:org_id>/prezzo", methods=["POST"])
@@ -818,7 +842,7 @@ def _utente_supporto(org):
 
 def _avvisa_amministratori(org, gestore_email):
     """Email agli amministratori del cliente a ogni ingresso dell'assistenza (se la posta è attiva)."""
-    if not posta.configurata():
+    if not posta.configurata() or org.prova:  # 03/12/2026: niente email per demo e concessionarie di test
         return
     for a in Utente.query.filter_by(org_id=org.id, ruolo="admin", attivo=True, supporto=False) \
             .execution_options(tutte_le_organizzazioni=True):
@@ -891,10 +915,12 @@ def prova_demo():
     """03/12/2026, richiesta dell'utente: l'unica concessionaria da usare come demo è la Demo GETVINGO (fuori da ogni
     statistica). In alternativa una demo temporanea con i dati del cliente (Vendite → Demo con i suoi dati)."""
     demo = console.demo_getvingo()
+    console.sposta_dealer_getvingo()
     attive, scadute = console.demo_temporanee()
     db.session.commit()
     n = console.numeri()
     return render_template("console/prova.html", demo=demo, attive=attive, scadute=scadute, n=n,
+                           test=console.concessionarie_test(),
                            giorni_demo=console.GIORNI_DEMO_TEMPORANEA)
 
 
@@ -983,6 +1009,7 @@ def analisi():
         return redirect(url_for("piattaforma.analisi", **{k: v for k, v in request.args.items()}) + "#ipotesi")
     from . import periodo as periodo_mod
     per = periodo_mod.leggi(request.args, predefinito="mese")  # 03/12/2026: periodo di riferimento in tutte le analisi
+    fs = _filtri_stat("piattaforma.analisi")
     ip = console.ipotesi()
     n = console.numeri(per["dal"], per["al"])
     province = {a.org_id: (a.provincia or "—") for a in console._tutte(Azienda.query)}
@@ -1003,13 +1030,6 @@ def analisi():
         z["auto"] += r["n"].get("auto", 0)
         z["ddt"] += r["n"].get("ddt_30", 0)
         z["mrr"] += r["o"].canone_netto_cent if r["o"].attiva else 0
-    for p in Prospect.query.filter(Prospect.fase.notin_(("vinta", "persa"))):
-        z = zone.setdefault((p.provincia or "—").upper(), {"clienti": 0, "auto": 0, "ddt": 0, "prospect": 0, "valore": 0,
-                                                            "concorrenti": {}, "mrr": 0})
-        z["prospect"] += 1
-        z["valore"] += p.valore_cent or 0
-        if p.concorrente:
-            z["concorrenti"][p.concorrente] = z["concorrenti"].get(p.concorrente, 0) + 1
     tot = {"clienti": sum(1 for r in righe if r["o"].attiva), "auto": sum(r["n"].get("auto", 0) for r in righe),
            "ddt": sum(r["n"].get("ddt_30", 0) for r in righe), "ore": round(sum(r["rispar"]["ore"] for r in righe), 1),
            "euro": sum(r["rispar"]["euro"] for r in righe),
@@ -1024,8 +1044,29 @@ def analisi():
         t["mrr"] += r["o"].canone_netto_cent if r["o"].attiva else 0
         t["euro"] += r["rispar"]["euro"]
     serie, etichette = console.serie_totali_periodo(per["dal"], per["al"])
-    return render_template("console/analisi.html", per=per, righe=sorted(righe, key=lambda r: -r["n"].get("ddt_30", 0)),
-                           zone=sorted(zone.items(), key=lambda z: (-z[1]["clienti"], -z[1]["prospect"])),
+    # 03/12/2026: statistiche generali su tutti i dealer clienti (filtrati): il dealer medio e come sono distribuiti
+    medio = {}
+    if righe:
+        k = len(righe)
+        somma = lambda chiave: sum(r["n"].get(chiave, 0) for r in righe)  # noqa: E731
+        tot_auto = somma("auto")
+        medio = {"dealer": k, "auto": round(tot_auto / k, 1), "ddt": round(somma("ddt_30") / k, 1),
+                 "tocchi": round(somma("tocchi_30") / k, 1), "account": round(somma("utenti") / k, 1),
+                 "partner": round(somma("partner") / k, 1), "km": round(somma("km_30") / k),
+                 "prep": round(somma("prep_30") / k, 1), "ore": round(tot["ore"] / k, 1), "euro": round(tot["euro"] / k),
+                 "luoghi": round(sum(fs["profili"][r["o"].id]["luoghi"] for r in righe if r["o"].id in fs["profili"]) / k, 1),
+                 "ddt_per_auto": round(somma("ddt_30") / tot_auto, 2) if tot_auto else 0,
+                 "danni_100": round(100 * somma("danni_30") / somma("ddt_30"), 1) if somma("ddt_30") else 0}
+    ids = {r["o"].id for r in righe}
+    distribuzione = []
+    for titolo, campo, voci in (("Per dimensione", "dim", [(x[0], x[1]) for x in console.DIMENSIONI]),
+                                ("Per zona", "area", [(a, a) for a in list(console.AREE) + ["Non indicata"]]),
+                                ("Per sedi e piazzali", "fascia_luoghi", [(x[0], x[1]) for x in console.LUOGHI]),
+                                ("Per pacchetto", "pacchetto", sorted({(p["pacchetto"], p["pacchetto"]) for p in fs["profili"].values()}))):
+        conta = [(nome, sum(1 for i in ids if fs["profili"].get(i, {}).get(campo) == chiave)) for chiave, nome in voci]
+        distribuzione.append((titolo, [c for c in conta if c[1]]))
+    return render_template("console/analisi.html", per=per, fs=fs, medio=medio, distribuzione=distribuzione, righe=sorted(righe, key=lambda r: -r["n"].get("ddt_30", 0)),
+                           zone=sorted(zone.items(), key=lambda z: (-z[1]["clienti"], -z[1]["auto"])),
                            tot=tot, ip=ip, etichette=console.ETICHETTE_IPOTESI, serie=serie, per_tipo=per_tipo,
                            tipi=Organizzazione.TIPI_CLIENTE,
                            mesi=etichette, previsioni=console.previsioni())
@@ -1052,7 +1093,11 @@ def incassi():
               else "Nessuna rata da creare: ci sono già, o i clienti non hanno un canone o sono in prova.", "ok")
         return redirect(url_for("piattaforma.incassi"))
     filtro = request.args.get("filtro", "aperti")
+    fs = _filtri_stat("piattaforma.incassi", filtro=filtro)
+    solo = g.get("filtro_dealer")
     q = Pagamento.query
+    if solo is not None:
+        q = q.filter(Pagamento.cliente_id.in_(solo or [0]))
     if filtro == "aperti":
         q = q.filter(Pagamento.pagato_il.is_(None))
     elif filtro == "scaduti":
@@ -1064,7 +1109,7 @@ def incassi():
     dal, al = per["dal"].date(), per["al"].date() + timedelta(days=1)
     q = q.filter(Pagamento.scadenza >= dal, Pagamento.scadenza < al) if filtro != "scaduti" else q
     pagamenti = q.order_by(Pagamento.scadenza.desc()).limit(500).all()
-    tutti = Pagamento.query.all()
+    tutti = [p for p in Pagamento.query.all() if solo is None or p.cliente_id in solo]
     tot = {"aperto": sum(p.importo_cent for p in tutti if not p.pagato_il),
            "scaduto": sum(p.importo_cent for p in tutti if not p.pagato_il and p.scadenza < oggi),
            "mese": sum(p.importo_cent for p in tutti if p.pagato_il and dal <= p.pagato_il < al),
@@ -1072,7 +1117,7 @@ def incassi():
     return render_template("console/incassi.html", pagamenti=pagamenti, filtro=filtro, tot=tot, oggi=oggi, per=per,
                            mese_prossimo=(oggi.replace(day=28) + timedelta(days=5)).strftime("%Y-%m"),
                            mese_ora=oggi.strftime("%Y-%m"), metodi=Pagamento.METODI,
-                           mrr=sum(o.canone_netto_cent for o in console.clienti(tutti=False)))
+                           mrr=sum(o.canone_netto_cent for o in console.clienti(tutti=False)), fs=fs)
 
 
 @bp.route("/incassi.csv")
@@ -1149,8 +1194,27 @@ def prospect():
     for p in tutti:
         if p.concorrente:
             concorrenti[p.concorrente] = concorrenti.get(p.concorrente, 0) + 1
+    # 03/12/2026: le zone delle trattative stanno qui, separate dalle analisi dei dealer già clienti
+    clienti_zona = {}
+    for a in console._tutte(Azienda.query.filter(Azienda.org_id.in_([o.id for o in console.clienti()] or [0]))):
+        k = (a.provincia or "—").upper()
+        clienti_zona[k] = clienti_zona.get(k, 0) + 1
+    zone = {}
+    for p in tutti:
+        if p.fase in ("vinta", "persa"):
+            continue
+        z = zone.setdefault((p.provincia or "—").upper(), {"n": 0, "valore": 0, "concorrenti": {}, "clienti": 0})
+        z["n"] += 1
+        z["valore"] += p.valore_cent or 0
+        if p.concorrente:
+            z["concorrenti"][p.concorrente] = z["concorrenti"].get(p.concorrente, 0) + 1
+    for k, z in zone.items():
+        z["clienti"] = clienti_zona.get(k, 0)
+    prossimi = sorted([p for p in tutti if p.fase not in ("vinta", "persa") and p.prossimo_il],
+                      key=lambda p: p.prossimo_il)[:8]
     modifica = db.session.get(Prospect, request.args.get("modifica", type=int) or 0)
     return render_template("console/prospect.html", elenco=elenco, fasi=Prospect.FASI, conta=conta, fase=fase,
+                           zone=sorted(zone.items(), key=lambda z: -z[1]["n"]), prossimi=prossimi,
                            provincia=provincia, province=province, pesato=round(pesato), modifica=modifica,
                            concorrenti=sorted(concorrenti.items(), key=lambda x: -x[1]), oggi=adesso().date())
 
@@ -1184,11 +1248,13 @@ def piani():
             p.limite_utenti = _intero(request.form.get("limite_utenti"))
             p.per_auto_cent = _euro(request.form.get("per_auto"))
             p.per_nfc_cent = _euro(request.form.get("per_nfc"))
-            p.per_sede_cent, p.sedi_incluse = None, None  # 03/12/2026: il prezzo non dipende più dalle sedi
+            p.per_sede_cent = None  # 03/12/2026: il prezzo non dipende dalle sedi; il pacchetto dice quante ne comprende
+            p.sedi_incluse = _intero(request.form.get("sedi_incluse"))
             p.adesivi_inclusi = _intero(request.form.get("adesivi_inclusi"))
             p.destinato = request.form.get("destinato") if request.form.get("destinato") in ("tutti", "concessionaria", "rivenditore") else "tutti"
             ruoli = [r for r in Utente.RUOLI if r != "admin" and request.form.get("r_" + r) == "1"]
-            p.ruoli = None if len(ruoli) == len(Utente.RUOLI) - 1 else json.dumps(ruoli)
+            massimi = {r: _intero(request.form.get("max_" + r)) for r in ruoli}
+            p.ruoli = vendite.salva_ruoli(None if len(ruoli) == len(Utente.RUOLI) - 1 else ruoli, massimi)
             p.funzioni = json.dumps({k: request.form.get("f_" + k) == "1" for k in funzioni.CHIAVI})
         except servizi.Vietato as e:
             flash(str(e), "errore")
@@ -1199,7 +1265,12 @@ def piani():
         db.session.commit()
         flash(f"Piano {p.nome} salvato. Ai clienti si applica dalla loro scheda Prezzo e pagamenti.", "ok")
         return redirect(url_for("piattaforma.piani"))
-    from . import vendite
+    if vendite.aggiorna_pacchetti():
+        console.registra("Pacchetti proposti aggiornati (base, dealer, gruppo: 03/12/2026)")
+        db.session.commit()
+        flash("Pacchetti proposti aggiornati: Piazzale senza preparazioni e calendari, Dealer con preparazioni, calendari, "
+              "DDT multiplo, trasferimento, backoffice e venditore; Gruppo con responsabile commerciale, statistiche e file. "
+              "Assistente IA tolto da tutti. Ai dealer che li hanno già si applicano dalla loro scheda.", "ok")
     if request.args.get("proposti") == "1" or not Piano.query.first():
         n = vendite.crea_pacchetti(sovrascrivi=request.args.get("proposti") == "1")
         if n:
@@ -1215,7 +1286,11 @@ def piani():
         usati[base] = usati.get(base, 0) + 1
     stati = {p.id: json.loads(p.funzioni or "{}") for p in elenco}
     ruoli = {p.id: vendite.ruoli_piano(p) for p in elenco}
+    massimi = {p.id: vendite.massimi_piano(p) for p in elenco}
+    stime = {p.id: vendite.stima_mensile(p) for p in elenco}
     return render_template("console/piani.html", elenco=elenco, catalogo=funzioni.CATALOGO, stati=stati, usati=usati,
+                           righe=vendite.funzioni_ordinate(elenco, stati), sempre=vendite.SEMPRE, massimi=massimi,
+                           stime=stime, auto_per_sede=vendite.AUTO_PER_SEDE,
                            ruoli=ruoli, nomi_ruoli={k: funzioni.nome_ruolo(k) for k in Utente.RUOLI}, tipo_prezzo=vendite.TIPO_PREZZO,
                            modifica=db.session.get(Piano, request.args.get("modifica", type=int) or 0))
 
@@ -1450,8 +1525,8 @@ def glossario():
 
 # ================================================================ VENDITE E ONBOARDING (02/12/2026)
 
-FASI_VENDITA = [("qualifica", "1 · Qualifica"), ("demo", "2 · Demo"), ("valore", "3 · Valore"), ("proposta", "4 · Proposta"),
-                ("onboarding", "5 · Onboarding")]
+FASI_VENDITA = [("qualifica", "1 · Qualifica"), ("demo", "2 · Demo"), ("valore", "3 · Valore"),
+                ("statistiche", "4 · Statistiche"), ("proposta", "5 · Proposta"), ("onboarding", "6 · Onboarding")]
 
 
 @bp.route("/vendite/<int:pid>", methods=["GET", "POST"])
@@ -1530,7 +1605,8 @@ def vendita(pid):
                            passi_avvio=console.PASSI_AVVIO, passi_cliente=passi_cliente, fasi_trattativa=Prospect.FASI,
                            tipo_prezzo=vendite.TIPO_PREZZO, ruoli_piano={x.id: vendite.ruoli_piano(x) for x in piani}, nfc_mese=nfc_mese,
                            nomi_ruoli={k: funzioni.nome_ruolo(k) for k in Utente.RUOLI},
-                           stati_piano={x.id: json.loads(x.funzioni or "{}") for x in piani}, catalogo=funzioni.CATALOGO)
+                           stati_piano={x.id: json.loads(x.funzioni or "{}") for x in piani}, catalogo=funzioni.CATALOGO,
+                           st=vendite.statistiche_proposta(p, piani, ip) if fase == "statistiche" else None)
 
 
 @bp.route("/vendite/<int:pid>/cliente", methods=["POST"])

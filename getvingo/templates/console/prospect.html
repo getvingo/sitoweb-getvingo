@@ -42,6 +42,32 @@
   {% else %}
   <div class="ios-vuoto">{{ i('bandiera') }}<b>Nessuna concessionaria in elenco</b><span>Aggiungi qui a destra quelle che vuoi contattare.</span></div>
   {% endif %}
+  {% if prossimi %}
+  <h3 class="ios-sezione">Prossimi passi</h3>
+  <div class="ios-gruppo">
+    {% for p in prossimi %}
+    <a class="ios-riga ios-riga-link" href="{{ url_for('piattaforma.vendita', pid=p.id) }}">
+      <span class="ios-icona">{{ i('orologio', 's') }}</span>
+      <span class="ios-testo"><b>{{ p.nome }}</b><small class="{{ 'cs-rosso' if p.prossimo_il < oggi }}">{{ p.prossimo_il.strftime('%d/%m') }} · {{ p.prossimo_passo or 'prossimo passo' }}</small></span>
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if zone %}
+  <h3 class="ios-sezione">Per zona</h3>
+  <div class="tabella-scorre">
+  <table class="cs-tabella">
+    <thead><tr><th>Provincia</th><th class="num">Trattative</th><th class="num">Valore</th><th class="num">Già clienti</th><th>Cosa usano oggi</th></tr></thead>
+    <tbody>
+    {% for nome, z in zone %}
+    <tr><td><b><a href="{{ url_for('piattaforma.prospect', provincia=nome) }}">{{ nome }}</a></b></td><td class="num">{{ z.n }}</td>
+      <td class="num">{{ z.valore|euro if z.valore else '—' }}</td><td class="num">{{ z.clienti }}</td>
+      <td>{% for c, k in z.concorrenti.items() %}<span class="ios-badge">{{ c }} · {{ k }}</span> {% else %}<span class="tenue">—</span>{% endfor %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
   {% if concorrenti %}
   <h3 class="ios-sezione">Cosa usano oggi</h3>
   <div class="cs-chip">{% for c, k in concorrenti %}<span class="ios-badge">{{ c }} · {{ k }}</span>{% endfor %}</div>

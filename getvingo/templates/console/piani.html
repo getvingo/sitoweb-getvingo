@@ -7,7 +7,7 @@
 {% call testa('Console Getvingo', 'Pacchetti', 'Pacchetti pronti di mansioni, funzioni, limiti e prezzo. Si applicano a un dealer con un clic (scheda Prezzo e fatture): fisso mensile + una quota per ogni auto movimentata + una per ogni adesivo NFC attivato. Ritoccato su un dealer, il pacchetto diventa "su misura".') %}
 <div class="azioni-titolo"><a class="btn" href="{{ url_for('piattaforma.piani', proposti=1) }}" onclick="return confirm('Riportare Piazzale, Dealer e Gruppo ai contenuti e prezzi proposti? Gli altri pacchetti restano come sono.')">Ripristina i pacchetti proposti</a></div>
 {% endcall %}
-<p class="avviso info">{{ i('attenzione') }}<span><b>Come si paga (proposta):</b> {{ tipo_prezzo }} I prezzi sono una proposta basata sul mercato (vedi la ricerca in knowledge): cambiali qui.</span></p>
+<p class="avviso info">{{ i('attenzione') }}<span><b>Come si paga (proposta):</b> {{ tipo_prezzo }} I prezzi sono una proposta basata sul mercato (vedi la ricerca in knowledge): cambiali qui. La <b>stima</b> conta tutte le sedi comprese in uso, {{ auto_per_sede }} auto movimentate al mese per sede e un adesivo nuovo ogni due auto.</span></p>
 
 <div class="cs-due cs-due-larga">
 <div class="cs-piani">
@@ -17,10 +17,17 @@
     <p class="cs-piano-prezzo">{{ p.canone_cent|euro }}<small>/mese fisso</small></p>
     <p class="tenue piccolo">+ {{ (p.per_auto_cent or 0)|euro }} per auto movimentata · + {{ (p.per_nfc_cent or 0)|euro }} per NFC attivato</p>
     {% if p.descrizione %}<p class="tenue piccolo">{{ p.descrizione }}</p>{% endif %}
-    <p class="cs-piano-dati"><span>{{ p.limite_auto or '∞' }} veicoli</span><span>{{ p.limite_utenti or '∞' }} account</span><span>{{ p.adesivi_inclusi or '∞' }} adesivi</span>{% if p.attivazione_cent %}<span>attivazione {{ p.attivazione_cent|euro }}</span>{% endif %}</p>
+    {% set st_m = stime[p.id] %}
+    <p class="cs-piano-stima"><b>Stima ≈ {{ st_m.cent|euro }}/mese</b><small>con {{ st_m.sedi }} sed{{ 'e' if st_m.sedi == 1 else 'i' }} · {{ st_m.auto }} auto movimentate e {{ st_m.nfc }} adesivi attivati al mese</small></p>
+    <p class="cs-piano-dati"><span>{{ p.sedi_incluse ~ (' sede' if p.sedi_incluse == 1 else ' sedi') if p.sedi_incluse else 'sedi illimitate' }}</span><span>{{ p.limite_auto or '∞' }} veicoli</span><span>{{ p.limite_utenti or '∞' }} account</span><span>{{ p.adesivi_inclusi or '∞' }} adesivi</span>{% if p.attivazione_cent %}<span>attivazione {{ p.attivazione_cent|euro }}</span>{% endif %}</p>
     <p class="tenue piccolo">Per: {{ {'tutti': 'concessionarie e rivenditori', 'concessionaria': 'concessionarie', 'rivenditore': 'rivenditori'}.get(p.destinato or 'tutti') }}</p>
-    <p class="cs-piano-ruoli"><b>Mansioni:</b> {% if ruoli[p.id] is none %}tutte{% else %}{{ nomi_ruoli['admin'] }}{% for r in ruoli[p.id] %}, {{ nomi_ruoli.get(r, r) }}{% endfor %}{% endif %}</p>
-    <ul class="cs-piano-f">{% for c in catalogo %}<li class="{{ 'si' if stati[p.id].get(c[0], True) else 'no' }}">{{ i('check' if stati[p.id].get(c[0], True) else 'x', 's') }}{{ c[2] }}</li>{% endfor %}</ul>
+    <p class="cs-piano-ruoli"><b>Mansioni:</b> {% if ruoli[p.id] is none %}tutte{% else %}{{ nomi_ruoli['admin'] }}{% for r in ruoli[p.id] %}, {{ nomi_ruoli.get(r, r) }}{% if massimi[p.id].get(r) %} (fino a {{ massimi[p.id][r] }} account){% endif %}{% endfor %}{% endif %}</p>
+    {# 03/12/2026, richiesta dell'utente: in cima quello che c'è in tutti i pacchetti, poi il resto dal più piccolo #}
+    <ul class="cs-piano-f">
+      {% for testo in sempre %}<li class="si">{{ i('check', 's') }}{{ testo }}</li>{% endfor %}
+      {% for c, in_tutti in righe if in_tutti %}<li class="si">{{ i('check', 's') }}{{ c[2] }}</li>{% endfor %}
+      {% for c, in_tutti in righe if not in_tutti %}{% set on = stati[p.id].get(c[0], True) %}<li class="{{ 'si' if on else 'no' }} {{ 'cs-piano-f-primo' if loop.first }}">{{ i('check' if on else 'x', 's') }}{{ c[2] }}</li>{% endfor %}
+    </ul>
   </a>
   {% else %}
   <div class="ios-vuoto">{{ i('gestione') }}<b>Nessun piano</b><span>Crea il primo qui a destra (es. Base, Completo).</span></div>
@@ -39,6 +46,7 @@
     <label class="campo"><span>Per auto movimentata (€)</span><input name="per_auto" inputmode="decimal" value="{{ '%.2f'|format(p.per_auto_cent / 100) if p and p.per_auto_cent else '' }}" placeholder="Es. 1,20"></label>
     <label class="campo"><span>Per adesivo NFC attivato (€)</span><input name="per_nfc" inputmode="decimal" value="{{ '%.2f'|format(p.per_nfc_cent / 100) if p and p.per_nfc_cent else '' }}" placeholder="Es. 1,50"></label>
     <label class="campo"><span>Attivazione (€)</span><input name="attivazione" inputmode="decimal" value="{{ '%.2f'|format(p.attivazione_cent / 100) if p and p.attivazione_cent else '' }}"></label>
+    <label class="campo"><span>Sedi comprese</span><input name="sedi_incluse" inputmode="numeric" value="{{ p.sedi_incluse if p and p.sedi_incluse else '' }}" placeholder="illimitate"></label>
     <label class="campo"><span>Veicoli compresi</span><input name="limite_auto" inputmode="numeric" value="{{ p.limite_auto if p and p.limite_auto else '' }}" placeholder="illimitati"></label>
     <label class="campo"><span>Account compresi</span><input name="limite_utenti" inputmode="numeric" value="{{ p.limite_utenti if p and p.limite_utenti else '' }}" placeholder="illimitati"></label>
     <label class="campo"><span>Adesivi NFC compresi</span><input name="adesivi_inclusi" inputmode="numeric" value="{{ p.adesivi_inclusi if p and p.adesivi_inclusi else '' }}" placeholder="illimitati"></label>
@@ -50,6 +58,7 @@
         {% set rp = ruoli[p.id] if p else none %}
         {% for r, nome in nomi_ruoli.items() if r != 'admin' %}
         <label class="ios-riga"><span class="ios-testo"><b>{{ nome }}</b></span>
+          <input class="cs-max-account" name="max_{{ r }}" inputmode="numeric" value="{{ massimi[p.id].get(r, '') if p else '' }}" placeholder="account ∞" aria-label="Account massimi {{ nome }}">
           <input type="checkbox" class="ios-switch" role="switch" name="r_{{ r }}" value="1" {{ 'checked' if rp is none or r in rp }}></label>
         {% endfor %}
       </div>
@@ -59,7 +68,7 @@
       <div class="ios-gruppo">
         {% for c in catalogo %}
         <label class="ios-riga"><span class="ios-icona">{{ i(c[4], 's') }}</span><span class="ios-testo"><b>{{ c[2] }}</b><small>{{ c[1] }}</small></span>
-          <input type="checkbox" class="ios-switch" role="switch" name="f_{{ c[0] }}" value="1" {{ 'checked' if st.get(c[0], True) }}></label>
+          <input type="checkbox" class="ios-switch" role="switch" name="f_{{ c[0] }}" value="1" {{ 'checked' if st.get(c[0], c[0] not in ('assistente_ia', 'strumenti_test')) }}></label>
         {% endfor %}
       </div>
     </div>

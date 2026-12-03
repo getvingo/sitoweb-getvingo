@@ -67,13 +67,76 @@ def salva_ipotesi(valori):
 
 
 def clienti(tutti=True, prova=False):
-    """Le concessionarie clienti. Di base senza quelle di prova (non falsano incassi e analisi)."""
+    """Le concessionarie clienti. Di base senza quelle di prova (non falsano incassi e analisi).
+    03/12/2026: con i filtri delle statistiche attivi (g.filtro_dealer) solo i dealer che li rispettano."""
     q = Organizzazione.query.filter(Organizzazione.piattaforma.isnot(True))
     if not prova:
         q = q.filter(Organizzazione.prova.isnot(True))
+        if g.get("filtro_dealer") is not None:
+            q = q.filter(Organizzazione.id.in_(g.filtro_dealer or [0]))
     if not tutti:
         q = q.filter(Organizzazione.attiva.is_(True))
     return _tutte(q.order_by(Organizzazione.nome)).all()
+
+
+# ---------------------------------------------------------------- filtri delle statistiche (03/12/2026)
+# Richiesta dell'utente: tutte le statistiche filtrabili per dimensione del dealer, zona geografica, numero di
+# piazzali ecc. Valgono per Panoramica, Analisi e previsioni, Incassi (parametri nell'indirizzo).
+
+AREE = {
+    "Nord-Ovest": "AO AL AT BI CN NO TO VB VC GE IM SP SV BG BS CO CR LC LO MN MI MB PV SO VA",
+    "Nord-Est": "BZ TN BL PD RO TV VE VR VI GO PN TS UD BO FE FC MO PR PC RA RE RN",
+    "Centro": "AR FI GR LI LU MS PI PT PO SI PG TR AN AP FM MC PU FR LT RI RM VT",
+    "Sud": "AQ CH PE TE CB IS AV BN CE NA SA BA BT BR FG LE TA MT PZ CS CZ KR RC VV",
+    "Isole": "AG CL CT EN ME PA RG SR TP CA NU OR SS SU",
+}
+AREA_DI = {sigla: area for area, elenco in AREE.items() for sigla in elenco.split()}
+DIMENSIONI = [("piccolo", "Piccolo · fino a 60 veicoli", 0, 60), ("medio", "Medio · 61–250 veicoli", 61, 250),
+              ("grande", "Grande · oltre 250 veicoli", 251, 10 ** 9)]
+LUOGHI = [("1", "1 sede o piazzale", 1, 1), ("2-3", "2–3 tra sedi e piazzali", 2, 3), ("4+", "4 o più", 4, 10 ** 9)]
+CHIAVI_FILTRI = ("dim", "zona", "luoghi", "tipo", "pacchetto")
+
+
+def area(provincia):
+    return AREA_DI.get((provincia or "").strip().upper(), "Non indicata")
+
+
+def profili_dealer():
+    """{org_id: {"auto", "luoghi", "provincia", "area", "dim", "fascia_luoghi", "tipo", "pacchetto"}} dei clienti."""
+    auto = _per_org(Veicolo.org_id, Veicolo.stato != "consegnato")
+    luoghi = _per_org(Sede.org_id, Sede.tipo == "propria", Sede.attiva.is_(True))
+    province = {a.org_id: (a.provincia or "").upper() for a in _tutte(Azienda.query)}
+    out = {}
+    for o in _tutte(Organizzazione.query.filter(Organizzazione.piattaforma.isnot(True),
+                                                Organizzazione.prova.isnot(True))).all():
+        n, l = auto.get(o.id, 0), max(1, luoghi.get(o.id, 0))
+        out[o.id] = {"auto": n, "luoghi": l, "provincia": province.get(o.id, ""), "area": area(province.get(o.id)),
+                     "dim": next(k for k, _, a, b in DIMENSIONI if a <= n <= b),
+                     "fascia_luoghi": next(k for k, _, a, b in LUOGHI if a <= l <= b),
+                     "tipo": o.tipo_cliente or "concessionaria",
+                     "pacchetto": (o.piano or "Nessun pacchetto").replace(" (su misura)", "")}
+    return out
+
+
+def applica_filtri(args):
+    """Legge i filtri dall'indirizzo e li attiva per questa richiesta. Ritorna (filtri, profili, totale dei clienti)."""
+    f = {k: (args.get(k) or "").strip() for k in CHIAVI_FILTRI}
+    profili = profili_dealer()
+    if any(f.values()):
+        campo = {"dim": "dim", "zona": "area", "luoghi": "fascia_luoghi", "tipo": "tipo", "pacchetto": "pacchetto"}
+        g.filtro_dealer = {i for i, p in profili.items() if all(not f[k] or p[campo[k]] == f[k] for k in CHIAVI_FILTRI)}
+    else:
+        g.filtro_dealer = None
+    return f, profili, len(profili)
+
+
+def opzioni_filtri(profili):
+    return {"dim": [(k, n) for k, n, _, _ in DIMENSIONI],
+            "zona": [(a, a) for a in list(AREE) + ["Non indicata"] if any(p["area"] == a for p in profili.values())] or
+                    [(a, a) for a in AREE],
+            "luoghi": [(k, n) for k, n, _, _ in LUOGHI],
+            "tipo": list(Organizzazione.TIPI_CLIENTE.items()),
+            "pacchetto": [(x, x) for x in sorted({p["pacchetto"] for p in profili.values()})]}
 
 
 NOME_DEMO = "Concessionaria Demo GETVINGO"
@@ -92,6 +155,35 @@ def demo_getvingo():
     if org is not None:
         org.prova = True  # fuori da incassi, canoni e analisi
     return org
+
+
+def sposta_dealer_getvingo():
+    """03/12/2026, richiesta dell'utente: il dealer Getvingo (la concessionaria con Getvingo nel nome) non è un cliente: va in Prova e demo come concessionaria di test, fuori da clienti,
+    incassi e analisi. Una volta sola per concessionaria: se poi la si riporta tra i clienti, resta lì."""
+    org_p, dati = impostazioni()
+    gia = set(dati.get("test_spostate", []))
+    candidati = _tutte(Organizzazione.query.filter(Organizzazione.piattaforma.isnot(True),
+                                                   Organizzazione.prova.isnot(True))).all()
+    spostate = []
+    for o in candidati:
+        if o.id in gia:
+            continue
+        if "getvingo" in (o.nome or "").lower():
+            o.prova = True
+            spostate.append(o)
+    if spostate:
+        dati["test_spostate"] = sorted(gia | {o.id for o in spostate})
+        org_p.impostazioni = json.dumps(dati, ensure_ascii=False)
+        for o in spostate:
+            registra(f"{o.nome}: spostata in Prova e demo come concessionaria di test", o.id)
+    return spostate
+
+
+def concessionarie_test():
+    """Concessionarie di test (es. il dealer Getvingo): di prova, ma né la Demo GETVINGO né una demo temporanea."""
+    return _tutte(Organizzazione.query.filter(Organizzazione.prova.is_(True), Organizzazione.demo_getvingo.isnot(True),
+                                              Organizzazione.demo_scade.is_(None), Organizzazione.piattaforma.isnot(True))
+                  .order_by(Organizzazione.nome)).all()
 
 
 def demo_temporanee():
@@ -338,15 +430,19 @@ def serie_cliente_periodo(org_id, dal, al):
 
 def serie_totali_periodo(dal, al):
     escl = [o.id for o in _tutte(Organizzazione.query.filter((Organizzazione.piattaforma.is_(True)) | (Organizzazione.prova.is_(True))))]
+    solo = g.get("filtro_dealer")  # 03/12/2026: con i filtri attivi, solo i dealer scelti
     out = {}
-    for nome, col, fil in (("DDT emessi", Ddt.emesso_at, Ddt.org_id.notin_(escl) if escl else true()),
-                           ("Auto entrate", Veicolo.creato_at, Veicolo.org_id.notin_(escl) if escl else true())):
+    for nome, col, colorg in (("DDT emessi", Ddt.emesso_at, Ddt.org_id), ("Auto entrate", Veicolo.creato_at, Veicolo.org_id)):
+        fil = colorg.in_(solo or [0]) if solo is not None else (colorg.notin_(escl) if escl else true())
         out[nome], etichette = serie_periodo(col, dal, al, fil)
     out["Nuovi dealer"], _ = serie_periodo(Organizzazione.creata_at, dal, al, Organizzazione.piattaforma.isnot(True),
-                                           Organizzazione.prova.isnot(True))
+                                           Organizzazione.prova.isnot(True),
+                                           Organizzazione.id.in_(solo or [0]) if solo is not None else true())
     secchi = _secchi(dal, al)
     incassi = [0] * len(secchi)
     for pg in Pagamento.query.filter(Pagamento.pagato_il.isnot(None), Pagamento.pagato_il >= dal.date(), Pagamento.pagato_il < al.date() + timedelta(days=1)):
+        if solo is not None and pg.cliente_id not in solo:
+            continue
         t = datetime.combine(pg.pagato_il, datetime.min.time())
         for i, (a, b, _) in enumerate(secchi):
             if a <= t < b:

@@ -1,11 +1,12 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i, selettore_periodo %}
-{% from "console/_macro.html" import numero, barre, testa %}
+{% from "console/_macro.html" import filtri_dealer, numero, barre, testa %}
 {% block titolo %}Analisi e previsioni · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
 {{ testa('Console Getvingo', 'Analisi e previsioni', 'Getvingo come insieme, ogni concessionaria a confronto, le zone e le stime per i prossimi 12 mesi. Solo dati di Getvingo e quelli che inserisci tu in Nuovi clienti.') }}
-{{ selettore_periodo(per, url_for('piattaforma.analisi'), 'mese') }}
+{{ selettore_periodo(per, fs.base_periodo, 'mese') }}
+{{ filtri_dealer(fs.filtri, fs.opz, fs.quanti, fs.totale_dealer, url_for('piattaforma.analisi'), fs.togli, fs.nascosti) }}
 
 <div class="cs-numeri">
   {{ numero('Canoni al mese', tot.mrr|euro, 'all\'anno ' ~ (tot.mrr * 12)|euro) }}
@@ -13,6 +14,31 @@
   {{ numero('Veicoli gestiti', tot.auto, tot.ddt ~ ' DDT nel periodo') }}
   {{ numero('Risparmio per i clienti (stima)', tot.ore ~ ' h', 'nel periodo · ' ~ tot.euro ~ ' €') }}
 </div>
+
+{# 03/12/2026, richiesta dell'utente: statistiche generali ricavate da tutti i dealer clienti (con i filtri scelti) #}
+<section class="scheda">
+  <h2>Il dealer medio · {{ per.testo|lower if per.chiave != 'pers' else per.testo }}</h2>
+  {% if medio %}
+  <p class="tenue piccolo">Media su {{ medio.dealer }} dealer client{{ 'e' if medio.dealer == 1 else 'i' }}{{ ' (con i filtri scelti)' if fs.filtri.values()|select|list }}: serve per confrontare un dealer con gli altri e per le proposte ai nuovi.</p>
+  <div class="cs-numeri">
+    {{ numero('Veicoli in stock', medio.auto, medio.luoghi ~ ' tra sedi e piazzali') }}
+    {{ numero('DDT nel periodo', medio.ddt, medio.ddt_per_auto ~ ' DDT per veicolo') }}
+    {{ numero('Tocchi NFC', medio.tocchi, medio.prep ~ ' preparazioni') }}
+    {{ numero('Account', medio.account, medio.partner ~ ' partner') }}
+    {{ numero('Tempo risparmiato (stima)', medio.ore ~ ' h', medio.euro ~ ' € nel periodo') }}
+    {{ numero('Danni ogni 100 DDT', medio.danni_100, medio.km ~ ' km percorsi') }}
+  </div>
+  <div class="cs-distribuzione">
+    {% for titolo, voci in distribuzione %}
+    <div><h3 class="ios-sezione">{{ titolo }}</h3>
+      {% set mx = voci|map(attribute=1)|max if voci else 0 %}
+      {% for nome, n in voci %}<div class="cs-dist-riga"><span>{{ nome }}</span><i style="width:{{ (100 * n / mx)|round(1) if mx else 0 }}%"></i><b>{{ n }}</b></div>
+      {% else %}<p class="tenue piccolo">—</p>{% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}<div class="ios-vuoto">{{ i('filtro') }}<b>Nessun dealer</b><span>Nessun dealer cliente rispetta i filtri scelti.</span></div>{% endif %}
+</section>
 
 <section class="scheda">
   <h2>Getvingo · {{ per.testo|lower if per.chiave != 'pers' else per.testo }}</h2>
@@ -76,20 +102,17 @@
 
 <section class="scheda">
   <h2>Per zona</h2>
-  <p class="tenue piccolo">Clienti e numeri di Getvingo per provincia, con i nuovi clienti in trattativa e i concorrenti che usano (inseriti da te). Utile per scegliere dove cercare i prossimi clienti e con quali numeri presentarti.</p>
+  <p class="tenue piccolo">Dealer clienti e numeri di Getvingo per provincia. Trattative e concorrenti per zona stanno in Vendite e onboarding.</p>
   <div class="tabella-scorre">
   <table class="cs-tabella">
-    <thead><tr><th>Provincia</th><th class="num">Clienti</th><th class="num">Veicoli</th><th class="num">DDT nel periodo</th><th class="num">Canoni</th><th class="num">In trattativa</th><th class="num">Valore trattative</th><th>Concorrenti</th></tr></thead>
+    <thead><tr><th>Provincia</th><th class="num">Clienti</th><th class="num">Veicoli</th><th class="num">DDT nel periodo</th><th class="num">Canoni</th></tr></thead>
     <tbody>
     {% for nome, z in zone %}
     <tr>
       <td><b>{{ nome }}</b></td><td class="num">{{ z.clienti }}</td><td class="num">{{ z.auto }}</td><td class="num">{{ z.ddt }}</td>
       <td class="num">{{ z.mrr|euro if z.mrr else '—' }}</td>
-      <td class="num">{% if z.prospect %}<a href="{{ url_for('piattaforma.prospect', provincia=nome) }}">{{ z.prospect }}</a>{% else %}0{% endif %}</td>
-      <td class="num">{{ z.valore|euro if z.valore else '—' }}</td>
-      <td>{% for c, k in z.concorrenti.items() %}<span class="ios-badge">{{ c }} · {{ k }}</span> {% else %}<span class="tenue">—</span>{% endfor %}</td>
     </tr>
-    {% else %}<tr><td colspan="8" class="cs-niente">Nessun dato di zona.</td></tr>{% endfor %}
+    {% else %}<tr><td colspan="5" class="cs-niente">Nessun dato di zona.</td></tr>{% endfor %}
     </tbody>
   </table>
   </div>

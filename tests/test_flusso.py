@@ -4840,12 +4840,12 @@ class TestFunzioniPerConcessionaria(Base):
         self.assertEqual(self.c.get("/piattaforma/funzioni").status_code, 302)  # ora è una scheda del cliente
         pagina = self.c.get("/piattaforma/cliente/1?scheda=funzioni").get_data(as_text=True)
         self.assertIn('data-funzione="danni"', pagina)
-        self.assertIn("di 14 funzioni accese", pagina)
+        self.assertIn("di 15 funzioni accese", pagina)  # 03/12/2026: + Generazione file
 
     def test_spenta_sparisce_e_si_blocca_solo_per_quella_concessionaria(self):
         r = self.c.post("/piattaforma/1/funzioni", data={"chiave": "danni", "attiva": "0"},
                         headers={"X-Richiesta": "fetch"})
-        self.assertEqual(r.get_json()["attive"], 13)
+        self.assertEqual(r.get_json()["attive"], 14)
         home = self.c.get("/").get_data(as_text=True)
         self.assertNotIn('<span>Danni</span>', home)
         r = self.c.get("/danni")
@@ -5023,7 +5023,12 @@ class TestConsoleVendite(TestConsoleGetvingo):
             o = db.session.get(Organizzazione, 1)
             self.assertEqual((o.piano, o.limite_adesivi, o.per_auto_cent, o.per_nfc_cent), ("Piazzale", 300, 150, 200))
             from getvingo import funzioni
-            self.assertEqual(funzioni.ruoli_attivi(o), {"admin", "consegne", "preparatore", "fornitore"})
+            # 03/12/2026: il base è senza preparazioni e calendari, con 10 account per le lavorazioni esterne
+            self.assertEqual(funzioni.ruoli_attivi(o), {"admin", "consegne", "fornitore"})
+            self.assertEqual(funzioni.mansioni(o)["fornitore"]["max"], 10)
+            st = funzioni.stato(o)
+            self.assertTrue(all(st[k] for k in ("lavorazioni", "danni", "trova_auto")))
+            self.assertFalse(any(st[k] for k in ("preparazione", "consegne", "calendario", "assistente_ia", "statistiche")))
         # il dealer non può creare un account di una mansione non compresa
         self.entra("admin")
         self.c.post("/admin/aziende/concessionaria", data={"azione": "utente", "nome": "Uff", "email": "uff2@t.it",
@@ -5086,6 +5091,123 @@ class TestConsoleVendite(TestConsoleGetvingo):
             self.assertEqual(p.fase, "vinta")
             cli = db.session.get(Organizzazione, p.cliente_id)
             self.assertEqual((cli.nome, cli.tipo_cliente, cli.prova), ("Autosalone Verdi", "rivenditore", False))
+
+
+class TestPacchettiEDealerGetvingo(TestConsoleGetvingo):
+    """03/12/2026 sera: pacchetti a scalini con stima e sedi, generazione file, dealer Getvingo in Prova e demo."""
+
+    def test_pacchetti_a_scalini(self):
+        import json
+        from getvingo import vendite
+        from getvingo.models import Piano
+        pagina = self.c.get("/piattaforma/piani").get_data(as_text=True)
+        for testo in ("Stima ≈", "1 sede", "3 sedi", "10 sedi", "fino a 10 account", "Auto in stock dal telefono"):
+            self.assertIn(testo, pagina)
+        self.assertNotIn("Assistente IA</li>", pagina)  # tolto da tutti: non compare nell'elenco
+        # prima le funzioni comprese in tutti (Danni), poi le altre (Preparazione)
+        self.assertLess(pagina.index("Danni</li>"), pagina.index("Preparazione per la consegna</li>"))
+        with self.app.app_context():
+            p = {x.nome: x for x in Piano.query}
+            f = {n: json.loads(x.funzioni) for n, x in p.items()}
+            self.assertFalse(any(f[n]["assistente_ia"] for n in f))
+            self.assertTrue(all(f["Dealer"][k] for k in ("preparazione", "ddt_multiplo", "calendario", "trasferimento")))
+            self.assertFalse(f["Dealer"]["statistiche"])
+            self.assertTrue(f["Gruppo"]["statistiche"] and f["Gruppo"]["file"])
+            self.assertIn("backoffice", vendite.ruoli_piano(p["Dealer"]))
+            self.assertNotIn("resp_commerciale", vendite.ruoli_piano(p["Dealer"]))
+            self.assertIsNone(vendite.ruoli_piano(p["Gruppo"]))
+            self.assertEqual(vendite.stima_mensile(p["Piazzale"])["cent"], 9900 + 50 * 150 + 25 * 200)
+
+    def test_file_e_dealer_getvingo(self):
+        with self.app.app_context():
+            org = servizi.crea_organizzazione("Dealer Getvingo", "prove@getvingo.com", "password9")
+            oid = org.id
+            db.session.commit()
+        carte = lambda: self.c.get("/piattaforma/clienti").get_data(as_text=True).split('class="cs-carte"')[1]  # noqa: E731
+        self.assertNotIn("Dealer Getvingo", carte())
+        prova = self.c.get("/piattaforma/prova").get_data(as_text=True)
+        self.assertIn("Concessionarie di test", prova)
+        self.assertIn(f"/piattaforma/{oid}/entra", prova)
+        self.assertIn("/piattaforma/" + str(oid) + "/entra", self.c.get("/piattaforma/").get_data(as_text=True))  # barra
+        self.c.post(f"/piattaforma/{oid}/entra")  # entra senza chiedere il consenso
+        self.assertIn("Dealer Getvingo", self.c.get("/").get_data(as_text=True))
+        # riportata tra i clienti, resta lì
+        self.c.post("/piattaforma/torna")
+        self.c.post(f"/piattaforma/{oid}/segna-prova")
+        self.assertIn("Dealer Getvingo", carte())
+        # generazione file: lo scarica l'amministratore del dealer
+        self.entra("admin")
+        r = self.c.get("/esporta/veicoli")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("Telaio;Targa;Marca", r.get_data(as_text=True))
+        self.assertEqual(self.c.get("/esporta/ddt?periodo=12m").status_code, 200)
+        self.assertEqual(self.c.get("/esporta/altro").status_code, 404)
+        self.assertIn("/esporta/veicoli", self.c.get("/analisi").get_data(as_text=True))
+
+
+class TestConsoleNotte3Dicembre(TestConsoleGetvingo):
+    """03/12/2026 notte: vendite separate, statistiche della proposta, filtri dei dealer, mappa dello stock."""
+
+    def test_filtri_e_dealer_medio(self):
+        with self.app.app_context():
+            Azienda.query.execution_options(tutte_le_organizzazioni=True).filter_by(org_id=1).one().provincia = "TV"
+            db.session.commit()
+        an = self.c.get("/piattaforma/analisi").get_data(as_text=True)
+        for testo in ("Il dealer medio", "Per zona", "Nord-Est", "cs-filtri-stat"):
+            self.assertIn(testo, an)
+        self.assertNotIn("In trattativa", an)  # le trattative stanno in Vendite
+        solo_ne = self.c.get("/piattaforma/analisi?zona=Nord-Est").get_data(as_text=True)
+        self.assertIn("<b>1</b> dealer su 2", solo_ne)
+        self.assertIn("Test S.r.l.", solo_ne)
+        self.assertNotIn("Altra Auto S.r.l.", solo_ne.split("Dealer a confronto")[1])
+        for url in ("/piattaforma/?dim=piccolo", "/piattaforma/incassi?luoghi=1&periodo=12m", "/piattaforma/?zona=Isole"):
+            self.assertEqual(self.c.get(url).status_code, 200, url)
+        pan = self.c.get("/piattaforma/").get_data(as_text=True)
+        self.assertNotIn("Trattative aperte", pan)
+        self.assertIn("Vendite e onboarding</span>", pan)  # gruppo separato nella barra laterale
+        self.assertNotIn("Partner ·", self.c.get("/piattaforma/mappa").get_data(as_text=True))
+
+    def test_statistiche_della_proposta(self):
+        self.c.get("/piattaforma/piani")
+        r = self.c.post("/piattaforma/nuovi-clienti", data={"nome": "Autosalone Verdi", "provincia": "PD"})
+        pid = int(r.headers["Location"].rsplit("/", 1)[1])
+        self.c.post(f"/piattaforma/vendite/{pid}", data={"azione": "qualifica", "sedi_nomi": "Salone\nPiazzale\nUsato\nOfficina",
+                                                         "auto_stimate": "120", "movimentazioni_mese": "60",
+                                                         "ricerche_giorno": "10", "persone_n": "4", "partner_n": "12"})
+        st = self.c.get(f"/piattaforma/vendite/{pid}?fase=statistiche").get_data(as_text=True)
+        for testo in ("Il suo lavoro oggi", "Tempo e soldi che risparmia", "I pacchetti con i suoi numeri", "Primi 12 mesi",
+                      "Dealer clienti simili", "ha 4 sedi, il pacchetto ne comprende 1", "lavora con 12 partner"):
+            self.assertIn(testo, st)
+        # 60 DDT × 12 min + 210 ricerche × 6 min = 33 h
+        self.assertIn(">33.0<", st.replace(" ", ""))
+        vend = self.c.get("/piattaforma/nuovi-clienti").get_data(as_text=True)
+        self.assertIn("Per zona", vend)
+
+    def test_mappa_stock_luoghi_allo_stesso_indirizzo(self):
+        self.entra("admin")
+        with self.app.app_context():
+            legale = Sede(nome="Sede legale", tipo="propria", sede_legale=True, indirizzo="Via Roma 1", comune="Treviso",
+                          lat=45.0, lon=12.0)
+            db.session.add(legale)
+            db.session.flush()
+            pz = Sede(nome="Sede legale", tipo="propria", luogo="piazzale", sede_rif_id=legale.id, indirizzo="Via Roma 1",
+                      comune="Treviso", lat=45.0001, lon=12.0001)
+            db.session.add(pz)
+            db.session.flush()
+            db.session.add(Veicolo(vin="WF0XXXTTGXKA12345", marca="Ford", modello="Transit", tipologia="commerciale",
+                                   stato="in_sede", sede_id=pz.id))
+            db.session.commit()
+            from flask import g as gg
+            with self.app.test_request_context():
+                gg.org_id = 1
+                from getvingo.routes import _dati_mappa
+                auto, punti = _dati_mappa(Veicolo.query.all())
+        transit = [a for a in auto if a["titolo"] == "Ford Transit"]
+        self.assertEqual(len(transit), 1)  # senza posizione sua: sta sul punto del piazzale
+        self.assertIn("posizione del luogo", transit[0]["sotto"])
+        roma = [p for p in punti if abs(p["lat"] - 45.0) < 0.001]
+        self.assertEqual(len(roma), 1)  # un solo punto per sede legale e piazzale allo stesso indirizzo
+        self.assertEqual(roma[0]["n"], 1)
 
 
 class TestConsoleRichieste3Dicembre(TestConsoleGetvingo):

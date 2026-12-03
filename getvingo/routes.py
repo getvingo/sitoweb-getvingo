@@ -733,6 +733,53 @@ def analisi():
                            periodi=analisi_mod.PERIODI, durata=analisi_mod.durata, per=per)
 
 
+@bp.route("/esporta/<cosa>")
+@solo_interni
+def esporta(cosa):
+    """Generazione file (03/12/2026, pacchetto più completo): veicoli in stock, DDT e auto consegnate del periodo in
+    un file che si apre con Excel (CSV con il punto e virgola). Per amministratore e responsabile commerciale."""
+    import csv
+    import io
+    serve_permesso("statistiche", "I file li scaricano amministratore e responsabile commerciale.")
+    from . import periodo as periodo_mod
+    per = periodo_mod.leggi(request.args)
+    data = lambda d: d.strftime("%d/%m/%Y %H:%M") if d else ""  # noqa: E731
+    giorno = lambda d: d.strftime("%d/%m/%Y") if d else ""  # noqa: E731
+    righe = []
+    if cosa == "veicoli":
+        nome = "veicoli-in-stock"
+        righe.append(["Telaio", "Targa", "Marca", "Modello", "Versione", "Colore", "Nuovo/Usato", "Km", "Stato",
+                      "Dove", "In stock dal"])
+        for v in Veicolo.query.filter(Veicolo.stato != "consegnato").order_by(Veicolo.marca, Veicolo.modello):
+            if g.utente.vede_auto(v):
+                righe.append([v.vin, v.targa or "", v.marca, v.modello, v.versione or "", v.colore or "",
+                              v.condizione or "", v.km or "", Veicolo.FASI.get(v.fase, v.fase),
+                              v.sede.nome if v.sede else "", giorno(v.creato_at)])
+    elif cosa == "ddt":
+        nome = "ddt"
+        righe.append(["DDT", "Emesso il", "Stato", "Telaio", "Auto", "Targa", "Da", "A", "Causale", "Conducente",
+                      "Partenza", "Arrivo"])
+        elenco = Ddt.query.filter(Ddt.emesso_at >= per["dal"], Ddt.emesso_at < per["al"]).order_by(Ddt.emesso_at)
+        for d in elenco:
+            for m in (d.movimenti or [d.movimento]):
+                righe.append([d.sigla, data(d.emesso_at), d.stato[1], m.veicolo.vin, m.veicolo.descrizione,
+                              m.veicolo.targa or "", m.da_sede.nome if m.da_sede else "", m.a_sede.nome if m.a_sede else "",
+                              m.causale, m.conducente or "", data(m.partenza_at), data(m.arrivo_at)])
+    elif cosa == "consegnate":
+        nome = "auto-consegnate"
+        righe.append(["Telaio", "Auto", "Targa", "Venduta il", "Consegnata il"])
+        for v in Veicolo.query.filter(Veicolo.consegnato_at >= per["dal"], Veicolo.consegnato_at < per["al"]) \
+                .order_by(Veicolo.consegnato_at):
+            righe.append([v.vin, v.descrizione, v.targa or "", giorno(v.venduta_il), data(v.consegnato_at)])
+    else:
+        abort(404)
+    out = io.StringIO()
+    csv.writer(out, delimiter=";").writerows(righe)
+    nome_file = f"getvingo-{nome}-{adesso():%Y%m%d}.csv"
+    return Response("\ufeff" + out.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": f"attachment; filename={nome_file}"})
+
+
 # 11/11/2026: per il momento la barra della Panoramica è solo "Trova" (auto, DDT, adesivi). La chat con
 # l'assistente è pronta: basta rimettere True (serve ANTHROPIC_API_KEY)
 CHAT_PANORAMICA = False
@@ -1184,16 +1231,26 @@ def _zona_stock(v):
 
 def _dati_mappa(risultati):
     """Punti della mappa dello Stock (anche dal telefono, scheda Cerca): auto con la posizione e luoghi."""
+    from . import console
     # una sola mappa: da lontano un punto per luogo (sedi e fornitori), avvicinandosi le singole auto
-    auto = [{"lat": v.lat, "lon": v.lon, "fase": v.fase, "stato": Veicolo.FASI[v.fase], "sede": v.sede_id,
-             "titolo": v.descrizione, "sotto": v.targa or "VIN …" + v.vin[-8:],
-             "url": url_for("main.veicolo", veicolo_id=v.id), "trova": url_for("main.trova", veicolo_id=v.id),
-             "id": v.id} for v in risultati if v.lat is not None]
-    piazzali = []
+    # 03/12/2026 (furgone di Autosile senza puntino): un'auto ferma senza posizione sua sta sul punto del suo luogo
+    auto = []
+    for v in risultati:
+        lat, lon, stimata = v.lat, v.lon, False
+        if lat is None and v.stato == "in_sede" and v.sede is not None and v.sede.lat is not None:
+            lat, lon, stimata = v.sede.lat, v.sede.lon, True
+        if lat is None:
+            continue
+        auto.append({"lat": lat, "lon": lon, "fase": v.fase, "stato": Veicolo.FASI[v.fase], "sede": v.sede_id,
+                     "titolo": v.descrizione,
+                     "sotto": (v.targa or "VIN …" + v.vin[-8:]) + (" · posizione del luogo, non ancora la sua" if stimata else ""),
+                     "url": url_for("main.veicolo", veicolo_id=v.id), "trova": url_for("main.trova", veicolo_id=v.id),
+                     "id": v.id})
     # tutti i piazzali con la posizione, anche vuoti, più i luoghi dove ci sono auto ferme
     luoghi = {v.sede for v in risultati if v.sede is not None and v.stato == "in_sede"}
     luoghi |= set(Sede.query.filter(Sede.attiva.is_(True), Sede.tipo == "propria", Sede.lat.isnot(None)))
     luoghi = sorted(luoghi, key=lambda x: (x.tipo != "propria", x.nome))
+    punti = []
     for sede in luoghi:
         voci = [v for v in risultati if v.sede is sede and v.stato == "in_sede"]
         coord = [(v.lat, v.lon) for v in voci if v.lat is not None]
@@ -1203,8 +1260,18 @@ def _dati_mappa(risultati):
             centro = (sum(c[0] for c in coord) / len(coord), sum(c[1] for c in coord) / len(coord))
         else:
             continue
-        piazzali.append({"id": sede.id, "nome": sede.nome, "n": len(voci), "lat": centro[0], "lon": centro[1],
-                         "esterna": sede.esterna})
+        # 03/12/2026: luoghi allo stesso indirizzo (sede legale e il suo piazzale) sono un punto solo con le auto sommate:
+        # prima erano due segnaposto sovrapposti (uno con 0 e uno con 1) e se ne vedeva l'uno o l'altro a seconda dello zoom
+        gemello = next((p for p in punti if p["sede"].tipo == "propria" and sede.tipo == "propria"
+                        and console.stesso_posto(p["sede"], sede)), None)
+        if gemello is not None:
+            gemello["n"] += len(voci)
+            if len(voci) > gemello["n_id"]:  # toccando il punto si sceglie il luogo con più auto
+                gemello.update(id=sede.id, n_id=len(voci))
+            continue
+        punti.append({"sede": sede, "id": sede.id, "n_id": len(voci), "nome": sede.nome, "n": len(voci),
+                      "lat": centro[0], "lon": centro[1], "esterna": sede.esterna})
+    piazzali = [{k: v for k, v in p.items() if k not in ("sede", "n_id")} for p in punti]
     return auto, piazzali
 
 

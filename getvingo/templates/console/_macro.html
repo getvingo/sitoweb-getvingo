@@ -41,3 +41,26 @@
   {{ caller() if caller }}
 </div>
 {% endmacro %}
+
+{# 03/12/2026, richiesta dell'utente: statistiche filtrabili per dimensione del dealer, zona, numero di luoghi, tipo e
+   pacchetto. f = filtri scelti, opz = console.opzioni_filtri, quanti = dealer che li rispettano, totale = tutti i clienti #}
+{% macro filtri_dealer(f, opz, quanti, totale, base, togli, nascosti) %}
+<form class="cs-filtri-stat" method="get" action="{{ base }}" aria-label="Filtra i dealer">
+  {% for k, v in nascosti.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  <span class="cs-filtri-stat-t">{{ i('filtro', 's') }} Dealer</span>
+  {% for chiave, nome, vuoto in [('dim', 'Dimensione', 'Tutte le dimensioni'), ('zona', 'Zona', 'Tutte le zone'),
+                                 ('luoghi', 'Sedi e piazzali', 'Qualsiasi numero di luoghi'), ('tipo', 'Tipo', 'Concessionarie e rivenditori'),
+                                 ('pacchetto', 'Pacchetto', 'Tutti i pacchetti')] %}
+  <label class="cs-filtro {{ 'attivo' if f[chiave] }}"><span class="cs-vh">{{ nome }}</span>
+    <select name="{{ chiave }}" onchange="this.form.submit()">
+      <option value="">{{ vuoto }}</option>
+      {% for k, n in opz[chiave] %}<option value="{{ k }}" {{ 'selected' if f[chiave] == k }}>{{ n }}</option>{% endfor %}
+    </select></label>
+  {% endfor %}
+  <noscript><button class="btn piccolo">Applica</button></noscript>
+  {% if f.values()|select|list %}
+  <span class="cs-filtri-stat-n"><b>{{ quanti }}</b> dealer su {{ totale }}</span>
+  <a class="btn piccolo" href="{{ togli }}">✕ Togli i filtri</a>
+  {% endif %}
+</form>
+{% endmacro %}
