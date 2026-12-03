@@ -4,7 +4,7 @@
 {% block titolo %}Piani · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
-{% call testa('Console Getvingo', 'Pacchetti', 'Pacchetti pronti di mansioni, funzioni, limiti e prezzo. Si applicano a un dealer con un clic (scheda Prezzo e fatture): attivazione una tantum + una quota al mese per ogni veicolo in stock (con un minimo) + una per ogni adesivo NFC attivato. Ritoccato su un dealer, il pacchetto diventa "su misura".') %}
+{% call testa('Acquisizione', 'Pacchetti e prezzi', 'Pacchetti pronti di mansioni, funzioni, limiti e prezzo. Si applicano a un dealer con un clic (scheda Prezzo e fatture): attivazione una tantum + una quota al mese per ogni veicolo in stock (con un minimo) + una per ogni adesivo NFC attivato. Ritoccato su un dealer, il pacchetto diventa "su misura".') %}
 <div class="azioni-titolo"><a class="btn" href="{{ url_for('piattaforma.piani', proposti=1) }}" onclick="return confirm('Riportare Piazzale, Dealer e Gruppo ai contenuti e prezzi proposti? Gli altri pacchetti restano come sono.')">Ripristina i pacchetti proposti</a></div>
 {% endcall %}
 <p class="avviso info">{{ i('attenzione') }}<span><b>Come si paga (proposta):</b> {{ tipo_prezzo }} I prezzi sono una proposta basata sul mercato (vedi la ricerca in knowledge): cambiali qui. La <b>stima</b> conta tutte le sedi comprese in uso, {{ auto_per_sede }} veicoli in stock per sede (almeno il minimo) e un adesivo nuovo ogni due veicoli al mese.</span></p>

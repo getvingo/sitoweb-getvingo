@@ -4,7 +4,7 @@
 {% block titolo %}Analisi e previsioni · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
-{{ testa('Console Getvingo', 'Analisi e previsioni', 'Getvingo come insieme, ogni concessionaria a confronto, le zone e le stime per i prossimi 12 mesi. Solo dati di Getvingo e quelli che inserisci tu in Nuovi clienti.') }}
+{{ testa('Clienti', 'Analisi e previsioni', 'Getvingo come insieme, ogni concessionaria a confronto, le zone e le stime per i prossimi 12 mesi. Solo dati di Getvingo e quelli che inserisci tu in Nuovi clienti.') }}
 {{ selettore_periodo(per, fs.base_periodo, 'mese') }}
 {{ filtri_dealer(fs.filtri, fs.opz, fs.quanti, fs.totale_dealer, url_for('piattaforma.analisi'), fs.togli, fs.nascosti) }}
 
@@ -102,7 +102,7 @@
 
 <section class="scheda">
   <h2>Per zona</h2>
-  <p class="tenue piccolo">Dealer clienti e numeri di Getvingo per provincia. Trattative e concorrenti per zona stanno in Vendite e onboarding.</p>
+  <p class="tenue piccolo">Dealer clienti e numeri di Getvingo per provincia. Trattative e concorrenti per zona stanno in Acquisizione.</p>
   <div class="tabella-scorre">
   <table class="cs-tabella">
     <thead><tr><th>Provincia</th><th class="num">Clienti</th><th class="num">Veicoli</th><th class="num">DDT nel periodo</th><th class="num">Canoni</th></tr></thead>

@@ -136,11 +136,8 @@ def init_app(app):
         u = g.get("utente")
         if u is None:
             return []
-        elenco = console._tutte(Organizzazione.query.filter(Organizzazione.prova.is_(True))
-                                .order_by(Organizzazione.demo_getvingo.desc(), Organizzazione.nome)).all()
-        # 03/12/2026: anche le concessionarie di test (es. il dealer Getvingo), subito dopo la Demo GETVINGO
-        return sorted([o for o in elenco if o.demo_valida or o.di_test],
-                      key=lambda o: (not o.demo_getvingo, not o.di_test, o.nome))
+        # 03/12/2026 sera, richiesta dell'utente: nella barra solo la Demo GETVINGO
+        return console._tutte(Organizzazione.query.filter(Organizzazione.demo_getvingo.is_(True))).limit(1).all()
 
     app.jinja_env.globals["vista_concessionaria"] = vista_concessionaria
     app.jinja_env.globals["concessionarie_prova"] = concessionarie_prova
@@ -932,8 +929,9 @@ def torna():
     session.update(uid=orig.id, ph=orig.password_hash[-16:])
     if cliente_id:
         org = db.session.get(Organizzazione, cliente_id)
-        if org is not None and org.prova:
-            return redirect(url_for("piattaforma.prova_demo"))
+        if org is not None and org.prova:  # torna da dove si era partiti: demo, demo di un cliente o test
+            return redirect(url_for("piattaforma.prova_demo" if org.demo_getvingo else
+                                    ("piattaforma.demo_clienti" if org.demo_scade else "piattaforma.sistema")))
         return redirect(url_for("piattaforma.cliente", org_id=cliente_id, scheda="assistenza"))
     return redirect(url_for("piattaforma.indice"))
 
@@ -951,16 +949,63 @@ def vista_esci():
 @bp.route("/prova")
 @solo_gestore
 def prova_demo():
-    """03/12/2026, richiesta dell'utente: l'unica concessionaria da usare come demo è la Demo GETVINGO (fuori da ogni
-    statistica). In alternativa una demo temporanea con i dati del cliente (Vendite → Demo con i suoi dati)."""
+    """03/12/2026 sera, richiesta dell'utente: qui c'è solo la Demo GETVINGO, la concessionaria con cui provare nuove
+    funzioni e visualizzazioni senza entrare in un cliente vero (fuori da ogni statistica). Le demo con i dati di un
+    possibile cliente stanno in Acquisizione → Demo per i clienti; le concessionarie di test in Impostazioni."""
     demo = console.demo_getvingo()
     console.sposta_dealer_getvingo()
-    attive, scadute = console.demo_temporanee()
     db.session.commit()
-    n = console.numeri()
-    return render_template("console/prova.html", demo=demo, attive=attive, scadute=scadute, n=n,
-                           test=console.concessionarie_test(),
-                           giorni_demo=console.GIORNI_DEMO_TEMPORANEA)
+    return render_template("console/prova.html", demo=demo, n=console.numeri())
+
+
+@bp.route("/prova/ripristina", methods=["POST"])
+@solo_gestore
+def prova_ripristina():
+    """Riporta la Demo GETVINGO come appena creata: toglie veicoli, DDT e adesivi (copia di sicurezza in
+    instance/svuotamenti) e ricarica le vetture di prova in ogni stato."""
+    import os
+    from . import prova, svuota as svuota_mod
+    demo = console.demo_getvingo()
+    if demo is None:
+        abort(404)
+    mia, demo_id = g.org_id, demo.id
+    cartella = os.path.join(current_app.instance_path, "svuotamenti")
+    os.makedirs(cartella, exist_ok=True)
+    svuota_mod.esporta(demo_id, os.path.join(cartella, adesso().strftime(f"org{demo_id}-%Y%m%d-%H%M%S.json")))
+    svuota_mod.svuota(demo_id)
+    g.org_id = demo_id
+    n = 0
+    try:
+        admin = Utente.query.filter_by(ruolo="admin", supporto=False, eliminato=False).first()
+        if admin is None:  # tolto da uno svuotamento di prima: ne nasce uno nuovo
+            import secrets as _s
+            admin = Utente(nome="Amministratore (demo)", email=f"admin-{_s.token_hex(4)}@{prova.DOMINIO}", ruolo="admin")
+            admin.imposta_password(accessi.password_provvisoria())
+            db.session.add(admin)
+            db.session.flush()
+        n = prova.carica(admin)
+        db.session.commit()
+    except Exception as e:  # noqa: BLE001 — la demo resta vuota, si riprova
+        db.session.rollback()
+        current_app.logger.exception("Vetture di prova non ricaricate nella demo %s", demo_id)
+        flash(f"Demo svuotata, vetture di prova non ricaricate: {e}", "errore")
+    g.org_id = mia
+    console.registra(f"Demo GETVINGO ripristinata con {n} vetture", demo_id)
+    db.session.commit()
+    if n:
+        flash(f"Demo GETVINGO ripristinata: {n} vetture in ogni stato, DDT ripartiti dal n. 1.", "ok")
+    return redirect(url_for("piattaforma.prova_demo"))
+
+
+@bp.route("/vendite/demo")
+@solo_gestore
+def demo_clienti():
+    """03/12/2026 sera, richiesta dell'utente: le demo con i dati di un possibile cliente fanno parte dell'acquisizione
+    (si creano dalla trattativa → 2 Demo con i suoi dati)."""
+    attive, scadute = console.demo_temporanee()
+    trattative = {p.demo_id: p for p in Prospect.query.filter(Prospect.demo_id.isnot(None))}
+    return render_template("console/demo_clienti.html", attive=attive, scadute=scadute, n=console.numeri(),
+                           trattative=trattative, giorni_demo=console.GIORNI_DEMO_TEMPORANEA)
 
 
 @bp.route("/prova/nuova", methods=["POST"])
@@ -1012,7 +1057,7 @@ def proroga_demo(org_id):
     console.registra(f"Demo temporanea prorogata al {org.demo_scade:%d/%m/%Y}", org.id)
     db.session.commit()
     flash(f"{org.nome}: demo valida fino al {org.demo_scade:%d/%m/%Y}.", "ok")
-    return redirect(request.referrer or url_for("piattaforma.prova_demo"))
+    return redirect(request.referrer or url_for("piattaforma.demo_clienti"))
 
 
 @bp.route("/<int:org_id>/segna-prova", methods=["POST"])
@@ -1023,12 +1068,12 @@ def segna_prova(org_id):
     org = _organizzazione(org_id)
     if not org.prova or org.demo_getvingo:
         flash("Le demo si fanno solo con la Demo GETVINGO o con una demo temporanea con i dati del cliente.", "errore")
-        return redirect(request.referrer or url_for("piattaforma.prova_demo"))
+        return redirect(request.referrer or url_for("piattaforma.sistema"))
     org.prova, org.demo_scade = False, None
     console.registra("Tolta dalle concessionarie di prova", org.id)
     db.session.commit()
     flash(f"{org.nome}: torna tra i clienti veri (conta in incassi e analisi).", "ok")
-    return redirect(request.referrer or url_for("piattaforma.prova_demo"))
+    return redirect(request.referrer or url_for("piattaforma.sistema"))
 
 
 # ================================================================ ANALISI E PREVISIONI
@@ -1378,7 +1423,11 @@ def comunicazioni():
 @bp.route("/sistema")
 @solo_gestore
 def sistema():
-    return render_template("console/sistema.html", s=console.stato_sistema())
+    # 03/12/2026 sera: anche le concessionarie di test (es. il dealer Getvingo), che non sono né clienti né la demo
+    console.sposta_dealer_getvingo()
+    db.session.commit()
+    return render_template("console/sistema.html", s=console.stato_sistema(), test=console.concessionarie_test(),
+                           n=console.numeri())
 
 
 @bp.route("/registro")

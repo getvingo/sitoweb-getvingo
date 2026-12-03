@@ -1,83 +1,38 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i %}
 {% from "console/_macro.html" import testa %}
-{% block titolo %}Prova e demo · Console Getvingo{% endblock %}
+{% block titolo %}Demo Getvingo · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
-{# 03/12/2026, richiesta dell'utente: l'unica demo è la Demo GETVINGO (fuori da ogni statistica); l'alternativa è una
-   demo temporanea con i dati del cliente, creata da Vendite e onboarding per mostrargliela in tempo reale #}
-{{ testa('Console Getvingo', 'Prova e demo', 'Il portale come lo vede un dealer. Per le presentazioni si usa solo la Demo GETVINGO; in alternativa una demo temporanea con i dati del cliente. Le demo non entrano in incassi, canoni e analisi e si aprono senza chiedere il consenso.') }}
+{# 03/12/2026 sera, richiesta dell'utente: una sola demo, per provare nuove funzioni e visualizzazioni senza entrare in un
+   cliente vero. Le demo per i possibili clienti stanno in Acquisizione → Demo per i clienti. #}
+{{ testa('Demo', 'Demo Getvingo', 'La concessionaria di prova di Getvingo: aprila per provare nuove funzioni e visualizzazioni come le vede un dealer, senza entrare in un cliente. Non entra in incassi, canoni e analisi.') }}
 
-<h3 class="ios-sezione">Demo GETVINGO</h3>
 {% if demo %}
-<div class="ios-gruppo">
-  <div class="ios-riga">
+<section class="scheda cs-demo">
+  <div class="cs-demo-testa">
     <span class="ios-avatar">{{ demo.nome|iniziali }}</span>
-    <span class="ios-testo"><b>{{ demo.nome }}</b>
-      <small>L'unica concessionaria demo · {{ n.get(demo.id, {}).get('auto', 0) }} veicoli · non fa statistica</small></span>
-    <a class="btn piccolo" href="{{ url_for('piattaforma.cliente', org_id=demo.id, scheda='funzioni') }}">Funzioni</a>
+    <span class="ios-testo"><b>{{ demo.nome }}</b><small>{{ n.get(demo.id, {}).get('auto', 0) }} veicoli · non fa statistica · si apre senza chiedere il consenso</small></span>
     <form method="post" action="{{ url_for('piattaforma.entra', org_id=demo.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      <button class="btn piccolo primario">{{ i('freccia', 's') }} Apri</button></form>
+      <button class="btn primario">{{ i('freccia', 's') }} Apri la demo</button></form>
   </div>
-</div>
-<p class="ios-nota">Per ripartire da zero: aprila e usa Gestione → Svuota per un nuovo test, poi Carica vetture di prova.</p>
+  <div class="cs-demo-azioni">
+    <a class="btn" href="{{ url_for('piattaforma.cliente', org_id=demo.id, scheda='funzioni') }}">{{ i('gestione', 's') }} Accendi o spegni funzioni</a>
+    <form method="post" action="{{ url_for('piattaforma.prova_ripristina') }}" data-una-volta
+          onsubmit="return confirm('Riportare la demo come appena creata? Veicoli, DDT e adesivi della demo si cancellano (resta una copia di sicurezza) e si ricaricano le vetture di prova.')">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button class="btn">{{ i('freccia-su', 's') }} Ripristina la demo</button></form>
+  </div>
+  <p class="ios-nota">Ripristina: toglie quello che hai fatto nelle prove e ricarica una trentina di vetture in ogni stato, con DDT, lavorazioni, preparazioni, danni e consegne.</p>
+</section>
 {% else %}
 <section class="scheda">
-  <div class="ios-vuoto">{{ i('auto') }}<b>La Demo GETVINGO non c'è ancora</b><span>Nasce già con una trentina di vetture in ogni stato, con DDT, lavorazioni, preparazioni, danni e consegne.</span></div>
+  <div class="ios-vuoto">{{ i('auto') }}<b>La demo non c'è ancora</b><span>Nasce già con una trentina di vetture in ogni stato, con DDT, lavorazioni, preparazioni, danni e consegne.</span></div>
   <form method="post" action="{{ url_for('piattaforma.prova_nuova') }}" class="cs-azioni-campi" data-una-volta>
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <button class="btn primario">{{ i('piu', 's') }} Crea la Demo GETVINGO</button>
+    <button class="btn primario">{{ i('piu', 's') }} Crea la demo</button>
   </form>
 </section>
 {% endif %}
-
-{% if test %}
-{# 03/12/2026, richiesta dell'utente: il dealer Getvingo non è un cliente: sta qui, per entrare subito nella sua vista #}
-<h3 class="ios-sezione">Concessionarie di test</h3>
-<div class="ios-gruppo">
-  {% for o in test %}
-  <div class="ios-riga">
-    <span class="ios-avatar">{{ o.nome|iniziali }}</span>
-    <span class="ios-testo"><b>{{ o.nome }}</b><small>Per le tue prove · {{ n.get(o.id, {}).get('auto', 0) }} veicoli · non è un cliente e non fa statistica</small></span>
-    <form method="post" action="{{ url_for('piattaforma.segna_prova', org_id=o.id) }}" onsubmit="return confirm('Riportare {{ o.nome }} tra i dealer clienti? Conterà in incassi e analisi.')"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      <button class="btn piccolo">Riporta tra i clienti</button></form>
-    <form method="post" action="{{ url_for('piattaforma.entra', org_id=o.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      <button class="btn piccolo primario">{{ i('freccia', 's') }} Entra</button></form>
-  </div>
-  {% endfor %}
-</div>
-{% endif %}
-
-<h3 class="ios-sezione">Demo temporanee con i dati del cliente</h3>
-{% if attive %}
-<div class="ios-gruppo">
-  {% for o in attive %}
-  <div class="ios-riga">
-    <span class="ios-avatar">{{ o.nome|iniziali }}</span>
-    <span class="ios-testo"><b>{{ o.nome }}</b><small>Valida fino al {{ o.demo_scade.strftime('%d/%m/%Y') }} · {{ n.get(o.id, {}).get('auto', 0) }} veicoli</small></span>
-    <form method="post" action="{{ url_for('piattaforma.proroga_demo', org_id=o.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      <button class="btn piccolo">Proroga {{ giorni_demo }} giorni</button></form>
-    <form method="post" action="{{ url_for('piattaforma.entra', org_id=o.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      <button class="btn piccolo primario">{{ i('freccia', 's') }} Apri</button></form>
-  </div>
-  {% endfor %}
-</div>
-{% else %}
-<div class="ios-vuoto">{{ i('bandiera') }}<b>Nessuna demo temporanea</b><span>Si crea dalla scheda di un nuovo cliente in Vendite e onboarding → 2 Demo con i suoi dati: nome, sedi e marchi suoi, valida {{ giorni_demo }} giorni.</span></div>
-{% endif %}
-<p class="ios-nota"><a href="{{ url_for('piattaforma.prospect') }}">Vai a Vendite e onboarding</a></p>
-
-{% if scadute %}
-<h3 class="ios-sezione">Demo scadute · non si aprono più</h3>
-<div class="ios-gruppo">
-  {% for o in scadute %}
-  <div class="ios-riga">
-    <span class="ios-avatar">{{ o.nome|iniziali }}</span>
-    <span class="ios-testo"><b>{{ o.nome }}</b><small>Scaduta il {{ o.demo_scade.strftime('%d/%m/%Y') }}</small></span>
-    <form method="post" action="{{ url_for('piattaforma.proroga_demo', org_id=o.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      <button class="btn piccolo">Riapri per {{ giorni_demo }} giorni</button></form>
-  </div>
-  {% endfor %}
-</div>
-{% endif %}
+<p class="ios-nota">Per far vedere Getvingo a un possibile cliente con nome, sedi e marchi suoi: <a href="{{ url_for('piattaforma.demo_clienti') }}">Acquisizione → Demo per i clienti</a>.</p>
 {% endblock %}

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i %}
+{% from "console/_macro.html" import testa %}
+{% block titolo %}Demo per i clienti · Console Getvingo{% endblock %}
+{% block larghezza %}largo{% endblock %}
+{% block contenuto %}
+{# 03/12/2026 sera, richiesta dell'utente: le demo personalizzate fanno parte dell'acquisizione dei nuovi clienti #}
+{{ testa('Acquisizione', 'Demo per i clienti', 'Demo con nome, sedi e marchi di un possibile cliente, per fargliela vedere in tempo reale. Si creano dalla trattativa (2 Demo con i suoi dati) e valgono ' ~ giorni_demo ~ ' giorni.') }}
+
+{% macro riga(o, scaduta) %}
+{% set t = trattative.get(o.id) %}
+<div class="ios-riga">
+  <span class="ios-avatar">{{ o.nome|iniziali }}</span>
+  <span class="ios-testo"><b>{{ o.nome }}</b>
+    <small>{{ ('Scaduta il ' if scaduta else 'Valida fino al ') ~ o.demo_scade.strftime('%d/%m/%Y') }} · {{ n.get(o.id, {}).get('auto', 0) }} veicoli{% if t %} · trattativa <a href="{{ url_for('piattaforma.vendita', pid=t.id) }}">{{ t.nome }}</a>{% endif %}</small></span>
+  <form method="post" action="{{ url_for('piattaforma.proroga_demo', org_id=o.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button class="btn piccolo">{{ 'Riapri' if scaduta else 'Proroga' }} {{ giorni_demo }} giorni</button></form>
+  {% if not scaduta %}
+  <form method="post" action="{{ url_for('piattaforma.entra', org_id=o.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button class="btn piccolo primario">{{ i('freccia', 's') }} Apri</button></form>
+  {% endif %}
+</div>
+{% endmacro %}
+
+<h3 class="ios-sezione">Attive</h3>
+{% if attive %}
+<div class="ios-gruppo">{% for o in attive %}{{ riga(o, False) }}{% endfor %}</div>
+{% else %}
+<div class="ios-vuoto">{{ i('bandiera') }}<b>Nessuna demo attiva</b><span>Apri una trattativa in <a href="{{ url_for('piattaforma.prospect') }}">Trattative e proposte</a> e usa 2 Demo con i suoi dati.</span></div>
+{% endif %}
+
+{% if scadute %}
+<h3 class="ios-sezione">Scadute · non si aprono più</h3>
+<div class="ios-gruppo">{% for o in scadute %}{{ riga(o, True) }}{% endfor %}</div>
+{% endif %}
+{% endblock %}

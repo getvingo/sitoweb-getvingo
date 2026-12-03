@@ -5,7 +5,7 @@
 {% block larghezza %}largo{% endblock %}
 {% block head %}<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">{% endblock %}
 {% block contenuto %}
-{% call testa('Console Getvingo', 'Mappa della rete', 'Sulla mappa la sede legale (punto più grande) e le sedi secondarie di ogni dealer, con i veicoli dei loro piazzali.') %}
+{% call testa('Clienti', 'Mappa della rete', 'Sulla mappa la sede legale (punto più grande) e le sedi secondarie di ogni dealer, con i veicoli dei loro piazzali.') %}
 <div class="azioni-titolo"><a class="btn" href="{{ url_for('piattaforma.mappa', prova=0 if con_prova else 1) }}">{{ 'Nascondi' if con_prova else 'Mostra' }} i dealer di prova</a></div>
 {% endcall %}
 {# 03/12/2026, richiesta dell'utente: niente elenco dei partner sotto la mappa della rete #}

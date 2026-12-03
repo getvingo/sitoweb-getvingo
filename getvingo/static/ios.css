@@ -1033,3 +1033,9 @@ input[type=search]:focus, .ricerca input:focus, .trova input:focus, .y-cerca inp
 .cs-filtri-chiusi .cs-filtri-stat-t { display: none; }
 .cs-tab-pano td:first-child { min-width: 170px; }
 @media (max-width: 760px) { .cs-periodo-riga .periodo-scelta { flex-basis: 100%; } }
+/* 03/12/2026 sera: sezioni della console nel menu da telefono, pagina Demo */
+.menu-gruppo { display: block; padding: 10px 12px 2px; font-size: 11.5px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: var(--ios-testo-2); }
+.cs-demo-testa { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
+.cs-demo-testa .ios-testo { flex: 1; min-width: 200px; }
+.cs-demo-azioni { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-4); }
+.cs-demo .ios-nota { margin-top: var(--sp-3); }

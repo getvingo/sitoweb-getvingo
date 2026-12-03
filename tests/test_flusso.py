@@ -5132,10 +5132,12 @@ class TestPacchettiEDealerGetvingo(TestConsoleGetvingo):
             db.session.commit()
         carte = lambda: self.c.get("/piattaforma/clienti").get_data(as_text=True).split('class="cs-carte"')[1]  # noqa: E731
         self.assertNotIn("Dealer Getvingo", carte())
-        prova = self.c.get("/piattaforma/prova").get_data(as_text=True)
+        # 03/12/2026 sera: le concessionarie di test stanno in Impostazioni → Stato del sistema, non in Demo né nella barra
+        prova = self.c.get("/piattaforma/sistema").get_data(as_text=True)
         self.assertIn("Concessionarie di test", prova)
         self.assertIn(f"/piattaforma/{oid}/entra", prova)
-        self.assertIn("/piattaforma/" + str(oid) + "/entra", self.c.get("/piattaforma/").get_data(as_text=True))  # barra
+        self.assertNotIn(f"/piattaforma/{oid}/entra", self.c.get("/piattaforma/prova").get_data(as_text=True))
+        self.assertNotIn("/piattaforma/" + str(oid) + "/entra", self.c.get("/piattaforma/").get_data(as_text=True))
         self.c.post(f"/piattaforma/{oid}/entra")  # entra senza chiedere il consenso
         self.assertIn("Dealer Getvingo", self.c.get("/").get_data(as_text=True))
         # riportata tra i clienti, resta lì
@@ -5171,7 +5173,8 @@ class TestConsoleNotte3Dicembre(TestConsoleGetvingo):
             self.assertEqual(self.c.get(url).status_code, 200, url)
         pan = self.c.get("/piattaforma/").get_data(as_text=True)
         self.assertNotIn("Trattative aperte", pan)
-        self.assertIn("Vendite e onboarding</span>", pan)  # gruppo separato nella barra laterale
+        for gruppo in ("Clienti", "Acquisizione", "Demo", "Impostazioni"):  # quattro sezioni nella barra laterale
+            self.assertIn(f'<span class="bl-titolo">{gruppo}</span>', pan)
         self.assertNotIn("Partner ·", self.c.get("/piattaforma/mappa").get_data(as_text=True))
 
     def test_statistiche_della_proposta(self):
@@ -5275,6 +5278,28 @@ class TestConsoleRichieste3Dicembre(TestConsoleGetvingo):
         for testo in ("Da fare", "Quanto entra", "Come usano Getvingo", "Filtra i dealer", "Veicoli in stock"):
             self.assertIn(testo, pag)
         self.assertLess(pag.index("Da fare"), pag.index("Quanto entra"))
+
+    def test_una_sola_demo_ripristinabile_e_demo_dei_clienti_in_acquisizione(self):
+        self.c.post("/piattaforma/prova/nuova")
+        with self.app.app_context():
+            from getvingo import console
+            demo = console.demo_getvingo()
+            demo_id, prima = demo.id, Veicolo.query.filter_by(org_id=demo.id).execution_options(tutte_le_organizzazioni=True).count()
+            temp = servizi.crea_organizzazione("Demo Rossi Auto", "demo@rossi.it", "password9")
+            temp.prova, temp.demo_scade = True, adesso().date() + timedelta(days=5)
+            temp_id = temp.id
+            db.session.commit()
+        pag = self.c.get("/piattaforma/prova").get_data(as_text=True)
+        self.assertIn("Ripristina la demo", pag)
+        self.assertNotIn("Demo Rossi Auto", pag)  # in Demo c'è solo la Demo GETVINGO
+        self.assertIn("Demo Rossi Auto", self.c.get("/piattaforma/vendite/demo").get_data(as_text=True))
+        barra = self.c.get("/piattaforma/").get_data(as_text=True)
+        self.assertIn(f"/piattaforma/{demo_id}/entra", barra)
+        self.assertNotIn(f"/piattaforma/{temp_id}/entra", barra)
+        self.assertEqual(self.c.post("/piattaforma/prova/ripristina").status_code, 302)
+        with self.app.app_context():
+            dopo = Veicolo.query.filter_by(org_id=demo_id).execution_options(tutte_le_organizzazioni=True).count()
+        self.assertEqual(dopo, prima)
 
     def test_panoramica_da_fare_con_pagamento_scaduto(self):
         from getvingo.models import Pagamento

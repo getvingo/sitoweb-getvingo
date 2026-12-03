@@ -87,7 +87,10 @@ def togli_luoghi_e_persone_di_prova(org_id):
     né DDT collegati). Filtrati per org_id anche da terminale, dove il filtro automatico non c'è."""
     tutte = {"tutte_le_organizzazioni": True}
     tolte = 0
-    for u in Utente.query.filter(Utente.org_id == org_id, Utente.email.like(f"%@{DOMINIO}")).execution_options(**tutte).all():
+    # 03/12/2026 sera: l'amministratore resta (quello della Demo GETVINGO ha la mail di prova e senza di lui la demo
+    # non si ricarica); si tolgono solo i partner di prova
+    for u in Utente.query.filter(Utente.org_id == org_id, Utente.email.like(f"%@{DOMINIO}"),
+                                 Utente.ruolo != "admin").execution_options(**tutte).all():
         db.session.delete(u)
         tolte += 1
     db.session.flush()

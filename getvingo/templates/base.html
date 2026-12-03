@@ -90,28 +90,32 @@
   <a class="bl-marchio" href="{{ url_for('main.home') }}"><span class="logo-tema"><img class="logo-chiaro" src="{{ url_for('static', filename='logo.svg') }}" alt="getvingo"><img class="logo-scuro" src="{{ url_for('static', filename='logo-negativo.svg') }}" alt="" aria-hidden="true"></span></a>
   <nav class="bl-menu">
     {% if console %}
-    {# 03/12/2026, richiesta dell'utente: i dealer già acquisiti separati da vendite e onboarding #}
-    <span class="bl-titolo">Dealer clienti</span>
+    {# 03/12/2026 sera, richiesta dell'utente: quattro sezioni ben distinte — clienti già acquisiti, acquisizione dei
+       nuovi, la demo, impostazioni generali #}
+    {% set acq = ('piattaforma.prospect', 'piattaforma.vendita', 'piattaforma.analisi_proposta', 'piattaforma.demo_clienti', 'piattaforma.piani') %}
+    <span class="bl-titolo">Clienti</span>
     <a href="{{ url_for('piattaforma.indice') }}" class="{{ 'attivo' if ep == 'piattaforma.indice' }}">{{ i('home') }}<span>Panoramica</span></a>
     <a href="{{ url_for('piattaforma.clienti') }}" class="{{ 'attivo' if ep in ('piattaforma.clienti', 'piattaforma.cliente', 'piattaforma.nuova') }}">{{ i('sede') }}<span>Dealer</span></a>
-    <a href="{{ url_for('piattaforma.analisi') }}" class="{{ 'attivo' if ep == 'piattaforma.analisi' }}">{{ i('cronometro') }}<span>Analisi e previsioni</span></a>
+    <a href="{{ url_for('piattaforma.analisi') }}" class="{{ 'attivo' if ep == 'piattaforma.analisi' }}">{{ i('barre') }}<span>Analisi e previsioni</span></a>
     <a href="{{ url_for('piattaforma.incassi') }}" class="{{ 'attivo' if ep == 'piattaforma.incassi' }}">{{ i('doc') }}<span>Incassi</span></a>
     <a href="{{ url_for('piattaforma.mappa') }}" class="{{ 'attivo' if ep == 'piattaforma.mappa' }}">{{ i('pin') }}<span>Mappa della rete</span></a>
+    <a href="{{ url_for('piattaforma.comunicazioni') }}" class="{{ 'attivo' if ep == 'piattaforma.comunicazioni' }}">{{ i('chat') }}<span>Comunicazioni</span></a>
     <span class="bl-linea" role="separator"></span>
-    <span class="bl-titolo">Vendite e onboarding</span>
+    <span class="bl-titolo">Acquisizione</span>
     <a href="{{ url_for('piattaforma.prospect') }}" class="{{ 'attivo' if ep in ('piattaforma.prospect', 'piattaforma.vendita') }}">{{ i('bandiera') }}<span>Trattative e proposte</span></a>
     <a href="{{ url_for('piattaforma.analisi_proposta') }}" class="{{ 'attivo' if ep == 'piattaforma.analisi_proposta' }}">{{ i('cronometro') }}<span>Analisi per proposta</span></a>
-    <a href="{{ url_for('piattaforma.piani') }}" class="{{ 'attivo' if ep == 'piattaforma.piani' }}">{{ i('gestione') }}<span>Pacchetti</span></a>
+    <a href="{{ url_for('piattaforma.demo_clienti') }}" class="{{ 'attivo' if ep == 'piattaforma.demo_clienti' }}">{{ i('simili') }}<span>Demo per i clienti</span></a>
+    <a href="{{ url_for('piattaforma.piani') }}" class="{{ 'attivo' if ep == 'piattaforma.piani' }}">{{ i('gestione') }}<span>Pacchetti e prezzi</span></a>
     <span class="bl-linea" role="separator"></span>
-    <span class="bl-titolo">Vista concessionaria</span>
-    <a href="{{ url_for('piattaforma.prova_demo') }}" class="{{ 'attivo' if ep == 'piattaforma.prova_demo' }}">{{ i('auto') }}<span>Prova e demo</span></a>
-    {% for o in concessionarie_prova()[:4] %}
+    <span class="bl-titolo">Demo</span>
+    <a href="{{ url_for('piattaforma.prova_demo') }}" class="{{ 'attivo' if ep == 'piattaforma.prova_demo' }}">{{ i('auto') }}<span>Demo Getvingo</span></a>
+    {% for o in concessionarie_prova() %}
     <form method="post" action="{{ url_for('piattaforma.entra', org_id=o.id) }}" class="bl-form"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      <button class="bl-voce-btn" title="Apri {{ o.nome }} come concessionaria">{{ i('freccia') }}<span>{{ o.nome }}</span></button></form>
+      <button class="bl-voce-btn" title="Apri {{ o.nome }} come la vede un dealer">{{ i('freccia') }}<span>Apri la demo</span></button></form>
     {% endfor %}
     <span class="bl-linea" role="separator"></span>
+    <span class="bl-titolo">Impostazioni</span>
     <a href="{{ url_for('piattaforma.glossario') }}" class="{{ 'attivo' if ep == 'piattaforma.glossario' }}">{{ i('chat') }}<span>Glossario</span></a>
-    <a href="{{ url_for('piattaforma.comunicazioni') }}" class="{{ 'attivo' if ep == 'piattaforma.comunicazioni' }}">{{ i('chat') }}<span>Comunicazioni</span></a>
     <a href="{{ url_for('piattaforma.sistema') }}" class="{{ 'attivo' if ep == 'piattaforma.sistema' }}">{{ i('sole') }}<span>Stato del sistema</span></a>
     <a href="{{ url_for('piattaforma.registro') }}" class="{{ 'attivo' if ep == 'piattaforma.registro' }}">{{ i('archivio') }}<span>Registro</span></a>
     <a href="{{ url_for('piattaforma.sicurezza') }}" class="{{ 'attivo' if ep == 'piattaforma.sicurezza' }}">{{ i('chiave') }}<span>Sicurezza</span></a>
@@ -172,9 +176,8 @@
       <a href="{{ url_for('piattaforma.clienti') }}" class="{{ 'attivo' if ep in ('piattaforma.clienti', 'piattaforma.cliente') }}">{{ i('sede', 's') }} Dealer</a>
       <a href="{{ url_for('piattaforma.analisi') }}" class="{{ 'attivo' if ep == 'piattaforma.analisi' }}">{{ i('cronometro', 's') }} Analisi</a>
       <a href="{{ url_for('piattaforma.incassi') }}" class="{{ 'attivo' if ep == 'piattaforma.incassi' }}">{{ i('doc', 's') }} Incassi</a>
-      <a href="{{ url_for('piattaforma.prospect') }}" class="{{ 'attivo' if ep in ('piattaforma.prospect', 'piattaforma.vendita') }}">{{ i('bandiera', 's') }} Vendite</a>
-      <a href="{{ url_for('piattaforma.mappa') }}" class="{{ 'attivo' if ep == 'piattaforma.mappa' }}">{{ i('pin', 's') }} Mappa</a>
-      <a href="{{ url_for('piattaforma.prova_demo') }}" class="{{ 'attivo' if ep == 'piattaforma.prova_demo' }}">{{ i('auto', 's') }} Prova e demo</a>
+      <a href="{{ url_for('piattaforma.prospect') }}" class="{{ 'attivo' if ep in ('piattaforma.prospect', 'piattaforma.vendita', 'piattaforma.analisi_proposta', 'piattaforma.demo_clienti', 'piattaforma.piani') }}">{{ i('bandiera', 's') }} Acquisizione</a>
+      <a href="{{ url_for('piattaforma.prova_demo') }}" class="{{ 'attivo' if ep == 'piattaforma.prova_demo' }}">{{ i('auto', 's') }} Demo</a>
       {% else %}
       <a href="{{ url_for('main.home') }}" class="{{ 'attivo' if ep in ('main.home', 'main.calendario_completo') }}">{{ i('home', 's') }} {{ 'Home' if g.utente.interno else 'Lavorazioni' }}</a>
       {% if g.utente.interno %}
@@ -192,9 +195,15 @@
       <div class="menu-tendina">
         <div class="menu-chi"><b>{{ g.utente.nome }}</b><span>{{ nome_ruolo(g.utente.ruolo) }} · {{ g.utente.sede.nome if g.utente.ruolo == 'fornitore' and g.utente.sede else g.utente.organizzazione.nome }}</span><span class="menu-email">{{ g.utente.email }}</span></div>
         {% if console %}
-        <a href="{{ url_for('piattaforma.piani') }}">{{ i('gestione', 's') }} Pacchetti</a>
-        <a href="{{ url_for('piattaforma.glossario') }}">{{ i('chat', 's') }} Glossario</a>
+        <span class="menu-gruppo">Clienti</span>
+        <a href="{{ url_for('piattaforma.mappa') }}">{{ i('pin', 's') }} Mappa della rete</a>
         <a href="{{ url_for('piattaforma.comunicazioni') }}">{{ i('chat', 's') }} Comunicazioni</a>
+        <span class="menu-gruppo">Acquisizione</span>
+        <a href="{{ url_for('piattaforma.analisi_proposta') }}">{{ i('cronometro', 's') }} Analisi per proposta</a>
+        <a href="{{ url_for('piattaforma.demo_clienti') }}">{{ i('simili', 's') }} Demo per i clienti</a>
+        <a href="{{ url_for('piattaforma.piani') }}">{{ i('gestione', 's') }} Pacchetti e prezzi</a>
+        <span class="menu-gruppo">Impostazioni</span>
+        <a href="{{ url_for('piattaforma.glossario') }}">{{ i('chat', 's') }} Glossario</a>
         <a href="{{ url_for('piattaforma.sistema') }}">{{ i('sole', 's') }} Stato del sistema</a>
         <a href="{{ url_for('piattaforma.registro') }}">{{ i('archivio', 's') }} Registro</a>
         <a href="{{ url_for('piattaforma.sicurezza') }}">{{ i('chiave', 's') }} Sicurezza</a>

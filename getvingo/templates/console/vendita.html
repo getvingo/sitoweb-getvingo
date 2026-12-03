@@ -9,7 +9,7 @@
 <header class="cs-cliente-testa">
   <span class="ios-avatar grande">{{ p.nome|iniziali }}</span>
   <div class="cs-cliente-titolo">
-    <div class="sopratitolo">Vendite e onboarding · {{ tipi.get(p.tipo_cliente or 'concessionaria') }}{{ ' · ' ~ p.comune if p.comune }}{{ ' (' ~ p.provincia ~ ')' if p.provincia }}</div>
+    <div class="sopratitolo">Acquisizione · {{ tipi.get(p.tipo_cliente or 'concessionaria') }}{{ ' · ' ~ p.comune if p.comune }}{{ ' (' ~ p.provincia ~ ')' if p.provincia }}</div>
     <h1>{{ p.nome }}</h1>
     <p><span class="ios-badge {{ 'verde' if p.fase == 'vinta' else 'grigio' if p.fase == 'persa' else 'blu' }}">{{ fasi_trattativa[p.fase] }}</span>
       {% if p.marchi %}<span class="tenue">{{ p.marchi }}</span>{% endif %}
