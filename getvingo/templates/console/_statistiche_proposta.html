@@ -2,33 +2,43 @@
    (vendite.statistiche_proposta). Usato dalla scheda della trattativa e da Vendite → Analisi per proposta #}
 {% from "_macro.html" import i %}
 {% from "console/_macro.html" import numero %}
-{% set L, T, S = st.lavoro, st.tempo, st.soldi %}
-<p class="avviso info">{{ i('cronometro') }}<span><b>Statistiche con i dati di {{ p.nome }}.</b> Calcolate con i dati che ha dato il dealer, con le ipotesi della console ({{ st.ip.minuti_ddt|round|int }} min per un DDT a mano, {{ st.ip.minuti_ricerca|round|int }} min per trovare un'auto, {{ st.ip.costo_ora|round|int }} € l'ora).{% if st.manca %} Mancano: {{ st.manca|join(', ') }} (<a href="{{ url_for('piattaforma.analisi_proposta', pid=p.id) }}">completa i dati</a>).{% endif %}</span></p>
-<div class="azioni-titolo cs-stampa-no"><button type="button" class="btn" onclick="window.print()">{{ i('scarica', 's') }} Stampa le statistiche</button></div>
+{% set L, T, S, V = st.lavoro, st.tempo, st.soldi, st.leve %}
+{# 03/12/2026, richiesta dell'utente: argomenti che danno forza nella trattativa (tempo → denaro, e altri dati) #}
+<div class="azioni-titolo cs-stampa-no"><button type="button" class="btn" onclick="window.print()">{{ i('scarica', 's') }} Stampa per il dealer</button></div>
 
-<section class="scheda">
-  <h2>Il suo lavoro oggi</h2>
-  <div class="cs-numeri">
-    {{ numero('Veicoli in stock', L.stock, L.sedi ~ (' sede' if L.sedi == 1 else ' sedi') ~ ' · ' ~ L.stock_per_sede ~ ' per sede') }}
-    {{ numero('Spostamenti con DDT', L.mov ~ '/mese', (L.mov_per_auto ~ ' per veicolo in stock') if L.mov_per_auto is not none else '') }}
-    {{ numero('Auto cercate in piazzale', L.ric_m ~ '/mese', (p.ricerche_giorno or 0) ~ ' al giorno') }}
-    {{ numero('Persone e partner', L.persone ~ ' + ' ~ L.partner, 'chi sposta o prepara · carrozzerie, officine') }}
-    {{ numero('Adesivi NFC', L.kit ~ ' kit iniziale', L.nfc ~ ' nuovi al mese (stima)') }}
+<section class="tr-eroe">
+  <p class="tr-eroe-sopra">Cosa vale Getvingo per {{ p.nome }}</p>
+  <div class="tr-eroe-numeri">
+    <div><b>{{ '{:,}'.format(st.euro_anno).replace(',', '.') }} €</b><span>all'anno, tra tempo, danni e stock</span></div>
+    <div><b>{{ '{:,}'.format(st.ore_anno).replace(',', '.') }} ore</b><span>di lavoro all'anno restituite alle persone{% if V %} · {{ V.giornate }} giornate{% endif %}</span></div>
+    {% if V and V.rende %}<div><b>{{ V.rende|string|replace('.', ',') }}×</b><span>ogni euro speso in Getvingo ({{ V.piano }}) ne rende {{ V.rende|string|replace('.', ',') }}</span></div>{% endif %}
   </div>
+  {% if st.manca or st.proposti %}<p class="tr-eroe-nota cs-stampa-no">{% if st.manca %}Mancano: {{ st.manca|join(', ') }}. {% endif %}{% if st.proposti %}{{ st.proposti|length }} dati sono valori proposti: chiedili al dealer per un'analisi più forte. {% endif %}<a href="{{ url_for('piattaforma.analisi_proposta', pid=p.id) }}">Completa i dati</a></p>{% endif %}
 </section>
 
-<section class="scheda">
-  <h2>Tempo e soldi che risparmia</h2>
-  <div class="cs-numeri">
-    {{ numero('Ore al mese', T.ore, T.giorni ~ ' giornate di lavoro', 'verde') }}
-    {{ numero('Ore all\'anno', T.ore_anno, T.giorni_anno ~ ' giornate') }}
-    {{ numero('Per persona', (T.per_persona ~ ' h/mese') if T.per_persona is not none else '—', 'su ' ~ L.persone ~ ' persone' if L.persone else 'persone non indicate') }}
-    {{ numero('Euro al mese', S.mese|string ~ ' €', S.anno ~ ' € all\'anno', 'verde') }}
-    {{ numero('Per veicolo in stock', (S.per_auto ~ ' €/mese') if S.per_auto is not none else '—') }}
-  </div>
-  <div class="cs-dist-riga"><span>DDT compilati a mano evitati</span><i style="width:{{ T.quota_ddt }}%"></i><b>{{ T.ore_ddt }} h</b></div>
-  <div class="cs-dist-riga"><span>Ricerche in piazzale evitate</span><i style="width:{{ 100 - T.quota_ddt }}%"></i><b>{{ T.ore_ric }} h</b></div>
-</section>
+<h2 class="tr-titolo">Gli argomenti</h2>
+<div class="tr-argomenti">
+  {% for a in st.argomenti %}
+  <article class="tr-arg">
+    <header><span class="ios-icona">{{ i(a.icona, 's') }}</span><h3>{{ a.titolo }}</h3></header>
+    <p class="tr-arg-num"><b>{{ '{:,}'.format(a.anno).replace(',', '.') }} €</b> all'anno{% if a.ore %} · <b>{{ a.ore|string|replace('.', ',') }} h</b> al mese{% endif %}</p>
+    <p class="tr-arg-frase">“{{ a.frase }}”</p>
+    <p class="tr-arg-come">{{ a.come }}{% if a.ore %} · {{ st.ip.costo_ora|round|int }} € l'ora{% endif %}</p>
+  </article>
+  {% endfor %}
+</div>
+
+{% if V %}
+<h2 class="tr-titolo">Perché decidere adesso</h2>
+<div class="tr-leve">
+  {% if V.attesa %}<div class="tr-leva forte"><b>{{ '{:,}'.format(V.attesa).replace(',', '.') }} €</b><span>è quanto gli costa <em>ogni mese</em> che rimanda la decisione</span></div>{% endif %}
+  {% if V.auto_equivalenti %}<div class="tr-leva"><b>{{ V.auto_equivalenti|string|replace('.', ',') }} auto</b><span>vendute in più: tanto vale il risparmio del primo anno, al suo margine di {{ st.dati.margine_auto|round|int }} € per auto</span></div>{% endif %}
+  {% if V.per_venduta %}<div class="tr-leva"><b>{{ V.per_venduta|string|replace('.', ',') }} €</b><span>il costo di Getvingo per ogni auto che vende ({{ V.costo_mese }} € al mese)</span></div>{% endif %}
+  {% if V.persona_mesi >= 0.5 %}<div class="tr-leva"><b>{{ V.persona_mesi|string|replace('.', ',') }} mesi</b><span>di lavoro di una persona restituiti ogni anno, da usare per vendere e consegnare</span></div>{% endif %}
+  {% if V.rientro_giorni is not none %}<div class="tr-leva"><b>{{ 'Subito' if V.rientro_giorni == 0 else V.rientro_giorni ~ ' giorni' }}</b><span>per ripagare l'attivazione</span></div>{% endif %}
+  <div class="tr-leva"><b>{{ '{:,}'.format(V.netto_anno).replace(',', '.') }} €</b><span>gli restano il primo anno, tolti canone e attivazione</span></div>
+</div>
+{% endif %}
 
 <section class="scheda">
   <h2>I pacchetti con i suoi numeri</h2>
@@ -40,12 +50,12 @@
     {% for c in st.confronto %}
     <tr class="{{ 'cs-riga-scelta' if st.scelto and c.piano.id == st.scelto.id }}">
       <td><b>{{ c.piano.nome }}</b>{% if st.scelto and c.piano.id == st.scelto.id %} <span class="ios-badge verde">{{ 'Scelto' if p.piano_id else 'Consigliato' }}</span>{% endif %}
-        <small>{{ c.piano.sedi_incluse ~ (' sede' if c.piano.sedi_incluse == 1 else ' sedi') ~ ' comprese' if c.piano.sedi_incluse else 'sedi illimitate' }}</small></td>
-      <td class="num">{{ c.mese }} €</td><td class="num">{{ c.anno }} €</td><td class="num">{{ c.attivazione }} €</td>
-      <td class="num">{{ (c.per_auto ~ ' €') if c.per_auto is not none else '—' }}</td>
-      <td class="num {{ 'cs-rosso' if c.netto_mese < 0 }}">{{ c.netto_mese }} €</td>
-      <td class="num {{ 'cs-rosso' if c.netto_anno < 0 }}">{{ c.netto_anno }} €</td>
-      <td class="num">{{ (c.volte ~ '×') if c.volte else '—' }}</td>
+        <small>{{ c.piano.sedi_incluse ~ (' sede compresa' if c.piano.sedi_incluse == 1 else ' sedi comprese') if c.piano.sedi_incluse else 'sedi illimitate' }}</small></td>
+      <td class="num">{{ '{:,}'.format(c.mese).replace(',', '.') }} €</td><td class="num">{{ '{:,}'.format(c.anno).replace(',', '.') }} €</td><td class="num">{{ '{:,}'.format(c.attivazione).replace(',', '.') }} €</td>
+      <td class="num">{{ (c.per_auto|string|replace('.', ',') ~ ' €') if c.per_auto is not none else '—' }}</td>
+      <td class="num {{ 'cs-rosso' if c.netto_mese < 0 }}">{{ '{:,}'.format(c.netto_mese).replace(',', '.') }} €</td>
+      <td class="num {{ 'cs-rosso' if c.netto_anno < 0 }}">{{ '{:,}'.format(c.netto_anno).replace(',', '.') }} €</td>
+      <td class="num">{{ (c.volte|string|replace('.', ',') ~ '×') if c.volte else '—' }}</td>
       <td class="num">{{ 'subito' if c.rientro_giorni == 0 else ((c.rientro_giorni ~ ' giorni') if c.rientro_giorni is not none else 'non rientra') }}</td>
       <td>{% for a in c.avvisi %}<span class="ios-badge arancio">{{ a }}</span> {% else %}<span class="tenue">—</span>{% endfor %}</td>
     </tr>
@@ -70,7 +80,7 @@
     {% endfor %}
   </div>
   <p class="cs-legenda"><span class="base"></span> risparmio cumulato <span class="costo-leg"></span> costo cumulato (con l'attivazione)</p>
-  <p><b>{{ ('In pari dal mese ' ~ st.pareggio) if st.pareggio else 'Nel primo anno il risparmio stimato non copre il costo' }}</b>{% if st.proiezione %} · dopo 12 mesi gli restano <b>{{ st.proiezione[-1].netto }} €</b>{% endif %}</p>
+  <p><b>{{ ('In pari dal mese ' ~ st.pareggio) if st.pareggio else 'Nel primo anno il risparmio stimato non copre il costo' }}</b>{% if st.proiezione %} · dopo 12 mesi gli restano <b>{{ '{:,}'.format(st.proiezione[-1].netto).replace(',', '.') }} €</b>{% endif %}</p>
   {% else %}<p class="tenue">Crea i pacchetti per vedere la proiezione.</p>{% endif %}
 </section>
 <section class="scheda">
@@ -87,3 +97,5 @@
   {% else %}<p class="tenue">Ancora nessun dealer cliente di questa dimensione: il confronto comparirà con i primi.</p>{% endif %}
 </section>
 </div>
+
+<p class="tenue piccolo tr-ipotesi">Come sono calcolati: numeri del dealer{{ ' (alcuni proposti)' if st.proposti }}; {{ st.ip.minuti_ddt|round|int }} minuti per un DDT a mano, {{ st.ip.minuti_ricerca|round|int }} per trovare un'auto, {{ st.ip.costo_ora|round|int }} € l'ora; con Getvingo {{ st.effetti.giorni_in_meno }} giorni in meno dalla vendita alla consegna, {{ (st.effetti.danni_attribuiti * 100)|round|int }}% dei danni addebitati a chi li ha fatti, {{ (st.effetti.telefonate_evitate * 100)|round|int }}% delle telefonate ai partner evitate. Sono stime prudenti, non un impegno.</p>

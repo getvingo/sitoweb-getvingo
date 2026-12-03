@@ -222,7 +222,7 @@ def aggiungi_colonne():
              ("piano", "ordine", "INTEGER DEFAULT 0"),
              ("prospect", "tipo_cliente", "VARCHAR(20) DEFAULT 'concessionaria'"), ("prospect", "sedi_nomi", "TEXT DEFAULT ''"),
              ("prospect", "movimentazioni_mese", "INTEGER"), ("prospect", "ricerche_giorno", "INTEGER"),
-             ("prospect", "partner_n", "INTEGER"), ("prospect", "persone_n", "INTEGER"), ("prospect", "problemi", "TEXT DEFAULT ''"),
+             ("prospect", "partner_n", "INTEGER"), ("prospect", "analisi", "TEXT"), ("prospect", "persone_n", "INTEGER"), ("prospect", "problemi", "TEXT DEFAULT ''"),
              ("prospect", "piano_id", "INTEGER REFERENCES piano(id)"), ("prospect", "demo_id", "INTEGER REFERENCES organizzazione(id)"),
              ("prospect", "onboarding", "TEXT"),
              ("utente", "totp_segreto", "VARCHAR(64)"), ("utente", "totp_attivo", "BOOLEAN DEFAULT FALSE")]

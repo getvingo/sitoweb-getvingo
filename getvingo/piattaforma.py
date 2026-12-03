@@ -1553,6 +1553,15 @@ def analisi_proposta():
         p.tipo_cliente = request.form.get("tipo_cliente") if request.form.get("tipo_cliente") in Organizzazione.TIPI_CLIENTE else "concessionaria"
         for campo in ("sedi", "auto_stimate", "movimentazioni_mese", "ricerche_giorno", "partner_n", "persone_n"):
             setattr(p, campo, _intero(request.form.get(campo)))
+        # 03/12/2026: dati per gli argomenti della trattativa (vuoto = valore proposto)
+        dati = {}
+        for k, *_ in vendite.DATI_ANALISI:
+            testo = (request.form.get("a_" + k) or "").strip().replace(".", "").replace(",", ".")
+            try:
+                dati[k] = max(0.0, float(testo)) if testo else None
+            except ValueError:
+                dati[k] = None
+        p.analisi = json.dumps({k: v for k, v in dati.items() if v is not None})
         if p.fase == "da_contattare":
             p.fase = "contattata"
         p.aggiornato_at = adesso()
@@ -1566,7 +1575,10 @@ def analisi_proposta():
     if p is not None:
         piani = Piano.query.order_by(Piano.ordine, Piano.canone_cent).all()
         st = vendite.statistiche_proposta(p, piani)
-    return render_template("console/analisi_proposta.html", p=p, st=st, aperte=aperte, tipi=Organizzazione.TIPI_CLIENTE)
+    salvati = json.loads(p.analisi or "{}") if p is not None and p.analisi else {}
+    return render_template("console/analisi_proposta.html", p=p, st=st, aperte=aperte, tipi=Organizzazione.TIPI_CLIENTE,
+                           dati_def=vendite.DATI_ANALISI, salvati=salvati,
+                           proposti={k: f(p) for k, _, _, f in vendite.DATI_ANALISI} if p is not None else {})
 
 
 @bp.route("/vendite/<int:pid>", methods=["GET", "POST"])

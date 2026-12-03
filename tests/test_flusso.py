@@ -5175,15 +5175,16 @@ class TestConsoleNotte3Dicembre(TestConsoleGetvingo):
                                                          "auto_stimate": "120", "movimentazioni_mese": "60",
                                                          "ricerche_giorno": "10", "persone_n": "4", "partner_n": "12"})
         st = self.c.get(f"/piattaforma/vendite/{pid}?fase=statistiche").get_data(as_text=True)
-        for testo in ("Il suo lavoro oggi", "Tempo e soldi che risparmia", "I pacchetti con i suoi numeri", "Primi 12 mesi",
+        for testo in ("Gli argomenti", "I pacchetti con i suoi numeri", "Primi 12 mesi",
                       "Dealer clienti simili", "ha 4 sedi, il pacchetto ne comprende 1", "lavora con 12 partner"):
             self.assertIn(testo, st)
-        # 60 DDT × 12 min + 210 ricerche × 6 min = 33 h
-        self.assertIn(">33.0<", st.replace(" ", ""))
+        # 60 DDT × 12 min = 12 h al mese
+        self.assertIn("<b>12,0 h</b> al mese", st)
         vend = self.c.get("/piattaforma/nuovi-clienti").get_data(as_text=True)
         self.assertIn("Per zona", vend)
 
     def test_analisi_per_proposta(self):
+        import json
         from getvingo.models import Prospect
         self.c.get("/piattaforma/piani")
         vuota = self.c.get("/piattaforma/vendite/analisi").get_data(as_text=True)
@@ -5198,12 +5199,20 @@ class TestConsoleNotte3Dicembre(TestConsoleGetvingo):
             pid = p.id
         self.assertIn(f"pid={pid}", r.headers["Location"])
         pagina = self.c.get(f"/piattaforma/vendite/analisi?pid={pid}").get_data(as_text=True)
-        for testo in ("Il suo lavoro oggi", "I pacchetti con i suoi numeri", "Primi 12 mesi", "Ricalcola"):
+        for testo in ("Cosa vale Getvingo per Autosalone Rossi", "Gli argomenti", "Basta DDT scritti a mano",
+                      "Ogni danno ha un responsabile", "Perché decidere adesso", "ogni mese</em> che rimanda",
+                      "I pacchetti con i suoi numeri", "Primi 12 mesi", "Ricalcola"):
             self.assertIn(testo, pagina)
+        # i dati del dealer per gli argomenti si salvano (vuoti = valore proposto)
+        self.c.post("/piattaforma/vendite/analisi", data={"pid": pid, "auto_stimate": "80", "movimentazioni_mese": "40",
+                                                          "a_margine_auto": "1.200", "a_danni_mese": "3"})
+        with self.app.app_context():
+            self.assertEqual(json.loads(db.session.get(Prospect, pid).analisi), {"margine_auto": 1200.0, "danni_mese": 3.0})
+        self.assertIn("1200 € per auto", self.c.get(f"/piattaforma/vendite/analisi?pid={pid}").get_data(as_text=True))
         self.c.post("/piattaforma/vendite/analisi", data={"pid": pid, "auto_stimate": "90"})
         with self.app.app_context():
             self.assertEqual(db.session.get(Prospect, pid).auto_stimate, 90)
-        self.assertIn("Statistiche con i dati", self.c.get(f"/piattaforma/vendite/{pid}?fase=statistiche").get_data(as_text=True))
+        self.assertIn("Cosa vale Getvingo per", self.c.get(f"/piattaforma/vendite/{pid}?fase=statistiche").get_data(as_text=True))
 
     def test_mappa_stock_luoghi_allo_stesso_indirizzo(self):
         self.entra("admin")

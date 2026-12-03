@@ -975,3 +975,31 @@ input[type=search]:focus, .ricerca input:focus, .trova input:focus, .y-cerca inp
 .cs-dist-riga + .cs-dist-riga { margin-top: 2px; }
 @media print { .cs-stampa-no, .cs-schede { display: none !important; } }
 .cs-legenda span.costo-leg { background: var(--ios-grigio); opacity: .55; margin-left: 10px; }
+
+/* Analisi per proposta (03/12/2026): argomenti per la trattativa */
+.tr-eroe { margin: var(--sp-4) 0 var(--sp-6); padding: var(--sp-6); border-radius: var(--ios-r-carta, 16px);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ios-tinta) 14%, var(--ios-superficie)), var(--ios-superficie));
+  border: 1px solid color-mix(in srgb, var(--ios-tinta) 25%, transparent); }
+.tr-eroe-sopra { margin: 0 0 var(--sp-3); font-size: 15px; font-weight: 600; color: var(--ios-testo-2); }
+.tr-eroe-numeri { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--sp-5); }
+.tr-eroe-numeri b { display: block; font-size: clamp(30px, 4vw, 44px); line-height: 1.1; letter-spacing: -.02em; color: var(--ios-tinta); }
+.tr-eroe-numeri span { display: block; margin-top: var(--sp-1); color: var(--ios-testo-2); font-size: 14px; }
+.tr-eroe-nota { margin: var(--sp-4) 0 0; font-size: 13px; color: var(--ios-testo-2); }
+.tr-titolo { margin: var(--sp-6) 0 var(--sp-3); }
+.tr-argomenti { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--sp-4); }
+.tr-arg { display: grid; align-content: start; gap: var(--sp-2); padding: var(--sp-5); border-radius: var(--ios-r-carta, 16px);
+  background: var(--ios-superficie); border: 1px solid var(--ios-separatore); }
+.tr-arg header { display: flex; align-items: center; gap: var(--sp-2); }
+.tr-arg h3 { margin: 0; font-size: 17px; }
+.tr-arg-num { margin: 0; font-size: 15px; color: var(--ios-testo-2); }
+.tr-arg-num b { font-size: 22px; color: var(--ios-testo); }
+.tr-arg-frase { margin: 0; font-size: 15px; line-height: 1.45; }
+.tr-arg-come { margin: 0; font-size: 12px; color: var(--ios-testo-3); }
+.tr-leve { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--sp-3); margin-bottom: var(--sp-6); }
+.tr-leva { display: grid; gap: var(--sp-1); padding: var(--sp-4); border-radius: 14px; background: var(--ios-riempimento-3); }
+.tr-leva b { font-size: 24px; letter-spacing: -.01em; }
+.tr-leva span { font-size: 14px; color: var(--ios-testo-2); line-height: 1.4; }
+.tr-leva.forte { background: color-mix(in srgb, var(--ios-arancio) 14%, transparent); }
+.tr-leva.forte b { color: var(--ios-arancio); }
+.tr-ipotesi { margin-top: var(--sp-6); }
+@media print { .tr-arg, .tr-leva, .tr-eroe { break-inside: avoid; } }

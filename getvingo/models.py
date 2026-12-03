@@ -1245,6 +1245,7 @@ class Prospect(db.Model):
     piano_id = db.Column(db.Integer, db.ForeignKey("piano.id"))
     demo_id = db.Column(db.Integer, db.ForeignKey("organizzazione.id"))
     onboarding = db.Column(db.Text)                        # JSON {passo: data}
+    analisi = db.Column(db.Text)                           # 03/12/2026: JSON dei dati per gli argomenti della trattativa
 
 
 class Comunicazione(db.Model):
