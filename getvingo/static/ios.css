@@ -881,3 +881,40 @@ label.cs-piano input[type=radio] { width: 20px; height: 20px; }
 .btn.pericolo { background: #C9261D; border-color: #C9261D; }
 :where([data-tema="scuro"]) .btn.pericolo { background: var(--ios-rosso); border-color: var(--ios-rosso); color: #000; }
 @media (max-width: 1023px) { .cs-passo-btn { width: 40px; height: 40px; } }
+/* 03/12/2026: sede secondaria o piazzale; "Piazzale di" solo per i piazzali */
+.luogo-scelta { display: grid; gap: var(--sp-3); margin-bottom: var(--sp-4); }
+.luogo-scelta:has(input[value="sede"]:checked) .luogo-rif { display: none; }
+.cs-lista .ios-testo small.cs-piazzale { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+.cs-legenda-nota { margin-left: var(--sp-2); }
+/* 03/12/2026: Panoramica in due quadri (Getvingo · I dealer) */
+.cs-titolo-gruppo { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); margin: var(--sp-8) 0 var(--sp-3); font-size: 20px; }
+.cs-titolo-gruppo small { font-size: 13px; font-weight: 400; color: var(--ios-testo-2); }
+.cs-grafici-gruppo { margin-top: var(--sp-4); margin-bottom: var(--sp-6); }
+.periodo-scelta + .cs-titolo-gruppo { margin-top: var(--sp-5); }
+/* periodo di riferimento (uguale in tutte le analisi): segmenti + Personalizzato, su una riga e a capo dal telefono */
+.periodo-scelta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin: 0 0 var(--sp-5); }
+.periodo-segmenti { flex-wrap: wrap; max-width: 100%; }
+.periodo-pers { position: relative; }
+.periodo-pers > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.periodo-pers > summary::-webkit-details-marker { display: none; }
+.periodo-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-3); margin-top: var(--sp-3); padding: var(--sp-4);
+  border-radius: 14px; background: var(--ios-superficie-alta, var(--carta)); box-shadow: 0 8px 24px rgba(0, 0, 0, .12); }
+.periodo-form .campo { margin: 0; }
+@media (min-width: 760px) { .periodo-form { position: absolute; z-index: 30; left: 0; top: 100%; min-width: 420px; } }
+@media (max-width: 759px) { .periodo-segmenti .cs-seg { padding: 4px 10px; } }
+/* 03/12/2026: Azienda e fatturazione del dealer, prezzo del mese */
+.cs-fatturazione { margin-top: var(--sp-6); }
+.cs-fatturazione .cs-testa-sez { gap: var(--sp-3); flex-wrap: wrap; }
+.cs-griglia-3 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.cs-griglia-campi > .ios-sezione { margin: var(--sp-5) 0 calc(var(--sp-1) * -1); }
+.cs-griglia-campi > .ios-sezione:first-of-type { margin-top: 0; }
+.cs-valore { margin: 4px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--ios-riempimento); font-size: var(--ios-t-sotto); }
+.cs-prezzo-mese { margin-top: var(--sp-4); }
+.cs-in-riga { display: inline-block; margin: 0 var(--sp-2) var(--sp-2) 0; }
+/* sei numeri: 6 in fila sui monitor larghi, 3 + 3 sotto, 2 colonne dal telefono (mai una carta da sola) */
+.cs-numeri-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: var(--sp-4); }
+@media (min-width: 1360px) { .cs-numeri-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .cs-numeri-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.scheda.cs-grafici-gruppo { margin-top: 0; }
+.descrizione-pagina + .cs-rete { margin-top: var(--sp-4); }
+.cs-rete + .cs-due, .cs-rete + .scheda { margin-top: var(--sp-5); }

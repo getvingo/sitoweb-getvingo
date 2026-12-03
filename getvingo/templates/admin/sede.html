@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macro.html" import i, firma_pad, campo_timbro, indietro, campi_indirizzo, campi_fiscali %}
+{% from "_macro.html" import i, firma_pad, campo_timbro, indietro, campi_indirizzo, campi_fiscali, sede_o_piazzale %}
 {% block titolo %}{{ s.nome }} · Getvingo{% endblock %}
 {% block contenuto %}
 <div class="titolo-pagina"><div>{{ indietro(url_for('admin.sedi', gruppo=gruppo)) }}<div class="sopratitolo">{{ 'Sedi e piazzali' if gruppo == 'proprie' else 'Destinazioni esterne' }}</div><h1>{{ s.nome }}</h1></div></div>
@@ -13,6 +13,8 @@
     {% if s.sede_legale %}
       <p class="tenue piccolo">È la sede legale della concessionaria: indirizzo e posizione seguono i <a href="{{ url_for('admin.azienda') }}">Dati aziendali</a>.</p>
       <input type="hidden" name="tipo" value="propria">
+    {% elif s.tipo == 'propria' %}{{ sede_o_piazzale(s, principali) }}
+    <input type="hidden" name="tipo" value="propria">
     {% elif tipi|length > 1 %}
     <div class="scelta-tipo scelta-tipo-luogo" role="radiogroup" aria-label="Tipo">
       {% for k, n in tipi.items() %}<label><input type="radio" name="tipo" value="{{ k }}" {{ 'checked' if s.tipo == k }}> {{ n.split(' (')[0] }}</label>{% endfor %}

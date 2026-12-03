@@ -26,13 +26,16 @@ def _conteggio(cnt, chiavi=None):
     return _quota(righe)
 
 
-def calcola(periodo="90"):
-    giorni = PERIODI.get(periodo, PERIODI["90"])[1]
+def calcola(periodo="90", dal=None, al=None):
+    """02/12/2026 notte: anche con un periodo dal/al (periodo.py); senza, i periodi di prima."""
     ora = adesso()
-    dal = ora - timedelta(days=giorni) if giorni else datetime(2000, 1, 1)
+    if dal is None:
+        giorni = PERIODI.get(periodo, PERIODI["90"])[1]
+        dal = ora - timedelta(days=giorni) if giorni else datetime(2000, 1, 1)
+    al = al or ora + timedelta(seconds=1)
 
     # ---- movimentazioni
-    ddt = [d for d in Ddt.query.filter(Ddt.emesso_at >= dal, Ddt.annullato_at.is_(None)).all()]
+    ddt = [d for d in Ddt.query.filter(Ddt.emesso_at >= dal, Ddt.emesso_at < al, Ddt.annullato_at.is_(None)).all()]
     movimenti = [m for d in ddt for m in (d.movimenti or [d.movimento])]
     per_mese = OrderedDict()
     for d in sorted(ddt, key=lambda d: d.emesso_at):
@@ -69,11 +72,11 @@ def calcola(periodo="90"):
         "alimentazione": _conteggio(Counter(v.alimentazione or "Da indicare" for v in attive)),
         "eta": _conteggio(eta, ["meno di 30 giorni", "30–60 giorni", "60–90 giorni", "oltre 90 giorni"]),
         "giacenza_media": round(sum(giacenze) / len(giacenze)) if giacenze else 0,
-        "entrate": Veicolo.query.filter(Veicolo.creato_at >= dal).count(),
+        "entrate": Veicolo.query.filter(Veicolo.creato_at >= dal, Veicolo.creato_at < al).count(),
     }
 
     # ---- consegne
-    consegnate = [v for v in Veicolo.query.filter(Veicolo.stato == "consegnato", Veicolo.consegnato_at >= dal).all()
+    consegnate = [v for v in Veicolo.query.filter(Veicolo.stato == "consegnato", Veicolo.consegnato_at >= dal, Veicolo.consegnato_at < al).all()
                   if not v.trasferita_a]
     cons_mese = OrderedDict()
     for v in sorted(consegnate, key=lambda v: v.consegnato_at):
@@ -83,7 +86,7 @@ def calcola(periodo="90"):
                 "sede": _conteggio(Counter(v.sede.nome if v.sede else "—" for v in consegnate))}
 
     # ---- preparazioni
-    finite = Preparazione.query.filter(Preparazione.completata_at >= dal).all()
+    finite = Preparazione.query.filter(Preparazione.completata_at >= dal, Preparazione.completata_at < al).all()
     durate = [(p.completata_at - p.creata_at).total_seconds() / 3600 for p in finite if p.completata_at > p.creata_at]
     con_orario = [p for p in finite if p.pronta_entro_at]
     puntuali = [p for p in con_orario if p.completata_at <= p.pronta_entro_at]
@@ -97,7 +100,7 @@ def calcola(periodo="90"):
     }
 
     # ---- lavorazioni (dai fornitori)
-    lav_finite = [m for m in Movimento.query.filter(Movimento.lavorazione_completata_at >= dal).all() if m.con_lavorazione]
+    lav_finite = [m for m in Movimento.query.filter(Movimento.lavorazione_completata_at >= dal, Movimento.lavorazione_completata_at < al).all() if m.con_lavorazione]
     per_tipo = defaultdict(lambda: {"n": 0, "giorni": [], "nei_tempi": 0})
     for m in lav_finite:
         r = per_tipo[m.lavorazione]
@@ -115,10 +118,10 @@ def calcola(periodo="90"):
             "lavorazione_completata": "Fine lavori", "preparazione_fase": "Attività di preparazione",
             "consegna": "Consegne", "danno": "Danni segnalati", "predisposizione": "DDT predisposti"}
     per_utente = defaultdict(Counter)
-    for a in Azione.query.filter(Azione.at >= dal, Azione.ripristinata_at.is_(None)).all():
+    for a in Azione.query.filter(Azione.at >= dal, Azione.at < al, Azione.ripristinata_at.is_(None)).all():
         if a.tipo in nomi:
             per_utente[a.utente_id][a.tipo] += 1
-    for e in Evento.query.filter(Evento.tipo == "abbinamento", Evento.at >= dal).all():
+    for e in Evento.query.filter(Evento.tipo == "abbinamento", Evento.at >= dal, Evento.at < al).all():
         per_utente[e.utente_id]["abbinamento"] += 1
     persone = []
     for uid, cnt in per_utente.items():
@@ -130,7 +133,7 @@ def calcola(periodo="90"):
     colonne_persone = [("abbinamento", "Auto caricate")] + list(nomi.items())
 
     # ---- danni
-    danni_periodo = Danno.query.filter(Danno.segnalato_at >= dal, Danno.rimosso.is_(False)).all()
+    danni_periodo = Danno.query.filter(Danno.segnalato_at >= dal, Danno.segnalato_at < al, Danno.rimosso.is_(False)).all()
     risolti = [d for d in danni_periodo if d.risolto_at]
     tempi_ris = [(d.risolto_at - d.segnalato_at).total_seconds() / 3600 for d in risolti if d.risolto_at > d.segnalato_at]
     danni = {"segnalati": len(danni_periodo), "risolti": len(risolti),

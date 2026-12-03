@@ -5,14 +5,14 @@
 {% block larghezza %}largo{% endblock %}
 {% block head %}<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">{% endblock %}
 {% block contenuto %}
-{% call testa('Console Getvingo', 'Mappa della rete', 'Tutti i dealer con le loro sedi e piazzali, e i partner con cui lavorano. Un partner che lavora per più dealer ha il bordo spesso: è un punto di contatto naturale per i dealer vicini.') %}
+{% call testa('Console Getvingo', 'Mappa della rete', 'Sulla mappa la sede legale (punto più grande) e le sedi secondarie di ogni dealer, con i veicoli dei loro piazzali. Sotto, i partner: quelli che lavorano per più dealer sono un punto di contatto naturale per i dealer vicini.') %}
 <div class="azioni-titolo"><a class="btn" href="{{ url_for('piattaforma.mappa', prova=0 if con_prova else 1) }}">{{ 'Nascondi' if con_prova else 'Mostra' }} i dealer di prova</a></div>
 {% endcall %}
 <div class="cs-rete">
-  <div class="cs-mappa cs-mappa-grande" data-mappa-console data-punti='{{ dati.punti|tojson }}' role="img" aria-label="Mappa di tutti i dealer e partner"></div>
+  <div class="cs-mappa cs-mappa-grande" data-mappa-console data-punti='{{ dati.punti|tojson }}' role="img" aria-label="Mappa delle sedi di tutti i dealer"></div>
   <div class="cs-legenda-mappa">
     {% for nome, colore in dati.legenda %}<span class="sede" style="background:{{ colore }}"></span> {{ nome }} {% endfor %}
-    <span class="partner"></span> Partner <span class="condiviso"></span> Partner di più dealer
+    <small class="cs-legenda-nota">Punto grande = sede legale · punto piccolo = sede secondaria</small>
   </div>
 </div>
 
@@ -27,7 +27,7 @@
       <tr><td><b>{{ p.nome }}</b><small>{{ p.dove or '—' }}</small></td><td>{{ p.tipo }}</td>
         <td>{% if p.condiviso %}<span class="ios-badge verde">{{ p.dealer|length }} dealer</span> {% endif %}{{ p.dealer|join(', ') }}</td>
         <td class="num">{{ p.auto }}</td></tr>
-    {% else %}<tr><td colspan="4" class="cs-niente">Nessun partner con la posizione sulla mappa.</td></tr>{% endfor %}
+    {% else %}<tr><td colspan="4" class="cs-niente">Nessun partner con la posizione.</td></tr>{% endfor %}
     </tbody>
   </table>
   </div>

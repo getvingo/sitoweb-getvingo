@@ -1,20 +1,21 @@
 {% extends "base.html" %}
-{% from "_macro.html" import i %}
+{% from "_macro.html" import i, selettore_periodo %}
 {% from "console/_macro.html" import numero, barre, testa %}
 {% block titolo %}Analisi e previsioni · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
 {{ testa('Console Getvingo', 'Analisi e previsioni', 'Getvingo come insieme, ogni concessionaria a confronto, le zone e le stime per i prossimi 12 mesi. Solo dati di Getvingo e quelli che inserisci tu in Nuovi clienti.') }}
+{{ selettore_periodo(per, url_for('piattaforma.analisi'), 'mese') }}
 
 <div class="cs-numeri">
   {{ numero('Canoni al mese', tot.mrr|euro, 'all\'anno ' ~ (tot.mrr * 12)|euro) }}
   {{ numero('Canone medio', tot.arpu|euro, tot.clienti ~ ' concessionarie attive') }}
-  {{ numero('Veicoli gestiti', tot.auto, tot.ddt ~ ' DDT in 30 giorni') }}
-  {{ numero('Risparmio per i clienti (stima)', tot.ore ~ ' h', 'in 30 giorni · ' ~ tot.euro ~ ' €') }}
+  {{ numero('Veicoli gestiti', tot.auto, tot.ddt ~ ' DDT nel periodo') }}
+  {{ numero('Risparmio per i clienti (stima)', tot.ore ~ ' h', 'nel periodo · ' ~ tot.euro ~ ' €') }}
 </div>
 
 <section class="scheda">
-  <h2>Getvingo negli ultimi 12 mesi</h2>
+  <h2>Getvingo · {{ per.testo|lower if per.chiave != 'pers' else per.testo }}</h2>
   <div class="cs-grafici">{% for nome, valori in serie.items() %}{{ barre(nome, valori, mesi) }}{% endfor %}</div>
 </section>
 
@@ -34,7 +35,7 @@
 </section>
 
 <section class="scheda">
-  <h2>Concessionarie a confronto · ultimi 30 giorni</h2>
+  <h2>Dealer a confronto · {{ per.testo|lower if per.chiave != 'pers' else per.testo }}</h2>
   <div class="tabella-scorre">
   <table class="cs-tabella">
     <thead><tr><th>Concessionaria</th><th>Prov.</th><th class="num">Veicoli</th><th class="num">DDT</th><th class="num">DDT per veicolo</th><th class="num">Tocchi</th><th class="num">Km</th><th class="num">Canone</th><th class="num">€ per veicolo</th><th class="num">Risparmio</th><th class="num">Risparmio / canone</th></tr></thead>
@@ -61,7 +62,7 @@
   <p class="tenue piccolo">Concessionarie (mandato di marca, nuovo e usato) e rivenditori (usato, spesso multimarca) lavorano in modo diverso: qui si vede quanto usano Getvingo e quanto rendono.</p>
   <div class="tabella-scorre">
   <table class="cs-tabella">
-    <thead><tr><th>Tipo</th><th class="num">Dealer</th><th class="num">Veicoli</th><th class="num">DDT 30 gg</th><th class="num">DDT per veicolo</th><th class="num">Canoni</th><th class="num">Canone medio</th><th class="num">Risparmio stimato 30 gg</th></tr></thead>
+    <thead><tr><th>Tipo</th><th class="num">Dealer</th><th class="num">Veicoli</th><th class="num">DDT nel periodo</th><th class="num">DDT per veicolo</th><th class="num">Canoni</th><th class="num">Canone medio</th><th class="num">Risparmio stimato 30 gg</th></tr></thead>
     <tbody>
     {% for k, t in per_tipo.items() %}
     <tr><td><b>{{ tipi.get(k, k) }}</b></td><td class="num">{{ t.n }}</td><td class="num">{{ t.auto }}</td><td class="num">{{ t.ddt }}</td>
@@ -78,7 +79,7 @@
   <p class="tenue piccolo">Clienti e numeri di Getvingo per provincia, con i nuovi clienti in trattativa e i concorrenti che usano (inseriti da te). Utile per scegliere dove cercare i prossimi clienti e con quali numeri presentarti.</p>
   <div class="tabella-scorre">
   <table class="cs-tabella">
-    <thead><tr><th>Provincia</th><th class="num">Clienti</th><th class="num">Veicoli</th><th class="num">DDT 30 gg</th><th class="num">Canoni</th><th class="num">In trattativa</th><th class="num">Valore trattative</th><th>Concorrenti</th></tr></thead>
+    <thead><tr><th>Provincia</th><th class="num">Clienti</th><th class="num">Veicoli</th><th class="num">DDT nel periodo</th><th class="num">Canoni</th><th class="num">In trattativa</th><th class="num">Valore trattative</th><th>Concorrenti</th></tr></thead>
     <tbody>
     {% for nome, z in zone %}
     <tr>

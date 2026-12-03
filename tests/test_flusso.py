@@ -2218,7 +2218,7 @@ class TestAccessi(Base):
         self.assertEqual(self.c.get("/piattaforma/").status_code, 404)
         self.assertNotIn("Console Getvingo", self.c.get("/").get_data(as_text=True))
         self.entra("admin")
-        self.assertIn("Console Getvingo", self.c.get("/").get_data(as_text=True))
+        self.assertIn("Torna alla console Getvingo", self.c.get("/").get_data(as_text=True))
         self.assertEqual(self.c.get("/piattaforma/").status_code, 200)
 
     def test_nuova_concessionaria_separata_e_sospesa(self):
@@ -4942,7 +4942,7 @@ class TestConsoleGetvingo(Base):
         self.c.post(f"/piattaforma/pagamento/{pid}", data={"azione": "pagato", "metodo": "Bonifico"})
         with self.app.app_context():
             self.assertIsNotNone(db.session.get(Pagamento, pid).pagato_il)
-        self.assertIn("Canone gen 2030", self.c.get("/piattaforma/incassi.csv").get_data(as_text=True))
+        self.assertIn("gen 2030: fisso", self.c.get("/piattaforma/incassi.csv").get_data(as_text=True))
 
     def test_mansioni_nome_limite_e_funzione_spenta(self):
         self.c.post("/piattaforma/1/mansioni", data={"nome_consegne": "Piazzalista", "max_backoffice": "1",
@@ -5011,12 +5011,12 @@ class TestConsoleVendite(TestConsoleGetvingo):
             nomi = [p.nome for p in Piano.query.order_by(Piano.ordine)]
             self.assertEqual(nomi, ["Piazzale", "Dealer", "Gruppo"])
             piazzale = Piano.query.filter_by(nome="Piazzale").one()
-            self.assertEqual(piazzale.prezzo_per(3), 14900 + 2 * 7900)
+            self.assertEqual(piazzale.prezzo_per(10, 5), 9900 + 10 * 150 + 5 * 200)  # fisso + auto + NFC
             pid = piazzale.id
         self.c.post("/piattaforma/1/prezzo", data={"azione": "piano", "piano_id": pid})
         with self.app.app_context():
             o = db.session.get(Organizzazione, 1)
-            self.assertEqual((o.piano, o.limite_adesivi), ("Piazzale", 150))
+            self.assertEqual((o.piano, o.limite_adesivi, o.per_auto_cent, o.per_nfc_cent), ("Piazzale", 300, 150, 200))
             from getvingo import funzioni
             self.assertEqual(funzioni.ruoli_attivi(o), {"admin", "consegne", "preparatore", "fornitore"})
         # il dealer non può creare un account di una mansione non compresa
@@ -5081,3 +5081,86 @@ class TestConsoleVendite(TestConsoleGetvingo):
             self.assertEqual(p.fase, "vinta")
             cli = db.session.get(Organizzazione, p.cliente_id)
             self.assertEqual((cli.nome, cli.tipo_cliente, cli.prova), ("Autosalone Verdi", "rivenditore", False))
+
+
+class TestConsoleRichieste3Dicembre(TestConsoleGetvingo):
+    """03/12/2026: mappa della rete con sole sedi, periodo in tutte le analisi, Demo GETVINGO unica e fuori dalle
+    statistiche, prezzo fisso + variabile personalizzato, dati per la fatturazione, piazzali delle sedi."""
+
+    def test_periodo_in_tutte_le_analisi(self):
+        for url in ("/piattaforma/", "/piattaforma/analisi", "/piattaforma/incassi", "/piattaforma/cliente/1?scheda=analisi"):
+            for per in ("oggi", "settimana", "mese", "3m", "6m", "12m"):
+                r = self.c.get(f"{url}{'&' if '?' in url else '?'}periodo={per}")
+                self.assertEqual(r.status_code, 200, (url, per))
+            r = self.c.get(f"{url}{'&' if '?' in url else '?'}periodo=pers&dal=2026-01-01&al=2026-02-15")
+            self.assertIn("dal 01/01/2026 al 15/02/2026", r.get_data(as_text=True), url)
+        pag = self.c.get("/piattaforma/").get_data(as_text=True)
+        self.assertIn("Denaro risparmiato", pag)
+        self.assertIn("Incassato nel periodo", pag)
+
+    def test_demo_getvingo_unica_e_fuori_dalle_statistiche(self):
+        from getvingo import console
+        r = self.c.post("/piattaforma/prova/nuova")
+        self.assertEqual(r.status_code, 302)
+        self.c.post("/piattaforma/prova/nuova")  # la seconda non nasce
+        with self.app.app_context():
+            demo = Organizzazione.query.filter_by(demo_getvingo=True).execution_options(tutte_le_organizzazioni=True).all()
+            self.assertEqual(len(demo), 1)
+            self.assertTrue(demo[0].prova)
+            self.assertNotIn(demo[0].id, [o.id for o in console.clienti()])
+            demo_id = demo[0].id
+        self.assertIn("Concessionaria Demo GETVINGO", self.c.get("/piattaforma/prova").get_data(as_text=True))
+        # un dealer vero non si segna più di prova
+        self.c.post(f"/piattaforma/{self.org2}/segna-prova")
+        with self.app.app_context():
+            self.assertFalse(db.session.get(Organizzazione, self.org2).prova)
+        # nella demo si entra senza consenso
+        self.assertEqual(self.c.post(f"/piattaforma/{demo_id}/entra").headers["Location"], "/")
+
+    def test_prezzo_personalizzato_fisso_e_variabile(self):
+        from getvingo import console
+        self.c.post(f"/piattaforma/{self.org2}/prezzo", data={"canone": "100", "per_auto": "2", "per_nfc": "1,50", "sconto": "10"})
+        with self.app.app_context():
+            o = db.session.get(Organizzazione, self.org2)
+            self.assertEqual((o.canone_cent, o.per_auto_cent, o.per_nfc_cent), (10000, 200, 150))
+            self.assertEqual(console.costo(o, 10, 4), 9000 + round((2000 + 600) * 0.9))
+        self.assertEqual(self.c.get(f"/piattaforma/cliente/{self.org2}?scheda=prezzo").status_code, 200)
+
+    def test_dati_per_la_fatturazione(self):
+        r = self.c.post("/piattaforma/cliente/1/fatturazione", data={"fatt_sdi": "M5UXCR1", "fatt_iban": "IT60 X054 2811 1010 0000 0123 456",
+                                                                     "fatt_email": "amm@test.it", "fatt_metodo": "RID/SEPA", "fatt_giorni": "60"})
+        self.assertEqual(r.status_code, 302)
+        with self.app.app_context():
+            o = db.session.get(Organizzazione, 1)
+            self.assertEqual((o.fatt_sdi, o.fatt_iban, o.fatt_metodo, o.fatt_giorni), ("M5UXCR1", "IT60X0542811101000000123456", "RID/SEPA", 60))
+        self.c.post("/piattaforma/cliente/1/fatturazione", data={"fatt_iban": "IT00X0542811101000000123456"})
+        with self.app.app_context():
+            self.assertEqual(db.session.get(Organizzazione, 1).fatt_iban, "IT60X0542811101000000123456")  # IBAN sbagliato: niente salvato
+        self.assertIn("Azienda e fatturazione", self.c.get("/piattaforma/cliente/1?scheda=prezzo").get_data(as_text=True))
+
+    def test_piazzale_della_sede_e_mappa_con_sole_sedi(self):
+        from getvingo import console
+        from getvingo.models import Sede
+        with self.app.app_context():
+            g.org_id = 1
+            legale = Sede(nome="Sede legale", tipo="propria", sede_legale=True, indirizzo="Via Roma 1", comune="Treviso", lat=45.0, lon=12.0)
+            seconda = Sede(nome="Filiale Padova", tipo="propria", luogo="sede", indirizzo="Via Po 3", comune="Padova", lat=45.4, lon=11.9)
+            db.session.add_all([legale, seconda])
+            db.session.flush()
+            pz1 = Sede(nome="Piazzale retro", tipo="propria", luogo="piazzale", sede_rif_id=legale.id, indirizzo="Via Roma 1", comune="Treviso", lat=45.0001, lon=12.0001)
+            pz2 = Sede(nome="Piazzale Villorba", tipo="propria", luogo="piazzale", sede_rif_id=seconda.id, comune="Villorba", lat=45.7, lon=12.2)
+            db.session.add_all([pz1, pz2])
+            db.session.commit()
+            dati = console.mappa_generale()
+            nomi = sorted(p["nome"] for p in dati["punti"] if p["dealer"] == "Test S.r.l.")
+            self.assertNotIn("Piazzale Villorba", nomi)
+            self.assertNotIn("Piazzale retro", nomi)
+            self.assertIn("Sede legale", nomi)
+            self.assertIn("Filiale Padova", nomi)
+            self.assertFalse(any(p["tipo"] == "partner" for p in dati["punti"]))
+        # piazzale allo stesso indirizzo della sede legale: prende il suo nome
+        self.entra("admin")
+        with self.app.app_context():
+            pid = Sede.query.filter_by(nome="Piazzale retro").execution_options(tutte_le_organizzazioni=True).one().id
+            lid = Sede.query.filter_by(nome="Sede legale", org_id=1).execution_options(tutte_le_organizzazioni=True).first().id
+        self.assertEqual(self.c.get(f"/admin/sedi/{pid}").status_code, 200)

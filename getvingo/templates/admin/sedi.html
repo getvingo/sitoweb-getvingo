@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macro.html" import i, indietro, campi_indirizzo, campi_fiscali %}
+{% from "_macro.html" import i, indietro, campi_indirizzo, campi_fiscali, sede_o_piazzale %}
 {% block titolo %}{{ titolo }} · Getvingo{% endblock %}
 {% block contenuto %}
 <div class="titolo-pagina"><div>{{ indietro(url_for('admin.indice')) }}<div class="sopratitolo">Gestione · Operatività</div><h1>{{ titolo }}</h1>
@@ -14,7 +14,8 @@
 <form method="post" class="scheda" style="margin-bottom:16px" data-una-volta>
   <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="gruppo" value="{{ gruppo }}">
   <label class="campo"><span>{{ 'Nome' if gruppo == 'proprie' else 'Nome / ragione sociale' }}</span><input name="nome" value="{{ nuova.nome if nuova and nuova.nome else '' }}" required placeholder="{{ 'Es. Piazzale Villorba' if gruppo == 'proprie' else 'Es. Carrozzeria Rossi S.n.c.' }}"></label>
-  {% if gruppo == 'proprie' %}<label class="campo"><span>Posti auto <span class="tenue">(facoltativo)</span></span>
+  {% if gruppo == 'proprie' %}{{ sede_o_piazzale(nuova, principali) }}
+  <label class="campo"><span>Posti auto <span class="tenue">(facoltativo)</span></span>
     <input name="posti" type="number" min="1" max="100000" inputmode="numeric" placeholder="Es. 600" style="max-width:200px"></label>{% endif %}
   {% if tipi|length > 1 %}
   <div class="scelta-tipo scelta-tipo-luogo" role="radiogroup" aria-label="Tipo">
@@ -33,7 +34,7 @@
   {% for s in luoghi %}
     <a class="voce {{ '' if s.attiva else 'spento' }}" href="{{ url_for('admin.sede', sede_id=s.id) }}">
       <span class="tondo-piccolo">{{ i('piazzale' if s.tipo == 'propria' else ('chiave' if s.esterna else ('brilla' if s.tipo == 'esposizione' else 'utente')), 's') }}</span>
-      <div class="corpo"><h3>{{ s.nome }}{% if s.sede_legale %} <span class="badge chiuso">Sede legale</span>{% endif %}{% if not s.attiva %} <span class="tenue piccolo">· disattivato</span>{% endif %}</h3>
+      <div class="corpo"><h3>{{ s.nome }}{% if s.sede_legale %} <span class="badge chiuso">Sede legale</span>{% elif s.tipo == 'propria' %} <span class="badge chiuso">{{ ('Piazzale' ~ ((' di ' ~ s.sede_rif.nome) if s.sede_rif and s.sede_rif.nome != s.nome else '')) if s.e_piazzale else 'Sede secondaria' }}</span>{% endif %}{% if not s.attiva %} <span class="tenue piccolo">· disattivato</span>{% endif %}</h3>
         <div class="tratta">{{ s.indirizzo_completo or 'Indirizzo mancante' }}</div>
         <div class="tenue piccolo">{% if s.tipo != 'propria' %}{{ s.TIPI[s.tipo].split(' (')[0] }} · {% endif %}
           {% if not s.comune or not s.cap %}<span class="stato-accesso attesa">Indirizzo da completare</span>{% elif s.lat is none %}<span class="stato-accesso attesa">Posizione mancante</span>{% else %}Posizione ✓{% endif %}

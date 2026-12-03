@@ -132,15 +132,13 @@ def init_app(app):
                     and session.get("vista_concessionaria") and gestore(u))
 
     def concessionarie_prova():
-        """Per la barra laterale della console: la concessionaria del gestore (se ne ha una) e quelle di prova."""
+        """Per la barra laterale della console (03/12/2026): la Demo GETVINGO e le demo temporanee ancora valide."""
         u = g.get("utente")
         if u is None:
             return []
         elenco = console._tutte(Organizzazione.query.filter(Organizzazione.prova.is_(True))
-                                .order_by(Organizzazione.nome)).all()
-        if not u.organizzazione.piattaforma and u.organizzazione not in elenco:
-            elenco.insert(0, u.organizzazione)
-        return elenco
+                                .order_by(Organizzazione.demo_getvingo.desc(), Organizzazione.nome)).all()
+        return [o for o in elenco if o.demo_valida]
 
     app.jinja_env.globals["vista_concessionaria"] = vista_concessionaria
     app.jinja_env.globals["concessionarie_prova"] = concessionarie_prova
@@ -182,6 +180,8 @@ def init_app(app):
             out["limiti"] = limiti
         return out
 
+    from . import periodo as periodo_mod
+    app.jinja_env.globals["periodi_scelte"] = periodo_mod.SCELTE
     app.jinja_env.globals["console_attiva"] = console_attiva
     app.jinja_env.globals["avvisi_cliente"] = avvisi_cliente
     app.jinja_env.filters["euro"] = lambda cent: "—" if cent is None else (
@@ -193,8 +193,13 @@ def init_app(app):
 @bp.route("/")
 @solo_gestore
 def indice():
+    """03/12/2026, richiesta dell'utente: i numeri di Getvingo (dealer, canoni, incassi) separati dai numeri dei dealer
+    (veicoli gestiti ora, tempo e denaro risparmiati), tutti sul periodo di riferimento scelto."""
+    from . import periodo as periodo_mod
+    per = periodo_mod.leggi(request.args, predefinito="mese")
     elenco = console.clienti()
-    n = console.numeri()
+    n = console.numeri()                       # salute e tabella: ultimi 30 giorni
+    np = console.numeri(per["dal"], per["al"])  # numeri del periodo scelto
     passi = console.avvio()
     insoluti = console.pagamenti_aperti()
     righe = []
@@ -205,9 +210,17 @@ def indice():
     attivi = [r for r in righe if r["stato"][0] == "attiva"]
     mrr = sum(r["o"].canone_netto_cent for r in righe if r["o"].attiva)
     oggi = adesso().date()
-    mese = oggi.replace(day=1)
-    incassato = sum(p.importo_cent for p in Pagamento.query.filter(Pagamento.pagato_il >= mese))
-    scaduto = sum(v[1] for v in insoluti.values())
+    ids = {o.id for o in elenco}
+    incassato = sum(p.importo_cent for p in Pagamento.query.filter(Pagamento.pagato_il >= per["dal"].date(),
+                                                                    Pagamento.pagato_il < per["al"].date() + timedelta(days=1))
+                    if p.cliente_id in ids)
+    fatturato = sum(p.importo_cent for p in Pagamento.query.filter(Pagamento.scadenza >= per["dal"].date(),
+                                                                    Pagamento.scadenza < per["al"].date() + timedelta(days=1))
+                    if p.cliente_id in ids)
+    scaduto = sum(v[1] for k, v in insoluti.items() if k in ids)
+    uso = console.uso_periodo(per["dal"], per["al"], ids)
+    variabile = sum(console.costo(o, *uso.get(o.id, (0, 0))) - o.canone_netto_cent for o in elenco if o.attiva)
+    nuovi = sum(1 for o in elenco if o.creata_at and per["dal"] <= o.creata_at < per["al"])
     da_seguire = sorted([r for r in righe if r["salute"][0] < 75 or r["salute"][3]], key=lambda r: r["salute"][0])
     richieste = RichiestaAccesso.query.filter_by(stato="attesa").order_by(RichiestaAccesso.chiesta_at.desc()).all()
     scadenze = Pagamento.query.filter(Pagamento.pagato_il.is_(None), Pagamento.scadenza <= oggi + timedelta(days=10)) \
@@ -215,14 +228,22 @@ def indice():
     prossimi = Prospect.query.filter(Prospect.fase.notin_(("vinta", "persa")), Prospect.prossimo_il.isnot(None),
                                      Prospect.prossimo_il <= oggi + timedelta(days=7)) \
         .order_by(Prospect.prossimo_il).limit(6).all()
-    totali = {k: sum(r["n"].get(k, 0) for r in righe) for k in ("auto", "ddt_30", "utenti", "utenti_30", "tocchi_30")}
-    serie = console.serie_totali()
+    totali = {k: sum(r["n"].get(k, 0) for r in righe) for k in ("auto", "utenti")}
+    for k in ("ddt_30", "utenti_30", "tocchi_30", "km_30"):
+        totali[k] = sum(np.get(o.id, {}).get(k, 0) for o in elenco)
+    totali["movimentate"] = sum(a for a, _ in uso.values())
+    totali["nfc"] = sum(b for _, b in uso.values())
+    trattative = Prospect.query.filter(Prospect.fase.notin_(("vinta", "persa"))).count()
+    serie, etichette = console.serie_totali_periodo(per["dal"], per["al"])
+    serie_getvingo = {k: serie[k] for k in ("Nuovi dealer", "Incassato (€)") if k in serie}
+    serie_dealer = {k: v for k, v in serie.items() if k not in serie_getvingo}
     return render_template("console/panoramica.html", righe=righe, n_attivi=len(attivi),
                            n_prova=sum(1 for r in righe if r["stato"][0] == "prova"),
                            n_sospesi=sum(1 for r in righe if r["stato"][0] == "sospesa"),
-                           mrr=mrr, incassato=incassato, scaduto=scaduto, da_seguire=da_seguire[:8],
+                           mrr=mrr, incassato=incassato, fatturato=fatturato, scaduto=scaduto, variabile=variabile,
+                           nuovi=nuovi, trattative=trattative, da_seguire=da_seguire[:8],
                            richieste=richieste, scadenze=scadenze, prossimi=prossimi, totali=totali,
-                           serie=serie, mesi=console.etichette_mesi(),
+                           serie_getvingo=serie_getvingo, serie_dealer=serie_dealer, mesi=etichette, per=per,
                            rispar=console.risparmio(totali["ddt_30"], totali["tocchi_30"]),
                            senza_2fa=not g.utente.totp_attivo)
 
@@ -276,6 +297,7 @@ def cliente(org_id):
                avvio=console.percento_avvio(passi), insoluti=insoluti,
                azienda=console._tutte(Azienda.query.filter_by(org_id=org.id)).first(),
                rispar=console.risparmio(n.get("ddt_30", 0), n.get("tocchi_30", 0)), aperta=assistenza_aperta(org))
+    ctx["manca_fatt"] = dati_mancanti(org, ctx["azienda"])
     if scheda in ("riepilogo", "account"):
         ctx["utenti"] = console._tutte(Utente.query.filter_by(org_id=org.id, supporto=False, eliminato=False)
                                        .order_by(Utente.ruolo != "admin", Utente.ruolo, Utente.nome)).all()
@@ -299,21 +321,22 @@ def cliente(org_id):
         ctx.update(pagamenti=Pagamento.query.filter_by(cliente_id=org.id).order_by(Pagamento.scadenza.desc()).all(),
                    piani=Piano.query.order_by(Piano.ordine, Piano.canone_cent).all(), metodi=Pagamento.METODI, oggi=adesso().date(),
                    fatture=Fattura.query.filter_by(cliente_id=org.id).order_by(Fattura.data.desc(), Fattura.id.desc()).all(),
-                   sedi_n=sedi_n)
+                   sedi_n=sedi_n, mese=console.mese_corrente(org), metodi_pagamento=METODI_PAGAMENTO)
     if scheda == "rete":
         ctx.update(rete=console.rete(org))
     if scheda == "analisi":
-        from . import analisi as analisi_mod, dashboard, statistiche
-        periodo = request.args.get("periodo", "90")
-        if periodo not in analisi_mod.PERIODI:
-            periodo = "90"
+        from . import analisi as analisi_mod, dashboard, periodo as periodo_mod, statistiche
+        per = periodo_mod.leggi(request.args)
+        np = console.numeri(per["dal"], per["al"]).get(org.id, {})
+        serie, etichette = console.serie_cliente_periodo(org.id, per["dal"], per["al"])
         mia = g.org_id
         g.org_id = org.id  # i calcoli e il disegno della pagina leggono i dati della concessionaria
         try:
-            s = statistiche.calcola(periodo)
+            s = statistiche.calcola(dal=per["dal"], al=per["al"])
             s["persone"] = None  # mai il dettaglio per persona (scelta dell'utente, privacy)
-            ctx.update(serie=console.serie_cliente(org.id), mesi=console.etichette_mesi(), ipotesi=console.ipotesi(),
-                       a=analisi_mod.calcola(periodo), s=s, fornitori_30=dashboard.fornitori_30(),
+            ctx.update(serie=serie, mesi=etichette, ipotesi=console.ipotesi(), per=per, np=np,
+                       rispar_p=console.risparmio(np.get("ddt_30", 0), np.get("tocchi_30", 0)),
+                       a=analisi_mod.calcola(dal=per["dal"], al=per["al"]), s=s, fornitori_30=dashboard.fornitori_30(),
                        periodi=analisi_mod.PERIODI, durata=analisi_mod.durata,
                        base_periodo=url_for("piattaforma.cliente", org_id=org.id, scheda="analisi"))
             return render_template("console/cliente.html", **ctx)
@@ -354,6 +377,92 @@ def cliente_dati(org_id):
     db.session.commit()
     flash("Dati salvati.", "ok")
     return redirect(url_for("piattaforma.cliente", org_id=org.id))
+
+
+def _iban_valido(iban):
+    """IBAN con il controllo mod 97 (per l'Italia 27 caratteri)."""
+    import re as _re
+    if not _re.fullmatch(r"[A-Z]{2}\d{2}[A-Z0-9]{10,30}", iban):
+        return False
+    numero = "".join(str(int(c, 36)) for c in iban[4:] + iban[:4])
+    return int(numero) % 97 == 1
+
+
+METODI_PAGAMENTO = ["Bonifico", "RID/SEPA", "Carta", "Stripe"]
+
+
+@bp.route("/cliente/<int:org_id>/fatturazione", methods=["POST"])
+@solo_gestore
+def cliente_fatturazione(org_id):
+    """03/12/2026, richiesta dell'utente: per ogni dealer tutti i dati per identificarlo e per i pagamenti.
+    Ragione sociale, P. IVA e C.F. stanno nei Dati aziendali del dealer (sono anche il mittente dei DDT): qui si
+    possono completare; indirizzo e posizione della sede legale li cambia solo il dealer (verificati sulla mappa)."""
+    import re as _re
+    org = _organizzazione(org_id)
+    f = request.form
+    try:
+        az = console._tutte(Azienda.query.filter_by(org_id=org.id)).first()
+        ragione = (f.get("ragione_sociale") or "").strip()
+        piva = (f.get("piva") or "").replace(" ", "").upper()
+        cf = (f.get("codice_fiscale") or "").replace(" ", "").upper()
+        if piva and not anagrafica.piva_valida(piva):
+            raise servizi.Vietato("Partita IVA non valida (11 cifre con la cifra di controllo).")
+        if cf and not anagrafica.cf_valido(cf):
+            raise servizi.Vietato("Codice fiscale non valido.")
+        if az is not None:
+            if ragione:
+                az.ragione_sociale = ragione[:200]
+            az.piva, az.codice_fiscale = piva or az.piva, cf or az.codice_fiscale
+        sdi = (f.get("fatt_sdi") or "").strip().upper()
+        if sdi and not _re.fullmatch(r"[A-Z0-9]{6,7}", sdi):
+            raise servizi.Vietato("Il codice destinatario SDI ha 7 caratteri (6 per la pubblica amministrazione).")
+        iban = (f.get("fatt_iban") or "").replace(" ", "").upper()
+        if iban and not _iban_valido(iban):
+            raise servizi.Vietato("IBAN non valido: controlla i caratteri.")
+        for campo in ("fatt_pec", "fatt_email"):
+            v = (f.get(campo) or "").strip()
+            if v and not _re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", v):
+                raise servizi.Vietato(f"Indirizzo email non valido: {v}")
+        org.fatt_sdi, org.fatt_iban = sdi, iban
+        org.fatt_pec = (f.get("fatt_pec") or "").strip()[:200]
+        org.fatt_email = (f.get("fatt_email") or "").strip()[:200]
+        org.fatt_referente = (f.get("fatt_referente") or "").strip()[:120]
+        org.fatt_telefono = (f.get("fatt_telefono") or "").strip()[:40]
+        org.fatt_intestatario = (f.get("fatt_intestatario") or "").strip()[:200]
+        org.fatt_metodo = f.get("fatt_metodo") if f.get("fatt_metodo") in METODI_PAGAMENTO else ""
+        giorni = _intero(f.get("fatt_giorni"))
+        org.fatt_giorni = min(giorni, 120) if giorni else None
+        org.fatt_note = (f.get("fatt_note") or "").strip()[:1000]
+    except servizi.Vietato as e:
+        db.session.rollback()
+        flash(str(e), "errore")
+        return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="prezzo") + "#fatturazione")
+    console.registra("Dati per identificazione e fatturazione aggiornati", org.id)
+    db.session.commit()
+    flash("Dati per la fatturazione salvati.", "ok")
+    return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="prezzo") + "#fatturazione")
+
+
+def dati_mancanti(org, az):
+    """Cosa manca per identificare il dealer e fargli fattura."""
+    manca = []
+    if az is None or not az.ragione_sociale:
+        manca.append("ragione sociale")
+    if az is None or not az.piva:
+        manca.append("P. IVA")
+    if az is None or not az.codice_fiscale:
+        manca.append("codice fiscale")
+    if az is None or not (az.indirizzo and az.comune and az.cap):
+        manca.append("indirizzo della sede legale")
+    if not (org.fatt_sdi or org.fatt_pec):
+        manca.append("codice SDI o PEC")
+    if not org.fatt_email:
+        manca.append("email dell'amministrazione")
+    if not org.fatt_metodo:
+        manca.append("metodo di pagamento")
+    if org.fatt_metodo == "RID/SEPA" and not org.fatt_iban:
+        manca.append("IBAN per l'addebito")
+    return manca
 
 
 # ---------------------------------------------------------------- nuova, sospendi, inviti
@@ -544,7 +653,8 @@ def _applica_piano(org, piano):
     sedi = max(1, console.con_org(org.id, lambda: Sede.query.filter(Sede.tipo == "propria", Sede.attiva.is_(True),
                                                                     Sede.sede_legale.isnot(True)).count()))
     org.piano = piano.nome
-    org.canone_cent = piano.prezzo_per(sedi)
+    org.canone_cent = piano.canone_cent
+    org.per_auto_cent, org.per_nfc_cent = piano.per_auto_cent, piano.per_nfc_cent
     org.attivazione_cent = piano.attivazione_cent
     org.limite_auto = piano.limite_auto
     org.limite_utenti = piano.limite_utenti
@@ -564,13 +674,16 @@ def prezzo_salva(org_id):
     piano = db.session.get(Piano, request.form.get("piano_id", type=int) or 0)
     if request.form.get("azione") == "piano" and piano:
         _applica_piano(org, piano)
-        console.registra(f"Applicato il piano {piano.nome} ({piano.canone_cent / 100:.2f} €/mese)", org.id)
+        console.registra(f"Applicato il piano {piano.nome} ({piano.canone_cent / 100:.2f} €/mese fisso, "
+                         f"{(piano.per_auto_cent or 0) / 100:.2f} € per auto, {(piano.per_nfc_cent or 0) / 100:.2f} € per NFC)", org.id)
         db.session.add(NotaCliente(cliente_id=org.id, autore=_chi(), tipo="piano", testo=f"Applicato il piano {piano.nome}."))
         db.session.commit()
         flash(f"{org.nome}: piano {piano.nome} applicato (prezzo, limiti e funzioni).", "ok")
         return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="prezzo"))
     try:
         org.canone_cent = _euro(request.form.get("canone"))
+        org.per_auto_cent = _euro(request.form.get("per_auto"))
+        org.per_nfc_cent = _euro(request.form.get("per_nfc"))
         org.sconto_pct = min(100, _intero(request.form.get("sconto")) or 0) or None
         org.attivazione_cent = _euro(request.form.get("attivazione"))
         org.prezzo_note = (request.form.get("prezzo_note") or "").strip()
@@ -581,7 +694,8 @@ def prezzo_salva(org_id):
     if org.piano and not org.piano.endswith("(su misura)"):
         org.piano += " (su misura)"
     org.piano = org.piano or "Su misura"
-    console.registra(f"Prezzo: canone {org.canone_netto_cent / 100:.2f} €/mese netto", org.id)
+    console.registra(f"Prezzo personalizzato: fisso {org.canone_netto_cent / 100:.2f} €/mese netto, "
+                     f"{(org.per_auto_cent or 0) / 100:.2f} € per auto movimentata, {(org.per_nfc_cent or 0) / 100:.2f} € per NFC attivato", org.id)
     db.session.commit()
     flash("Prezzo salvato.", "ok")
     return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="prezzo"))
@@ -774,58 +888,81 @@ def vista_esci():
 @bp.route("/prova")
 @solo_gestore
 def prova_demo():
-    """Le concessionarie di prova di Getvingo (e quella del gestore): si aprono in vista concessionaria."""
-    elenco = console.clienti(prova=True)
-    proprie = [o for o in elenco if o.prova or o.id == g.utente.org_id]
+    """03/12/2026, richiesta dell'utente: l'unica concessionaria da usare come demo è la Demo GETVINGO (fuori da ogni
+    statistica). In alternativa una demo temporanea con i dati del cliente (Vendite → Demo con i suoi dati)."""
+    demo = console.demo_getvingo()
+    attive, scadute = console.demo_temporanee()
+    db.session.commit()
     n = console.numeri()
-    altre = [o for o in elenco if o not in proprie]
-    return render_template("console/prova.html", proprie=proprie, altre=altre, n=n)
+    return render_template("console/prova.html", demo=demo, attive=attive, scadute=scadute, n=n,
+                           giorni_demo=console.GIORNI_DEMO_TEMPORANEA)
 
 
 @bp.route("/prova/nuova", methods=["POST"])
 @solo_gestore
 def prova_nuova():
-    """Nuova concessionaria di prova, già piena di vetture in ogni stato (la simulazione della demo)."""
+    """Crea la Demo GETVINGO (una sola), già piena di vetture in ogni stato (la simulazione della demo)."""
     from . import prova
     import secrets as _s
-    nome = (request.form.get("nome") or "").strip() or "Concessionaria di prova"
+    if console.demo_getvingo() is not None:
+        db.session.commit()
+        flash("La Demo GETVINGO esiste già: è l'unica concessionaria demo.", "errore")
+        return redirect(url_for("piattaforma.prova_demo"))
     mia = g.org_id
     try:
-        org = servizi.crea_organizzazione(nome, f"admin-{_s.token_hex(4)}@{prova.DOMINIO}", accessi.password_provvisoria(),
-                                          admin_nome="Amministratore (prova)")
+        org = servizi.crea_organizzazione(console.NOME_DEMO, f"admin-{_s.token_hex(4)}@{prova.DOMINIO}",
+                                          accessi.password_provvisoria(), admin_nome="Amministratore (demo)")
     except servizi.Vietato as e:
         db.session.rollback()
         g.org_id = mia
         flash(str(e), "errore")
         return redirect(url_for("piattaforma.prova_demo"))
-    org.prova, org.firme_facoltative, org.contratto_dal = True, True, adesso().date()
-    db.session.commit()  # di prova da subito, anche se le vetture non si caricano
+    org.prova, org.demo_getvingo, org.firme_facoltative, org.contratto_dal = True, True, True, adesso().date()
+    db.session.commit()  # demo da subito, anche se le vetture non si caricano
     org_id, n = org.id, 0
-    if request.form.get("vetture") == "1":
-        admin = Utente.query.filter_by(ruolo="admin").first()
-        try:
-            n = prova.carica(admin)
-            db.session.commit()
-        except Exception as e:  # noqa: BLE001 — la concessionaria resta, senza vetture
-            db.session.rollback()
-            current_app.logger.exception("Vetture di prova non caricate in %s", org_id)
-            flash(f"Concessionaria creata, vetture di prova non caricate: {e}", "errore")
-        org = db.session.get(Organizzazione, org_id)
+    admin = Utente.query.filter_by(ruolo="admin").first()
+    try:
+        n = prova.carica(admin)
+        db.session.commit()
+    except Exception as e:  # noqa: BLE001 — la demo resta, senza vetture
+        db.session.rollback()
+        current_app.logger.exception("Vetture di prova non caricate in %s", org_id)
+        flash(f"Demo creata, vetture di prova non caricate: {e}", "errore")
+    org = db.session.get(Organizzazione, org_id)
     g.org_id = mia
-    console.registra(f"Nuova concessionaria di prova {org.nome}" + (f" con {n} vetture" if n else ""), org.id)
+    console.registra("Creata la Demo GETVINGO" + (f" con {n} vetture" if n else ""), org.id)
     db.session.commit()
-    flash(f"{org.nome} pronta{f' con {n} vetture di prova in ogni stato' if n else ''}: aprila da qui.", "ok")
+    flash(f"{org.nome} pronta{f' con {n} vetture in ogni stato' if n else ''}: aprila da qui.", "ok")
     return redirect(url_for("piattaforma.prova_demo"))
+
+
+@bp.route("/<int:org_id>/proroga-demo", methods=["POST"])
+@solo_gestore
+def proroga_demo(org_id):
+    """Demo temporanea con i dati del cliente: altri giorni da oggi."""
+    org = _organizzazione(org_id)
+    if not org.prova or org.demo_getvingo:
+        abort(404)
+    org.demo_scade = adesso().date() + timedelta(days=console.GIORNI_DEMO_TEMPORANEA)
+    console.registra(f"Demo temporanea prorogata al {org.demo_scade:%d/%m/%Y}", org.id)
+    db.session.commit()
+    flash(f"{org.nome}: demo valida fino al {org.demo_scade:%d/%m/%Y}.", "ok")
+    return redirect(request.referrer or url_for("piattaforma.prova_demo"))
 
 
 @bp.route("/<int:org_id>/segna-prova", methods=["POST"])
 @solo_gestore
 def segna_prova(org_id):
+    """03/12/2026: un dealer vero non si segna più di prova (l'unica demo è la Demo GETVINGO): si può solo riportare
+    tra i clienti veri una vecchia concessionaria di prova."""
     org = _organizzazione(org_id)
-    org.prova = not org.prova
-    console.registra("Segnata come concessionaria di prova" if org.prova else "Tolta dalle concessionarie di prova", org.id)
+    if not org.prova or org.demo_getvingo:
+        flash("Le demo si fanno solo con la Demo GETVINGO o con una demo temporanea con i dati del cliente.", "errore")
+        return redirect(request.referrer or url_for("piattaforma.prova_demo"))
+    org.prova, org.demo_scade = False, None
+    console.registra("Tolta dalle concessionarie di prova", org.id)
     db.session.commit()
-    flash(f"{org.nome}: {'ora è una concessionaria di prova (fuori da incassi e analisi, entri senza consenso)' if org.prova else 'torna tra i clienti veri'}.", "ok")
+    flash(f"{org.nome}: torna tra i clienti veri (conta in incassi e analisi).", "ok")
     return redirect(request.referrer or url_for("piattaforma.prova_demo"))
 
 
@@ -843,9 +980,11 @@ def analisi():
         console.registra("Ipotesi delle analisi aggiornate")
         db.session.commit()
         flash("Ipotesi salvate: i risparmi stimati sono ricalcolati.", "ok")
-        return redirect(url_for("piattaforma.analisi") + "#ipotesi")
+        return redirect(url_for("piattaforma.analisi", **{k: v for k, v in request.args.items()}) + "#ipotesi")
+    from . import periodo as periodo_mod
+    per = periodo_mod.leggi(request.args, predefinito="mese")  # 03/12/2026: periodo di riferimento in tutte le analisi
     ip = console.ipotesi()
-    n = console.numeri()
+    n = console.numeri(per["dal"], per["al"])
     province = {a.org_id: (a.provincia or "—") for a in console._tutte(Azienda.query)}
     righe = []
     for o in console.clienti():
@@ -884,13 +1023,12 @@ def analisi():
         t["ddt"] += r["n"].get("ddt_30", 0)
         t["mrr"] += r["o"].canone_netto_cent if r["o"].attiva else 0
         t["euro"] += r["rispar"]["euro"]
-    serie = console.serie_totali()
-    serie["Incassato (€)"] = [round(c / 100) for c in console.incassi_mensili()]
-    return render_template("console/analisi.html", righe=sorted(righe, key=lambda r: -r["n"].get("ddt_30", 0)),
+    serie, etichette = console.serie_totali_periodo(per["dal"], per["al"])
+    return render_template("console/analisi.html", per=per, righe=sorted(righe, key=lambda r: -r["n"].get("ddt_30", 0)),
                            zone=sorted(zone.items(), key=lambda z: (-z[1]["clienti"], -z[1]["prospect"])),
                            tot=tot, ip=ip, etichette=console.ETICHETTE_IPOTESI, serie=serie, per_tipo=per_tipo,
                            tipi=Organizzazione.TIPI_CLIENTE,
-                           mesi=console.etichette_mesi(), previsioni=console.previsioni())
+                           mesi=etichette, previsioni=console.previsioni())
 
 
 # ================================================================ INCASSI
@@ -921,13 +1059,17 @@ def incassi():
         q = q.filter(Pagamento.pagato_il.is_(None), Pagamento.scadenza < oggi)
     elif filtro == "pagati":
         q = q.filter(Pagamento.pagato_il.isnot(None))
+    from . import periodo as periodo_mod
+    per = periodo_mod.leggi(request.args, predefinito="12m")  # 03/12/2026: periodo di riferimento
+    dal, al = per["dal"].date(), per["al"].date() + timedelta(days=1)
+    q = q.filter(Pagamento.scadenza >= dal, Pagamento.scadenza < al) if filtro != "scaduti" else q
     pagamenti = q.order_by(Pagamento.scadenza.desc()).limit(500).all()
     tutti = Pagamento.query.all()
     tot = {"aperto": sum(p.importo_cent for p in tutti if not p.pagato_il),
            "scaduto": sum(p.importo_cent for p in tutti if not p.pagato_il and p.scadenza < oggi),
-           "mese": sum(p.importo_cent for p in tutti if p.pagato_il and p.pagato_il >= oggi.replace(day=1)),
-           "anno": sum(p.importo_cent for p in tutti if p.pagato_il and p.pagato_il.year == oggi.year)}
-    return render_template("console/incassi.html", pagamenti=pagamenti, filtro=filtro, tot=tot, oggi=oggi,
+           "mese": sum(p.importo_cent for p in tutti if p.pagato_il and dal <= p.pagato_il < al),
+           "anno": sum(p.importo_cent for p in tutti if dal <= p.scadenza < al)}
+    return render_template("console/incassi.html", pagamenti=pagamenti, filtro=filtro, tot=tot, oggi=oggi, per=per,
                            mese_prossimo=(oggi.replace(day=28) + timedelta(days=5)).strftime("%Y-%m"),
                            mese_ora=oggi.strftime("%Y-%m"), metodi=Pagamento.METODI,
                            mrr=sum(o.canone_netto_cent for o in console.clienti(tutti=False)))
@@ -1040,8 +1182,9 @@ def piani():
             p.attivazione_cent = _euro(request.form.get("attivazione")) or 0
             p.limite_auto = _intero(request.form.get("limite_auto"))
             p.limite_utenti = _intero(request.form.get("limite_utenti"))
-            p.per_sede_cent = _euro(request.form.get("per_sede"))
-            p.sedi_incluse = _intero(request.form.get("sedi_incluse")) or 1
+            p.per_auto_cent = _euro(request.form.get("per_auto"))
+            p.per_nfc_cent = _euro(request.form.get("per_nfc"))
+            p.per_sede_cent, p.sedi_incluse = None, None  # 03/12/2026: il prezzo non dipende più dalle sedi
             p.adesivi_inclusi = _intero(request.form.get("adesivi_inclusi"))
             p.destinato = request.form.get("destinato") if request.form.get("destinato") in ("tutti", "concessionaria", "rivenditore") else "tutti"
             ruoli = [r for r in Utente.RUOLI if r != "admin" and request.form.get("r_" + r) == "1"]
@@ -1346,7 +1489,7 @@ def vendita(pid):
                 piano = db.session.get(Piano, request.form.get("piano_id", type=int) or 0)
                 p.piano_id = piano.id if piano else None
                 if piano:
-                    p.valore_cent = piano.prezzo_per(p.sedi or 1)
+                    p.valore_cent = piano.prezzo_per(p.movimentazioni_mese or 0, vendite.nfc_mese_stimati(p.auto_stimate))
                 p.fase = "offerta" if p.fase not in ("vinta", "persa") else p.fase
                 flash("Proposta salvata.", "ok")
                 fase = "proposta"
@@ -1375,7 +1518,9 @@ def vendita(pid):
     consigliato = vendite.consiglia(p.tipo_cliente, p.sedi, p.auto_stimate)
     scelto = db.session.get(Piano, p.piano_id) if p.piano_id else consigliato
     ip = console.ipotesi()
-    val = vendite.valore(p.movimentazioni_mese, p.ricerche_giorno, ip, scelto.prezzo_per(p.sedi or 1) if scelto else 0)
+    nfc_mese = vendite.nfc_mese_stimati(p.auto_stimate)
+    val = vendite.valore(p.movimentazioni_mese, p.ricerche_giorno, ip,
+                         scelto.prezzo_per(p.movimentazioni_mese or 0, nfc_mese) if scelto else 0)
     demo = db.session.get(Organizzazione, p.demo_id) if p.demo_id else None
     cliente = db.session.get(Organizzazione, p.cliente_id) if p.cliente_id else None
     passi_cliente = console.avvio({cliente.id}).get(cliente.id, {}) if cliente else {}
@@ -1383,7 +1528,7 @@ def vendita(pid):
                            scelto=scelto, val=val, ip=ip, demo=demo, cliente=cliente, tipi=Organizzazione.TIPI_CLIENTE,
                            passi=vendite.PASSI_ONBOARDING, fatti=json.loads(p.onboarding or "{}"),
                            passi_avvio=console.PASSI_AVVIO, passi_cliente=passi_cliente, fasi_trattativa=Prospect.FASI,
-                           tipo_prezzo=vendite.TIPO_PREZZO, ruoli_piano={x.id: vendite.ruoli_piano(x) for x in piani},
+                           tipo_prezzo=vendite.TIPO_PREZZO, ruoli_piano={x.id: vendite.ruoli_piano(x) for x in piani}, nfc_mese=nfc_mese,
                            nomi_ruoli={k: funzioni.nome_ruolo(k) for k in Utente.RUOLI},
                            stati_piano={x.id: json.loads(x.funzioni or "{}") for x in piani}, catalogo=funzioni.CATALOGO)
 

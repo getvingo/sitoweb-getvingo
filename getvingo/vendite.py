@@ -16,30 +16,32 @@ from .models import Azienda, Organizzazione, Piano, Sede, Utente, Veicolo, adess
 
 TUTTE = [c[0] for c in funzioni.CATALOGO]
 
-# chiave, nome, a chi, descrizione, canone €, € per sede in più, sedi comprese, veicoli, account, adesivi, attivazione €,
-# mansioni comprese (None = tutte), funzioni accese
+# 02/12/2026 notte, scelta dell'utente: fisso mensile + variabile per auto movimentata + per adesivo NFC attivato.
+# chiave, nome, a chi, descrizione, fisso €/mese, € per auto movimentata, € per NFC attivato, account, adesivi compresi
+# (tetto di sicurezza), attivazione €, mansioni comprese (None = tutte), funzioni accese
 PACCHETTI = [
     ("piazzale", "Piazzale", "tutti",
      "Per chi vuole sapere sempre dov'è ogni auto e spostarla con il DDT automatico: consegnatori, preparatori e partner.",
-     149, 79, 1, 60, 10, 150, 290, ["consegne", "preparatore", "fornitore"],
+     99, 1.50, 2.00, 10, 300, 290, ["consegne", "preparatore", "fornitore"],
      ["lavorazioni", "preparazione", "danni", "trova_auto", "calendario", "adesivi_telefono"]),
     ("dealer", "Dealer", "concessionaria",
      "Per la concessionaria o il rivenditore organizzato: tutte le mansioni, consegne, statistiche, DDT multiplo e import dal gestionale.",
-     299, 119, 1, 250, 30, 500, 490, None,
+     199, 1.20, 1.50, 30, 1000, 490, None,
      [k for k in TUTTE if k not in ("assistente_ia", "strumenti_test")]),
     ("gruppo", "Gruppo", "concessionaria",
-     "Per i gruppi con più sedi e mandati: tutto compreso, trasferimenti tra dealer, assistente IA e veicoli senza limite.",
-     499, 99, 3, None, None, 1500, 890, None,
+     "Per i gruppi con più sedi e mandati: tutto compreso, trasferimenti tra dealer e assistente IA.",
+     399, 0.90, 1.00, None, None, 890, None,
      [k for k in TUTTE if k != "strumenti_test"]),
 ]
-TIPO_PREZZO = ("Canone mensile per sede (la prima compresa) con una fascia di veicoli e di adesivi compresi; "
-               "attivazione una tantum con il kit di adesivi e la formazione; pagamento annuale = 2 mesi gratis.")
+TIPO_PREZZO = ("Fisso mensile + una quota per ogni auto movimentata nel mese (auto diverse con almeno un DDT) + una quota "
+               "per ogni adesivo NFC attivato (primo abbinamento a un'auto); attivazione una tantum con il kit di adesivi "
+               "e la formazione. Il pacchetto fissa i prezzi di base; ogni dealer può avere i suoi.")
 
 
 def crea_pacchetti(sovrascrivi=False):
     """Crea (o riporta ai valori proposti) i pacchetti prestabiliti. Ritorna quanti ne ha toccati."""
     n = 0
-    for i, (chiave, nome, destinato, descr, canone, per_sede, sedi, veicoli, account, adesivi, attiv, ruoli, accese) in enumerate(PACCHETTI):
+    for i, (chiave, nome, destinato, descr, fisso, per_auto, per_nfc, account, adesivi, attiv, ruoli, accese) in enumerate(PACCHETTI):
         p = Piano.query.filter_by(nome=nome).first()
         if p is not None and not sovrascrivi:
             continue
@@ -47,8 +49,9 @@ def crea_pacchetti(sovrascrivi=False):
             p = Piano(nome=nome)
             db.session.add(p)
         p.descrizione, p.destinato, p.ordine = descr, destinato, i
-        p.canone_cent, p.per_sede_cent, p.sedi_incluse = canone * 100, per_sede * 100, sedi
-        p.limite_auto, p.limite_utenti, p.adesivi_inclusi, p.attivazione_cent = veicoli, account, adesivi, attiv * 100
+        p.canone_cent, p.per_auto_cent, p.per_nfc_cent = fisso * 100, round(per_auto * 100), round(per_nfc * 100)
+        p.per_sede_cent, p.sedi_incluse = None, None
+        p.limite_auto, p.limite_utenti, p.adesivi_inclusi, p.attivazione_cent = None, account, adesivi, attiv * 100
         p.ruoli = json.dumps(ruoli) if ruoli is not None else None
         p.funzioni = json.dumps({k: k in accese for k in TUTTE})
         n += 1
@@ -72,6 +75,11 @@ def consiglia(tipo, sedi, veicoli):
     else:
         nome = "Dealer"
     return piani.get(nome) or next(iter(sorted(piani.values(), key=lambda p: p.canone_cent or 0)), None)
+
+
+def nfc_mese_stimati(auto_stimate):
+    """Adesivi attivati al mese, stima: lo stock si rinnova in circa due mesi."""
+    return round((auto_stimate or 0) / 2)
 
 
 def valore(movimentazioni_mese, ricerche_giorno, ipotesi=None, canone_cent=0):
@@ -128,6 +136,8 @@ def crea_demo(prospect, chi):
     org = servizi.crea_organizzazione(nome, f"admin-{secrets.token_hex(4)}@{prova.DOMINIO}", accessi.password_provvisoria(),
                                       admin_nome="Amministratore (demo)")
     org.prova, org.firme_facoltative, org.tipo_cliente = True, True, prospect.tipo_cliente or "concessionaria"
+    # 03/12/2026: demo temporanea, da mostrare in tempo reale al cliente; poi non si apre più (si può prorogare)
+    org.demo_scade = adesso().date() + timedelta(days=console.GIORNI_DEMO_TEMPORANEA)
     org.marchi_mandato = prospect.marchi if org.tipo_cliente == "concessionaria" else ""
     az = Azienda.query.first()
     az.comune, az.provincia = prospect.comune or "", (prospect.provincia or "").upper()

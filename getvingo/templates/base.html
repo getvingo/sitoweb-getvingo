@@ -144,13 +144,13 @@
   {% endif %}
   <details class="bl-utente">
     <summary><span class="avatar">{{ g.utente.nome|iniziali }}</span><span class="bl-chi"><b>{{ g.utente.nome }}</b><small>{{ nome_ruolo(g.utente.ruolo) }}</small></span>{{ i('chevron', 's') }}</summary>
+    {# 03/12/2026, segnalazione dell'utente: niente voci doppie. Nella console Sicurezza e le pagine stanno già nel menu;
+       in vista concessionaria la barra verde in alto riporta già alla console #}
     <div class="bl-tendina">
-      {% if g.utente.organizzazione.piattaforma %}
-      <a href="{{ url_for('piattaforma.sicurezza') }}">{{ i('chiave', 's') }} Sicurezza</a>
-      {% else %}
+      {% if not g.utente.organizzazione.piattaforma %}
       <a href="{{ url_for('main.profilo') }}">{{ i('utente', 's') }} Il mio profilo</a>
-      {% if g.utente.ruolo == 'admin' %}<a href="{{ url_for('admin.indice') }}">{{ i('gestione', 's') }} Gestione</a>{% endif %}
-      {% if gestore() %}<a href="{{ url_for('piattaforma.vista_esci') }}">{{ i('sede', 's') }} Console Getvingo</a>{% endif %}
+      {% if g.utente.ruolo == 'admin' and not console %}<a href="{{ url_for('admin.indice') }}">{{ i('gestione', 's') }} Gestione</a>{% endif %}
+      {% if gestore() and not console and not vista_concessionaria() %}<a href="{{ url_for('piattaforma.vista_esci') }}">{{ i('sede', 's') }} Console Getvingo</a>{% endif %}
       {% endif %}
       <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
         <button>{{ i('esci', 's') }} Esci</button></form>
@@ -199,7 +199,7 @@
         {% if g.utente.puo('statistiche') and funzione('statistiche') and not console %}<a class="solo-computer" href="{{ url_for('main.analisi') }}">{{ i('cronometro', 's') }} Statistiche</a>{% endif %}
         {% if g.utente.ruolo == 'admin' or gestore() %}<div class="menu-separatore solo-computer" role="separator"></div>{% endif %}
         {% if g.utente.ruolo == 'admin' and not g.utente.organizzazione.piattaforma %}<a class="solo-computer" href="{{ url_for('admin.indice') }}">{{ i('gestione', 's') }} Gestione</a>{% endif %}
-        {% if gestore() and not console %}<a class="solo-computer" href="{{ url_for('piattaforma.vista_esci') }}">{{ i('sede', 's') }} Console Getvingo</a>{% endif %}
+        {% if gestore() and not console and not vista_concessionaria() %}<a class="solo-computer" href="{{ url_for('piattaforma.vista_esci') }}">{{ i('sede', 's') }} Console Getvingo</a>{% endif %}
         <div class="menu-separatore" role="separator"></div>
         <form method="post" action="{{ url_for('auth.logout') }}">
           <input type="hidden" name="csrf" value="{{ csrf_token() }}">

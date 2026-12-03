@@ -703,3 +703,29 @@
     });
   });
 })();
+
+// ---------------------------------------------------------------------------------------------------
+// 03/12/2026, richiesta dell'utente: ritoccando il pulsante già selezionato di un filtro, il filtro si toglie.
+// Vale per tutti i gruppi di filtri a link (pillole, segmenti, filtri di stato, filtri della console): dall'indirizzo
+// si tolgono i parametri che quel pulsante mette e che sono già attivi. Le schede e i modi (Elenco · Calendario) no.
+// ---------------------------------------------------------------------------------------------------
+(function () {
+  var GRUPPI = '.schede-filtro, .filtro-tipologia, .pillole-tipi, .pillole-sedi, .stato-filtri, .cs-filtri, .y-segmenti, [data-deseleziona]';
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href]');
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (!a.closest(GRUPPI) || a.closest('[data-no-deseleziona]')) return;
+    var attivo = a.classList.contains('attivo') || a.getAttribute('aria-current') === 'true' || a.getAttribute('aria-pressed') === 'true';
+    if (!attivo) return;
+    var qui = new URL(location.href), dest = new URL(a.href, location.href);
+    if (dest.pathname !== qui.pathname) return;
+    var tolto = false;
+    dest.searchParams.forEach(function (v, k) {
+      if (v !== '' && qui.searchParams.get(k) === v) { qui.searchParams.delete(k); tolto = true; }
+    });
+    if (!tolto) return;
+    e.preventDefault();
+    qui.searchParams.delete('pagina');
+    location.href = qui.pathname + qui.search + qui.hash;
+  }, true);
+})();

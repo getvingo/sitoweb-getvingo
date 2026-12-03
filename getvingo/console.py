@@ -8,10 +8,10 @@ import json
 import logging
 import os
 from collections import defaultdict, deque
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from flask import current_app, g
-from sqlalchemy import extract, func
+from sqlalchemy import extract, func, true
 
 from .models import (AzioneGestore, Azienda, Danno, Ddt, DdtArchivio, Evento, Movimento, Organizzazione, Pagamento,
                      Preparazione, Prospect, RichiestaAccesso, Sede, Tag, Utente, Veicolo, Vettore, adesso, db)
@@ -76,6 +76,32 @@ def clienti(tutti=True, prova=False):
     return _tutte(q.order_by(Organizzazione.nome)).all()
 
 
+NOME_DEMO = "Concessionaria Demo GETVINGO"
+GIORNI_DEMO_TEMPORANEA = 7
+
+
+def demo_getvingo():
+    """La sola concessionaria demo di Getvingo (03/12/2026, richiesta dell'utente): non entra in nessuna statistica.
+    Se non è segnata, adotta quella di prova che si chiama come la demo."""
+    org = _tutte(Organizzazione.query.filter(Organizzazione.demo_getvingo.is_(True))).first()
+    if org is None:
+        org = _tutte(Organizzazione.query.filter(Organizzazione.prova.is_(True),
+                                                 func.lower(Organizzazione.nome).like("%demo getvingo%"))).first()
+        if org is not None:
+            org.demo_getvingo = True
+    if org is not None:
+        org.prova = True  # fuori da incassi, canoni e analisi
+    return org
+
+
+def demo_temporanee():
+    """Demo con i dati di un cliente (Vendite → Demo con i suoi dati): valgono pochi giorni. (attive, scadute)"""
+    oggi = adesso().date()
+    elenco = _tutte(Organizzazione.query.filter(Organizzazione.prova.is_(True), Organizzazione.demo_getvingo.isnot(True),
+                                                Organizzazione.demo_scade.isnot(None)).order_by(Organizzazione.demo_scade.desc())).all()
+    return [o for o in elenco if o.demo_scade >= oggi], [o for o in elenco if o.demo_scade < oggi]
+
+
 def registra(cosa, cliente_id=None):
     """Registro delle azioni del gestore (chi, quando, su chi, cosa)."""
     utente = g.get("utente")
@@ -89,25 +115,28 @@ def _per_org(colonna_org, *filtri):
     return dict(_tutte(q).all())
 
 
-def numeri():
-    """Tutti i numeri della console in un colpo: {org_id: {...}}."""
+def numeri(dal=None, al=None):
+    """Tutti i numeri della console in un colpo: {org_id: {...}}. Le chiavi "_30" valgono per il periodo scelto
+    (di base gli ultimi 30 giorni); "_prec" per il periodo uguale subito prima."""
     oggi = adesso()
-    d30, d60, d90 = oggi - timedelta(days=30), oggi - timedelta(days=60), oggi - timedelta(days=90)
+    al = al or oggi + timedelta(seconds=1)
+    d30 = dal or al - timedelta(days=30)
+    d60 = d30 - (al - d30)
     attivi = (Utente.attivo.is_(True), Utente.supporto.isnot(True), Utente.eliminato.isnot(True))
     dati = {
         "utenti": _per_org(Utente.org_id, *attivi),
-        "utenti_30": _per_org(Utente.org_id, *attivi, Utente.ultimo_accesso_at >= d30),
+        "utenti_30": _per_org(Utente.org_id, *attivi, Utente.ultimo_accesso_at >= d30, Utente.ultimo_accesso_at < al),
         "partner": _per_org(Utente.org_id, *attivi, Utente.ruolo == "fornitore"),
         "auto": _per_org(Veicolo.org_id, Veicolo.stato != "consegnato"),
-        "auto_30": _per_org(Veicolo.org_id, Veicolo.creato_at >= d30),
+        "auto_30": _per_org(Veicolo.org_id, Veicolo.creato_at >= d30, Veicolo.creato_at < al),
         "ddt": _per_org(Ddt.org_id),
-        "ddt_30": _per_org(Ddt.org_id, Ddt.emesso_at >= d30),
+        "ddt_30": _per_org(Ddt.org_id, Ddt.emesso_at >= d30, Ddt.emesso_at < al),
         "ddt_prec": _per_org(Ddt.org_id, Ddt.emesso_at >= d60, Ddt.emesso_at < d30),
-        "tocchi_30": _per_org(Evento.org_id, Evento.at >= d30),
-        "prep_30": _per_org(Preparazione.org_id, Preparazione.creata_at >= d30),
-        "danni_30": _per_org(Danno.org_id, Danno.segnalato_at >= d30),
+        "tocchi_30": _per_org(Evento.org_id, Evento.at >= d30, Evento.at < al),
+        "prep_30": _per_org(Preparazione.org_id, Preparazione.creata_at >= d30, Preparazione.creata_at < al),
+        "danni_30": _per_org(Danno.org_id, Danno.segnalato_at >= d30, Danno.segnalato_at < al),
         "km_30": dict(_tutte(db.session.query(Movimento.org_id, func.coalesce(func.sum(Movimento.stima_viaggio_km), 0))
-                             .filter(Movimento.partenza_at >= d30).group_by(Movimento.org_id)).all()),
+                             .filter(Movimento.partenza_at >= d30, Movimento.partenza_at < al).group_by(Movimento.org_id)).all()),
         "ultimo": dict(_tutte(db.session.query(Utente.org_id, func.max(Utente.ultimo_accesso_at))
                               .filter(Utente.supporto.isnot(True)).group_by(Utente.org_id)).all()),
     }
@@ -270,6 +299,63 @@ def etichette_mesi():
     return [f"{NOMI_MESI[m - 1]} {str(a)[2:]}" for a, m in ultimi_mesi()]
 
 
+def _secchi(dal, al):
+    """Intervalli dei grafici: per giorno fino a 62 giorni, altrimenti per mese."""
+    if (al - dal).days <= 62:
+        out, d = [], dal.replace(hour=0, minute=0, second=0, microsecond=0)
+        while d < al:
+            out.append((d, d + timedelta(days=1), f"{d.day}/{d.month}"))
+            d += timedelta(days=1)
+        return out
+    out, d = [], dal.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    while d < al:
+        fine = datetime(d.year + (d.month == 12), d.month % 12 + 1, 1)
+        out.append((max(d, dal), fine, f"{NOMI_MESI[d.month - 1]} {str(d.year)[2:]}"))
+        d = fine
+    return out
+
+
+def serie_periodo(colonna, dal, al, *filtri):
+    """Conteggi per intervallo (giorno o mese) nel periodo: (valori, etichette)."""
+    secchi = _secchi(dal, al)
+    righe = _tutte(db.session.query(colonna).filter(colonna >= dal, colonna < al, *filtri)).all()
+    valori = [0] * len(secchi)
+    for (t,) in righe:
+        for i, (a, b, _) in enumerate(secchi):
+            if a <= t < b:
+                valori[i] += 1
+                break
+    return valori, [e for _, _, e in secchi]
+
+
+def serie_cliente_periodo(org_id, dal, al):
+    out = {}
+    for nome, col, fil in (("DDT emessi", Ddt.emesso_at, Ddt.org_id == org_id), ("Auto entrate", Veicolo.creato_at, Veicolo.org_id == org_id),
+                           ("Tocchi NFC", Evento.at, Evento.org_id == org_id)):
+        out[nome], etichette = serie_periodo(col, dal, al, fil)
+    return out, etichette
+
+
+def serie_totali_periodo(dal, al):
+    escl = [o.id for o in _tutte(Organizzazione.query.filter((Organizzazione.piattaforma.is_(True)) | (Organizzazione.prova.is_(True))))]
+    out = {}
+    for nome, col, fil in (("DDT emessi", Ddt.emesso_at, Ddt.org_id.notin_(escl) if escl else true()),
+                           ("Auto entrate", Veicolo.creato_at, Veicolo.org_id.notin_(escl) if escl else true())):
+        out[nome], etichette = serie_periodo(col, dal, al, fil)
+    out["Nuovi dealer"], _ = serie_periodo(Organizzazione.creata_at, dal, al, Organizzazione.piattaforma.isnot(True),
+                                           Organizzazione.prova.isnot(True))
+    secchi = _secchi(dal, al)
+    incassi = [0] * len(secchi)
+    for pg in Pagamento.query.filter(Pagamento.pagato_il.isnot(None), Pagamento.pagato_il >= dal.date(), Pagamento.pagato_il < al.date() + timedelta(days=1)):
+        t = datetime.combine(pg.pagato_il, datetime.min.time())
+        for i, (a, b, _) in enumerate(secchi):
+            if a <= t < b:
+                incassi[i] += round(pg.importo_cent / 100)
+                break
+    out["Incassato (€)"] = incassi
+    return out, etichette
+
+
 def serie_cliente(org_id):
     return {"DDT emessi": _serie(Ddt.emesso_at, Ddt.org_id, org_id),
             "Auto entrate": _serie(Veicolo.creato_at, Veicolo.org_id, org_id),
@@ -277,11 +363,14 @@ def serie_cliente(org_id):
 
 
 def serie_totali():
-    piatt = [o.id for o in _tutte(Organizzazione.query.filter_by(piattaforma=True))]
-    escl = (Ddt.org_id.notin_(piatt),) if piatt else ()
-    return {"DDT emessi": _serie(Ddt.emesso_at, None, None, *escl),
-            "Auto entrate": _serie(Veicolo.creato_at),
-            "Nuovi clienti": _serie(Organizzazione.creata_at, None, None, Organizzazione.piattaforma.isnot(True))}
+    # 03/12/2026: la Demo GETVINGO e le demo temporanee (di prova) non fanno statistica
+    fuori = [o.id for o in _tutte(Organizzazione.query.filter((Organizzazione.piattaforma.is_(True)) | (Organizzazione.prova.is_(True))))]
+    escl_d = (Ddt.org_id.notin_(fuori),) if fuori else ()
+    escl_v = (Veicolo.org_id.notin_(fuori),) if fuori else ()
+    return {"DDT emessi": _serie(Ddt.emesso_at, None, None, *escl_d),
+            "Auto entrate": _serie(Veicolo.creato_at, None, None, *escl_v),
+            "Nuovi clienti": _serie(Organizzazione.creata_at, None, None, Organizzazione.piattaforma.isnot(True),
+                                    Organizzazione.prova.isnot(True))}
 
 
 def incassi_mensili():
@@ -296,20 +385,55 @@ def incassi_mensili():
 
 # ---------------------------------------------------------------- incassi e rate
 
+def uso_periodo(dal, al, org_ids=None):
+    """{org_id: (auto movimentate, adesivi NFC attivati)} nel periodo: la base del prezzo variabile."""
+    auto = dict(_tutte(db.session.query(Movimento.org_id, func.count(func.distinct(Movimento.veicolo_id)))
+                       .filter(Movimento.partenza_at >= dal, Movimento.partenza_at < al).group_by(Movimento.org_id)).all())
+    nfc = dict(_tutte(db.session.query(Tag.org_id, func.count(Tag.id))
+                      .filter(Tag.primo_abbinamento_at >= dal, Tag.primo_abbinamento_at < al, ~Tag.codice.like("%-P%"))
+                      .group_by(Tag.org_id)).all())
+    ids = org_ids or set(auto) | set(nfc)
+    return {i: (auto.get(i, 0), nfc.get(i, 0)) for i in ids}
+
+
+def costo(org, auto_n, nfc_n):
+    """Importo in centesimi: fisso (con lo sconto) + auto movimentate × prezzo + adesivi attivati × prezzo."""
+    variabile = auto_n * (org.per_auto_cent or 0) + nfc_n * (org.per_nfc_cent or 0)
+    if org.sconto_pct:
+        variabile = round(variabile * (100 - org.sconto_pct) / 100)
+    return org.canone_netto_cent + variabile
+
+
+def mese_corrente(org):
+    """Il mese in corso finora: (auto movimentate, adesivi attivati, importo stimato)."""
+    oggi = adesso()
+    dal = oggi.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    a, n = uso_periodo(dal, oggi + timedelta(seconds=1), {org.id}).get(org.id, (0, 0))
+    return a, n, costo(org, a, n)
+
+
 def crea_rate(anno, mese):
-    """Una rata del canone per ogni cliente attivo con un canone, se non c'è già. Ritorna quante create."""
+    """Una rata per ogni cliente attivo con un prezzo: fisso + auto movimentate e adesivi attivati in quel mese.
+    Non crea doppioni né rate per i mesi di prova. Ritorna quante create."""
     periodo = f"{anno}-{mese:02d}"
     gia = {p.cliente_id for p in Pagamento.query.filter_by(periodo=periodo)}
     oggi = adesso().date()
+    inizio = datetime(anno, mese, 1)
+    fine = datetime(anno + (mese == 12), mese % 12 + 1, 1)
+    uso = uso_periodo(inizio, fine)
     n = 0
     for o in clienti(tutti=False):
-        if o.id in gia or not o.canone_netto_cent:
+        if o.id in gia or not (o.canone_cent or o.per_auto_cent or o.per_nfc_cent):
             continue
         if o.prova_fino and o.prova_fino >= date(anno, mese, 1):
             continue  # ancora in prova quel mese
-        scad = date(anno, mese, 1) + timedelta(days=29)
-        db.session.add(Pagamento(cliente_id=o.id, periodo=periodo, descrizione=f"Canone {NOMI_MESI[mese - 1]} {anno}",
-                                 importo_cent=o.canone_netto_cent, scadenza=max(scad, oggi) if scad < oggi else scad))
+        a, k = uso.get(o.id, (0, 0))
+        importo = costo(o, a, k)
+        if not importo:
+            continue
+        scad = fine.date() + timedelta(days=o.fatt_giorni or 30)
+        db.session.add(Pagamento(cliente_id=o.id, periodo=periodo, importo_cent=importo, scadenza=max(scad, oggi),
+                                 descrizione=f"{NOMI_MESI[mese - 1]} {anno}: fisso + {a} auto movimentate + {k} NFC attivati"))
         n += 1
     return n
 
@@ -404,8 +528,42 @@ def con_org(org_id, funzione, *a, **k):
         g.org_id = mia
 
 
+def _norm(t):
+    return " ".join((t or "").lower().replace(",", " ").split())
+
+
+def stesso_posto(a, b):
+    """Due luoghi allo stesso indirizzo: stessa via e comune, oppure a meno di 60 m l'uno dall'altro."""
+    if None not in (a.lat, a.lon, b.lat, b.lon):
+        from .servizi import distanza_m
+        if distanza_m(a.lat, a.lon, b.lat, b.lon) <= 60:
+            return True
+    return bool(a.indirizzo) and _norm(a.indirizzo) == _norm(b.indirizzo) and _norm(a.comune) == _norm(b.comune)
+
+
+def sedi_della_rete(proprie, auto):
+    """03/12/2026, richiesta dell'utente: nella mappa della rete solo la sede legale e le sedi secondarie.
+    Ogni piazzale confluisce nella sua sede (quella indicata, oppure quella allo stesso indirizzo): i suoi veicoli si
+    sommano lì e, se è allo stesso indirizzo, prende il nome della sede. Ritorna [(sede, [piazzali], veicoli)]."""
+    sedi = [s for s in proprie if not s.e_piazzale]
+    sedi.sort(key=lambda s: (not s.sede_legale, s.nome))
+    gruppi = {s.id: [s, [], auto.get(s.id, 0)] for s in sedi}
+    legale = next((s for s in sedi if s.sede_legale), sedi[0] if sedi else None)
+    for p in proprie:
+        if not p.e_piazzale:
+            continue
+        casa = next((s for s in sedi if stesso_posto(p, s)), None)
+        if casa is None:
+            casa = gruppi.get(p.sede_rif_id, [legale])[0] if (p.sede_rif_id in gruppi or legale) else None
+        if casa is None:
+            continue
+        gruppi[casa.id][1].append(p)
+        gruppi[casa.id][2] += auto.get(p.id, 0)
+    return [tuple(gruppi[s.id]) for s in sedi]
+
+
 def rete(org):
-    """Sedi e piazzali con i veicoli, partner con i loro numeri (ultimi 30 giorni) e chi lavora anche per altri dealer."""
+    """Sedi (con i loro piazzali) e veicoli, partner con i loro numeri (ultimi 30 giorni) e chi lavora anche per altri dealer."""
     from . import dashboard
 
     def calcola():
@@ -422,54 +580,62 @@ def rete(org):
     for s in _tutte(Sede.query.filter(Sede.tipo.in_(Sede.FORNITORI), Sede.eliminata.isnot(True))):
         altri[_chiave_partner(s)].add(s.org_id)
     nomi_org = {o.id: o.nome for o in _tutte(Organizzazione.query)}
-    proprie, partner, altri_luoghi = [], [], []
+    partner, altri_luoghi = [], []
     for s in sedi:
         riga = {"s": s, "auto": auto.get(s.id, 0), "account": account.get(s.id, 0)}
         if s.tipo == "propria":
-            proprie.append(riga)
-        elif s.tipo in Sede.FORNITORI:
+            continue
+        if s.tipo in Sede.FORNITORI:
             riga["n"] = numeri.get(s.nome, {})
             riga["altri"] = sorted(nomi_org.get(i, "") for i in altri[_chiave_partner(s)] if i != org.id)
             partner.append(riga)
         else:
             altri_luoghi.append(riga)
     partner.sort(key=lambda r: (-r["auto"], -(r["n"].get("finiti") or 0), r["s"].nome))
-    proprie.sort(key=lambda r: (not r["s"].sede_legale, r["s"].nome))
+    proprie = [{"s": s, "piazzali": pz, "auto": n, "auto_sede": auto.get(s.id, 0),
+                "auto_piazzali": {p.id: auto.get(p.id, 0) for p in pz}}
+               for s, pz, n in sedi_della_rete([s for s in sedi if s.tipo == "propria"], auto)]
     punti = [{"lat": r["s"].lat, "lon": r["s"].lon, "nome": r["s"].nome, "dove": r["s"].dove or "",
-              "tipo": "sede" if r["s"].tipo == "propria" else ("partner" if r["s"].tipo in Sede.FORNITORI else "altro"),
-              "auto": r["auto"], "condiviso": bool(r.get("altri"))}
-             for r in proprie + partner + altri_luoghi if r["s"].lat is not None and r["s"].lon is not None]
+              "tipo": "sede", "auto": r["auto"], "legale": bool(r["s"].sede_legale),
+              "piazzali": len(r["piazzali"])}
+             for r in proprie if r["s"].lat is not None and r["s"].lon is not None]
     return {"sedi": proprie, "partner": partner, "altri": altri_luoghi, "punti": punti}
 
 
 def mappa_generale(con_prova=False):
-    """Tutte le sedi dei clienti e tutti i partner, con i partner condivisi da più dealer."""
+    """Mappa della rete (03/12/2026, richiesta dell'utente): solo la sede legale e le sedi secondarie di ogni dealer,
+    con i veicoli dei loro piazzali. I partner restano nell'elenco sotto (condivisi da più dealer evidenziati)."""
     clienti_ok = {o.id: o for o in clienti(prova=con_prova)}
-    sedi = _tutte(Sede.query.filter(Sede.attiva.is_(True), Sede.eliminata.isnot(True), Sede.lat.isnot(None))).all()
+    sedi = _tutte(Sede.query.filter(Sede.attiva.is_(True), Sede.eliminata.isnot(True))).all()
     auto = dict(_tutte(db.session.query(Veicolo.sede_id, func.count()).filter(Veicolo.stato != "consegnato")
                        .group_by(Veicolo.sede_id)).all())
     gruppi = defaultdict(list)
+    proprie = defaultdict(list)
     for s in sedi:
-        if s.org_id in clienti_ok and s.tipo in Sede.FORNITORI:
+        if s.org_id not in clienti_ok:
+            continue
+        if s.tipo in Sede.FORNITORI and s.lat is not None:
             gruppi[_chiave_partner(s)].append(s)
+        elif s.tipo == "propria":
+            proprie[s.org_id].append(s)
     punti, partner = [], []
     colori = {}
     tavolozza = ["#007A4E", "#0A6CDF", "#7C3AED", "#DB2777", "#CA8A04", "#0D9488", "#E8830C", "#475569"]
     for i, oid in enumerate(sorted(clienti_ok)):
         colori[oid] = tavolozza[i % len(tavolozza)]
-    for s in sedi:
-        if s.org_id not in clienti_ok or s.tipo != "propria":
-            continue
-        punti.append({"lat": s.lat, "lon": s.lon, "nome": s.nome, "dove": s.dove or "", "tipo": "sede",
-                      "dealer": clienti_ok[s.org_id].nome, "colore": colori[s.org_id], "auto": auto.get(s.id, 0),
-                      "url": f"/piattaforma/cliente/{s.org_id}?scheda=rete"})
+    for oid, elenco in proprie.items():
+        for s, pz, n in sedi_della_rete(elenco, auto):
+            if s.lat is None or s.lon is None:
+                continue
+            punti.append({"lat": s.lat, "lon": s.lon, "nome": s.nome, "dove": s.dove or "", "tipo": "sede",
+                          "legale": bool(s.sede_legale), "piazzali": len(pz),
+                          "dealer": clienti_ok[oid].nome, "colore": colori[oid], "auto": n,
+                          "url": f"/piattaforma/cliente/{oid}?scheda=rete"})
     for chiave, lista in gruppi.items():
         s = lista[0]
         dealer = sorted({clienti_ok[x.org_id].nome for x in lista})
         partner.append({"nome": s.nome, "dove": s.dove or "", "tipo": Sede.TIPI.get(s.tipo, s.tipo), "dealer": dealer,
                         "auto": sum(auto.get(x.id, 0) for x in lista), "condiviso": len(dealer) > 1})
-        punti.append({"lat": s.lat, "lon": s.lon, "nome": s.nome, "dove": s.dove or "", "tipo": "partner",
-                      "dealer": ", ".join(dealer), "auto": sum(auto.get(x.id, 0) for x in lista), "condiviso": len(dealer) > 1})
     partner.sort(key=lambda p: (not p["condiviso"], -len(p["dealer"]), -p["auto"], p["nome"]))
     legenda = [(clienti_ok[oid].nome, colori[oid]) for oid in sorted(clienti_ok, key=lambda x: clienti_ok[x].nome)]
     return {"punti": punti, "partner": partner, "legenda": legenda}

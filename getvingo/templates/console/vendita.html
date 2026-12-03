@@ -88,7 +88,7 @@
       <label class="campo"><span>Minuti per trovare un'auto</span><input data-v="mri" inputmode="numeric" value="{{ ip.minuti_ricerca|round|int }}"></label>
       <label class="campo"><span>Costo di un'ora (€)</span><input data-v="ora" inputmode="numeric" value="{{ ip.costo_ora|round|int }}"></label>
       <label class="campo"><span>Pacchetto</span><select data-v="piano">
-        {% for x in piani %}<option value="{{ x.prezzo_per(p.sedi or 1) / 100 }}" {{ 'selected' if scelto and x.id == scelto.id }}>{{ x.nome }} · {{ x.prezzo_per(p.sedi or 1)|euro }}/mese</option>{% endfor %}</select></label>
+        {% for x in piani %}{% set stima = x.prezzo_per(p.movimentazioni_mese or 0, nfc_mese) %}<option value="{{ stima / 100 }}" {{ 'selected' if scelto and x.id == scelto.id }}>{{ x.nome }} · {{ stima|euro }}/mese stimati</option>{% endfor %}</select></label>
     </div>
   </section>
   <section class="scheda cs-risultato">
@@ -113,7 +113,8 @@
   <label class="cs-piano {{ 'attivo' if scelto and x.id == scelto.id }}">
     <div class="cs-piano-testa"><b>{{ x.nome }}</b>{% if consigliato and x.id == consigliato.id %}<span class="ios-badge verde">Consigliato</span>{% endif %}
       <input type="radio" name="piano_id" value="{{ x.id }}" {{ 'checked' if scelto and x.id == scelto.id }}></div>
-    <p class="cs-piano-prezzo">{{ x.prezzo_per(p.sedi or 1)|euro }}<small>/mese con {{ p.sedi or 1 }} {{ 'sede' if (p.sedi or 1) == 1 else 'sedi' }}</small></p>
+    <p class="cs-piano-prezzo">{{ x.prezzo_per(p.movimentazioni_mese or 0, nfc_mese)|euro }}<small>/mese stimati</small></p>
+    <p class="tenue piccolo">{{ x.canone_cent|euro }} fisso + {{ p.movimentazioni_mese or 0 }} auto × {{ (x.per_auto_cent or 0)|euro }} + {{ nfc_mese }} NFC × {{ (x.per_nfc_cent or 0)|euro }}</p>
     {% if x.descrizione %}<p class="tenue piccolo">{{ x.descrizione }}</p>{% endif %}
     <p class="cs-piano-dati"><span>{{ x.limite_auto or '∞' }} veicoli</span><span>{{ x.adesivi_inclusi or '∞' }} adesivi</span>{% if x.attivazione_cent %}<span>attivazione {{ x.attivazione_cent|euro }}</span>{% endif %}</p>
     <p class="cs-piano-ruoli"><b>Mansioni:</b> {% if ruoli_piano[x.id] is none %}tutte{% else %}{{ nomi_ruoli['admin'] }}{% for r in ruoli_piano[x.id] %}, {{ nomi_ruoli.get(r, r) }}{% endfor %}{% endif %}</p>

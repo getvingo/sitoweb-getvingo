@@ -45,16 +45,19 @@ def _validi(movimenti):
     return [m for m in movimenti if not (m.ddt and m.ddt.annullato_at)]
 
 
-def calcola(periodo="90"):
-    giorni = PERIODI.get(periodo, PERIODI["90"])[1]
-    dal = adesso() - timedelta(days=giorni) if giorni else datetime(2000, 1, 1)
+def calcola(periodo="90", dal=None, al=None):
+    """02/12/2026 notte: anche con un periodo dal/al (periodo.py); senza, i periodi di prima."""
+    if dal is None:
+        giorni = PERIODI.get(periodo, PERIODI["90"])[1]
+        dal = adesso() - timedelta(days=giorni) if giorni else datetime(2000, 1, 1)
+    al = al or adesso() + timedelta(seconds=1)
     movimenti = _validi(Movimento.query.filter(Movimento.arrivo_at.isnot(None)).all())
 
     # --- viaggi: partenza -> arrivo, con la stima fissata alla partenza
-    viaggi = [m for m in movimenti if m.partenza_at and m.arrivo_at >= dal and m.arrivo_at > m.partenza_at]
+    viaggi = [m for m in movimenti if m.partenza_at and dal <= m.arrivo_at < al and m.arrivo_at > m.partenza_at]
     # --- lavorazioni dai fornitori: arrivo -> fine lavorazione, poi attesa del ritiro
     lavori = [m for m in movimenti if m.con_lavorazione and m.lavorazione_completata_at
-              and m.lavorazione_completata_at >= dal and m.lavorazione_completata_at > m.arrivo_at]
+              and dal <= m.lavorazione_completata_at < al and m.lavorazione_completata_at > m.arrivo_at]
     partenze = {}
     for m in Movimento.query.filter(Movimento.partenza_at.isnot(None)).all():
         partenze.setdefault((m.veicolo_id, m.da_sede_id), []).append(m.partenza_at)
@@ -67,14 +70,14 @@ def calcola(periodo="90"):
     prep_ore, attesa_consegna = [], []
     for p in Preparazione.query.all():
         pronta = next((f.at for f in p.fasi if f.indice == len(Preparazione.FASI) - 1), None)
-        if pronta and pronta >= dal and pronta > p.creata_at:
+        if pronta and dal <= pronta < al and pronta > p.creata_at:
             prep_ore.append(_ore(ore_lavorate_concessionaria(p.creata_at, pronta)))
         v = p.veicolo
-        if pronta and v.consegnato_at and v.consegnato_at >= dal and v.consegnato_at > pronta:
+        if pronta and v.consegnato_at and dal <= v.consegnato_at < al and v.consegnato_at > pronta:
             attesa_consegna.append(_ore(ore_lavorate_concessionaria(pronta, v.consegnato_at)))
     # --- dalla vendita alla consegna
     vendute = [v for v in Veicolo.query.filter(Veicolo.stato == "consegnato", Veicolo.venduta_il.isnot(None)).all()
-               if v.consegnato_at and v.consegnato_at >= dal]
+               if v.consegnato_at and dal <= v.consegnato_at < al]
     vendita_consegna = [giorni_lavorativi_tra(v.venduta_il, v.consegnato_at) * ORE_GIORNO for v in vendute]
 
     attese = [a for a in (attesa_ritiro(m) for m in lavori) if a is not None]

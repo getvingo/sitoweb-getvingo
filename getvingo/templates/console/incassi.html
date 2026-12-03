@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macro.html" import i %}
+{% from "_macro.html" import i, selettore_periodo %}
 {% from "console/_macro.html" import numero, testa %}
 {% block titolo %}Incassi · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
@@ -8,9 +8,10 @@
 <div class="azioni-titolo"><a class="btn" href="{{ url_for('piattaforma.incassi_csv') }}">{{ i('scarica', 's') }} Esporta per il commercialista</a></div>
 {% endcall %}
 
+{{ selettore_periodo(per, url_for('piattaforma.incassi', filtro=filtro), '12m') }}
 <div class="cs-numeri">
-  {{ numero('Canoni attesi al mese', mrr|euro) }}
-  {{ numero('Incassato questo mese', tot.mese|euro, 'da inizio anno ' ~ tot.anno|euro) }}
+  {{ numero('Canoni fissi attesi al mese', mrr|euro) }}
+  {{ numero('Incassato nel periodo', tot.mese|euro, 'rate in scadenza nel periodo ' ~ tot.anno|euro) }}
   {{ numero('Da incassare', tot.aperto|euro) }}
   {{ numero('Scaduto', tot.scaduto|euro, '', 'rosso' if tot.scaduto else '') }}
 </div>
@@ -22,13 +23,13 @@
     <label class="campo"><span>Mese</span><input type="month" name="mese" value="{{ mese_ora }}"></label>
     <button class="btn primario">Crea le rate</button>
   </form>
-  <p class="tenue piccolo">Una rata col canone netto per ogni concessionaria attiva che ha un canone e non è in prova quel mese. Quelle già create non si duplicano.</p>
+  <p class="tenue piccolo">Una rata per ogni dealer attivo con un prezzo e non in prova quel mese: fisso mensile + auto movimentate nel mese × prezzo per auto + adesivi NFC attivati × prezzo per adesivo (con lo sconto). Quelle già create non si duplicano; la Demo GETVINGO e le demo non pagano.</p>
 </section>
 
 <div class="cs-filtri">
   <div class="ios-segmenti" role="group" aria-label="Filtro">
     {% for k, n in [('aperti', 'Da incassare'), ('scaduti', 'Scaduti'), ('pagati', 'Pagati'), ('tutti', 'Tutti')] %}
-    <a href="{{ url_for('piattaforma.incassi', filtro=k) }}" class="cs-seg {{ 'attivo' if filtro == k }}">{{ n }}</a>
+    <a href="{{ url_for('piattaforma.incassi', filtro=k, **({'periodo': per.chiave, 'dal': per.dal_txt, 'al': per.al_txt} if per.chiave == 'pers' else ({'periodo': per.chiave} if per.chiave != '12m' else {}))) }}" class="cs-seg {{ 'attivo' if filtro == k }}">{{ n }}</a>
     {% endfor %}
   </div>
 </div>

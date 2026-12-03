@@ -46,6 +46,23 @@ class Organizzazione(db.Model):
     marchi_mandato = db.Column(db.String(300), default="")   # "Volkswagen, Audi" (solo concessionarie)
     limite_adesivi = db.Column(db.Integer)                    # adesivi NFC compresi nel contratto (vuoto = senza limite)
     TIPI_CLIENTE = {"concessionaria": "Concessionaria", "rivenditore": "Rivenditore"}
+    # 02/12/2026 notte: la Demo Getvingo (una sola, per le presentazioni) e le demo temporanee con i dati di un cliente
+    demo_getvingo = db.Column(db.Boolean, default=False)
+    demo_scade = db.Column(db.Date)
+    # prezzo: fisso mensile (canone_cent) + per ogni auto movimentata nel mese + per ogni adesivo NFC attivato
+    per_auto_cent = db.Column(db.Integer)
+    per_nfc_cent = db.Column(db.Integer)
+    # dati per la fatturazione e i pagamenti (li tiene Getvingo; quelli fiscali stanno nei Dati aziendali del dealer)
+    fatt_sdi = db.Column(db.String(7), default="")          # codice destinatario della fattura elettronica
+    fatt_pec = db.Column(db.String(200), default="")
+    fatt_email = db.Column(db.String(200), default="")      # email dell'amministrazione
+    fatt_referente = db.Column(db.String(120), default="")
+    fatt_telefono = db.Column(db.String(40), default="")
+    fatt_iban = db.Column(db.String(34), default="")        # per l'addebito SEPA
+    fatt_intestatario = db.Column(db.String(200), default="")
+    fatt_metodo = db.Column(db.String(20), default="")
+    fatt_giorni = db.Column(db.Integer)                     # giorni per pagare dalla fattura
+    fatt_note = db.Column(db.Text, default="")
     # contratto e prezzo personalizzato (in centesimi); piano = nome del piano applicato (Piano.nome) o "Su misura"
     piano = db.Column(db.String(60), default="")
     canone_cent = db.Column(db.Integer)          # canone mensile di listino per questo cliente
@@ -58,6 +75,13 @@ class Organizzazione(db.Model):
     limite_utenti = db.Column(db.Integer)        # account comprese nel piano (avviso oltre)
     stripe_cliente = db.Column(db.String(80))    # predisposto per l'incasso automatico (Stripe)
     impostazioni = db.Column(db.Text)            # JSON: ipotesi delle analisi (solo sull'organizzazione Getvingo)
+
+    @property
+    def demo_valida(self):
+        """03/12/2026: si usa come demo solo la Demo GETVINGO o una demo temporanea con i dati di un cliente non scaduta."""
+        if self.demo_getvingo:
+            return True
+        return bool(self.prova and self.demo_scade and self.demo_scade >= adesso().date())
 
     @property
     def canone_netto_cent(self):
@@ -261,6 +285,19 @@ class Sede(PerOrganizzazione, ConIndirizzo, db.Model):
     sede_legale = db.Column(db.Boolean, default=False)
     # fornitore eliminato dall'admin ma presente nello storico: nascosto da elenchi e scelte
     eliminata = db.Column(db.Boolean, default=False)
+    # 02/12/2026 notte: per le sedi della concessionaria, sede secondaria o piazzale (e di quale sede è il piazzale)
+    luogo = db.Column(db.String(12))
+    sede_rif_id = db.Column(db.Integer, db.ForeignKey("sede.id"))
+    sede_rif = db.relationship("Sede", remote_side="Sede.id", foreign_keys=[sede_rif_id])
+
+    @property
+    def e_piazzale(self):
+        """Piazzale (non una sede): scelto nel modulo; per i luoghi di prima lo dice il nome."""
+        if self.sede_legale or self.tipo != "propria":
+            return False
+        if self.luogo:
+            return self.luogo == "piazzale"
+        return (self.nome or "").strip().lower().startswith("piazzale")
     tipo = db.Column(db.String(20), nullable=False, default="propria")
     attiva = db.Column(db.Boolean, default=True)
     # Coordinate usate per aggiornare la posizione dell'auto all'arrivo
@@ -1088,11 +1125,13 @@ class Piano(db.Model):
     adesivi_inclusi = db.Column(db.Integer)
     destinato = db.Column(db.String(20), default="tutti")   # tutti · concessionaria · rivenditore
     ordine = db.Column(db.Integer, default=0)
+    # 02/12/2026 notte, scelta dell'utente: fisso mensile + variabile per auto movimentata + per adesivo NFC attivato
+    per_auto_cent = db.Column(db.Integer)
+    per_nfc_cent = db.Column(db.Integer)
 
-    def prezzo_per(self, sedi):
-        """Canone mensile in centesimi per un cliente con N sedi (sedi in più oltre quelle comprese)."""
-        extra = max(0, (sedi or 1) - (self.sedi_incluse or 1))
-        return (self.canone_cent or 0) + extra * (self.per_sede_cent or 0)
+    def prezzo_per(self, auto_mese=0, nfc_mese=0):
+        """Stima del mese in centesimi: fisso + auto movimentate × prezzo + adesivi attivati × prezzo."""
+        return (self.canone_cent or 0) + (auto_mese or 0) * (self.per_auto_cent or 0) + (nfc_mese or 0) * (self.per_nfc_cent or 0)
 
 
 class Fattura(db.Model):
@@ -1231,7 +1270,7 @@ class AzioneGestore(db.Model):
 
 def assistenza_aperta(org):
     """Il gestore può entrare: consenso fisso del cliente oppure una richiesta approvata e non scaduta."""
-    if org.assistenza_consentita or org.prova:
+    if org.assistenza_consentita or org.demo_valida:  # 03/12/2026: senza consenso solo nelle demo
         return True
     return RichiestaAccesso.query.filter(RichiestaAccesso.cliente_id == org.id, RichiestaAccesso.stato == "approvata",
                                          RichiestaAccesso.scade_at > adesso()).first() is not None

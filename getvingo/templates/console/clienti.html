@@ -12,7 +12,7 @@
   <label class="ricerca cs-cerca">{{ i('cerca', 's') }}<input type="search" name="q" value="{{ q }}" placeholder="Cerca per nome o provincia"></label>
   <div class="ios-segmenti" role="group" aria-label="Filtro">
     {% for k, n in [('', 'Tutti'), ('concessionaria', 'Concessionarie'), ('rivenditore', 'Rivenditori'), ('attiva', 'Attivi'), ('prova', 'In prova'), ('rischio', 'A rischio'), ('sospesa', 'Sospesi')] %}
-    <button name="filtro" value="{{ k }}" class="{{ 'attivo' if filtro == k }}">{{ n }}</button>
+    <button name="filtro" value="{{ '' if filtro == k else k }}" class="{{ 'attivo' if filtro == k }}" {{ 'aria-pressed=true' if filtro == k }}>{{ n }}</button>
     {% endfor %}
   </div>
 </form>

@@ -11,13 +11,15 @@
 
 {% macro barre(titolo, valori, etichette, unita='') %}
 {% set massimo = (valori|max) if valori else 0 %}
+{% set passo = 1 if valori|length <= 14 else (2 if valori|length <= 31 else 4) %}
 <figure class="cs-grafico">
-  <figcaption><b>{{ titolo }}</b><span>{{ valori|sum }}{{ unita }} in 12 mesi · ultimo mese {{ valori[-1] if valori else 0 }}{{ unita }}</span></figcaption>
-  <div class="cs-barre" role="img" aria-label="{{ titolo }}: {% for v in valori %}{{ etichette[loop.index0] }} {{ v }}{{ ', ' if not loop.last }}{% endfor %}">
+  <figcaption><b>{{ titolo }}</b><span>{{ valori|sum }}{{ unita }} nel periodo{% if valori %} · {{ etichette[-1] }}: {{ valori[-1] }}{{ unita }}{% endif %}</span></figcaption>
+  <div class="cs-barre" style="grid-template-columns:repeat({{ valori|length or 1 }}, minmax(0, 1fr))" role="img"
+       aria-label="{{ titolo }}: {% for v in valori %}{{ etichette[loop.index0] }} {{ v }}{{ ', ' if not loop.last }}{% endfor %}">
     {% for v in valori %}
     <span class="cs-barra" title="{{ etichette[loop.index0] }}: {{ v }}{{ unita }}">
       <i style="height:{{ (100 * v / massimo)|round(1) if massimo else 0 }}%"></i>
-      <small>{{ etichette[loop.index0].split(' ')[0] }}</small>
+      <small>{{ etichette[loop.index0].split(' ')[0] if (loop.index0 % passo == 0 or loop.last) else '' }}</small>
     </span>
     {% endfor %}
   </div>

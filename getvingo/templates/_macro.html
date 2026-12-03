@@ -450,3 +450,43 @@
 {% macro logo_marca(marca, lato=30) %}{% set url = marca|marchio if marca else none %}
 <span class="y-logo" style="width:{{ lato }}px;height:{{ lato }}px" role="img" aria-label="Logo {{ marca or 'marca non indicata' }}">{% if url %}<img src="{{ url }}" alt="" loading="lazy">{% else %}<b style="font-size:{{ 9 if (marca or '')|length > 4 else 10.5 }}px">{{ ((marca or '?')|iniziali)[:4] }}</b>{% endif %}</span>
 {% endmacro %}
+
+{# 02/12/2026 notte: periodo di riferimento uguale in tutte le analisi (periodo.py). base = indirizzo della pagina
+   (anche con ?scheda=…); ritoccando il periodo scelto si torna a quello di base #}
+{% macro selettore_periodo(per, base, predefinito='3m') %}
+{% set sep = '&' if '?' in base else '?' %}
+<div class="periodo-scelta">
+  <nav class="ios-segmenti periodo-segmenti" aria-label="Periodo">
+    {% for k, n in periodi_scelte if k != 'pers' %}
+    <a class="cs-seg {{ 'attivo' if per.chiave == k }}" href="{{ base if per.chiave == k else base ~ sep ~ 'periodo=' ~ k }}" {{ 'aria-current=true' if per.chiave == k }}>{{ n }}</a>
+    {% endfor %}
+  </nav>
+  <details class="periodo-pers" {{ 'open' if per.chiave == 'pers' }}>
+    <summary class="btn piccolo {{ 'primario' if per.chiave == 'pers' }}">{{ i('orologio', 's') }} {{ per.testo if per.chiave == 'pers' else 'Personalizzato' }}</summary>
+    <form method="get" action="{{ base.split('?')[0] }}" class="periodo-form">
+      {% for k, v in request.args.items() if k not in ('periodo', 'dal', 'al') %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+      <input type="hidden" name="periodo" value="pers">
+      <label class="campo"><span>Dal</span><input type="date" name="dal" value="{{ per.dal_txt }}" required></label>
+      <label class="campo"><span>Al</span><input type="date" name="al" value="{{ per.al_txt }}" required></label>
+      <button class="btn primario">Applica</button>
+    </form>
+  </details>
+</div>
+{% endmacro %}
+
+{# 03/12/2026, richiesta dell'utente: sede secondaria o piazzale (e di quale sede). Un piazzale allo stesso
+   indirizzo della sua sede prende il nome della sede. s = il luogo (o none), principali = sede legale e sedi secondarie #}
+{% macro sede_o_piazzale(s, principali) %}
+{% set e_pz = s is not none and s.e_piazzale %}
+<div class="luogo-scelta">
+  <div class="scelta-tipo scelta-tipo-luogo" role="radiogroup" aria-label="Che luogo è">
+    <label><input type="radio" name="luogo" value="sede" {{ 'checked' if not e_pz }}> Sede secondaria</label>
+    <label><input type="radio" name="luogo" value="piazzale" {{ 'checked' if e_pz }}> Piazzale</label>
+  </div>
+  <label class="campo luogo-rif"><span>Piazzale di</span>
+    <select name="sede_rif">
+      {% for x in principali %}<option value="{{ x.id }}" {{ 'selected' if s is not none and s.sede_rif_id == x.id }}>{{ x.nome }}{{ ' (sede legale)' if x.sede_legale and x.nome != 'Sede legale' }}{{ (' · ' ~ x.dove) if x.dove }}</option>{% endfor %}
+    </select>
+    <small class="tenue">Se il piazzale è allo stesso indirizzo della sua sede prende il nome della sede. Sulla mappa della rete compaiono solo la sede legale e le sedi secondarie, con i veicoli dei loro piazzali.</small></label>
+</div>
+{% endmacro %}

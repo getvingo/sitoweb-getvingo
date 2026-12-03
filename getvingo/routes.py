@@ -722,14 +722,15 @@ def analisi():
     22/11/2026: anche il responsabile commerciale, senza la sezione Persone (solo amministratore)."""
     serve_permesso("statistiche", "Le statistiche le vedono amministratore e responsabile commerciale.")
     from . import analisi as analisi_mod, statistiche, dashboard
-    periodo = request.args.get("periodo", "90")
-    dati = analisi_mod.calcola(periodo)
+    from . import periodo as periodo_mod
+    per = periodo_mod.leggi(request.args)  # 02/12/2026 notte: oggi, settimana, mese, 3/6/12 mesi, personalizzato
+    dati = analisi_mod.calcola(dal=per["dal"], al=per["al"])
     # 22/11/2026: "Statistiche" con dati su tutto; i fornitori esterni (ultimi 30 giorni) spostati qui dalla Home
-    calcolate = statistiche.calcola(periodo)
+    calcolate = statistiche.calcola(dal=per["dal"], al=per["al"])
     if g.utente.ruolo != "admin" and not g.utente.supporto:
         calcolate["persone"] = None
     return render_template("analisi.html", a=dati, s=calcolate, fornitori_30=dashboard.fornitori_30(),
-                           periodi=analisi_mod.PERIODI, durata=analisi_mod.durata)
+                           periodi=analisi_mod.PERIODI, durata=analisi_mod.durata, per=per)
 
 
 # 11/11/2026: per il momento la barra della Panoramica è solo "Trova" (auto, DDT, adesivi). La chat con

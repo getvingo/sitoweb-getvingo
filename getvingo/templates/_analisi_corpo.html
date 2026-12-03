@@ -1,11 +1,9 @@
 {# Corpo delle Statistiche: pagina della concessionaria (analisi.html) e scheda Analisi della console #}
-{% from "_macro.html" import i %}
+{% from "_macro.html" import i, selettore_periodo %}
 {% macro barre(righe, unita='') %}<div class="st-barre">{% for r in righe %}<div class="st-riga"><span class="st-nome">{{ r.nome }}</span><span class="st-barra"><i style="width:{{ r.quota }}%"></i></span><b>{{ r.n }}{{ unita }}</b></div>{% else %}<p class="tenue piccolo">Nessun dato in questo periodo.</p>{% endfor %}</div>{% endmacro %}
 {% macro numero(titolo, n, sotto) %}<div class="y-num"><span class="y-num-t">{{ titolo }}</span><span class="y-num-n">{{ n }}<small>{{ sotto }}</small></span></div>{% endmacro %}
 
-<nav class="interruttore filtro-gruppo in-riga" aria-label="Periodo">
-  {% for k, (nome, _) in periodi.items() %}<a href="{{ base_periodo }}{{ '&' if '?' in base_periodo else '?' }}periodo={{ k }}" class="{{ 'attivo' if a.periodo == k }}" {{ 'aria-current=true' if a.periodo == k }}><span class="nome">{{ nome }}</span></a>{% endfor %}
-</nav>
+{% if not senza_periodo %}{{ selettore_periodo(per, base_periodo) }}{% endif %}
 
 <nav class="st-indice" aria-label="Sezioni">{% for id, nome in [('movimentazioni', 'Movimentazioni'), ('stock', 'Stock'), ('consegne', 'Consegne'), ('preparazioni', 'Preparazioni'), ('lavorazioni', 'Lavorazioni e fornitori')] + ([('persone', 'Persone')] if s.persone is not none else []) + [('danni', 'Danni'), ('tempi', 'Tempi delle fasi')] %}<a class="btn piccolo" href="#{{ id }}">{{ nome }}</a>{% endfor %}</nav>
 

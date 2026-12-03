@@ -180,8 +180,41 @@ def _luogo_dal_modulo(s):
         s.posti = int(posti) if posti.isdigit() and 0 < int(posti) <= 100000 else None
     if tipo == "propria":
         s.piva = s.codice_fiscale = ""
+        _sede_o_piazzale(s)
     else:
         anagrafica.leggi_fiscali(s, obbligatori=True, solo_cf=tipo == "cliente")
+
+
+def sedi_principali(esclusa=None):
+    """Sede legale e sedi secondarie (non i piazzali): a una di queste appartiene ogni piazzale."""
+    elenco = [x for x in Sede.query.filter(Sede.tipo == "propria", Sede.eliminata.isnot(True)).order_by(Sede.nome)
+              if not x.e_piazzale and (esclusa is None or x.id != esclusa.id)]
+    elenco.sort(key=lambda x: (not x.sede_legale, x.nome))
+    return elenco
+
+
+def _sede_o_piazzale(s):
+    """03/12/2026, richiesta dell'utente: ogni sede della concessionaria è la sede legale, una sede secondaria o un
+    piazzale di una sede. Un piazzale allo stesso indirizzo della sua sede prende il nome della sede."""
+    if s.sede_legale:
+        s.luogo, s.sede_rif_id = None, None
+        return
+    luogo = request.form.get("luogo")
+    if luogo not in ("sede", "piazzale"):
+        return  # moduli di prima: resta com'era
+    s.luogo = luogo
+    if luogo == "sede":
+        s.sede_rif_id = None
+        return
+    from . import console
+    principali = sedi_principali(esclusa=s)
+    rif = next((x for x in principali if x.id == request.form.get("sede_rif", type=int)), None)
+    vicina = next((x for x in principali if console.stesso_posto(s, x)), None)
+    if rif is None:
+        rif = vicina or next((x for x in principali if x.sede_legale), None)
+    s.sede_rif_id = rif.id if rif else None
+    if vicina is not None and rif is vicina:
+        s.nome = vicina.nome
 
 
 @bp.route("/sedi", methods=["GET", "POST"])
@@ -197,14 +230,14 @@ def sedi():
             flash(str(e), "errore")
             return render_template("admin/sedi.html", gruppo=gruppo, titolo=titolo, descrizione=descrizione,
                                    tipi={k: Sede.TIPI[k] for k in tipi_gruppo}, sezioni=_sezioni(gruppo),
-                                   nuova=nuova, aperto=True)
+                                   nuova=nuova, aperto=True, principali=sedi_principali())
         db.session.add(nuova)
         db.session.commit()
         flash(f"{nuova.nome} aggiunto, con la sua posizione sulla mappa.", "ok")
         return redirect(url_for("admin.sedi", gruppo=gruppo))
     return render_template("admin/sedi.html", gruppo=gruppo, titolo=titolo, descrizione=descrizione,
                            tipi={k: Sede.TIPI[k] for k in tipi_gruppo}, sezioni=_sezioni(gruppo), nuova=None,
-                           aperto=False)
+                           aperto=False, principali=sedi_principali())
 
 
 @bp.route("/destinazioni")
@@ -249,7 +282,7 @@ def sede(sede_id):
         flash("Luogo aggiornato. I DDT già emessi restano con i dati di quando sono stati emessi.", "ok")
         return redirect(url_for("admin.sedi", gruppo="proprie" if s.tipo == "propria" else "esterne"))
     tipi = {k: Sede.TIPI[k] for k in GRUPPI_LUOGHI[gruppo][2]}
-    return render_template("admin/sede.html", s=s, tipi=tipi, gruppo=gruppo,
+    return render_template("admin/sede.html", s=s, tipi=tipi, gruppo=gruppo, principali=sedi_principali(esclusa=s),
                            ddt_collegati=servizi.ddt_collegati(s) if s.tipo != "propria" else None)
 
 
