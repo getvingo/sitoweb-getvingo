@@ -481,10 +481,31 @@ def incassi_mensili():
 
 # ---------------------------------------------------------------- incassi e rate
 
+def stock_medio(dal, al, org_ids=None):
+    """{org_id: veicoli in stock in media al giorno nel periodo} (03/12/2026, scelta dell'utente): ogni veicolo conta
+    dal suo ingresso in stock (creato_at) finché non è segnato consegnato (consegnato_at), per il tempo che c'è stato.
+    Un'auto presente per tutto il mese vale 1, una arrivata a metà mese 0,5. Arrotondato al decimo."""
+    durata = (al - dal).total_seconds()
+    if durata <= 0:
+        return {}
+    q = db.session.query(Veicolo.org_id, Veicolo.creato_at, Veicolo.consegnato_at, Veicolo.stato) \
+        .filter(Veicolo.creato_at < al, (Veicolo.consegnato_at.is_(None)) | (Veicolo.consegnato_at > dal))
+    if org_ids:
+        q = q.filter(Veicolo.org_id.in_(list(org_ids)))
+    somma = defaultdict(float)
+    for org_id, entrata, uscita, stato in _tutte(q).all():
+        if uscita is None and stato == "consegnato":
+            continue  # consegnata senza data (dati vecchi): fuori dallo stock
+        inizio = max(entrata or dal, dal)
+        fine = min(uscita or al, al)
+        if fine > inizio:
+            somma[org_id] += (fine - inizio).total_seconds()
+    return {i: round(v / durata, 1) for i, v in somma.items()}
+
+
 def uso_periodo(dal, al, org_ids=None):
-    """{org_id: (auto movimentate, adesivi NFC attivati)} nel periodo: la base del prezzo variabile."""
-    auto = dict(_tutte(db.session.query(Movimento.org_id, func.count(func.distinct(Movimento.veicolo_id)))
-                       .filter(Movimento.partenza_at >= dal, Movimento.partenza_at < al).group_by(Movimento.org_id)).all())
+    """{org_id: (veicoli in stock in media, adesivi NFC attivati)} nel periodo: la base del prezzo variabile."""
+    auto = stock_medio(dal, al, org_ids)
     nfc = dict(_tutte(db.session.query(Tag.org_id, func.count(Tag.id))
                       .filter(Tag.primo_abbinamento_at >= dal, Tag.primo_abbinamento_at < al, ~Tag.codice.like("%-P%"))
                       .group_by(Tag.org_id)).all())
@@ -492,25 +513,53 @@ def uso_periodo(dal, al, org_ids=None):
     return {i: (auto.get(i, 0), nfc.get(i, 0)) for i in ids}
 
 
+def auto_fatturate(org, auto_n):
+    """Veicoli in stock da fatturare: la media del periodo, almeno il minimo del contratto."""
+    return max(auto_n or 0, org.auto_minime or 0)
+
+
 def costo(org, auto_n, nfc_n):
-    """Importo in centesimi: fisso (con lo sconto) + auto movimentate × prezzo + adesivi attivati × prezzo."""
-    variabile = auto_n * (org.per_auto_cent or 0) + nfc_n * (org.per_nfc_cent or 0)
+    """Importo in centesimi: fisso (se c'è, con lo sconto) + veicoli in stock (almeno il minimo) × prezzo
+    + adesivi attivati × prezzo."""
+    variabile = auto_fatturate(org, auto_n) * (org.per_auto_cent or 0) + nfc_n * (org.per_nfc_cent or 0)
     if org.sconto_pct:
-        variabile = round(variabile * (100 - org.sconto_pct) / 100)
-    return org.canone_netto_cent + variabile
+        variabile = variabile * (100 - org.sconto_pct) / 100
+    return org.canone_netto_cent + round(variabile)
 
 
 def mese_corrente(org):
-    """Il mese in corso finora: (auto movimentate, adesivi attivati, importo stimato)."""
+    """Il mese in corso finora: (veicoli in stock in media, adesivi attivati, importo stimato)."""
     oggi = adesso()
     dal = oggi.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     a, n = uso_periodo(dal, oggi + timedelta(seconds=1), {org.id}).get(org.id, (0, 0))
     return a, n, costo(org, a, n)
 
 
+def canone_mese(org):
+    """Canone del mese stimato con lo stock di adesso e gli adesivi degli ultimi 30 giorni (in centesimi).
+    Calcolato una volta per richiesta per tutti i dealer insieme (due query)."""
+    cache = g.get("_canoni_mese")
+    if cache is None:
+        stock = dict(_tutte(db.session.query(Veicolo.org_id, func.count(Veicolo.id))
+                            .filter(Veicolo.stato != "consegnato").group_by(Veicolo.org_id)).all())
+        dal = adesso() - timedelta(days=30)
+        nfc = dict(_tutte(db.session.query(Tag.org_id, func.count(Tag.id))
+                          .filter(Tag.primo_abbinamento_at >= dal, ~Tag.codice.like("%-P%")).group_by(Tag.org_id)).all())
+        cache = {"stock": stock, "nfc": nfc, "org": {}}
+        g._canoni_mese = cache
+    if org.id not in cache["org"]:
+        cache["org"][org.id] = costo(org, cache["stock"].get(org.id, 0), cache["nfc"].get(org.id, 0)) \
+            if (org.canone_cent or org.per_auto_cent or org.per_nfc_cent) else 0
+    return cache["org"][org.id]
+
+
+def _numero(x):
+    return f"{x:g}".replace(".", ",")
+
+
 def crea_rate(anno, mese):
-    """Una rata per ogni cliente attivo con un prezzo: fisso + auto movimentate e adesivi attivati in quel mese.
-    Non crea doppioni né rate per i mesi di prova. Ritorna quante create."""
+    """Una rata per ogni cliente attivo con un prezzo: veicoli in stock in media nel mese (almeno il minimo) e adesivi
+    attivati in quel mese. Non crea doppioni né rate per i mesi di prova. Ritorna quante create."""
     periodo = f"{anno}-{mese:02d}"
     gia = {p.cliente_id for p in Pagamento.query.filter_by(periodo=periodo)}
     oggi = adesso().date()
@@ -527,9 +576,11 @@ def crea_rate(anno, mese):
         importo = costo(o, a, k)
         if not importo:
             continue
+        fatt = auto_fatturate(o, a)
+        auto_txt = f"{_numero(a)} veicoli in stock in media" + (f" (minimo {o.auto_minime})" if fatt > a else "")
         scad = fine.date() + timedelta(days=o.fatt_giorni or 30)
         db.session.add(Pagamento(cliente_id=o.id, periodo=periodo, importo_cent=importo, scadenza=max(scad, oggi),
-                                 descrizione=f"{NOMI_MESI[mese - 1]} {anno}: fisso + {a} auto movimentate + {k} NFC attivati"))
+                                 descrizione=f"{NOMI_MESI[mese - 1]} {anno}: {auto_txt} + {k} NFC attivati"[:200]))
         n += 1
     return n
 
@@ -539,7 +590,7 @@ def crea_rate(anno, mese):
 def previsioni(mesi=12):
     """Canone mensile atteso nei prossimi mesi: clienti di oggi + nuovi clienti pesati per la fase della trattativa.
     È una stima: ogni trattativa entra dal mese del "prossimo passo" (o dal prossimo) col suo canone × probabilità."""
-    base = sum(o.canone_netto_cent for o in clienti(tutti=False))
+    base = sum(o.canone_mese_cent for o in clienti(tutti=False))
     oggi = adesso().date().replace(day=1)
     righe = []
     aperti = Prospect.query.filter(Prospect.fase.notin_(("vinta", "persa"))).all()

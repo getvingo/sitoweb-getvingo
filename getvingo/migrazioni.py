@@ -220,6 +220,8 @@ def aggiungi_colonne():
              ("piano", "ruoli", "TEXT"), ("piano", "per_sede_cent", "INTEGER"), ("piano", "sedi_incluse", "INTEGER"),
              ("piano", "adesivi_inclusi", "INTEGER"), ("piano", "destinato", "VARCHAR(20) DEFAULT 'tutti'"),
              ("piano", "ordine", "INTEGER DEFAULT 0"),
+             # 03/12/2026: prezzo senza fisso, per auto in stock con un minimo di auto fatturate
+             ("organizzazione", "auto_minime", "INTEGER"), ("piano", "auto_minime", "INTEGER"),
              ("prospect", "tipo_cliente", "VARCHAR(20) DEFAULT 'concessionaria'"), ("prospect", "sedi_nomi", "TEXT DEFAULT ''"),
              ("prospect", "movimentazioni_mese", "INTEGER"), ("prospect", "ricerche_giorno", "INTEGER"),
              ("prospect", "partner_n", "INTEGER"), ("prospect", "analisi", "TEXT"), ("prospect", "persone_n", "INTEGER"), ("prospect", "problemi", "TEXT DEFAULT ''"),

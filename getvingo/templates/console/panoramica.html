@@ -18,8 +18,8 @@
 <h2 class="cs-titolo-gruppo">Getvingo <small>dealer, canoni e incassi · {{ per.testo|lower if per.chiave != 'pers' else per.testo }}</small></h2>
 <div class="cs-numeri cs-numeri-6">
   {{ numero('Dealer attivi', n_attivi, (n_prova ~ ' in prova · ' ~ n_sospesi ~ ' sospesi · ' ~ nuovi ~ (' nuovo' if nuovi == 1 else ' nuovi') ~ ' nel periodo'), link=url_for('piattaforma.clienti')) }}
-  {{ numero('Canoni fissi al mese', mrr|euro, 'all\'anno ' ~ (mrr * 12)|euro, link=url_for('piattaforma.analisi')) }}
-  {{ numero('Quota variabile del periodo', variabile|euro, totali.movimentate ~ ' auto movimentate · ' ~ totali.nfc ~ ' NFC attivati') }}
+  {{ numero('Canoni al mese', mrr|euro, 'stima con lo stock di oggi · all\'anno ' ~ (mrr * 12)|euro, link=url_for('piattaforma.analisi')) }}
+  {{ numero('Quota variabile del periodo', variabile|euro, (totali.stock_medio|string).replace('.', ',') ~ ' veicoli in stock in media · ' ~ totali.nfc ~ ' NFC attivati') }}
   {{ numero('Incassato nel periodo', incassato|euro, 'rate in scadenza nel periodo ' ~ fatturato|euro, link=url_for('piattaforma.incassi')) }}
   {{ numero('Scaduto da incassare', scaduto|euro, 'pagamenti oltre la scadenza' if scaduto else 'nessun pagamento scaduto', 'rosso' if scaduto else '', link=url_for('piattaforma.incassi')) }}
 </div>
@@ -32,7 +32,7 @@
 <h2 class="cs-titolo-gruppo">I dealer <small>cosa fanno con Getvingo · senza la Demo GETVINGO e le demo</small></h2>
 <div class="cs-numeri cs-numeri-6">
   {{ numero('Veicoli gestiti ora', totali.auto, 'non ancora consegnati, in tutti i dealer') }}
-  {{ numero('DDT emessi nel periodo', totali.ddt_30, totali.movimentate ~ ' auto movimentate · ' ~ totali.km_30|round|int ~ ' km stimati') }}
+  {{ numero('DDT emessi nel periodo', totali.ddt_30, totali.km_30|round|int ~ ' km stimati') }}
   {{ numero('Tempo risparmiato (stima)', ('%.1f'|format(rispar.ore)).replace('.', ',') ~ ' h', 'DDT senza carta e auto trovate al primo colpo', link=url_for('piattaforma.analisi') ~ '#ipotesi') }}
   {{ numero('Denaro risparmiato (stima)', (rispar.euro * 100)|euro, 'tempo risparmiato × costo orario', 'verde', link=url_for('piattaforma.analisi') ~ '#ipotesi') }}
   {{ numero('Account attivi', totali.utenti, totali.utenti_30 ~ (' entrato' if totali.utenti_30 == 1 else ' entrati') ~ ' nel periodo') }}
@@ -89,7 +89,7 @@
         <td><a href="{{ url_for('piattaforma.cliente', org_id=r.o.id) }}"><b>{{ r.o.nome }}</b></a><small>{{ r.o.piano or 'Nessun piano' }}</small></td>
         <td>{{ stato(r.stato) }}</td><td>{{ salute(r.salute) }}</td>
         <td class="num">{{ r.n.get('auto', 0) }}</td><td class="num">{{ r.n.get('ddt_30', 0) }}</td>
-        <td class="num">{{ r.o.canone_netto_cent|euro if r.o.canone_netto_cent else '—' }}</td>
+        <td class="num">{{ r.o.canone_mese_cent|euro if r.o.canone_mese_cent else '—' }}</td>
         <td>{{ r.n.ultimo|da_quanto if r.n.get('ultimo') else 'mai' }}</td>
       </tr>
       {% else %}<tr><td colspan="7" class="cs-niente">Nessun dealer: creane uno.</td></tr>{% endfor %}

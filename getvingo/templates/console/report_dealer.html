@@ -111,7 +111,7 @@
   {% if V %}
   <h2>Il costo di Getvingo ({{ V.piano }})</h2>
   <div class="costo">
-    <div><b>{{ n(V.costo_mese) }} €</b><span>al mese, stimato sui vostri spostamenti</span></div>
+    <div><b>{{ n(V.costo_mese) }} €</b><span>al mese, stimato sui vostri veicoli in stock</span></div>
     <div><b>{{ n(st.euro_mese) }} €</b><span>al mese di lavoro restituito</span></div>
     <div><b>{{ n(V.rende, 1) if V.rende else '—' }}×</b><span>il valore del tempo risparmiato sul costo</span></div>
     <div><b>{{ n(V.netto_anno) }} €</b><span>il primo anno, tolti canone e attivazione</span></div>

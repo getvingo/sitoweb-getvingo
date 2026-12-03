@@ -29,7 +29,7 @@
       <div><dt>Veicoli</dt><dd>{{ r.n.get('auto', 0) }}</dd></div>
       <div><dt>DDT 30 gg</dt><dd>{{ r.n.get('ddt_30', 0) }}</dd></div>
       <div><dt>Account</dt><dd>{{ r.n.get('utenti', 0) }}</dd></div>
-      <div><dt>Canone</dt><dd>{{ r.o.canone_netto_cent|euro if r.o.canone_netto_cent else '—' }}</dd></div>
+      <div><dt>Al mese</dt><dd>{{ r.o.canone_mese_cent|euro if r.o.canone_mese_cent else '—' }}</dd></div>
     </dl>
     <div class="cs-carta-piede">
       {{ salute(r.salute) }}

@@ -4947,7 +4947,7 @@ class TestConsoleGetvingo(Base):
         self.c.post(f"/piattaforma/pagamento/{pid}", data={"azione": "pagato", "metodo": "Bonifico"})
         with self.app.app_context():
             self.assertIsNotNone(db.session.get(Pagamento, pid).pagato_il)
-        self.assertIn("gen 2030: fisso", self.c.get("/piattaforma/incassi.csv").get_data(as_text=True))
+        self.assertIn("gen 2030: ", self.c.get("/piattaforma/incassi.csv").get_data(as_text=True))
 
     def test_mansioni_nome_limite_e_funzione_spenta(self):
         self.c.post("/piattaforma/1/mansioni", data={"nome_consegne": "Piazzalista", "max_backoffice": "1",
@@ -5016,12 +5016,19 @@ class TestConsoleVendite(TestConsoleGetvingo):
             nomi = [p.nome for p in Piano.query.order_by(Piano.ordine)]
             self.assertEqual(nomi, ["Piazzale", "Dealer", "Gruppo"])
             piazzale = Piano.query.filter_by(nome="Piazzale").one()
-            self.assertEqual(piazzale.prezzo_per(10, 5), 9900 + 10 * 150 + 5 * 200)  # fisso + auto + NFC
+            # 03/12/2026: niente fisso; 1,80 € per veicolo in stock con almeno 40 veicoli, 0,50 € per NFC
+            self.assertEqual(piazzale.prezzo_per(10, 5), 40 * 180 + 5 * 50)
+            self.assertEqual(piazzale.prezzo_per(60, 5), 60 * 180 + 5 * 50)
+            self.assertEqual((piazzale.canone_cent, piazzale.attivazione_cent, piazzale.auto_minime), (0, 49900, 40))
+            prezzi = {p.nome: (p.per_auto_cent, p.auto_minime, p.attivazione_cent, p.per_nfc_cent) for p in Piano.query}
+            self.assertEqual(prezzi, {"Piazzale": (180, 40, 49900, 50), "Dealer": (150, 100, 99900, 50),
+                                      "Gruppo": (100, 500, 199900, 50)})
             pid = piazzale.id
         self.c.post("/piattaforma/1/prezzo", data={"azione": "piano", "piano_id": pid})
         with self.app.app_context():
             o = db.session.get(Organizzazione, 1)
-            self.assertEqual((o.piano, o.limite_adesivi, o.per_auto_cent, o.per_nfc_cent), ("Piazzale", 300, 150, 200))
+            self.assertEqual((o.piano, o.limite_adesivi, o.per_auto_cent, o.per_nfc_cent, o.auto_minime, o.attivazione_cent),
+                             ("Piazzale", 300, 180, 50, 40, 49900))
             from getvingo import funzioni
             # 03/12/2026: il base è senza preparazioni e calendari, con 10 account per le lavorazioni esterne
             self.assertEqual(funzioni.ruoli_attivi(o), {"admin", "consegne", "fornitore"})
@@ -5116,7 +5123,7 @@ class TestPacchettiEDealerGetvingo(TestConsoleGetvingo):
             self.assertIn("backoffice", vendite.ruoli_piano(p["Dealer"]))
             self.assertNotIn("resp_commerciale", vendite.ruoli_piano(p["Dealer"]))
             self.assertIsNone(vendite.ruoli_piano(p["Gruppo"]))
-            self.assertEqual(vendite.stima_mensile(p["Piazzale"])["cent"], 9900 + 50 * 150 + 25 * 200)
+            self.assertEqual(vendite.stima_mensile(p["Piazzale"])["cent"], 100 * 180 + 50 * 50)  # 100 veicoli per sede
 
     def test_file_e_dealer_getvingo(self):
         with self.app.app_context():
@@ -5292,6 +5299,56 @@ class TestConsoleRichieste3Dicembre(TestConsoleGetvingo):
             self.assertEqual((o.canone_cent, o.per_auto_cent, o.per_nfc_cent), (10000, 200, 150))
             self.assertEqual(console.costo(o, 10, 4), 9000 + round((2000 + 600) * 0.9))
         self.assertEqual(self.c.get(f"/piattaforma/cliente/{self.org2}?scheda=prezzo").status_code, 200)
+
+    def test_prezzo_per_stock_medio_con_minimo(self):
+        """03/12/2026: ogni veicolo conta dall'ingresso in stock finché non è segnato consegnato (media giornaliera
+        del mese); sotto il minimo si fattura il minimo."""
+        from getvingo import console
+        from getvingo.models import Pagamento, Veicolo
+        self.c.post(f"/piattaforma/{self.org2}/prezzo", data={"per_auto": "1,50", "auto_minime": "3", "per_nfc": "0,50"})
+        with self.app.app_context():
+            d = datetime
+            for vin, dentro, fuori, stato in (("A1", d(2029, 12, 1), None, "in_sede"),            # tutto il mese: 1
+                                              ("B2", d(2030, 1, 16), None, "in_sede"),            # 16 giorni su 31
+                                              ("C3", d(2029, 12, 1), d(2030, 1, 11), "consegnato"),  # 10 giorni su 31
+                                              ("D4", d(2029, 11, 1), d(2029, 12, 20), "consegnato"),  # già consegnata
+                                              ("E5", d(2029, 11, 1), None, "consegnato")):          # senza data: fuori
+                db.session.add(Veicolo(org_id=self.org2, vin=vin, stato=stato, creato_at=dentro, consegnato_at=fuori))
+            db.session.commit()
+            media = console.stock_medio(d(2030, 1, 1), d(2030, 2, 1), {self.org2})
+            self.assertEqual(media, {self.org2: 1.8})
+            o = db.session.get(Organizzazione, self.org2)
+            self.assertEqual((o.per_auto_cent, o.auto_minime, o.per_nfc_cent), (150, 3, 50))
+            self.assertEqual(console.costo(o, 1.8, 2), 3 * 150 + 2 * 50)   # sotto il minimo: 3 veicoli
+            self.assertEqual(console.costo(o, 12.4, 0), 1860)                # sopra: la media
+        self.c.post("/piattaforma/incassi", data={"mese": "2030-01"})
+        with self.app.app_context():
+            rata = Pagamento.query.filter_by(cliente_id=self.org2, periodo="2030-01").one()
+            self.assertEqual(rata.importo_cent, 450)
+            self.assertIn("1,8 veicoli in stock in media (minimo 3)", rata.descrizione)
+        pagina = self.c.get(f"/piattaforma/cliente/{self.org2}?scheda=prezzo").get_data(as_text=True)
+        self.assertIn("veicoli in stock in media", pagina)
+        self.assertIn("Veicoli minimi fatturati", pagina)
+
+    def test_elimina_trattativa_con_la_x(self):
+        from getvingo.models import Prospect
+        with self.app.app_context():
+            p = Prospect(nome="Autosalone Prova", fase="contattata")
+            db.session.add(p)
+            db.session.commit()
+            pid = p.id
+        elenco = self.c.get("/piattaforma/nuovi-clienti").get_data(as_text=True)
+        self.assertIn(f"/piattaforma/vendite/{pid}/elimina", elenco)
+        self.assertIn("Eliminare la trattativa con Autosalone Prova?", elenco)
+        self.assertIn(f"/piattaforma/vendite/{pid}/elimina", self.c.get(f"/piattaforma/vendite/{pid}").get_data(as_text=True))
+        r = self.c.post(f"/piattaforma/vendite/{pid}/elimina")
+        self.assertEqual(r.status_code, 302)
+        with self.app.app_context():
+            self.assertIsNone(db.session.get(Prospect, pid))
+        self.assertEqual(self.c.post(f"/piattaforma/vendite/{pid}/elimina").status_code, 404)
+        # un dealer cliente non la elimina
+        self.entra("admin@altra.it")
+        self.assertNotEqual(self.c.post(f"/piattaforma/vendite/{pid}/elimina").status_code, 302)
 
     def test_dati_per_la_fatturazione(self):
         r = self.c.post("/piattaforma/cliente/1/fatturazione", data={"fatt_sdi": "M5UXCR1", "fatt_iban": "IT60 X054 2811 1010 0000 0123 456",

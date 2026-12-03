@@ -49,9 +49,11 @@ class Organizzazione(db.Model):
     # 02/12/2026 notte: la Demo Getvingo (una sola, per le presentazioni) e le demo temporanee con i dati di un cliente
     demo_getvingo = db.Column(db.Boolean, default=False)
     demo_scade = db.Column(db.Date)
-    # prezzo: fisso mensile (canone_cent) + per ogni auto movimentata nel mese + per ogni adesivo NFC attivato
+    # prezzo (03/12/2026, scelta dell'utente): attivazione una tantum + per auto in stock (media giornaliera del mese,
+    # con un minimo di auto fatturate) + per ogni adesivo NFC attivato; il fisso mensile (canone_cent) resta facoltativo
     per_auto_cent = db.Column(db.Integer)
     per_nfc_cent = db.Column(db.Integer)
+    auto_minime = db.Column(db.Integer)          # auto in stock fatturate almeno (vuoto = nessun minimo)
     # dati per la fatturazione e i pagamenti (li tiene Getvingo; quelli fiscali stanno nei Dati aziendali del dealer)
     fatt_sdi = db.Column(db.String(7), default="")          # codice destinatario della fattura elettronica
     fatt_pec = db.Column(db.String(200), default="")
@@ -87,6 +89,13 @@ class Organizzazione(db.Model):
         if self.demo_getvingo:
             return True
         return bool(self.prova and self.demo_scade and self.demo_scade >= adesso().date())
+
+    @property
+    def canone_mese_cent(self):
+        """03/12/2026: quanto paga al mese oggi, stimato (fisso + veicoli in stock ora, almeno il minimo, + adesivi
+        attivati negli ultimi 30 giorni). Senza fisso è il numero giusto per canoni, totali e previsioni."""
+        from . import console
+        return console.canone_mese(self)
 
     @property
     def canone_netto_cent(self):
@@ -1130,13 +1139,15 @@ class Piano(db.Model):
     adesivi_inclusi = db.Column(db.Integer)
     destinato = db.Column(db.String(20), default="tutti")   # tutti · concessionaria · rivenditore
     ordine = db.Column(db.Integer, default=0)
-    # 02/12/2026 notte, scelta dell'utente: fisso mensile + variabile per auto movimentata + per adesivo NFC attivato
+    # 03/12/2026, scelta dell'utente: niente fisso; per auto in stock (con un minimo) + per adesivo NFC attivato
     per_auto_cent = db.Column(db.Integer)
     per_nfc_cent = db.Column(db.Integer)
+    auto_minime = db.Column(db.Integer)
 
-    def prezzo_per(self, auto_mese=0, nfc_mese=0):
-        """Stima del mese in centesimi: fisso + auto movimentate × prezzo + adesivi attivati × prezzo."""
-        return (self.canone_cent or 0) + (auto_mese or 0) * (self.per_auto_cent or 0) + (nfc_mese or 0) * (self.per_nfc_cent or 0)
+    def prezzo_per(self, auto_stock=0, nfc_mese=0):
+        """Stima del mese in centesimi: fisso (se c'è) + auto in stock (almeno il minimo) × prezzo + adesivi attivati × prezzo."""
+        auto = max(auto_stock or 0, self.auto_minime or 0)
+        return (self.canone_cent or 0) + round(auto * (self.per_auto_cent or 0)) + (nfc_mese or 0) * (self.per_nfc_cent or 0)
 
 
 class Fattura(db.Model):

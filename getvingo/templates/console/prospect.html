@@ -32,13 +32,20 @@
   {% if elenco %}
   <div class="ios-gruppo">
     {% for p in elenco %}
-    <a class="ios-riga ios-riga-link" href="{{ url_for('piattaforma.vendita', pid=p.id) }}">
+    <div class="ios-riga cs-riga-x">
+    <a class="cs-riga-x-link" href="{{ url_for('piattaforma.vendita', pid=p.id) }}">
       <span class="ios-avatar">{{ p.nome|iniziali }}</span>
       <span class="ios-testo"><b>{{ p.nome }}</b>
         <small>{{ p.comune }}{{ ' (' ~ p.provincia ~ ')' if p.provincia }}{{ ' · ' ~ p.marchi if p.marchi }}{{ ' · ~' ~ p.auto_stimate ~ ' veicoli' if p.auto_stimate }}{{ ' · usa ' ~ p.concorrente if p.concorrente }}</small>
         {% if p.prossimo_passo or p.prossimo_il %}<small class="{{ 'cs-rosso' if p.prossimo_il and p.prossimo_il < oggi }}">{{ i('orologio', 's') }} {{ p.prossimo_il.strftime('%d/%m') if p.prossimo_il }} {{ p.prossimo_passo }}</small>{% endif %}</span>
       <span class="ios-badge {{ 'verde' if p.fase == 'vinta' else 'grigio' if p.fase == 'persa' else 'blu' }}">{{ fasi[p.fase] }}</span>
     </a>
+    <form method="post" action="{{ url_for('piattaforma.vendita_elimina', pid=p.id, fase=fase) }}"
+          onsubmit="return confirm({{ ('Eliminare la trattativa con ' ~ p.nome ~ '? Si cancellano qualifica, analisi e note. Non si può annullare.')|tojson }})">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button class="cs-x" aria-label="Elimina la trattativa con {{ p.nome }}" title="Elimina la trattativa">{{ i('x', 's') }}</button>
+    </form>
+    </div>
     {% endfor %}
   </div>
   {% else %}

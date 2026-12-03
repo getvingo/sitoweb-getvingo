@@ -1003,3 +1003,15 @@ input[type=search]:focus, .ricerca input:focus, .trova input:focus, .y-cerca inp
 .tr-leva.forte b { color: var(--ios-arancio); }
 .tr-ipotesi { margin-top: var(--sp-6); }
 @media print { .tr-arg, .tr-leva, .tr-eroe { break-inside: avoid; } }
+
+/* 03/12/2026: ✕ per eliminare una trattativa (elenco e scheda), con conferma */
+.cs-riga-x { padding: 0 var(--sp-3) 0 0; }
+.cs-riga-x-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-3); align-self: stretch;
+  padding: 10px 0 10px var(--sp-4); color: inherit; text-decoration: none; border-radius: 10px; transition: background-color var(--ios-breve); }
+.cs-riga-x-link:hover { background: var(--ios-riempimento-3); text-decoration: none; }
+.cs-riga-x form { margin: 0; flex: none; }
+.cs-x { width: 40px; height: 40px; border-radius: 50%; border: 0; background: transparent; color: var(--ios-testo-3);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: none;
+  transition: background-color var(--ios-breve), color var(--ios-breve); }
+.cs-x:hover, .cs-x:focus-visible { background: color-mix(in srgb, var(--ios-rosso) 12%, transparent); color: var(--ios-rosso); }
+.cs-x .icona { width: 16px; height: 16px; }

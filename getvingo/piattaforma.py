@@ -225,7 +225,7 @@ def indice():
         righe.append({"o": o, "n": n.get(o.id, {}), "salute": s, "stato": console.stato_cliente(o),
                       "avvio": console.percento_avvio(passi.get(o.id, {}))})
     attivi = [r for r in righe if r["stato"][0] == "attiva"]
-    mrr = sum(r["o"].canone_netto_cent for r in righe if r["o"].attiva)
+    mrr = sum(r["o"].canone_mese_cent for r in righe if r["o"].attiva)
     oggi = adesso().date()
     ids = {o.id for o in elenco}
     incassato = sum(p.importo_cent for p in Pagamento.query.filter(Pagamento.pagato_il >= per["dal"].date(),
@@ -237,6 +237,7 @@ def indice():
     scaduto = sum(v[1] for k, v in insoluti.items() if k in ids)
     uso = console.uso_periodo(per["dal"], per["al"], ids)
     variabile = sum(console.costo(o, *uso.get(o.id, (0, 0))) - o.canone_netto_cent for o in elenco if o.attiva)
+    stock_medio = round(sum(a for a, _ in uso.values()), 1)
     nuovi = sum(1 for o in elenco if o.creata_at and per["dal"] <= o.creata_at < per["al"])
     da_seguire = sorted([r for r in righe if r["salute"][0] < 75 or r["salute"][3]], key=lambda r: r["salute"][0])
     richieste = RichiestaAccesso.query.filter_by(stato="attesa").order_by(RichiestaAccesso.chiesta_at.desc()).all()
@@ -248,7 +249,7 @@ def indice():
     totali = {k: sum(r["n"].get(k, 0) for r in righe) for k in ("auto", "utenti")}
     for k in ("ddt_30", "utenti_30", "tocchi_30", "km_30"):
         totali[k] = sum(np.get(o.id, {}).get(k, 0) for o in elenco)
-    totali["movimentate"] = sum(a for a, _ in uso.values())
+    totali["stock_medio"] = stock_medio
     totali["nfc"] = sum(b for _, b in uso.values())
     serie, etichette = console.serie_totali_periodo(per["dal"], per["al"])
     serie_getvingo = {k: serie[k] for k in ("Nuovi dealer", "Incassato (€)") if k in serie}
@@ -331,7 +332,7 @@ def cliente(org_id):
             conta[u.ruolo] = conta.get(u.ruolo, 0) + 1
         ctx.update(aree=aree, stato_f=funzioni.stato(org), storia=funzioni.storia(org), nomi=funzioni.NOMI,
                    mansioni=funzioni.mansioni(org), conta_ruoli=conta, catalogo=funzioni.CATALOGO,
-                   totale=len(funzioni.CHIAVI), piani=Piano.query.order_by(Piano.canone_cent).all(),
+                   totale=len(funzioni.CHIAVI), piani=Piano.query.order_by(Piano.ordine, Piano.id).all(),
                    attivi=funzioni.ruoli_attivi(org))
     if scheda == "prezzo":
         sedi_n = max(1, console.con_org(org.id, lambda: Sede.query.filter(Sede.tipo == "propria", Sede.attiva.is_(True),
@@ -488,7 +489,7 @@ def dati_mancanti(org, az):
 @bp.route("/nuova", methods=["GET", "POST"])
 @solo_gestore
 def nuova():
-    piani = Piano.query.order_by(Piano.canone_cent).all()
+    piani = Piano.query.order_by(Piano.ordine, Piano.id).all()
     if request.method == "POST":
         f = {k: request.form.get(k, "").strip() for k in ("ragione_sociale", "nome", "email")}
         dati = Azienda(ragione_sociale=f["ragione_sociale"])  # solo per leggere e controllare il modulo
@@ -673,6 +674,7 @@ def _applica_piano(org, piano):
     org.piano = piano.nome
     org.canone_cent = piano.canone_cent
     org.per_auto_cent, org.per_nfc_cent = piano.per_auto_cent, piano.per_nfc_cent
+    org.auto_minime = piano.auto_minime
     org.attivazione_cent = piano.attivazione_cent
     org.limite_auto = piano.limite_auto
     org.limite_utenti = piano.limite_utenti
@@ -698,8 +700,9 @@ def prezzo_salva(org_id):
     piano = db.session.get(Piano, request.form.get("piano_id", type=int) or 0)
     if request.form.get("azione") == "piano" and piano:
         _applica_piano(org, piano)
-        console.registra(f"Applicato il piano {piano.nome} ({piano.canone_cent / 100:.2f} €/mese fisso, "
-                         f"{(piano.per_auto_cent or 0) / 100:.2f} € per auto, {(piano.per_nfc_cent or 0) / 100:.2f} € per NFC)", org.id)
+        console.registra(f"Applicato il piano {piano.nome} ({(piano.per_auto_cent or 0) / 100:.2f} € per veicolo in stock, "
+                         f"minimo {piano.auto_minime or 0}, {(piano.per_nfc_cent or 0) / 100:.2f} € per NFC, "
+                         f"attivazione {(piano.attivazione_cent or 0) / 100:.2f} €)", org.id)
         db.session.add(NotaCliente(cliente_id=org.id, autore=_chi(), tipo="piano", testo=f"Applicato il piano {piano.nome}."))
         db.session.commit()
         flash(f"{org.nome}: piano {piano.nome} applicato (prezzo, limiti e funzioni).", "ok")
@@ -708,6 +711,7 @@ def prezzo_salva(org_id):
         org.canone_cent = _euro(request.form.get("canone"))
         org.per_auto_cent = _euro(request.form.get("per_auto"))
         org.per_nfc_cent = _euro(request.form.get("per_nfc"))
+        org.auto_minime = _intero(request.form.get("auto_minime"))
         org.sconto_pct = min(100, _intero(request.form.get("sconto")) or 0) or None
         org.attivazione_cent = _euro(request.form.get("attivazione"))
         org.prezzo_note = (request.form.get("prezzo_note") or "").strip()
@@ -718,8 +722,9 @@ def prezzo_salva(org_id):
     if org.piano and not org.piano.endswith("(su misura)"):
         org.piano += " (su misura)"
     org.piano = org.piano or "Su misura"
-    console.registra(f"Prezzo personalizzato: fisso {org.canone_netto_cent / 100:.2f} €/mese netto, "
-                     f"{(org.per_auto_cent or 0) / 100:.2f} € per auto movimentata, {(org.per_nfc_cent or 0) / 100:.2f} € per NFC attivato", org.id)
+    console.registra(f"Prezzo personalizzato: {(org.per_auto_cent or 0) / 100:.2f} € per veicolo in stock "
+                     f"(minimo {org.auto_minime or 0}), {(org.per_nfc_cent or 0) / 100:.2f} € per NFC attivato, "
+                     f"fisso {org.canone_netto_cent / 100:.2f} €/mese, attivazione {(org.attivazione_cent or 0) / 100:.2f} €", org.id)
     db.session.commit()
     flash("Prezzo salvato.", "ok")
     return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="prezzo"))
@@ -1020,8 +1025,8 @@ def analisi():
         auto = x.get("auto", 0)
         righe.append({"o": o, "n": x, "rispar": r, "provincia": province.get(o.id, "—"),
                       "ddt_auto": round(x.get("ddt_30", 0) / auto, 2) if auto else 0,
-                      "euro_auto": round(o.canone_netto_cent / 100 / auto, 2) if auto and o.canone_netto_cent else None,
-                      "roi": round(r["euro"] / (o.canone_netto_cent / 100), 1) if o.canone_netto_cent else None})
+                      "euro_auto": round(o.canone_mese_cent / 100 / auto, 2) if auto and o.canone_mese_cent else None,
+                      "roi": round(r["euro"] / (o.canone_mese_cent / 100), 1) if o.canone_mese_cent else None})
     zone = {}
     for r in righe:
         z = zone.setdefault(r["provincia"], {"clienti": 0, "auto": 0, "ddt": 0, "prospect": 0, "valore": 0,
@@ -1029,11 +1034,11 @@ def analisi():
         z["clienti"] += 1 if r["o"].attiva else 0
         z["auto"] += r["n"].get("auto", 0)
         z["ddt"] += r["n"].get("ddt_30", 0)
-        z["mrr"] += r["o"].canone_netto_cent if r["o"].attiva else 0
+        z["mrr"] += r["o"].canone_mese_cent if r["o"].attiva else 0
     tot = {"clienti": sum(1 for r in righe if r["o"].attiva), "auto": sum(r["n"].get("auto", 0) for r in righe),
            "ddt": sum(r["n"].get("ddt_30", 0) for r in righe), "ore": round(sum(r["rispar"]["ore"] for r in righe), 1),
            "euro": sum(r["rispar"]["euro"] for r in righe),
-           "mrr": sum(r["o"].canone_netto_cent for r in righe if r["o"].attiva)}
+           "mrr": sum(r["o"].canone_mese_cent for r in righe if r["o"].attiva)}
     tot["arpu"] = round(tot["mrr"] / tot["clienti"]) if tot["clienti"] else 0
     per_tipo = {}
     for r in righe:
@@ -1041,7 +1046,7 @@ def analisi():
         t["n"] += 1
         t["auto"] += r["n"].get("auto", 0)
         t["ddt"] += r["n"].get("ddt_30", 0)
-        t["mrr"] += r["o"].canone_netto_cent if r["o"].attiva else 0
+        t["mrr"] += r["o"].canone_mese_cent if r["o"].attiva else 0
         t["euro"] += r["rispar"]["euro"]
     serie, etichette = console.serie_totali_periodo(per["dal"], per["al"])
     # 03/12/2026: statistiche generali su tutti i dealer clienti (filtrati): il dealer medio e come sono distribuiti
@@ -1117,7 +1122,7 @@ def incassi():
     return render_template("console/incassi.html", pagamenti=pagamenti, filtro=filtro, tot=tot, oggi=oggi, per=per,
                            mese_prossimo=(oggi.replace(day=28) + timedelta(days=5)).strftime("%Y-%m"),
                            mese_ora=oggi.strftime("%Y-%m"), metodi=Pagamento.METODI,
-                           mrr=sum(o.canone_netto_cent for o in console.clienti(tutti=False)), fs=fs)
+                           mrr=sum(o.canone_mese_cent for o in console.clienti(tutti=False)), fs=fs)
 
 
 @bp.route("/incassi.csv")
@@ -1248,6 +1253,7 @@ def piani():
             p.limite_utenti = _intero(request.form.get("limite_utenti"))
             p.per_auto_cent = _euro(request.form.get("per_auto"))
             p.per_nfc_cent = _euro(request.form.get("per_nfc"))
+            p.auto_minime = _intero(request.form.get("auto_minime"))
             p.per_sede_cent = None  # 03/12/2026: il prezzo non dipende dalle sedi; il pacchetto dice quante ne comprende
             p.sedi_incluse = _intero(request.form.get("sedi_incluse"))
             p.adesivi_inclusi = _intero(request.form.get("adesivi_inclusi"))
@@ -1632,7 +1638,7 @@ def vendita(pid):
                 piano = db.session.get(Piano, request.form.get("piano_id", type=int) or 0)
                 p.piano_id = piano.id if piano else None
                 if piano:
-                    p.valore_cent = piano.prezzo_per(p.movimentazioni_mese or 0, vendite.nfc_mese_stimati(p.auto_stimate))
+                    p.valore_cent = piano.prezzo_per(p.auto_stimate or 0, vendite.nfc_mese_stimati(p.auto_stimate))
                 p.fase = "offerta" if p.fase not in ("vinta", "persa") else p.fase
                 flash("Proposta salvata.", "ok")
                 fase = "proposta"
@@ -1663,7 +1669,7 @@ def vendita(pid):
     ip = console.ipotesi()
     nfc_mese = vendite.nfc_mese_stimati(p.auto_stimate)
     val = vendite.valore(p.movimentazioni_mese, p.ricerche_giorno, ip,
-                         scelto.prezzo_per(p.movimentazioni_mese or 0, nfc_mese) if scelto else 0)
+                         scelto.prezzo_per(p.auto_stimate or 0, nfc_mese) if scelto else 0)
     demo = db.session.get(Organizzazione, p.demo_id) if p.demo_id else None
     cliente = db.session.get(Organizzazione, p.cliente_id) if p.cliente_id else None
     passi_cliente = console.avvio({cliente.id}).get(cliente.id, {}) if cliente else {}
@@ -1675,6 +1681,20 @@ def vendita(pid):
                            nomi_ruoli={k: funzioni.nome_ruolo(k) for k in Utente.RUOLI},
                            stati_piano={x.id: json.loads(x.funzioni or "{}") for x in piani}, catalogo=funzioni.CATALOGO,
                            st=vendite.statistiche_proposta(p, piani, ip) if fase == "statistiche" else None)
+
+
+@bp.route("/vendite/<int:pid>/elimina", methods=["POST"])
+@solo_gestore
+def vendita_elimina(pid):
+    """03/12/2026, richiesta dell'utente: la ✕ elimina la trattativa (dopo la conferma). Il dealer cliente nato da
+    lei e la demo con i suoi dati restano."""
+    p = db.session.get(Prospect, pid) or abort(404)
+    nome = p.nome
+    console.registra(f"Trattativa eliminata: {nome} ({Prospect.FASI.get(p.fase, p.fase)})")
+    db.session.delete(p)
+    db.session.commit()
+    flash(f"Trattativa con {nome} eliminata.", "ok")
+    return redirect(url_for("piattaforma.prospect", fase=request.args.get("fase", "")))
 
 
 @bp.route("/vendite/<int:pid>/cliente", methods=["POST"])

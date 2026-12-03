@@ -11,7 +11,7 @@
 {{ selettore_periodo(per, fs.base_periodo, '12m') }}
 {{ filtri_dealer(fs.filtri, fs.opz, fs.quanti, fs.totale_dealer, url_for('piattaforma.incassi'), fs.togli, fs.nascosti) }}
 <div class="cs-numeri">
-  {{ numero('Canoni fissi attesi al mese', mrr|euro) }}
+  {{ numero('Canoni attesi al mese', mrr|euro, 'stima con lo stock di oggi') }}
   {{ numero('Incassato nel periodo', tot.mese|euro, 'rate in scadenza nel periodo ' ~ tot.anno|euro) }}
   {{ numero('Da incassare', tot.aperto|euro) }}
   {{ numero('Scaduto', tot.scaduto|euro, '', 'rosso' if tot.scaduto else '') }}
@@ -24,7 +24,7 @@
     <label class="campo"><span>Mese</span><input type="month" name="mese" value="{{ mese_ora }}"></label>
     <button class="btn primario">Crea le rate</button>
   </form>
-  <p class="tenue piccolo">Una rata per ogni dealer attivo con un prezzo e non in prova quel mese: fisso mensile + auto movimentate nel mese × prezzo per auto + adesivi NFC attivati × prezzo per adesivo (con lo sconto). Quelle già create non si duplicano; la Demo GETVINGO e le demo non pagano.</p>
+  <p class="tenue piccolo">Una rata per ogni dealer attivo con un prezzo e non in prova quel mese: veicoli in stock in media nel mese (almeno il minimo) × prezzo per veicolo + adesivi NFC attivati × prezzo per adesivo (+ il fisso, se c'è; con lo sconto). L'attivazione si registra a parte. Quelle già create non si duplicano; la Demo GETVINGO e le demo non pagano.</p>
 </section>
 
 <div class="cs-filtri">

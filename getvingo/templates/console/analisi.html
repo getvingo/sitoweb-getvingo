@@ -72,7 +72,7 @@
       <td>{{ r.provincia }}</td>
       <td class="num">{{ r.n.get('auto', 0) }}</td><td class="num">{{ r.n.get('ddt_30', 0) }}</td><td class="num">{{ r.ddt_auto }}</td>
       <td class="num">{{ r.n.get('tocchi_30', 0) }}</td><td class="num">{{ (r.n.get('km_30', 0) or 0)|round|int }}</td>
-      <td class="num">{{ r.o.canone_netto_cent|euro if r.o.canone_netto_cent else '—' }}</td>
+      <td class="num">{{ r.o.canone_mese_cent|euro if r.o.canone_mese_cent else '—' }}</td>
       <td class="num">{{ ('%.2f €'|format(r.euro_auto)) if r.euro_auto else '—' }}</td>
       <td class="num">{{ r.rispar.ore }} h · {{ r.rispar.euro }} €</td>
       <td class="num">{% if r.roi %}<b class="{{ 'verde' if r.roi >= 3 else '' }}">{{ r.roi }}×</b>{% else %}—{% endif %}</td>
