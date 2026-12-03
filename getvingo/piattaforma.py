@@ -1529,6 +1529,46 @@ FASI_VENDITA = [("qualifica", "1 · Qualifica"), ("demo", "2 · Demo"), ("valore
                 ("statistiche", "4 · Statistiche"), ("proposta", "5 · Proposta"), ("onboarding", "6 · Onboarding")]
 
 
+@bp.route("/vendite/analisi", methods=["GET", "POST"])
+@solo_gestore
+def analisi_proposta():
+    """03/12/2026, richiesta dell'utente: sezione di Vendite per analizzare un dealer a cui fare la proposta
+    commerciale: si inseriscono i suoi dati (nuovo o di una trattativa già aperta) e sotto compaiono subito le
+    statistiche dettagliate. I dati restano nella trattativa (Prospect)."""
+    if request.method == "POST":
+        pid = request.form.get("pid", type=int)
+        p = db.session.get(Prospect, pid) if pid else None
+        if p is None:
+            nome = (request.form.get("nome") or "").strip()[:200]
+            if not nome:
+                flash("Scrivi il nome del dealer.", "errore")
+                return redirect(url_for("piattaforma.analisi_proposta"))
+            p = Prospect(nome=nome, fase="contattata")
+            db.session.add(p)
+        elif request.form.get("nome"):
+            p.nome = request.form["nome"].strip()[:200] or p.nome
+        for campo in ("comune", "marchi", "concorrente"):
+            setattr(p, campo, (request.form.get(campo) or "").strip()[:200])
+        p.provincia = (request.form.get("provincia") or "").strip().upper()[:4]
+        p.tipo_cliente = request.form.get("tipo_cliente") if request.form.get("tipo_cliente") in Organizzazione.TIPI_CLIENTE else "concessionaria"
+        for campo in ("sedi", "auto_stimate", "movimentazioni_mese", "ricerche_giorno", "partner_n", "persone_n"):
+            setattr(p, campo, _intero(request.form.get(campo)))
+        if p.fase == "da_contattare":
+            p.fase = "contattata"
+        p.aggiornato_at = adesso()
+        db.session.flush()
+        console.registra(f"Analisi per proposta: {p.nome}")
+        db.session.commit()
+        return redirect(url_for("piattaforma.analisi_proposta", pid=p.id) + "#risultati")
+    p = db.session.get(Prospect, request.args.get("pid", type=int) or 0)
+    aperte = Prospect.query.filter(Prospect.fase.notin_(("vinta", "persa"))).order_by(Prospect.nome).all()
+    st = None
+    if p is not None:
+        piani = Piano.query.order_by(Piano.ordine, Piano.canone_cent).all()
+        st = vendite.statistiche_proposta(p, piani)
+    return render_template("console/analisi_proposta.html", p=p, st=st, aperte=aperte, tipi=Organizzazione.TIPI_CLIENTE)
+
+
 @bp.route("/vendite/<int:pid>", methods=["GET", "POST"])
 @solo_gestore
 def vendita(pid):

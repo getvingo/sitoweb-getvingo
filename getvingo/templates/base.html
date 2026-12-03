@@ -100,6 +100,7 @@
     <span class="bl-linea" role="separator"></span>
     <span class="bl-titolo">Vendite e onboarding</span>
     <a href="{{ url_for('piattaforma.prospect') }}" class="{{ 'attivo' if ep in ('piattaforma.prospect', 'piattaforma.vendita') }}">{{ i('bandiera') }}<span>Trattative e proposte</span></a>
+    <a href="{{ url_for('piattaforma.analisi_proposta') }}" class="{{ 'attivo' if ep == 'piattaforma.analisi_proposta' }}">{{ i('cronometro') }}<span>Analisi per proposta</span></a>
     <a href="{{ url_for('piattaforma.piani') }}" class="{{ 'attivo' if ep == 'piattaforma.piani' }}">{{ i('gestione') }}<span>Pacchetti</span></a>
     <span class="bl-linea" role="separator"></span>
     <span class="bl-titolo">Vista concessionaria</span>

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i %}
+{% from "console/_macro.html" import testa %}
+{% block titolo %}Analisi per proposta · Console Getvingo{% endblock %}
+{% block larghezza %}largo{% endblock %}
+{% block contenuto %}
+{# 03/12/2026, richiesta dell'utente: analisi del dealer a cui fare la proposta commerciale, con i suoi dati #}
+{% call testa('Vendite e onboarding', 'Analisi per proposta', 'Inserisci i dati che ti dà il dealer: sotto compaiono subito tempo e soldi che risparmia, ogni pacchetto con i suoi numeri, i primi 12 mesi e il confronto con i dealer clienti simili. I dati restano nella sua trattativa.') %}
+<div class="azioni-titolo">
+  {% if p %}<a class="btn" href="{{ url_for('piattaforma.analisi_proposta') }}">{{ i('piu', 's') }} Nuovo dealer</a>
+  <a class="btn" href="{{ url_for('piattaforma.vendita', pid=p.id, fase='proposta') }}">Apri la trattativa {{ i('chevron', 's') }}</a>{% endif %}
+</div>
+{% endcall %}
+
+{% if aperte %}
+<form method="get" class="cs-filtri-stat cs-stampa-no">
+  <span class="cs-filtri-stat-t">{{ i('bandiera', 's') }} Trattativa</span>
+  <label class="cs-filtro {{ 'attivo' if p }}"><span class="cs-vh">Trattativa aperta</span>
+    <select name="pid" onchange="this.form.submit()">
+      <option value="">Nuovo dealer</option>
+      {% for x in aperte %}<option value="{{ x.id }}" {{ 'selected' if p and p.id == x.id }}>{{ x.nome }}{{ ' (' ~ x.provincia ~ ')' if x.provincia }}</option>{% endfor %}
+    </select></label>
+  <noscript><button class="btn piccolo">Apri</button></noscript>
+</form>
+{% endif %}
+
+<form method="post" class="scheda cs-stampa-no">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">{% if p %}<input type="hidden" name="pid" value="{{ p.id }}">{% endif %}
+  <h2>{{ 'I dati di ' ~ p.nome if p else 'I dati del dealer' }}</h2>
+  <div class="cs-griglia-campi cs-griglia-3">
+    <label class="campo"><span>Nome del dealer</span><input name="nome" {{ 'required' if not p }} value="{{ p.nome if p else '' }}" placeholder="Es. Autosalone Rossi"></label>
+    <label class="campo"><span>Tipo</span><select name="tipo_cliente">{% for k, v in tipi.items() %}<option value="{{ k }}" {{ 'selected' if p and p.tipo_cliente == k }}>{{ v }}</option>{% endfor %}</select></label>
+    <label class="campo"><span>Marchi</span><input name="marchi" value="{{ p.marchi if p else '' }}" placeholder="Es. Volkswagen, Audi"></label>
+    <label class="campo"><span>Comune</span><input name="comune" value="{{ p.comune if p else '' }}"></label>
+    <label class="campo"><span>Provincia</span><input name="provincia" maxlength="4" value="{{ p.provincia if p else '' }}" placeholder="TV"></label>
+    <label class="campo"><span>Cosa usa oggi</span><input name="concorrente" value="{{ p.concorrente if p else '' }}" placeholder="Carta, Excel, gestionale…"></label>
+    <label class="campo"><span>Sedi e piazzali</span><input name="sedi" inputmode="numeric" value="{{ p.sedi if p and p.sedi else '' }}" placeholder="1"></label>
+    <label class="campo"><span>Veicoli in stock</span><input name="auto_stimate" inputmode="numeric" value="{{ p.auto_stimate if p and p.auto_stimate else '' }}"></label>
+    <label class="campo"><span>Spostamenti con DDT al mese</span><input name="movimentazioni_mese" inputmode="numeric" value="{{ p.movimentazioni_mese if p and p.movimentazioni_mese else '' }}"></label>
+    <label class="campo"><span>Volte al giorno che cercano un'auto</span><input name="ricerche_giorno" inputmode="numeric" value="{{ p.ricerche_giorno if p and p.ricerche_giorno else '' }}"></label>
+    <label class="campo"><span>Persone che spostano o preparano</span><input name="persone_n" inputmode="numeric" value="{{ p.persone_n if p and p.persone_n else '' }}"></label>
+    <label class="campo"><span>Partner (carrozzerie, officine…)</span><input name="partner_n" inputmode="numeric" value="{{ p.partner_n if p and p.partner_n else '' }}"></label>
+  </div>
+  <div class="cs-azioni-campi"><button class="btn primario">{{ i('cronometro', 's') }} {{ 'Ricalcola' if p else 'Calcola e salva la trattativa' }}</button></div>
+</form>
+
+<div id="risultati">
+{% if p and st %}
+{% include "console/_statistiche_proposta.html" %}
+{% else %}
+<div class="ios-vuoto">{{ i('cronometro') }}<b>Le statistiche compaiono qui</b><span>Scrivi almeno nome, veicoli in stock e spostamenti al mese, poi Calcola.</span></div>
+{% endif %}
+</div>
+{% endblock %}

@@ -4,7 +4,9 @@
 {% block titolo %}Vendite · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
-{{ testa('Console Getvingo', 'Vendite e onboarding', 'I dealer da acquisire, zona per zona: cosa usano oggi, a che punto è la trattativa, il prossimo passo. Ogni dealer apre la sua scheda: qualifica, demo con i suoi dati, valore, proposta, onboarding.') }}
+{% call testa('Console Getvingo', 'Vendite e onboarding', 'I dealer da acquisire, zona per zona: cosa usano oggi, a che punto è la trattativa, il prossimo passo. Ogni dealer apre la sua scheda: qualifica, demo con i suoi dati, valore, proposta, onboarding.') %}
+<div class="azioni-titolo"><a class="btn primario" href="{{ url_for('piattaforma.analisi_proposta') }}">{{ i('cronometro', 's') }} Analisi per proposta</a></div>
+{% endcall %}
 
 <div class="cs-numeri">
   {% for k, n in fasi.items() if k not in ('persa',) %}

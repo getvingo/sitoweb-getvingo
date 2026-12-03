@@ -5183,6 +5183,28 @@ class TestConsoleNotte3Dicembre(TestConsoleGetvingo):
         vend = self.c.get("/piattaforma/nuovi-clienti").get_data(as_text=True)
         self.assertIn("Per zona", vend)
 
+    def test_analisi_per_proposta(self):
+        from getvingo.models import Prospect
+        self.c.get("/piattaforma/piani")
+        vuota = self.c.get("/piattaforma/vendite/analisi").get_data(as_text=True)
+        self.assertIn("Le statistiche compaiono qui", vuota)
+        self.assertIn("Analisi per proposta</span>", vuota)  # nella barra, sotto Vendite e onboarding
+        r = self.c.post("/piattaforma/vendite/analisi", data={"nome": "Autosalone Rossi", "provincia": "tv", "sedi": "2",
+                                                              "auto_stimate": "80", "movimentazioni_mese": "40",
+                                                              "ricerche_giorno": "6", "persone_n": "3", "partner_n": "5"})
+        with self.app.app_context():
+            p = Prospect.query.filter_by(nome="Autosalone Rossi").one()
+            self.assertEqual((p.provincia, p.sedi, p.auto_stimate, p.fase), ("TV", 2, 80, "contattata"))
+            pid = p.id
+        self.assertIn(f"pid={pid}", r.headers["Location"])
+        pagina = self.c.get(f"/piattaforma/vendite/analisi?pid={pid}").get_data(as_text=True)
+        for testo in ("Il suo lavoro oggi", "I pacchetti con i suoi numeri", "Primi 12 mesi", "Ricalcola"):
+            self.assertIn(testo, pagina)
+        self.c.post("/piattaforma/vendite/analisi", data={"pid": pid, "auto_stimate": "90"})
+        with self.app.app_context():
+            self.assertEqual(db.session.get(Prospect, pid).auto_stimate, 90)
+        self.assertIn("Statistiche con i dati", self.c.get(f"/piattaforma/vendite/{pid}?fase=statistiche").get_data(as_text=True))
+
     def test_mappa_stock_luoghi_allo_stesso_indirizzo(self):
         self.entra("admin")
         with self.app.app_context():
