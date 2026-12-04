@@ -3802,6 +3802,26 @@ class TestTelefonoSnello(Base):
             self.assertEqual((Danno.query.one().zona, Danno.query.one().descrizione), ("Cofano", ""))
         self.assertIn("Nessuna descrizione", self.c.get("/danno/1").get_data(as_text=True))
 
+    def test_dashboard_amministratore_dal_telefono(self):
+        # 04/12/2026: dal telefono l'amministratore passa a "Dashboard" (la Home da computer) e torna a "Per te"
+        self.entra("admin")
+        pagina = self.c.get("/").get_data(as_text=True)
+        self.assertIn('aria-label="Cosa vedere"', pagina)
+        self.assertIn('class="y-home solo-computer"', pagina)
+        self.assertIn("Da fare per te", pagina)
+        pagina = self.c.get("/?vista=dashboard").get_data(as_text=True)
+        self.assertIn('class="y-home y-home-tel"', pagina)
+        self.assertNotIn("Da fare per te", pagina)
+        # la scelta resta anche cambiando i filtri della dashboard
+        self.assertIn('class="y-home y-home-tel"', self.c.get("/?periodo=7").get_data(as_text=True))
+        pagina = self.c.get("/?vista=per-te").get_data(as_text=True)
+        self.assertIn('class="y-home solo-computer"', pagina)
+        # le altre mansioni non hanno la scelta
+        self.entra("autista")
+        pagina = self.c.get("/?vista=dashboard").get_data(as_text=True)
+        self.assertNotIn('aria-label="Cosa vedere"', pagina)
+        self.assertIn('class="y-home solo-computer"', pagina)
+
     def test_home_dal_telefono_cose_per_te(self):
         vid = self.abbina()
         self.entra("ufficio")

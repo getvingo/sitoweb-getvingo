@@ -1088,3 +1088,42 @@ input[type=search]:focus, .ricerca input:focus, .trova input:focus, .y-cerca inp
 .cs-avvisi-dati { border-left: 3px solid #C2410C; padding: var(--sp-3) var(--sp-4); margin: var(--sp-3) 0; background: rgba(194, 65, 12, .06); border-radius: 12px; }
 .cs-avvisi-dati ul { margin: var(--sp-1) 0 0; padding-left: 18px; }
 @media print { .cs-avvisi-dati { display: none; } }
+
+/* 04/12/2026: dashboard dell'amministratore dal telefono (Home → Dashboard, `.y-home-tel`) */
+.y-vista-tel { display: flex; margin: 0 0 var(--sp-4); }
+.y-vista-tel a { flex: 1 1 0; text-align: center; min-height: 40px; display: flex; align-items: center; justify-content: center; font-weight: 600; }
+@media (max-width: 1023px) {
+  .y-home-tel { gap: var(--sp-4); }
+  .y-home-tel .y-testa { flex-direction: column; align-items: stretch; }
+  .y-home-tel .y-testa h1 { font-size: 26px; }
+  .y-home-tel .y-testa-dx { flex-direction: column; align-items: stretch; }
+  .y-home-tel .y-sede select, .y-home-tel .y-cerca { width: 100%; }
+  .y-home-tel .y-cima, .y-home-tel .y-due { display: flex; flex-direction: column; }
+  .y-home-tel .y-due > .y-box, .y-home-tel .y-cima > * { flex: 1 1 auto; width: 100%; min-width: 0; }
+  .y-home-tel .y-tre > * { flex: 1 1 100%; min-width: 0; }
+  .y-home-tel .y-box-testa { flex-wrap: wrap; gap: var(--sp-2); }
+  .y-home-tel .y-box-testa .y-segmenti { width: 100%; display: flex; }
+  .y-home-tel .y-box-testa .y-segmenti a { flex: 1 1 0; text-align: center; }
+  .y-home-tel .y-scorre { -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+  .y-home-tel .y-cal-scorre .y-cal { grid-template-columns: repeat(7, 72%); }
+  .y-home-tel .y-marche { grid-template-columns: 1fr; }
+}
+@media (max-width: 1023px) { .y-home-tel .y-cerca .chiedi-barra input { font-size: 16px; } }
+/* 04/12/2026: dashboard dal telefono, seconda passata (controllo a 390 px): frecce del calendario su una riga,
+   tabelle Da fare e Movimentazioni come righe a carta (niente colonne tagliate né scorrimento di lato) */
+@media (max-width: 1023px) {
+  .y-home-tel .y-frecce { width: 100%; flex-wrap: wrap; }
+  .y-home-tel .y-frecce .btn { flex: 1 1 100%; justify-content: center; }
+  .y-home-tel .y-frecce b { flex: 1 1 auto; text-align: center; }
+  .y-home-tel .y-tab, .y-home-tel .y-fare { min-width: 0; display: block; }
+  .y-home-tel .y-tab thead { display: none; }
+  .y-home-tel .y-tab tbody { display: block; }
+  .y-home-tel .y-tab tbody tr { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border-top: 1px solid var(--linea); }
+  .y-home-tel .y-tab tbody tr > td { display: block; padding: 0 !important; border: 0; box-shadow: none !important; }
+  .y-home-tel .y-fare tr.y-fare-adesso { box-shadow: inset 3px 0 0 var(--in-ritardo); }
+  .y-home-tel .y-fare tr.y-fare-oggi { box-shadow: inset 3px 0 0 var(--arancio); }
+  .y-home-tel .y-tab td.y-azione { text-align: left; margin-top: 4px; }
+  .y-home-tel .y-tab td.y-azione .btn { width: 100%; justify-content: center; }
+  .y-home-tel .y-tab td:empty { display: none; }
+}
+@media (max-width: 1023px) { .y-home-tel .y-fascia > th { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; padding: 4px 0 !important; background: none; } .y-home-tel .y-fascia > th .icona { margin: 0; } }

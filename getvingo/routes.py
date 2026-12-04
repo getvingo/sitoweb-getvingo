@@ -709,8 +709,14 @@ def home():
     da_fare, totale_da_fare, mie_fare = _da_fare_home(gruppi, tutte)
     danni = Danno.query.filter(Danno.risolto_at.is_(None), Danno.rimosso.is_(False)).order_by(Danno.segnalato_at.desc()).all()
     pronte_oggi = [e for e in _eventi_calendario(oggi, oggi) if e["stato"] != "ritardo"]
+    # 04/12/2026, richiesta dell'utente: dal telefono l'amministratore sceglie "Per te" (Tocca e Da fare per te) o
+    # "Dashboard" (la Home da computer, adattata allo schermo stretto); la scelta resta nella sessione
+    admin_tel = g.utente.ruolo == "admin"
+    if admin_tel and request.args.get("vista") in ("dashboard", "per-te"):
+        session["home_dashboard"] = request.args["vista"] == "dashboard"
+    dashboard_tel = admin_tel and bool(session.get("home_dashboard"))
     return render_template(
-        "home.html", da_fare=da_fare, totale_da_fare=totale_da_fare, solo_mie_fare=mie_fare,
+        "home.html", admin_tel=admin_tel, dashboard_tel=dashboard_tel, da_fare=da_fare, totale_da_fare=totale_da_fare, solo_mie_fare=mie_fare,
         REPARTI_DA_FARE=REPARTI_DA_FARE, danni=danni, pronte_oggi=pronte_oggi,
         ora=adesso(), data_lunga=dashboard.data_lunga(oggi), sede_id=sede_id,
         sedi=Sede.query.filter_by(attiva=True, tipo="propria").filter(Sede.sede_legale.isnot(True)).order_by(Sede.nome).all(),

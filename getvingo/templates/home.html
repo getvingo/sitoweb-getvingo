@@ -14,6 +14,14 @@
 {% block contenuto %}
 
 {# ======================= TELEFONO DEL PERSONALE: solo ciò che serve per muovere e preparare le auto ======================= #}
+{# 04/12/2026: dal telefono l'amministratore passa da "Per te" alla dashboard completa e ritorno #}
+{% if admin_tel %}
+<div class="y-segmenti y-vista-tel solo-telefono" role="group" aria-label="Cosa vedere">
+  <a href="{{ url_for('main.home', vista='per-te') }}" aria-pressed="{{ 'false' if dashboard_tel else 'true' }}">Per te</a>
+  <a href="{{ url_for('main.home', vista='dashboard') }}" aria-pressed="{{ 'true' if dashboard_tel else 'false' }}">Dashboard</a>
+</div>
+{% endif %}
+{% if not dashboard_tel %}
 <section class="y-tel solo-telefono">
   {{ tocca_adesivo() }}
   <div class="y-tel-testa"><h1>Da fare per te</h1><span>{{ compiti|length }}</span></div>
@@ -43,8 +51,10 @@
   </section>
 </section>
 
-{# ======================= COMPUTER: HOME DEI GESTORI ======================= #}
-<div class="y-home solo-computer">
+{% endif %}
+
+{# ======================= COMPUTER: HOME DEI GESTORI (e dal telefono per l'amministratore, se sceglie Dashboard) ======================= #}
+<div class="y-home {{ 'y-home-tel' if dashboard_tel else 'solo-computer' }}">
   <header class="y-testa">
     <div><span class="y-data">{{ data_lunga }} · aggiornato alle {{ ora.strftime('%H:%M') }}</span><h1>Home</h1></div>
     <div class="y-testa-dx">
