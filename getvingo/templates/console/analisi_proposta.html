@@ -37,7 +37,7 @@
     <label class="campo"><span>Sedi e piazzali</span><input name="sedi" inputmode="numeric" value="{{ p.sedi if p and p.sedi else '' }}" placeholder="1"></label>
     <label class="campo"><span>Veicoli in stock</span><input name="auto_stimate" inputmode="numeric" value="{{ p.auto_stimate if p and p.auto_stimate else '' }}"></label>
     <label class="campo"><span>Spostamenti con DDT al mese</span><input name="movimentazioni_mese" inputmode="numeric" value="{{ p.movimentazioni_mese if p and p.movimentazioni_mese else '' }}"></label>
-    <label class="campo"><span>Volte al giorno che cercano un'auto</span><input name="ricerche_giorno" inputmode="numeric" value="{{ p.ricerche_giorno if p and p.ricerche_giorno else '' }}"></label>
+    <label class="campo"><span>Volte al giorno che cercano un'auto</span><input name="ricerche_giorno" inputmode="numeric" value="{{ p.ricerche_giorno if p and p.ricerche_giorno else '' }}" placeholder="{{ 'Proposto: ' ~ ricerche_proposte(p) if p else 'Proposto: 1 ogni 10 veicoli' }}"></label>
     <label class="campo"><span>Persone che spostano o preparano</span><input name="persone_n" inputmode="numeric" value="{{ p.persone_n if p and p.persone_n else '' }}"></label>
     <label class="campo"><span>Partner (carrozzerie, officine…)</span><input name="partner_n" inputmode="numeric" value="{{ p.partner_n if p and p.partner_n else '' }}"></label>
   </div>

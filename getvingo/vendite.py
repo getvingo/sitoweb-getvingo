@@ -212,6 +212,15 @@ ATTIVITA = [
 ]
 
 
+def ricerche_giorno(p):
+    """Volte al giorno che si cerca un'auto in piazzale: quelle date dal dealer o, se mancano, una proposta prudente
+    (una ricerca al giorno ogni 10 veicoli in stock, almeno 5). 04/12/2026, richiesta dell'utente: senza il dato la
+    stima del valore delle ore perse a cercare le auto spariva dal report e dalle statistiche."""
+    if p.ricerche_giorno:
+        return p.ricerche_giorno
+    return max(5, round((p.auto_stimate or 0) / 10))
+
+
 def dati_analisi(p, ip=None):
     """{chiave: valore} dei dati della trattativa per il report, con i valori proposti dove mancano, e l'elenco delle
     chiavi proposte (non date dal dealer)."""
@@ -229,6 +238,8 @@ def dati_analisi(p, ip=None):
                 v = ip["costo_ora"]
             proposti.append(k)
         out[k] = float(v)
+    if not p.ricerche_giorno:
+        proposti.append("ricerche_giorno")
     return out, proposti
 
 
@@ -239,7 +250,7 @@ def _f(n, dec=0):
 
 def argomenti_trattativa(p, ip, d):
     """Il tempo risparmiato attività per attività e quanto vale: volte al mese, minuti oggi e con Getvingo, ore e euro."""
-    volte = {"ricerca": (p.ricerche_giorno or 0) * 21, "interne": d["telefonate_interne"] * 21,
+    volte = {"ricerca": ricerche_giorno(p) * 21, "interne": d["telefonate_interne"] * 21,
              "ddt": p.movimentazioni_mese or 0, "archivio": p.movimentazioni_mese or 0,
              "partner": d["lavori_partner"] * d["telefonate_lavoro"], "consegne": d["vendute_mese"]}
     minuti_oggi = {"ricerca": ip["minuti_ricerca"], "ddt": ip["minuti_ddt"]}
@@ -269,7 +280,7 @@ def statistiche_proposta(p, piani, ip=None):
     stock = p.auto_stimate or 0
     sedi = p.sedi or 1
     mov = p.movimentazioni_mese or 0
-    ric_g = p.ricerche_giorno or 0
+    ric_g = ricerche_giorno(p)
     persone = p.persone_n or 0
     partner = p.partner_n or 0
     ric_m = ric_g * 21

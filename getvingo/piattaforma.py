@@ -1795,7 +1795,7 @@ def analisi_proposta():
         piani = Piano.query.order_by(Piano.ordine, Piano.canone_cent).all()
         st = vendite.statistiche_proposta(p, piani)
     salvati = json.loads(p.analisi or "{}") if p is not None and p.analisi else {}
-    return render_template("console/analisi_proposta.html", p=p, st=st, aperte=aperte, tipi=Organizzazione.TIPI_CLIENTE,
+    return render_template("console/analisi_proposta.html", p=p, st=st, ricerche_proposte=vendite.ricerche_giorno, aperte=aperte, tipi=Organizzazione.TIPI_CLIENTE,
                            dati_def=vendite.DATI_ANALISI, salvati=salvati,
                            proposti=vendite.dati_analisi(Prospect(), console.ipotesi())[0] if p is None else
                            {k: v for k, v in vendite.dati_analisi(Prospect(nome=p.nome, auto_stimate=p.auto_stimate,
@@ -1881,13 +1881,13 @@ def vendita(pid):
     scelto = db.session.get(Piano, p.piano_id) if p.piano_id else consigliato
     ip = console.ipotesi()
     nfc_mese = vendite.nfc_mese_stimati(p.auto_stimate)
-    val = vendite.valore(p.movimentazioni_mese, p.ricerche_giorno, ip,
+    val = vendite.valore(p.movimentazioni_mese, vendite.ricerche_giorno(p), ip,
                          scelto.prezzo_per(p.auto_stimate or 0, nfc_mese) if scelto else 0)
     demo = db.session.get(Organizzazione, p.demo_id) if p.demo_id else None
     cliente = db.session.get(Organizzazione, p.cliente_id) if p.cliente_id else None
     passi_cliente = console.avvio({cliente.id}).get(cliente.id, {}) if cliente else {}
     return render_template("console/vendita.html", p=p, fase=fase, fasi=FASI_VENDITA, piani=piani, consigliato=consigliato,
-                           scelto=scelto, val=val, ip=ip, demo=demo, cliente=cliente, tipi=Organizzazione.TIPI_CLIENTE,
+                           scelto=scelto, val=val, ip=ip, ricerche_proposte=vendite.ricerche_giorno(p), demo=demo, cliente=cliente, tipi=Organizzazione.TIPI_CLIENTE,
                            passi=vendite.PASSI_ONBOARDING, fatti=json.loads(p.onboarding or "{}"),
                            passi_avvio=console.PASSI_AVVIO, passi_cliente=passi_cliente, fasi_trattativa=Prospect.FASI,
                            tipo_prezzo=vendite.TIPO_PREZZO, ruoli_piano={x.id: vendite.ruoli_piano(x) for x in piani}, nfc_mese=nfc_mese,

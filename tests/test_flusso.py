@@ -5193,6 +5193,20 @@ class TestConsoleNotte3Dicembre(TestConsoleGetvingo):
         vend = self.c.get("/piattaforma/nuovi-clienti").get_data(as_text=True)
         self.assertIn("Per zona", vend)
 
+    def test_ricerca_in_piazzale_stimata_anche_senza_dato(self):
+        # 04/12/2026: senza "volte al giorno che cercano un'auto" la stima delle ore perse a cercare spariva
+        self.c.get("/piattaforma/piani")
+        self.c.post("/piattaforma/vendite/analisi", data={"nome": "Autosalone Neri", "provincia": "VE",
+                                                          "auto_stimate": "150", "movimentazioni_mese": "30"})
+        from getvingo.models import Prospect
+        with self.app.app_context():
+            pid = Prospect.query.filter_by(nome="Autosalone Neri").one().id
+        report = self.c.get(f"/piattaforma/vendite/{pid}/report").get_data(as_text=True)
+        self.assertIn("Trovare le vetture in piazzale", report)
+        self.assertIn("valori prudenti", report)
+        # proposta: 150 veicoli / 10 = 15 ricerche al giorno × 21 = 315 volte al mese
+        self.assertIn(">315<", report)
+
     def test_analisi_per_proposta(self):
         import json
         from getvingo.models import Prospect
