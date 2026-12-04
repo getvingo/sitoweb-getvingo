@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i %}
-{% from "console/_macro.html" import testa %}
+{% from "console/_macro.html" import testa, domanda %}
 {% block titolo %}Analisi per proposta · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
@@ -34,21 +34,21 @@
     <label class="campo"><span>Comune</span><input name="comune" value="{{ p.comune if p else '' }}"></label>
     <label class="campo"><span>Provincia</span><input name="provincia" maxlength="4" value="{{ p.provincia if p else '' }}" placeholder="TV"></label>
     <label class="campo"><span>Cosa usa oggi</span><input name="concorrente" value="{{ p.concorrente if p else '' }}" placeholder="Carta, Excel, gestionale…"></label>
-    <label class="campo"><span>Sedi e piazzali</span><input name="sedi" inputmode="numeric" value="{{ p.sedi if p and p.sedi else '' }}" placeholder="1"></label>
-    <label class="campo"><span>Veicoli in stock</span><input name="auto_stimate" inputmode="numeric" value="{{ p.auto_stimate if p and p.auto_stimate else '' }}"></label>
-    <label class="campo"><span>Spostamenti con DDT al mese</span><input name="movimentazioni_mese" inputmode="numeric" value="{{ p.movimentazioni_mese if p and p.movimentazioni_mese else '' }}"></label>
-    <label class="campo"><span>Volte al giorno che cercano un'auto</span><input name="ricerche_giorno" inputmode="numeric" value="{{ p.ricerche_giorno if p and p.ricerche_giorno else '' }}" placeholder="{{ 'Proposto: ' ~ ricerche_proposte(p) if p else 'Proposto: 1 ogni 10 veicoli' }}"></label>
-    <label class="campo"><span>Persone che spostano o preparano</span><input name="persone_n" inputmode="numeric" value="{{ p.persone_n if p and p.persone_n else '' }}"></label>
-    <label class="campo"><span>Partner (carrozzerie, officine…)</span><input name="partner_n" inputmode="numeric" value="{{ p.partner_n if p and p.partner_n else '' }}"></label>
+  </div>
+  <h3 class="ios-sezione">Quanto lavora</h3>
+  <div class="cs-griglia-campi cs-griglia-3">
+    {% for k in ('auto_stimate', 'sedi', 'movimentazioni_mese', 'ricerche_giorno', 'persone_n', 'partner_n') %}
+    {% set v = p[k] if p and p[k] else '' %}
+    {{ domanda(domande[k], k, v, ('Proposto: ' ~ ricerche_proposte(p) if p else 'Proposto: 1 ogni 10 veicoli, da 5 a 30') if k == 'ricerche_giorno' else ('1' if k == 'sedi' else '')) }}
+    {% endfor %}
   </div>
   <h3 class="ios-sezione">Per il report del tempo risparmiato</h3>
-  <p class="tenue piccolo">Chiedili al dealer: più sono suoi, più l'analisi è forte. Se li lasci vuoti uso il valore proposto (scritto in grigio).</p>
+  <p class="tenue piccolo">Chiedili al dealer così come sono scritti, con il periodo indicato: più sono suoi, più l'analisi è forte. Se li lasci vuoti uso il valore proposto (scritto in grigio).</p>
   <div class="cs-griglia-campi cs-griglia-3">
     {% for k, etichetta, unita, _ in dati_def %}
     {% set v = salvati.get(k) %}
-    <label class="campo"><span>{{ etichetta }} <small class="tenue">({{ unita }})</small></span>
-      <input name="a_{{ k }}" inputmode="decimal" value="{{ ('%g'|format(v)).replace('.', ',') if v is not none else '' }}"
-             placeholder="{{ ('%g'|format(proposti[k])).replace('.', ',') if proposti.get(k) is not none else '' }}"></label>
+    {{ domanda(domande[k], 'a_' ~ k, ('%g'|format(v)).replace('.', ',') if v is not none else '',
+               ('Proposto: ' ~ ('%g'|format(proposti[k])).replace('.', ',')) if proposti.get(k) is not none else '', decimali=True) }}
     {% endfor %}
   </div>
   <div class="cs-azioni-campi"><button class="btn primario">{{ i('cronometro', 's') }} {{ 'Ricalcola' if p else 'Calcola e salva la trattativa' }}</button></div>

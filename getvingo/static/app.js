@@ -738,3 +738,28 @@
     location.href = qui.pathname + qui.search + qui.hash;
   }, true);
 })();
+
+// 04/12/2026: domande al dealer nella console (macro `domanda`): mentre si scrive, per i numeri al giorno "= N al mese"
+// (21 giorni lavorativi) e l'avviso se il numero è oltre il massimo credibile.
+(function () {
+  function num(t) { return parseFloat(String(t || '').replace(/\./g, '').replace(',', '.')); }
+  function aggiorna(box) {
+    var campo = box.querySelector('input'), esito = box.querySelector('[data-esito]');
+    if (!campo || !esito) return;
+    var v = num(campo.value), max = num(box.dataset.max), min = num(box.dataset.min) || 0;
+    var testo = '', fuori = false;
+    if (!isNaN(v) && campo.value.trim() !== '') {
+      if (box.hasAttribute('data-giorno')) testo = '= ' + Math.round(v * 21).toLocaleString('it-IT') + ' al mese (21 giorni lavorativi)';
+      if ((max && v > max) || v < min) {
+        fuori = true;
+        testo = (testo ? testo + ' · ' : '') + (v > max ? 'Sembra troppo: oltre ' + max.toLocaleString('it-IT') + '. Controlla periodo e cosa si conta.' : 'Sembra troppo poco.');
+      }
+    }
+    esito.textContent = testo;
+    box.classList.toggle('fuori-scala', fuori);
+  }
+  document.querySelectorAll('[data-domanda]').forEach(function (box) {
+    aggiorna(box);
+    box.addEventListener('input', function () { aggiorna(box); });
+  });
+})();

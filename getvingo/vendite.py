@@ -187,14 +187,78 @@ def valore(movimentazioni_mese, ricerche_giorno, ipotesi=None, canone_cent=0):
 # mese, minuti oggi, minuti con Getvingo. Dati chiesti al dealer (vuoti = valore proposto).
 # chiave, etichetta, unità, valore proposto (funzione del prospect)
 DATI_ANALISI = [
-    ("telefonate_interne", "Telefonate tra colleghi al giorno per sapere dov'è un'auto o se è pronta", "al giorno",
-     lambda p: max(2, (p.persone_n or 3) * 2)),
-    ("lavori_partner", "Auto mandate ai partner al mese", "auto", lambda p: max(1, round((p.movimentazioni_mese or 30) / 3))),
-    ("telefonate_lavoro", "Telefonate per sapere a che punto è un lavoro", "telefonate", lambda p: 2),
-    ("vendute_mese", "Auto consegnate ai clienti al mese", "auto", lambda p: max(1, round((p.auto_stimate or 40) / 2.5))),
-    ("costo_ora", "Costo di un'ora di lavoro del personale", "€", lambda p: None),
-    ("margine_auto", "Margine medio su un'auto venduta", "€", lambda p: 900),
+    ("telefonate_interne", "Telefonate o messaggi tra colleghi per sapere dov'è un veicolo o se è pronto",
+     "in un giorno, tutto il dealer", lambda p: max(2, (p.persone_n or 3) * 2)),
+    ("lavori_partner", "Veicoli mandati ai partner (carrozzeria, officina, lavaggio…)", "in un mese",
+     lambda p: max(1, round((p.movimentazioni_mese or 30) / 3))),
+    ("telefonate_lavoro", "Telefonate al partner per sapere a che punto è un lavoro", "per ogni veicolo", lambda p: 2),
+    ("vendute_mese", "Veicoli consegnati ai clienti", "in un mese", lambda p: max(1, round((p.auto_stimate or 40) / 2.5))),
+    ("costo_ora", "Costo aziendale di un'ora di lavoro di un addetto", "€ l'ora", lambda p: None),
+    ("margine_auto", "Margine lordo medio su un veicolo venduto", "€ per veicolo", lambda p: 900),
 ]
+
+# 04/12/2026, richiesta dell'utente ("rendi tutte le richieste più precise": una trattativa aveva 250 ricerche al giorno,
+# cioè 5.250 al mese): ogni domanda al dealer con il periodo e chi conta, un esempio, cosa non contare, il valore
+# massimo credibile e, per i numeri al giorno, quante volte fanno in un mese. Usato dai moduli (macro `domanda`) e dai
+# controlli (`dati_fuori_scala`).
+DOMANDE = {
+    "sedi": {"etichetta": "Sedi e piazzali dove tiene i veicoli", "unita": "luoghi",
+             "aiuto": "Ogni indirizzo diverso: sede, piazzali, magazzini. Es. una sede e due piazzali = 3.", "max": 30},
+    "auto_stimate": {"etichetta": "Veicoli in stock oggi, in tutte le sedi", "unita": "veicoli",
+                     "aiuto": "Nuovi, usati e commerciali presenti adesso, anche quelli dai partner. Non le auto vendute in un anno.",
+                     "max": 5000},
+    "movimentazioni_mese": {"etichetta": "Spostamenti con DDT in un mese", "unita": "DDT al mese",
+                            "aiuto": "Ogni veicolo che esce con un documento: verso un'altra sede, un partner o un cliente. Andata e ritorno = 2.",
+                            "max": 3000},
+    "ricerche_giorno": {"etichetta": "Volte in un giorno che qualcuno va a cercare un veicolo in piazzale",
+                        "unita": "al giorno, tutto il dealer", "giorno": True, "max": 80,
+                        "aiuto": "Quante volte, in una giornata normale, una persona deve andare a cercare un'auto di cui non sa il posto. Non è il numero di auto in piazzale né un numero al mese. Es. 10–20 per un piazzale da 150 veicoli."},
+    "persone_n": {"etichetta": "Persone che spostano, preparano o consegnano i veicoli", "unita": "persone",
+                  "aiuto": "Addetti al piazzale, preparatori, autisti, consegnatori. Non contare venditori e amministrazione.",
+                  "max": 200},
+    "partner_n": {"etichetta": "Partner a cui manda i veicoli di solito", "unita": "partner",
+                  "aiuto": "Carrozzerie, officine, allestitori, lavaggi con cui lavora almeno una volta al mese.", "max": 100},
+    "telefonate_interne": {"giorno": True, "max": 100,
+                           "aiuto": "Somma di tutti i colleghi in una giornata: \"dov'è la Golf?\", \"la 2008 è pronta?\". Es. 3 persone × 4 = 12."},
+    "lavori_partner": {"max": 1000, "aiuto": "Ogni veicolo che va da un partner per un lavoro, contato una volta (non andata e ritorno)."},
+    "telefonate_lavoro": {"max": 10, "aiuto": "In media, per un veicolo dal partner. Es. 2: una a metà lavoro, una per sapere se è pronto."},
+    "vendute_mese": {"max": 1000, "aiuto": "Consegne al cliente finale in un mese normale, nuovo e usato."},
+    "costo_ora": {"min": 10, "max": 80, "aiuto": "Stipendio lordo più contributi, diviso le ore lavorate. Di solito tra 22 e 35 €."},
+    "margine_auto": {"max": 20000, "aiuto": "Quanto resta in media al dealer su un veicolo venduto, prima delle spese fisse."},
+}
+for _k, _et, _un, _ in DATI_ANALISI:
+    DOMANDE[_k].setdefault("etichetta", _et)
+    DOMANDE[_k].setdefault("unita", _un)
+
+
+def dati_fuori_scala(p, d=None):
+    """Avvisi sui numeri poco credibili (probabile errore di periodo o di cosa si conta). Non blocca nulla."""
+    stock = p.auto_stimate or 0
+    avvisi = []
+    for k in ("sedi", "auto_stimate", "movimentazioni_mese", "ricerche_giorno", "persone_n", "partner_n"):
+        v = getattr(p, k) or 0
+        if v > DOMANDE[k]["max"]:
+            avvisi.append(f"{DOMANDE[k]['etichetta']}: {_f(v)} è oltre il massimo credibile ({_f(DOMANDE[k]['max'])})")
+    ric = p.ricerche_giorno or 0
+    if ric and stock and ric > max(30, stock / 3):
+        avvisi.append(f"{_f(ric)} ricerche al giorno su {_f(stock)} veicoli in stock (= {_f(ric * 21)} al mese): "
+                      "è il numero di un solo giorno per tutto il dealer, non le auto in piazzale o un numero al mese?")
+    if p.movimentazioni_mese and stock and p.movimentazioni_mese > stock * 3:
+        avvisi.append(f"{_f(p.movimentazioni_mese)} DDT al mese su {_f(stock)} veicoli: più di 3 spostamenti per veicolo ogni mese")
+    if d:
+        for k, *_ in DATI_ANALISI:
+            q = DOMANDE[k]
+            if d[k] > q["max"] or d[k] < q.get("min", 0):
+                avvisi.append(f"{q['etichetta']}: {_f(d[k], 1 if d[k] % 1 else 0)} {q['unita']} è fuori scala")
+        if p.persone_n and d["telefonate_interne"] > p.persone_n * 15:
+            avvisi.append(f"{_f(d['telefonate_interne'])} telefonate tra colleghi al giorno per {p.persone_n} persone: "
+                          "più di 15 a testa")
+        if p.movimentazioni_mese and d["lavori_partner"] > p.movimentazioni_mese:
+            avvisi.append("Più veicoli mandati ai partner che spostamenti con DDT al mese: ogni invio al partner è un DDT")
+        if stock and d["vendute_mese"] > stock * 1.5:
+            avvisi.append(f"{_f(d['vendute_mese'])} consegne al mese con {_f(stock)} veicoli in stock")
+    return avvisi
+
 # chiave, attività, icona, minuti oggi, minuti con Getvingo, frase per il dealer
 ATTIVITA = [
     ("ricerca", "Trovare le vetture in piazzale", "pin", None, 1,
@@ -214,11 +278,11 @@ ATTIVITA = [
 
 def ricerche_giorno(p):
     """Volte al giorno che si cerca un'auto in piazzale: quelle date dal dealer o, se mancano, una proposta prudente
-    (una ricerca al giorno ogni 10 veicoli in stock, almeno 5). 04/12/2026, richiesta dell'utente: senza il dato la
+    (una ricerca al giorno ogni 10 veicoli in stock, da 5 a 30). 04/12/2026, richiesta dell'utente: senza il dato la
     stima del valore delle ore perse a cercare le auto spariva dal report e dalle statistiche."""
     if p.ricerche_giorno:
         return p.ricerche_giorno
-    return max(5, round((p.auto_stimate or 0) / 10))
+    return min(30, max(5, round((p.auto_stimate or 0) / 10)))
 
 
 def dati_analisi(p, ip=None):
@@ -364,7 +428,7 @@ def statistiche_proposta(p, piani, ip=None):
                 "giornate": round(ore * 12 / 8), "persona_mesi": round(ore * 12 / (8 * 21), 1),
                 "rientro_giorni": round(attiv / (netto_m / 30)) if netto_m > 0 and attiv else (0 if netto_m > 0 else None),
                 "piano": scelto.nome}
-    return {"argomenti": argomenti, "dati": d, "proposti": proposti, "leve": leve,
+    return {"argomenti": argomenti, "dati": d, "proposti": proposti, "leve": leve, "fuori_scala": dati_fuori_scala(p, d),
             "euro_anno": round(euro * 12), "ore_anno": round(ore * 12),
             "dati_def": DATI_ANALISI, "ore_mese": round(ore, 1), "euro_mese": round(euro),
             "ore_oggi": round(sum(a["ore_oggi"] for a in argomenti), 1), "lavoro": lavoro, "tempo": tempo, "soldi": soldi, "confronto": confronto, "simili": simili_d,

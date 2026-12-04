@@ -56,6 +56,8 @@
   <a class="secondario" href="{{ url_for('piattaforma.analisi_proposta', pid=p.id) }}">Cambia i dati</a>
   <button class="primario" onclick="window.print()">Stampa o salva in PDF</button>
 </div>
+{% if st.fuori_scala %}<div class="comandi" style="display:block;text-align:left;color:#C2410C"><b>Prima di stampare, controlla questi dati:</b>
+  <ul style="margin:6px 0 0;padding-left:18px">{% for a in st.fuori_scala %}<li>{{ a }}</li>{% endfor %}</ul></div>{% endif %}
 <main class="foglio">
   <header class="testa">
     <div>

@@ -64,3 +64,14 @@
   {% endif %}
 </form>
 {% endmacro %}
+
+{# 04/12/2026: una domanda al dealer, precisa (vendite.DOMANDE): etichetta con il periodo, unità, aiuto con esempio e cosa
+   non contare; mentre si scrive "= N al mese" per i numeri al giorno e l'avviso se il valore è fuori scala (app.js). #}
+{% macro domanda(q, nome, valore='', segnaposto='', decimali=False, attr='') %}
+<label class="campo cs-domanda" data-domanda data-max="{{ q.max }}" data-min="{{ q.get('min', 0) }}"{{ ' data-giorno' if q.get('giorno') }}>
+  <span>{{ q.etichetta }} <small class="tenue">({{ q.unita }})</small></span>
+  <input name="{{ nome }}" inputmode="{{ 'decimal' if decimali else 'numeric' }}" value="{{ valore }}" placeholder="{{ segnaposto }}" {{ attr|safe }}>
+  <small class="cs-domanda-aiuto">{{ q.aiuto }}</small>
+  <small class="cs-domanda-esito" data-esito aria-live="polite"></small>
+</label>
+{% endmacro %}

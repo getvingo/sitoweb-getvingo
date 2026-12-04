@@ -1077,3 +1077,14 @@ input[type=search]:focus, .ricerca input:focus, .trova input:focus, .y-cerca inp
 .cs-profilo-form .campo input { width: 100%; }
 .cs-profilo-esci { margin-top: var(--sp-6); }
 .cs-profilo-esci .btn { width: 100%; }
+
+/* 04/12/2026: domande al dealer precise (macro console `domanda`) */
+.cs-griglia-campi:has(.cs-domanda) { align-items: start; }
+.cs-domanda .cs-domanda-aiuto { display: block; margin-top: var(--sp-1); font-size: 12px; line-height: 1.35; color: var(--ios-testo-2, #6E6E73); }
+.cs-domanda .cs-domanda-esito { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--primario); }
+.cs-domanda .cs-domanda-esito:empty { display: none; }
+.cs-domanda.fuori-scala input { border-color: #C2410C; box-shadow: 0 0 0 1px #C2410C; }
+.cs-domanda.fuori-scala .cs-domanda-esito { color: #C2410C; }
+.cs-avvisi-dati { border-left: 3px solid #C2410C; padding: var(--sp-3) var(--sp-4); margin: var(--sp-3) 0; background: rgba(194, 65, 12, .06); border-radius: 12px; }
+.cs-avvisi-dati ul { margin: var(--sp-1) 0 0; padding-left: 18px; }
+@media print { .cs-avvisi-dati { display: none; } }

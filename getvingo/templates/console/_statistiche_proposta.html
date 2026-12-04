@@ -13,6 +13,9 @@
     <div><b>{{ '{:,}'.format(st.euro_mese).replace(',', '.') }} €</b><span>al mese · {{ '{:,}'.format(st.euro_anno).replace(',', '.') }} € all'anno, a {{ st.dati.costo_ora|round|int }} € l'ora</span></div>
     {% if V and V.rende %}<div><b>{{ V.rende|string|replace('.', ',') }}×</b><span>ogni euro speso in Getvingo ({{ V.piano }}) ne rende {{ V.rende|string|replace('.', ',') }}</span></div>{% endif %}
   </div>
+  {% if st.fuori_scala %}<div class="cs-avvisi-dati cs-stampa-no" role="alert"><b>Controlla questi dati: probabilmente c'è un errore di periodo o di cosa si conta</b>
+    <ul>{% for a in st.fuori_scala %}<li>{{ a }}</li>{% endfor %}</ul>
+    <a href="{{ url_for('piattaforma.analisi_proposta', pid=p.id) }}">Correggi i dati</a></div>{% endif %}
   {% if st.manca or st.proposti %}<p class="tr-eroe-nota cs-stampa-no">{% if st.manca %}Mancano: {{ st.manca|join(', ') }}. {% endif %}{% if st.proposti %}{{ st.proposti|length }} dati sono valori proposti: chiedili al dealer per un report più forte. {% endif %}<a href="{{ url_for('piattaforma.analisi_proposta', pid=p.id) }}">Completa i dati</a></p>{% endif %}
 </section>
 

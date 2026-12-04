@@ -5206,6 +5206,20 @@ class TestConsoleNotte3Dicembre(TestConsoleGetvingo):
         self.assertIn("valori prudenti", report)
         # proposta: 150 veicoli / 10 = 15 ricerche al giorno × 21 = 315 volte al mese
         self.assertIn(">315<", report)
+        # 04/12/2026: 250 ricerche al giorno (5.250 al mese) su 150 veicoli = probabile errore, avviso prima di stampare
+        self.c.post("/piattaforma/vendite/analisi", data={"pid": pid, "auto_stimate": "150", "movimentazioni_mese": "30",
+                                                          "ricerche_giorno": "250"})
+        report = self.c.get(f"/piattaforma/vendite/{pid}/report").get_data(as_text=True)
+        self.assertIn("Prima di stampare, controlla questi dati", report)
+        self.assertIn("250 ricerche al giorno su 150 veicoli", report)
+        pagina = self.c.get(f"/piattaforma/vendite/analisi?pid={pid}").get_data(as_text=True)
+        self.assertIn("Controlla questi dati", pagina)
+        self.assertIn("Non è il numero di auto in piazzale", pagina)  # la domanda dice cosa non contare
+        self.assertIn("data-giorno", pagina)  # mostra "= N al mese" mentre si scrive
+        scheda = self.c.get(f"/piattaforma/vendite/{pid}").get_data(as_text=True)
+        self.assertIn("Volte in un giorno che qualcuno va a cercare un veicolo in piazzale", scheda)
+        valore = self.c.get(f"/piattaforma/vendite/{pid}?fase=valore").get_data(as_text=True)
+        self.assertIn('data-v="ric"', valore)
 
     def test_analisi_per_proposta(self):
         import json
