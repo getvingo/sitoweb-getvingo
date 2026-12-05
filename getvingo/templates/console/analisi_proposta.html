@@ -6,7 +6,7 @@
 {% block contenuto %}
 {# 03/12/2026, richiesta dell'utente: analisi del dealer a cui fare la proposta commerciale, con i suoi dati #}
 {{ indietro(url_for('piattaforma.prospect')) }}
-{% call testa('Acquisizione', 'Analisi per proposta', 'Inserisci i dati che ti dà il dealer: sotto compaiono subito tempo e soldi che risparmia, ogni pacchetto con i suoi numeri, i primi 12 mesi e il confronto con i dealer clienti simili. I dati restano nella sua trattativa.') %}
+{% call testa('Acquisizione', 'Analisi per proposta', 'Scrivi i numeri che ti dà il dealer e calcola: sotto trovi quanto tempo e quanti soldi risparmia, quanto gli costa ogni pacchetto, quando va in pari e cosa dirgli. I dati restano nella sua trattativa.') %}
 <div class="azioni-titolo">
   {% if p %}<a class="btn" href="{{ url_for('piattaforma.analisi_proposta') }}">{{ i('piu', 's') }} Nuovo dealer</a>
   <a class="btn" href="{{ url_for('piattaforma.vendita', pid=p.id, fase='proposta') }}">Apri la trattativa {{ i('chevron', 's') }}</a>{% endif %}
@@ -25,7 +25,7 @@
 </form>
 {% endif %}
 
-<form method="post" class="scheda cs-stampa-no">
+<form method="post" class="scheda cs-stampa-no" id="dati">
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">{% if p %}<input type="hidden" name="pid" value="{{ p.id }}">{% endif %}
   <h2>{{ 'I dati di ' ~ p.nome if p else 'I dati del dealer' }}</h2>
   <div class="cs-griglia-campi cs-griglia-3">
@@ -36,22 +36,28 @@
     <label class="campo"><span>Provincia</span><input name="provincia" maxlength="4" value="{{ p.provincia if p else '' }}" placeholder="TV"></label>
     <label class="campo"><span>Cosa usa oggi</span><input name="concorrente" value="{{ p.concorrente if p else '' }}" placeholder="Carta, Excel, gestionale…"></label>
   </div>
-  <h3 class="ios-sezione">Quanto lavora</h3>
+  {# 05/12/2026: domande raggruppate per argomento (prima "Quanto lavora" e "Per il report" divise a caso). I campi
+     della trattativa hanno il loro nome, quelli dell'analisi il prefisso a_ (vuoti = valore proposto, scritto in grigio) #}
+  <p class="tenue piccolo">Chiedi i numeri al dealer così come sono scritti, con il periodo indicato. Se ne lasci uno vuoto uso il valore proposto in grigio e il risultato lo segna come <span class="ios-badge arancio">stima</span>.</p>
+  {% set campi_trattativa = ('auto_stimate', 'sedi', 'movimentazioni_mese', 'ricerche_giorno', 'persone_n', 'partner_n') %}
+  {% for titolo, chiavi in [('Stock e sedi', ('auto_stimate', 'sedi', 'vendute_mese')),
+                            ('Spostamenti, DDT e partner', ('movimentazioni_mese', 'minuti_ddt', 'partner_n', 'lavori_partner', 'telefonate_lavoro')),
+                            ('Piazzale e colleghi', ('ricerche_giorno', 'minuti_ricerca', 'persone_n', 'telefonate_interne')),
+                            ('Costi e margini', ('costo_ora', 'margine_auto'))] %}
+  <h3 class="ios-sezione">{{ titolo }}</h3>
   <div class="cs-griglia-campi cs-griglia-3">
-    {% for k in ('auto_stimate', 'sedi', 'movimentazioni_mese', 'ricerche_giorno', 'persone_n', 'partner_n') %}
+    {% for k in chiavi %}
+    {% if k in campi_trattativa %}
     {% set v = p[k] if p and p[k] else '' %}
     {{ domanda(domande[k], k, v, ('Proposto: ' ~ ricerche_proposte(p) if p else 'Proposto: 1 ogni 10 veicoli, da 5 a 30') if k == 'ricerche_giorno' else ('1' if k == 'sedi' else '')) }}
-    {% endfor %}
-  </div>
-  <h3 class="ios-sezione">Per il report del tempo risparmiato</h3>
-  <p class="tenue piccolo">Chiedili al dealer così come sono scritti, con il periodo indicato: più sono suoi, più l'analisi è forte. Se li lasci vuoti uso il valore proposto (scritto in grigio).</p>
-  <div class="cs-griglia-campi cs-griglia-3">
-    {% for k, etichetta, unita, _ in dati_def %}
+    {% else %}
     {% set v = salvati.get(k) %}
     {{ domanda(domande[k], 'a_' ~ k, ('%g'|format(v)).replace('.', ',') if v is not none else '',
                ('Proposto: ' ~ ('%g'|format(proposti[k])).replace('.', ',')) if proposti.get(k) is not none else '', decimali=True) }}
+    {% endif %}
     {% endfor %}
   </div>
+  {% endfor %}
   <div class="cs-azioni-campi"><button class="btn primario">{{ i('cronometro', 's') }} {{ 'Ricalcola' if p else 'Calcola e salva la trattativa' }}</button></div>
 </form>
 

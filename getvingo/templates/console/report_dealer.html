@@ -116,12 +116,12 @@
     <div><b>{{ n(V.costo_mese) }} €</b><span>al mese, stimato sui vostri veicoli in stock</span></div>
     <div><b>{{ n(st.euro_mese) }} €</b><span>al mese di lavoro restituito</span></div>
     <div><b>{{ n(V.rende, 1) if V.rende else '—' }}×</b><span>il valore del tempo risparmiato sul costo</span></div>
-    <div><b>{{ n(V.netto_anno) }} €</b><span>il primo anno, tolti canone e attivazione</span></div>
+    <div><b>{{ n(V.netto_anno) }} €</b><span>il primo anno, tolti attivazione, adesivi e canoni{{ (' · in pari dal mese ' ~ V.pareggio) if V.pareggio }}</span></div>
   </div>
   {% if V.attesa %}<p style="margin-top:14px">Ogni mese senza Getvingo vale circa <b>{{ n(V.attesa) }} €</b> di tempo che si potrebbe dedicare a vendere e consegnare.</p>{% endif %}
   {% endif %}
 
-  <p class="nota">Come è calcolato: le volte al mese vengono dai numeri che ci avete dato{{ ' (dove mancavano abbiamo usato valori prudenti)' if st.proposti }}, con 21 giorni lavorativi al mese; i minuti di oggi e con Getvingo sono indicati per ogni attività; un'ora di lavoro vale {{ n(st.dati.costo_ora) }} €. È una stima, non un impegno contrattuale.</p>
+  <p class="nota">Come è calcolato: le volte al mese vengono dai numeri che ci avete dato{{ ' (dove mancavano abbiamo usato valori prudenti)' if st.proposti }}, con 21 giorni lavorativi al mese; i minuti di oggi e con Getvingo sono indicati per ogni attività; un'ora di lavoro vale {{ n(st.dati.costo_ora) }} €. Il primo anno tiene conto dell'avvio (il primo mese si risparmia la metà, il secondo l'80%) e degli adesivi per tutti i veicoli in stock. È una stima, non un impegno contrattuale.</p>
   <footer><span>Getvingo · Ogni cosa ha il suo VIN.</span><span>getvingo.com</span></footer>
 </main>
 </body>

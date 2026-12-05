@@ -5238,7 +5238,8 @@ class TestConsoleNotte3Dicembre(TestConsoleGetvingo):
         self.assertIn("Prima di stampare, controlla questi dati", report)
         self.assertIn("250 ricerche al giorno su 150 veicoli", report)
         pagina = self.c.get(f"/piattaforma/vendite/analisi?pid={pid}").get_data(as_text=True)
-        self.assertIn("Controlla questi dati", pagina)
+        self.assertIn("Prima di usare questi numeri, controlla i dati", pagina)
+        self.assertLess(pagina.index("controlla i dati"), pagina.index("Il tempo che Getvingo restituisce"))  # avvisi in cima
         self.assertIn("Non è il numero di auto in piazzale", pagina)  # la domanda dice cosa non contare
         self.assertIn("data-giorno", pagina)  # mostra "= N al mese" mentre si scrive
         scheda = self.c.get(f"/piattaforma/vendite/{pid}").get_data(as_text=True)
@@ -5286,6 +5287,33 @@ class TestConsoleNotte3Dicembre(TestConsoleGetvingo):
         with self.app.app_context():
             self.assertEqual(db.session.get(Prospect, pid).auto_stimate, 90)
         self.assertIn("Il tempo che Getvingo restituisce", self.c.get(f"/piattaforma/vendite/{pid}?fase=statistiche").get_data(as_text=True))
+
+    def test_analisi_per_proposta_precisa(self):
+        # 05/12/2026: minuti del dealer, righe stimate segnate, primo anno con avvio e adesivi iniziali
+        from getvingo import vendite
+        from getvingo.models import Piano, Prospect
+        self.c.get("/piattaforma/piani")
+        self.c.post("/piattaforma/vendite/analisi", data={"nome": "Autosalone Blu", "auto_stimate": "100",
+                                                          "movimentazioni_mese": "40", "a_minuti_ddt": "20"})
+        with self.app.app_context():
+            p = Prospect.query.filter_by(nome="Autosalone Blu").one()
+            pid = p.id
+            st = vendite.statistiche_proposta(p, Piano.query.all())
+            ddt = next(a for a in st["argomenti"] if a["chiave"] == "ddt")
+            self.assertEqual((ddt["min_oggi"], ddt["proposto"]), (20, False))  # 20 min del dealer, non le ipotesi
+            self.assertTrue(next(a for a in st["argomenti"] if a["chiave"] == "ricerca")["proposto"])
+            self.assertEqual(st["dal_dealer"], 1)  # solo i minuti del DDT tra le domande dell'analisi
+            pr = st["proiezione"]
+            self.assertEqual(pr[0]["risparmio"], round(st["euro_mese"] * 0.5))  # primo mese a metà
+            piano = st["scelto"]
+            primo = (piano.attivazione_cent + piano.prezzo_per(100, 100)) / 100  # adesivi per tutto lo stock
+            self.assertEqual(pr[0]["costo"], round(primo))
+            self.assertEqual(st["leve"]["netto_anno"], pr[-1]["netto"])
+        pagina = self.c.get(f"/piattaforma/vendite/analisi?pid={pid}").get_data(as_text=True)
+        for testo in ("Quanto è sicura la stima: 1 dato su", ">stima</span>", "Primo mese", "In pari dal",
+                      "Minuti per compilare a mano un DDT, oggi", "Stock e sedi", "Piazzale e colleghi"):
+            self.assertIn(testo, pagina)
+        self.assertLess(pagina.index("I pacchetti con i suoi numeri"), pagina.index("Cosa dire al dealer"))
 
     def test_mappa_stock_luoghi_allo_stesso_indirizzo(self):
         self.entra("admin")

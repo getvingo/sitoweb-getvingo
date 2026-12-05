@@ -193,6 +193,9 @@ DATI_ANALISI = [
      lambda p: max(1, round((p.movimentazioni_mese or 30) / 3))),
     ("telefonate_lavoro", "Telefonate al partner per sapere a che punto è un lavoro", "per ogni veicolo", lambda p: 2),
     ("vendute_mese", "Veicoli consegnati ai clienti", "in un mese", lambda p: max(1, round((p.auto_stimate or 40) / 2.5))),
+    # 05/12/2026: i minuti di oggi del dealer (prima valevano per tutti le ipotesi della console)
+    ("minuti_ddt", "Minuti per compilare a mano un DDT, oggi", "minuti per DDT", lambda p: None),
+    ("minuti_ricerca", "Minuti per trovare un veicolo in piazzale, oggi", "minuti per ricerca", lambda p: None),
     ("costo_ora", "Costo aziendale di un'ora di lavoro di un addetto", "€ l'ora", lambda p: None),
     ("margine_auto", "Margine lordo medio su un veicolo venduto", "€ per veicolo", lambda p: 900),
 ]
@@ -223,6 +226,8 @@ DOMANDE = {
     "lavori_partner": {"max": 1000, "aiuto": "Ogni veicolo che va da un partner per un lavoro, contato una volta (non andata e ritorno)."},
     "telefonate_lavoro": {"max": 10, "aiuto": "In media, per un veicolo dal partner. Es. 2: una a metà lavoro, una per sapere se è pronto."},
     "vendute_mese": {"max": 1000, "aiuto": "Consegne al cliente finale in un mese normale, nuovo e usato."},
+    "minuti_ddt": {"min": 1, "max": 30, "aiuto": "Dal foglio vuoto al DDT firmato: dati del veicolo, tratta, vettore, firme. Di solito 8–15 minuti."},
+    "minuti_ricerca": {"min": 1, "max": 30, "aiuto": "Da quando si parte a cercarlo a quando lo si trova, in media. Di solito 5–10 minuti."},
     "costo_ora": {"min": 10, "max": 80, "aiuto": "Stipendio lordo più contributi, diviso le ore lavorate. Di solito tra 22 e 35 €."},
     "margine_auto": {"max": 20000, "aiuto": "Quanto resta in media al dealer su un veicolo venduto, prima delle spese fisse."},
 }
@@ -298,8 +303,8 @@ def dati_analisi(p, ip=None):
         v = salvati.get(k)
         if v in (None, ""):
             v = base(p)
-            if v is None and k == "costo_ora":
-                v = ip["costo_ora"]
+            if v is None and k in ("costo_ora", "minuti_ddt", "minuti_ricerca"):
+                v = ip[k]
             proposti.append(k)
         out[k] = float(v)
     if not p.ricerche_giorno:
@@ -312,12 +317,16 @@ def _f(n, dec=0):
     return f"{n:,.{dec}f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
-def argomenti_trattativa(p, ip, d):
+def argomenti_trattativa(p, ip, d, proposti=()):
     """Il tempo risparmiato attività per attività e quanto vale: volte al mese, minuti oggi e con Getvingo, ore e euro."""
     volte = {"ricerca": ricerche_giorno(p) * 21, "interne": d["telefonate_interne"] * 21,
              "ddt": p.movimentazioni_mese or 0, "archivio": p.movimentazioni_mese or 0,
              "partner": d["lavori_partner"] * d["telefonate_lavoro"], "consegne": d["vendute_mese"]}
-    minuti_oggi = {"ricerca": ip["minuti_ricerca"], "ddt": ip["minuti_ddt"]}
+    minuti_oggi = {"ricerca": d["minuti_ricerca"], "ddt": d["minuti_ddt"]}
+    # da quali dati viene ogni riga: se uno è proposto (non detto dal dealer) la riga lo segnala
+    fonti = {"ricerca": ("ricerche_giorno", "minuti_ricerca"), "interne": ("telefonate_interne",),
+             "ddt": ("minuti_ddt",), "archivio": (), "partner": ("lavori_partner", "telefonate_lavoro"),
+             "consegne": ("vendute_mese",)}
     out = []
     for k, titolo, icona, oggi, con, frase in ATTIVITA:
         oggi = minuti_oggi.get(k, oggi)
@@ -332,7 +341,27 @@ def argomenti_trattativa(p, ip, d):
                     "euro": round(ore * d["costo_ora"]), "anno": round(ore * d["costo_ora"]) * 12,
                     "come": f"{_f(n)} volte al mese × {_f(oggi, 1 if oggi % 1 else 0)} min oggi → "
                             f"{_f(con, 1 if con % 1 else 0)} min con Getvingo",
-                    "frase": frase})
+                    "frase": frase, "proposto": any(f in proposti for f in fonti[k])})
+    return out
+
+
+# 05/12/2026, analisi per proposta più precisa: i primi mesi il dealer impara ad usare Getvingo e mette gli adesivi,
+# quindi risparmia meno (50% il primo mese, 80% il secondo, poi tutto); il primo mese paga anche gli adesivi per tutto
+# lo stock che ha. Così "Il primo anno" e "In pari dal mese" sono prudenti e uguali in tabella, grafico e report.
+RAMPA = [0.5, 0.8] + [1.0] * 10
+# i dati della trattativa che contano per l'affidabilità (detti dal dealer o proposti)
+CHIAVI_DOMANDE = ["ricerche_giorno"] + [k for k, *_ in DATI_ANALISI]
+
+
+def primo_anno(piano, stock, nfc_mese, euro_mese):
+    """Mese per mese, cumulati: costo (attivazione + canone; il primo mese con gli adesivi di tutto lo stock) e
+    risparmio (con la RAMPA di avvio)."""
+    attiv = (piano.attivazione_cent or 0) / 100
+    costo, rispar, out = attiv, 0, []
+    for m, quota in enumerate(RAMPA, start=1):
+        costo += piano.prezzo_per(stock, stock if m == 1 else nfc_mese) / 100
+        rispar += euro_mese * quota
+        out.append({"mese": m, "costo": round(costo), "risparmio": round(rispar), "netto": round(rispar - costo)})
     return out
 
 
@@ -348,11 +377,13 @@ def statistiche_proposta(p, piani, ip=None):
     persone = p.persone_n or 0
     partner = p.partner_n or 0
     ric_m = ric_g * 21
-    nfc = nfc_mese_stimati(stock)
-    ore_ddt = mov * ip["minuti_ddt"] / 60
-    ore_ric = ric_m * ip["minuti_ricerca"] / 60
     d, proposti = dati_analisi(p, ip)
-    argomenti = argomenti_trattativa(p, ip, d)
+    # 05/12/2026: adesivi al mese = veicoli nuovi che entrano, cioè circa quelli consegnati (stock stabile); il primo
+    # mese si attaccano gli adesivi a tutto lo stock che c'è
+    nfc = round(d["vendute_mese"])
+    ore_ddt = mov * d["minuti_ddt"] / 60
+    ore_ric = ric_m * d["minuti_ricerca"] / 60
+    argomenti = argomenti_trattativa(p, ip, d, proposti)
     ore = sum(a["ore"] for a in argomenti)
     euro = sum(a["euro"] for a in argomenti)  # 03/12/2026: il tempo risparmiato attività per attività, in euro
     lavoro = {"stock": stock, "sedi": sedi, "mov": mov, "ric_m": ric_m, "nfc": nfc, "persone": persone,
@@ -370,6 +401,7 @@ def statistiche_proposta(p, piani, ip=None):
         mese = x.prezzo_per(stock, nfc) / 100
         attiv = (x.attivazione_cent or 0) / 100
         netto_mese = euro - mese
+        anno1 = primo_anno(x, stock, nfc, euro)
         ruoli = ruoli_piano(x)
         massimi = massimi_piano(x)
         avvisi = []
@@ -383,8 +415,9 @@ def statistiche_proposta(p, piani, ip=None):
             avvisi.append(f"stock di {stock} veicoli, adesivi compresi {x.adesivi_inclusi}")
         confronto.append({
             "piano": x, "mese": round(mese), "anno": round(mese * 12), "attivazione": round(attiv),
-            "netto_mese": round(netto_mese), "netto_anno": round(netto_mese * 12 - attiv),
-            "volte": round(euro / mese, 1) if mese else None,
+            "netto_mese": round(netto_mese), "netto_anno": anno1[-1]["netto"], "adesivi_iniziali": round(stock * (x.per_nfc_cent or 0) / 100),
+            "primo_mese": anno1[0]["costo"], "volte": round(euro / mese, 1) if mese else None,
+            "pareggio": next((r["mese"] for r in anno1 if r["netto"] >= 0), None),
             "rientro_giorni": round(attiv / (netto_mese / 30)) if netto_mese > 0 and attiv else (0 if not attiv else None),
             "per_auto": round(mese / stock, 2) if stock else None,
             "mansioni": "tutte" if ruoli is None else None, "avvisi": avvisi})
@@ -404,14 +437,7 @@ def statistiche_proposta(p, piani, ip=None):
     # proiezione a 12 mesi con il pacchetto scelto (o consigliato): risparmio cumulato e costo cumulato
     scelto = (next((x for x in piani if x.id == p.piano_id), None) if p.piano_id else None) or \
         consiglia(p.tipo_cliente, p.sedi, p.auto_stimate)
-    proiezione = []
-    if scelto:
-        mese_c = scelto.prezzo_per(stock, nfc) / 100
-        costo, rispar = (scelto.attivazione_cent or 0) / 100, 0
-        for m in range(1, 13):
-            costo += mese_c
-            rispar += euro
-            proiezione.append({"mese": m, "costo": round(costo), "risparmio": round(rispar), "netto": round(rispar - costo)})
+    proiezione = primo_anno(scelto, stock, nfc, euro) if scelto else []
     pareggio = next((r["mese"] for r in proiezione if r["netto"] >= 0), None)
     # leve per la trattativa con il pacchetto scelto o consigliato
     leve = {}
@@ -419,7 +445,7 @@ def statistiche_proposta(p, piani, ip=None):
         costo_m = scelto.prezzo_per(stock, nfc) / 100
         attiv = (scelto.attivazione_cent or 0) / 100
         netto_m = euro - costo_m
-        netto_anno = netto_m * 12 - attiv
+        netto_anno = proiezione[-1]["netto"]
         leve = {"costo_mese": round(costo_m), "rende": round(euro / costo_m, 1) if costo_m else None,
                 "netto_mese": round(netto_m), "netto_anno": round(netto_anno),
                 "attesa": round(netto_m) if netto_m > 0 else 0,
@@ -427,8 +453,11 @@ def statistiche_proposta(p, piani, ip=None):
                 "per_venduta": round(costo_m / d["vendute_mese"], 2) if d["vendute_mese"] else None,
                 "giornate": round(ore * 12 / 8), "persona_mesi": round(ore * 12 / (8 * 21), 1),
                 "rientro_giorni": round(attiv / (netto_m / 30)) if netto_m > 0 and attiv else (0 if netto_m > 0 else None),
+                "pareggio": pareggio, "adesivi_iniziali": round(stock * (scelto.per_nfc_cent or 0) / 100),
                 "piano": scelto.nome}
-    return {"argomenti": argomenti, "dati": d, "proposti": proposti, "leve": leve, "fuori_scala": dati_fuori_scala(p, d),
+    dal_dealer = [k for k in CHIAVI_DOMANDE if k not in proposti]
+    return {"argomenti": argomenti, "dati": d, "proposti": proposti, "dal_dealer": len(dal_dealer),
+            "domande_n": len(CHIAVI_DOMANDE), "rampa": RAMPA[:2], "leve": leve, "fuori_scala": dati_fuori_scala(p, d),
             "euro_anno": round(euro * 12), "ore_anno": round(ore * 12),
             "dati_def": DATI_ANALISI, "ore_mese": round(ore, 1), "euro_mese": round(euro),
             "ore_oggi": round(sum(a["ore_oggi"] for a in argomenti), 1), "lavoro": lavoro, "tempo": tempo, "soldi": soldi, "confronto": confronto, "simili": simili_d,
