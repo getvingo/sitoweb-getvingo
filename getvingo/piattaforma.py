@@ -196,6 +196,7 @@ def init_app(app):
     app.jinja_env.globals["avvisi_cliente"] = avvisi_cliente
     app.jinja_env.filters["euro"] = lambda cent: "—" if cent is None else (
         f"€ {cent / 100:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".").replace(",00", ""))
+    app.jinja_env.filters["mese_anno"] = lambda d: f"{MESI_INTERI[d.month - 1].capitalize()} {d.year}"
 
 
 # ================================================================ PANORAMICA
@@ -300,6 +301,20 @@ def indice():
     # altre pagine (rate del mese scorso da creare, dati per fatturare, demo dei clienti che scadono, archivio DDT)
     da_fare += _da_fare_altro([r["o"] for r in righe], oggi)
     # Incassi in arrivo nei prossimi 30 giorni (rate non pagate che scadono da oggi a +30)
+    # 06/12/2026, richiesta dell'utente: per ogni dealer lo stock di oggi e la media del mese (base della fee), i veicoli
+    # con l'adesivo, le funzioni del pacchetto usate davvero, quanto rende; poi occasioni, scadenze e dealer nuovi
+    fee, mese_dal, mese_prec = console.stock_per_fee(elenco)
+    usate = console.funzioni_usate(elenco, adesso() - timedelta(days=30))
+    ip = console.ipotesi()
+    for r in righe:
+        nn = r["n"]
+        r["fee"] = fee.get(r["o"].id, {})
+        r["funzioni"] = usate.get(r["o"].id, (0, 0, []))
+        r["adesivo"] = round(100 * nn.get("auto_tag", 0) / nn["auto"]) if nn.get("auto") else None
+        r["rende"] = console.rende(nn, r["o"].canone_mese_cent, ip)
+    occasioni = console.occasioni(elenco, n, fee) if console.puo(g.utente, "acquisizione") else []
+    scadenze_dealer = console.scadenze(elenco)
+    nuovi_dealer = console.dealer_nuovi(elenco, passi)
     in_arrivo = sum(p.importo_cent for p in Pagamento.query.filter(Pagamento.pagato_il.is_(None), Pagamento.scadenza >= oggi,
                                                                     Pagamento.scadenza <= oggi + timedelta(days=30))
                     if p.cliente_id in ids)
@@ -312,7 +327,9 @@ def indice():
                            richieste=richieste, scadenze=scadenze, prossimi=prossimi, totali=totali,
                            serie_getvingo=serie_getvingo, serie_dealer=serie_dealer, mesi=etichette, per=per,
                            rispar=console.risparmio(totali["ddt_30"], totali["tocchi_30"]),
-                           senza_2fa=not g.utente.totp_attivo, fs=fs)
+                           senza_2fa=not g.utente.totp_attivo, fs=fs, mese_dal=mese_dal, mese_prec=mese_prec,
+                           occasioni=occasioni, scadenze_dealer=scadenze_dealer, nuovi_dealer=nuovi_dealer,
+                           rende_minimo=console.RENDE_MINIMO, adesivo_minimo=console.ADESIVO_MINIMO_PCT)
 
 
 MESI_INTERI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre",
@@ -1266,6 +1283,30 @@ def incassi():
                            mese_prossimo=(oggi.replace(day=28) + timedelta(days=5)).strftime("%Y-%m"),
                            mese_ora=oggi.strftime("%Y-%m"), metodi=Pagamento.METODI,
                            mrr=sum(o.canone_mese_cent for o in console.clienti(tutti=False)), fs=fs)
+
+
+@bp.route("/stock-fee.csv")
+@solo_gestore
+def stock_fee_csv():
+    """06/12/2026, richiesta dell'utente: per ogni dealer i veicoli in stock e la media del mese, per calcolare la fee.
+    Mese in corso finora e mese scorso intero, con il minimo del contratto e l'importo calcolato col suo prezzo."""
+    elenco = console.clienti()
+    fee, dal, prima = console.stock_per_fee(elenco)
+    eu = lambda c: "" if c is None else f"{c / 100:.2f}".replace(".", ",")
+    num = lambda x: f"{x:g}".replace(".", ",")
+    buf = io.StringIO()
+    w = csv.writer(buf, delimiter=";")
+    m_c, m_s = f"{MESI_INTERI[dal.month - 1]} {dal.year}", f"{MESI_INTERI[prima.month - 1]} {prima.year}"
+    w.writerow(["Dealer", "Pacchetto", "Veicoli in stock oggi", "Minimo del contratto",
+                f"Media {m_c} (finora)", f"Da fatturare {m_c}", f"Adesivi attivati {m_c}", f"Importo {m_c} (finora)",
+                f"Media {m_s}", f"Da fatturare {m_s}", f"Adesivi attivati {m_s}", f"Importo {m_s}"])
+    for o in elenco:
+        f = fee[o.id]
+        w.writerow([o.nome, o.piano or "", f["oggi"], f["minimo"] or "", num(f["media"]), num(f["fatturati"]), f["nfc"],
+                    eu(f["importo"]), num(f["media_scorso"]), num(f["fatturati_scorso"]), f["nfc_scorso"],
+                    eu(f["importo_scorso"])])
+    return Response("\ufeff" + buf.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": f"attachment; filename=getvingo-stock-fee-{adesso():%Y%m%d}.csv"})
 
 
 @bp.route("/incassi.csv")

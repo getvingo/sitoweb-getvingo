@@ -55,7 +55,7 @@ AREE_PAGINE = {
     "dealer": ("clienti", "cliente", "cliente_dati", "nuova", "cambia_stato", "rimanda_invito", "utente_attivo",
                "funzioni_pagina", "funzioni_salva", "mansioni_salva", "richiesta_accesso", "richiesta_annulla", "nota",
                "entra", "mappa", "segna_prova"),
-    "incassi": ("incassi", "incassi_csv", "pagamento_nuovo", "pagamento_aggiorna", "prezzo_salva", "fattura_carica",
+    "incassi": ("incassi", "incassi_csv", "stock_fee_csv", "pagamento_nuovo", "pagamento_aggiorna", "prezzo_salva", "fattura_carica",
                 "fattura_scarica", "fattura_elimina", "cliente_fatturazione"),
     "analisi": ("analisi",),
     "acquisizione": ("prospect", "vendita", "vendita_elimina", "vendita_cliente", "analisi_proposta", "report_dealer",
@@ -306,6 +306,11 @@ def numeri(dal=None, al=None):
     for chiave, valori in dati.items():
         for org_id, n in valori.items():
             out[org_id][chiave] = n
+    # 06/12/2026: veicoli in stock con l'adesivo ed errori del portale (segnali della salute)
+    for org_id, (_, con_tag) in adesivi_in_stock().items():
+        out[org_id]["auto_tag"] = con_tag
+    for org_id, k in errori_per_dealer().items():
+        out[org_id]["errori"] = k
     return out
 
 
@@ -395,6 +400,18 @@ def salute(org, n, passi, insoluti):
     if eta > 14 and percento_avvio(passi) < 100:
         punti -= 10
         motivi.append(f"Avvio al {percento_avvio(passi)}%")
+    # 06/12/2026: un dealer che fa DDT ma non mette gli adesivi usa metà prodotto; uno che risparmia meno di 2 volte
+    # il canone rischia di disdire; gli errori del portale dicono se il problema è di Getvingo
+    auto, con_tag = n.get("auto", 0), n.get("auto_tag", 0)
+    if eta > 30 and auto >= 5 and 100 * con_tag < ADESIVO_MINIMO_PCT * auto:
+        punti -= 10
+        motivi.append(f"Solo {round(100 * con_tag / auto)}% dei veicoli con l'adesivo")
+    volte = rende(n, canone_mese(org)) if eta > 30 else None
+    if volte is not None and volte < RENDE_MINIMO:
+        punti -= 10
+        motivi.append(f"Risparmia {str(volte).replace('.', ',')} volte il canone")
+    if n.get("errori"):
+        motivi.append(f"{n['errori']} errori del portale dall'ultimo riavvio")
     if org.prova_fino and 0 <= (org.prova_fino - oggi.date()).days <= 7:
         motivi.append(f"Prova in scadenza il {org.prova_fino:%d/%m}")
     if org.limite_auto and n.get("auto", 0) > org.limite_auto:
@@ -681,10 +698,14 @@ class _Errori(logging.Handler):
     def __init__(self):
         super().__init__(level=logging.ERROR)
         self.righe = deque(maxlen=50)
+        self.dealer = deque(maxlen=500)   # (quando, dealer) per contare i problemi tecnici di ogni dealer
 
     def emit(self, record):
         try:
             self.righe.append((adesso(), record.getMessage()[:400]))
+            from flask import has_request_context
+            if has_request_context():
+                self.dealer.append((adesso(), g.get("org_id")))
         except Exception:  # noqa: BLE001 — il registro degli errori non deve mai rompere il portale
             pass
 
@@ -903,3 +924,168 @@ def salva_nomi_ruoli(nomi):
     org, dati = impostazioni()
     dati["nomi_ruoli"] = {k: (v or "").strip()[:40] for k, v in nomi.items() if (v or "").strip()}
     org.impostazioni = json.dumps(dati, ensure_ascii=False)
+
+
+# ---------------------------------------------------------------- controllo dei dealer (06/12/2026)
+# Richiesta dell'utente: per ogni dealer quanti veicoli ha in stock oggi e quanti in media nel mese (la base della fee),
+# quanti hanno l'adesivo, quali funzioni del pacchetto usa davvero, quanto rende rispetto a quanto paga; poi le
+# occasioni di vendita (vicini ai limiti del pacchetto), le scadenze e i dealer nuovi. Solo numeri per dealer.
+
+FUNZIONI_USO = (   # (chiave della funzione o None = sempre compresa, nome)
+    (None, "DDT"),
+    ("lavorazioni", "Lavorazioni"),
+    ("preparazione", "Preparazioni"),
+    ("danni", "Danni"),
+    ("consegne", "Consegne"),
+)
+ADESIVO_MINIMO_PCT = 50     # sotto questa quota di veicoli con l'adesivo il dealer usa metà prodotto
+RENDE_MINIMO = 2            # risparmio stimato sotto 2 volte il canone = rischio di disdetta
+VICINO_AL_LIMITE = .8       # dall'80% di un limite del pacchetto si propone quello superiore
+
+
+def inizio_mese(giorno):
+    return datetime(giorno.year, giorno.month, 1)
+
+
+def mese_prima(inizio):
+    return datetime(inizio.year - 1, 12, 1) if inizio.month == 1 else datetime(inizio.year, inizio.month - 1, 1)
+
+
+def stock_per_fee(elenco, oggi=None):
+    """{org_id: {...}} per calcolare la fee: veicoli in stock adesso, media del mese in corso finora, media del mese
+    scorso intero, veicoli da fatturare (almeno il minimo) e importo del mese scorso con il prezzo del dealer."""
+    oggi = oggi or adesso()
+    ids = {o.id for o in elenco}
+    dal = inizio_mese(oggi)
+    prima = mese_prima(dal)
+    adesso_n = dict(_tutte(db.session.query(Veicolo.org_id, func.count(Veicolo.id))
+                           .filter(Veicolo.stato != "consegnato").group_by(Veicolo.org_id)).all())
+    corso = uso_periodo(dal, oggi + timedelta(seconds=1), ids)
+    scorso = uso_periodo(prima, dal, ids)
+    out = {}
+    for o in elenco:
+        a_c, nfc_c = corso.get(o.id, (0, 0))
+        a_s, nfc_s = scorso.get(o.id, (0, 0))
+        con_prezzo = bool(o.canone_cent or o.per_auto_cent or o.per_nfc_cent)
+        out[o.id] = {
+            "oggi": adesso_n.get(o.id, 0), "media": a_c, "nfc": nfc_c,
+            "media_scorso": a_s, "nfc_scorso": nfc_s, "minimo": o.auto_minime or 0,
+            "fatturati": auto_fatturate(o, a_c), "fatturati_scorso": auto_fatturate(o, a_s),
+            "importo": costo(o, a_c, nfc_c) if con_prezzo else None,
+            "importo_scorso": costo(o, a_s, nfc_s) if con_prezzo else None,
+        }
+    return out, dal, prima
+
+
+def adesivi_in_stock():
+    """{org_id: (veicoli in stock, di cui con l'adesivo)}."""
+    q = db.session.query(Veicolo.org_id, func.count(Veicolo.id), func.count(Tag.id)) \
+        .outerjoin(Tag, Tag.veicolo_id == Veicolo.id).filter(Veicolo.stato != "consegnato").group_by(Veicolo.org_id)
+    return {org_id: (n, t) for org_id, n, t in _tutte(q).all()}
+
+
+def funzioni_usate(elenco, dal):
+    """{org_id: (usate, comprese, non usate)}: le funzioni del pacchetto usate almeno una volta dal giorno dato."""
+    from . import funzioni as funzioni_mod
+    uso = {
+        None: _per_org(Ddt.org_id, Ddt.emesso_at >= dal),
+        "lavorazioni": _per_org(Movimento.org_id, Movimento.partenza_at >= dal, Movimento.lavorazione != "",
+                                Movimento.lavorazione != Movimento.NESSUNA),
+        "preparazione": _per_org(Preparazione.org_id, Preparazione.creata_at >= dal),
+        "danni": _per_org(Danno.org_id, Danno.segnalato_at >= dal),
+        "consegne": _per_org(Veicolo.org_id, Veicolo.consegnato_at >= dal),
+    }
+    out = {}
+    for o in elenco:
+        accese = funzioni_mod.stato(o)
+        comprese = [(k, nome) for k, nome in FUNZIONI_USO if k is None or accese.get(k, True)]
+        usate = [nome for k, nome in comprese if uso[k].get(o.id, 0)]
+        out[o.id] = (len(usate), len(comprese), [nome for _, nome in comprese if nome not in usate])
+    return out
+
+
+def rende(n, canone_cent, ip=None):
+    """Quante volte il risparmio stimato degli ultimi 30 giorni copre il canone del mese (None senza canone)."""
+    if not canone_cent:
+        return None
+    r = risparmio(n.get("ddt_30", 0), n.get("tocchi_30", 0), ip)
+    return round(r["euro"] * 100 / canone_cent, 1)
+
+
+def errori_per_dealer():
+    """{org_id: errori del portale da quando è acceso} (in memoria: si azzerano a ogni riavvio)."""
+    out = defaultdict(int)
+    for _, org_id in ERRORI.dealer:
+        if org_id:
+            out[org_id] += 1
+    return out
+
+
+def occasioni(elenco, n, fee):
+    """Dealer vicini a un limite del pacchetto (dall'80%), con il pacchetto superiore e quanto costerebbe in più."""
+    from .models import Piano
+    from . import vendite
+    piani = Piano.query.order_by(Piano.ordine, Piano.id).all()
+    nomi = [p.nome for p in piani]
+    sedi = _per_org(Sede.org_id, Sede.tipo == "propria")
+    tag = _per_org(Tag.org_id, ~Tag.codice.like("%-P%"))
+    out = []
+    for o in elenco:
+        if not o.attiva:
+            continue
+        base = (o.piano or "").replace(" (su misura)", "")
+        piano = piani[nomi.index(base)] if base in nomi else None
+        limiti = [("veicoli in stock", n.get(o.id, {}).get("auto", 0), o.limite_auto),
+                  ("account", n.get(o.id, {}).get("utenti", 0), o.limite_utenti),
+                  ("adesivi", tag.get(o.id, 0), o.limite_adesivi),
+                  ("sedi e piazzali", sedi.get(o.id, 0), piano.sedi_incluse if piano else None)]
+        vicini = [(nome, usati, lim) for nome, usati, lim in limiti if lim and usati >= lim * VICINO_AL_LIMITE]
+        if not vicini:
+            continue
+        dopo = None
+        if piano and piano in piani and piani.index(piano) + 1 < len(piani):
+            dopo = piani[piani.index(piano) + 1]
+        piu = None
+        if dopo:
+            f = fee.get(o.id, {})
+            piu = dopo.prezzo_per(f.get("oggi", 0), f.get("nfc_scorso", 0)) - canone_mese(o)
+        out.append({"o": o, "vicini": vicini, "dopo": dopo, "piu": piu})
+    return out
+
+
+def scadenze(elenco, giorni=30, oggi=None):
+    """Fine della prova e rinnovo annuale del contratto (anniversario di contratto_dal) nei prossimi giorni."""
+    oggi = oggi or adesso().date()
+    fino = oggi + timedelta(days=giorni)
+    out = []
+    for o in elenco:
+        if not o.attiva:
+            continue
+        if o.prova_fino and oggi <= o.prova_fino <= fino:
+            out.append({"o": o, "quando": o.prova_fino, "cosa": "Fine della prova"})
+        if o.contratto_dal:
+            try:
+                rinnovo = o.contratto_dal.replace(year=oggi.year)
+            except ValueError:   # 29 febbraio
+                rinnovo = o.contratto_dal.replace(year=oggi.year, day=28)
+            if rinnovo < oggi:
+                try:
+                    rinnovo = rinnovo.replace(year=oggi.year + 1)
+                except ValueError:
+                    rinnovo = rinnovo.replace(year=oggi.year + 1, day=28)
+            if rinnovo <= fino and rinnovo > o.contratto_dal:
+                out.append({"o": o, "quando": rinnovo, "cosa": "Rinnovo del contratto"})
+    return sorted(out, key=lambda x: x["quando"])
+
+
+def dealer_nuovi(elenco, passi, giorni=60, oggi=None):
+    """Dealer entrati negli ultimi giorni, con i passi dell'avvio: è il momento in cui se ne perdono di più."""
+    oggi = oggi or adesso()
+    out = []
+    for o in elenco:
+        if o.creata_at and o.creata_at >= oggi - timedelta(days=giorni):
+            p = passi.get(o.id, {})
+            mancano = [nome for k, nome, _ in PASSI_AVVIO if not p.get(k)]
+            out.append({"o": o, "giorni": (oggi.date() - o.creata_at.date()).days, "avvio": percento_avvio(p),
+                        "mancano": mancano})
+    return sorted(out, key=lambda x: x["avvio"])

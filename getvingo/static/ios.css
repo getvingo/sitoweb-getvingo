@@ -1239,3 +1239,7 @@ input[type=search]:focus, .ricerca input:focus, .trova input:focus, .y-cerca inp
   .ap-carte td.num::before { content: attr(data-e); color: var(--ios-testo-2); font-weight: 400; text-align: left; }
   .ap-carte td:empty { display: none; }
 }
+
+/* Stock per la fee (06/12/2026) */
+.cs-tab-fee td:first-child { min-width: 170px; }
+.cs-tab-pano th, .cs-tab-fee th { white-space: nowrap; }

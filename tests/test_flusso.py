@@ -5635,6 +5635,87 @@ class TestTeamGetvingo(TestConsoleGetvingo):
         self.assertIn("Enrico", self.c.get("/piattaforma/profilo").get_data(as_text=True))
 
 
+class TestControlloDealer6Dicembre(TestConsoleGetvingo):
+    """06/12/2026, richiesta dell'utente: in Panoramica per ogni dealer veicoli in stock oggi e media del mese (base
+    della fee, anche in Excel), veicoli con l'adesivo, funzioni usate, quanto rende; occasioni, scadenze, dealer nuovi."""
+    def _veicoli(self, n, con_tag=0, giorni_fa=40):
+        from getvingo.models import Tag, Veicolo
+        with self.app.app_context():
+            g.org_id = self.org2
+            dentro = adesso() - timedelta(days=giorni_fa)
+            for k in range(n):
+                v = Veicolo(org_id=self.org2, vin=f"ZZZ{k:014d}", stato="in_sede", creato_at=dentro)
+                db.session.add(v)
+                db.session.flush()
+                if k < con_tag:
+                    db.session.add(Tag(org_id=self.org2, codice=f"ALT-{k + 1:04d}", veicolo_id=v.id, primo_abbinamento_at=dentro))
+            o = db.session.get(Organizzazione, self.org2)
+            o.creata_at = adesso() - timedelta(days=90)
+            db.session.commit()
+
+    def test_stock_per_la_fee_in_pagina_e_in_excel(self):
+        from getvingo import console
+        self.c.post(f"/piattaforma/{self.org2}/prezzo", data={"per_auto": "1,50", "auto_minime": "3"})
+        self._veicoli(4)
+        with self.app.app_context():
+            o = db.session.get(Organizzazione, self.org2)
+            fee, dal, prima = console.stock_per_fee([o])
+            f = fee[self.org2]
+            self.assertEqual((f["oggi"], f["minimo"]), (4, 3))
+            self.assertEqual(f["media_scorso"], 4.0)   # entrati 40 giorni fa: in stock per tutto il mese scorso
+            self.assertEqual(f["importo_scorso"], console.costo(o, f["media_scorso"], f["nfc_scorso"]))
+        pan = self.c.get("/piattaforma/").get_data(as_text=True)
+        self.assertIn("Stock per la fee", pan)
+        self.assertIn("Scarica in Excel", pan)
+        csv = self.c.get("/piattaforma/stock-fee.csv")
+        self.assertEqual(csv.status_code, 200)
+        testo = csv.get_data(as_text=True)
+        self.assertIn("Veicoli in stock oggi;Minimo del contratto;Media", testo)
+        riga = next(r for r in testo.splitlines() if r.startswith("Altra Auto"))
+        self.assertEqual(riga.split(";")[2:4], ["4", "3"])
+
+    def test_adesivi_funzioni_e_rende_nella_salute(self):
+        from getvingo import console
+        self.c.post(f"/piattaforma/{self.org2}/prezzo", data={"per_auto": "1,50"})
+        self._veicoli(10, con_tag=2)
+        with self.app.app_context():
+            o = db.session.get(Organizzazione, self.org2)
+            n = console.numeri()[self.org2]
+            self.assertEqual((n["auto"], n["auto_tag"]), (10, 2))
+            motivi = console.salute(o, n, {}, None)[3]
+            self.assertIn("Solo 20% dei veicoli con l'adesivo", motivi)
+            self.assertTrue(any(m.startswith("Risparmia 0 volte il canone") or m.startswith("Risparmia 0,") for m in motivi))
+            usate, comprese, mancano = console.funzioni_usate([o], adesso() - timedelta(days=30))[self.org2]
+            self.assertEqual((usate, comprese), (0, 5))
+            self.assertIn("DDT", mancano)
+        pan = self.c.get("/piattaforma/").get_data(as_text=True)
+        self.assertIn("Con adesivo", pan)
+        self.assertIn("20%", pan)
+        self.assertIn("0 di 5", pan)
+
+    def test_occasioni_scadenze_e_dealer_nuovi(self):
+        from datetime import date
+        from getvingo import console
+        self._veicoli(9)
+        with self.app.app_context():
+            o = db.session.get(Organizzazione, self.org2)
+            o.limite_auto = 10
+            o.prova_fino = adesso().date() + timedelta(days=5)
+            o.contratto_dal = (adesso() + timedelta(days=10)).date().replace(year=adesso().year - 1)
+            o.creata_at = adesso() - timedelta(days=12)
+            db.session.commit()
+            n = console.numeri()
+            occ = console.occasioni([o], n, {})
+            self.assertEqual(occ[0]["vicini"], [("veicoli in stock", 9, 10)])
+            cose = [x["cosa"] for x in console.scadenze([o])]
+            self.assertEqual(cose, ["Fine della prova", "Rinnovo del contratto"])
+            nuovi = console.dealer_nuovi([o], console.avvio())
+            self.assertEqual(nuovi[0]["giorni"], 12)
+        pan = self.c.get("/piattaforma/").get_data(as_text=True)
+        for testo in ("Occasioni", "9 veicoli in stock su 10", "Fine della prova · Altra Auto", "Dealer nuovi", "da 12 giorni"):
+            self.assertIn(testo, pan)
+
+
 class TestVinDaFotoConAssistente(TestAssistenteIA):
     """03/12/2026 sera: il lettore del telaio chiede aiuto a Claude (account Getvingo) quando il codice a barre non c'è."""
     FOTO = b"\xff\xd8\xff\xe0finta-foto-jpeg"
