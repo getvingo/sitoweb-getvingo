@@ -73,7 +73,7 @@
     <p class="tenue">Pronta. Aprila come la vedrà il dealer: Home, Veicoli in stock con la mappa, un tocco sull'adesivo (Demo · Simula tocco NFC), il DDT che nasce da solo.</p>
     <form method="post" action="{{ url_for('piattaforma.entra', org_id=demo.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
       <button class="btn primario pieno">{{ i('freccia', 's') }} Apri la demo</button></form>
-    <p class="ios-nota">Dalla barra in alto torni qui. La demo è una concessionaria di prova: fuori da incassi e analisi.</p>
+    <p class="ios-nota">Dalla barra in alto torni qui. La demo è un dealer di prova: fuori da incassi e analisi.</p>
     {% else %}<p class="tenue">Compila la qualifica (marchi, sedi) per una demo più vicina alla sua realtà.</p>{% endif %}
   </section>
 </div>

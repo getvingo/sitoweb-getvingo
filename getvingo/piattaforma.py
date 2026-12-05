@@ -296,7 +296,15 @@ def indice():
                         "titolo": f"{t.prossimo_passo or 'Prossimo passo'} · {t.nome}",
                         "sotto": ("In ritardo dal " if t.prossimo_il < oggi else "Entro il ") + f"{t.prossimo_il:%d/%m}",
                         "link": url_for("piattaforma.vendita", pid=t.id)})
-    return render_template("console/panoramica.html", righe=righe, n_attivi=len(attivi),
+    # 05/12/2026, analisi della console con l'utente: in "Da fare" anche le cose che oggi si scoprono solo aprendo
+    # altre pagine (rate del mese scorso da creare, dati per fatturare, demo dei clienti che scadono, archivio DDT)
+    da_fare += _da_fare_altro([r["o"] for r in righe], oggi)
+    # Incassi in arrivo nei prossimi 30 giorni (rate non pagate che scadono da oggi a +30)
+    in_arrivo = sum(p.importo_cent for p in Pagamento.query.filter(Pagamento.pagato_il.is_(None), Pagamento.scadenza >= oggi,
+                                                                    Pagamento.scadenza <= oggi + timedelta(days=30))
+                    if p.cliente_id in ids)
+    return render_template("console/panoramica.html", righe=righe, n_attivi=len(attivi), in_arrivo=in_arrivo,
+                           n_seguire=sum(1 for r in righe if 50 <= r["salute"][0] < 75),
                            n_prova=sum(1 for r in righe if r["stato"][0] == "prova"),
                            n_sospesi=sum(1 for r in righe if r["stato"][0] == "sospesa"),
                            mrr=mrr, incassato=incassato, fatturato=fatturato, scaduto=scaduto, variabile=variabile,
@@ -305,6 +313,51 @@ def indice():
                            serie_getvingo=serie_getvingo, serie_dealer=serie_dealer, mesi=etichette, per=per,
                            rispar=console.risparmio(totali["ddt_30"], totali["tocchi_30"]),
                            senza_2fa=not g.utente.totp_attivo, fs=fs)
+
+
+MESI_INTERI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre",
+               "ottobre", "novembre", "dicembre"]
+
+
+def _da_fare_altro(elenco, oggi):
+    """Righe di "Da fare" che non riguardano un dealer in difficoltà ma qualcosa da sistemare."""
+    righe = []
+    # 1) rate del mese scorso non ancora create (dal giorno 1 del mese dopo)
+    a, m = (oggi.year, oggi.month - 1) if oggi.month > 1 else (oggi.year - 1, 12)
+    periodo = f"{a}-{m:02d}"
+    gia = {p.cliente_id for p in Pagamento.query.filter_by(periodo=periodo)}
+    senza = [o for o in elenco if o.attiva and o.id not in gia and (o.canone_cent or o.per_auto_cent or o.per_nfc_cent)
+             and not (o.prova_fino and o.prova_fino >= date(a, m, 1))]
+    if senza and console.puo(g.utente, "incassi"):
+        righe.append({"icona": "doc", "classe": "arancio",
+                      "titolo": f"Crea le rate di {MESI_INTERI[m - 1]} {a}",
+                      "sotto": f"{len(senza)} dealer senza rata: " + ", ".join(o.nome for o in senza[:3])
+                               + (" e altri" if len(senza) > 3 else ""),
+                      "link": url_for("piattaforma.incassi")})
+    # 2) dealer attivi senza i dati per fargli fattura
+    aziende = {az.org_id: az for az in console._tutte(Azienda.query).all()}
+    mancanti = [o for o in elenco if o.attiva and dati_mancanti(o, aziende.get(o.id))]
+    if mancanti:
+        righe.append({"icona": "doc", "classe": "",
+                      "titolo": ("Dati per fatturare da completare: " + mancanti[0].nome) if len(mancanti) == 1
+                                else f"{len(mancanti)} dealer senza i dati per fatturare",
+                      "sotto": ", ".join(o.nome for o in mancanti[:3]) + (" e altri" if len(mancanti) > 3 else ""),
+                      "link": url_for("piattaforma.cliente", org_id=mancanti[0].id, scheda="prezzo") + "#fatturazione"})
+    # 3) demo dei possibili clienti che scadono oggi o domani
+    if console.puo(g.utente, "acquisizione"):
+        for o in console.demo_temporanee()[0]:
+            if (o.demo_scade - oggi).days <= 1:
+                righe.append({"icona": "auto", "classe": "arancio",
+                              "titolo": f"Demo di {o.nome} " + ("scade oggi" if o.demo_scade == oggi else "scade domani"),
+                              "sotto": "Prorogala se la trattativa è ancora aperta",
+                              "link": url_for("piattaforma.demo_clienti")})
+    # 4) DDT dei dealer senza copia in archivio (l'unico servizio che tocca i documenti dei clienti)
+    if console.puo(g.utente, "impostazioni"):
+        for nome, ok, _, *nota in console.stato_sistema()["controlli"]:
+            if nome == "Archivio PDF dei DDT" and not ok:
+                righe.append({"icona": "attenzione", "classe": "rossa", "titolo": "Archivio dei DDT da controllare",
+                              "sotto": nota[0] if nota else "", "link": url_for("piattaforma.sistema")})
+    return righe
 
 
 # ================================================================ CONCESSIONARIE
@@ -571,7 +624,7 @@ def nuova():
         if piano:
             _applica_piano(org, piano)
         g.org_id = mia
-        console.registra(f"Nuova concessionaria {org.nome}" + (f" · piano {piano.nome}" if piano else ""), org.id)
+        console.registra(f"Nuovo dealer {org.nome}" + (f" · pacchetto {piano.nome}" if piano else ""), org.id)
         db.session.commit()
         link, inviata, errore = accessi.invia_invito(admin, invitato_da="Getvingo")
         return render_template("admin/invito.html", u=admin, scopo="invito", link=link, inviata=inviata,
@@ -742,12 +795,12 @@ def prezzo_salva(org_id):
     piano = db.session.get(Piano, request.form.get("piano_id", type=int) or 0)
     if request.form.get("azione") == "piano" and piano:
         _applica_piano(org, piano)
-        console.registra(f"Applicato il piano {piano.nome} ({(piano.per_auto_cent or 0) / 100:.2f} € per veicolo in stock, "
+        console.registra(f"Applicato il pacchetto {piano.nome} ({(piano.per_auto_cent or 0) / 100:.2f} € per veicolo in stock, "
                          f"minimo {piano.auto_minime or 0}, {(piano.per_nfc_cent or 0) / 100:.2f} € per NFC, "
                          f"attivazione {(piano.attivazione_cent or 0) / 100:.2f} €)", org.id)
-        db.session.add(NotaCliente(cliente_id=org.id, autore=_chi(), tipo="piano", testo=f"Applicato il piano {piano.nome}."))
+        db.session.add(NotaCliente(cliente_id=org.id, autore=_chi(), tipo="piano", testo=f"Applicato il pacchetto {piano.nome}."))
         db.session.commit()
-        flash(f"{org.nome}: piano {piano.nome} applicato (prezzo, limiti e funzioni).", "ok")
+        flash(f"{org.nome}: pacchetto {piano.nome} applicato (prezzo, limiti e funzioni).", "ok")
         return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="prezzo"))
     try:
         org.canone_cent = _euro(request.form.get("canone"))
@@ -942,7 +995,7 @@ def torna():
         org = db.session.get(Organizzazione, cliente_id)
         if org is not None and org.prova:  # torna da dove si era partiti: demo, demo di un cliente o test
             return redirect(url_for("piattaforma.prova_demo" if org.demo_getvingo else
-                                    ("piattaforma.demo_clienti" if org.demo_scade else "piattaforma.sistema")))
+                                    ("piattaforma.demo_clienti" if org.demo_scade else "piattaforma.prova_demo")))
         return redirect(url_for("piattaforma.cliente", org_id=cliente_id, scheda="assistenza"))
     return redirect(url_for("piattaforma.indice"))
 
@@ -966,7 +1019,7 @@ def prova_demo():
     demo = console.demo_getvingo()
     console.sposta_dealer_getvingo()
     db.session.commit()
-    return render_template("console/prova.html", demo=demo, n=console.numeri())
+    return render_template("console/prova.html", demo=demo, n=console.numeri(), test=console.concessionarie_test())
 
 
 @bp.route("/prova/ripristina", methods=["POST"])
@@ -1027,7 +1080,7 @@ def prova_nuova():
     import secrets as _s
     if console.demo_getvingo() is not None:
         db.session.commit()
-        flash("La Demo GETVINGO esiste già: è l'unica concessionaria demo.", "errore")
+        flash("La Demo GETVINGO esiste già: è l'unico dealer demo.", "errore")
         return redirect(url_for("piattaforma.prova_demo"))
     mia = g.org_id
     try:
@@ -1079,12 +1132,12 @@ def segna_prova(org_id):
     org = _organizzazione(org_id)
     if not org.prova or org.demo_getvingo:
         flash("Le demo si fanno solo con la Demo GETVINGO o con una demo temporanea con i dati del cliente.", "errore")
-        return redirect(request.referrer or url_for("piattaforma.sistema"))
+        return redirect(request.referrer or url_for("piattaforma.prova_demo"))
     org.prova, org.demo_scade = False, None
     console.registra("Tolta dalle concessionarie di prova", org.id)
     db.session.commit()
     flash(f"{org.nome}: torna tra i clienti veri (conta in incassi e analisi).", "ok")
-    return redirect(request.referrer or url_for("piattaforma.sistema"))
+    return redirect(request.referrer or url_for("piattaforma.prova_demo"))
 
 
 # ================================================================ ANALISI E PREVISIONI
@@ -1311,7 +1364,8 @@ def prospect():
     return render_template("console/prospect.html", elenco=elenco, fasi=Prospect.FASI, conta=conta, fase=fase,
                            zone=sorted(zone.items(), key=lambda z: -z[1]["n"]), prossimi=prossimi,
                            provincia=provincia, province=province, pesato=round(pesato), modifica=modifica,
-                           concorrenti=sorted(concorrenti.items(), key=lambda x: -x[1]), oggi=adesso().date())
+                           concorrenti=sorted(concorrenti.items(), key=lambda x: -x[1]), oggi=adesso().date(),
+                           demo_attive=len(console.demo_temporanee()[0]))
 
 
 # ================================================================ PIANI
@@ -1325,7 +1379,7 @@ def piani():
         if pid and p is None:
             abort(404)
         if request.form.get("azione") == "elimina" and pid:
-            console.registra(f"Piano eliminato: {p.nome}")
+            console.registra(f"Pacchetto eliminato: {p.nome}")
             db.session.delete(p)
             db.session.commit()
             return redirect(url_for("piattaforma.piani"))
@@ -1357,9 +1411,9 @@ def piani():
             return redirect(url_for("piattaforma.piani"))
         if not pid:
             db.session.add(p)
-        console.registra(f"Piano {'aggiornato' if pid else 'creato'}: {p.nome}")
+        console.registra(f"Pacchetto {'aggiornato' if pid else 'creato'}: {p.nome}")
         db.session.commit()
-        flash(f"Piano {p.nome} salvato. Ai clienti si applica dalla loro scheda Prezzo e pagamenti.", "ok")
+        flash(f"Pacchetto {p.nome} salvato. Ai dealer si applica dalla loro scheda Prezzo e fatture.", "ok")
         return redirect(url_for("piattaforma.piani"))
     if vendite.aggiorna_pacchetti():
         console.registra("Pacchetti proposti aggiornati (base, dealer, gruppo: 03/12/2026)")
@@ -1434,11 +1488,7 @@ def comunicazioni():
 @bp.route("/sistema")
 @solo_gestore
 def sistema():
-    # 03/12/2026 sera: anche le concessionarie di test (es. il dealer Getvingo), che non sono né clienti né la demo
-    console.sposta_dealer_getvingo()
-    db.session.commit()
-    return render_template("console/sistema.html", s=console.stato_sistema(), test=console.concessionarie_test(),
-                           n=console.numeri())
+    return render_template("console/sistema.html", s=console.stato_sistema())
 
 
 @bp.route("/registro")
@@ -1735,7 +1785,7 @@ def glossario():
         console.salva_nomi_ruoli(nomi)
         console.registra("Nomi delle mansioni aggiornati per tutto il portale")
         db.session.commit()
-        flash("Nomi delle mansioni salvati: valgono in tutto il portale, tranne dove una concessionaria ha i suoi.", "ok")
+        flash("Nomi delle mansioni salvati: valgono in tutto il portale, tranne dove un dealer ha i suoi.", "ok")
         return redirect(url_for("piattaforma.glossario"))
     g.pop("_nomi_globali", None)
     return render_template("console/glossario.html", glossario=console.GLOSSARIO, proposti=console.NOMI_PROPOSTI,

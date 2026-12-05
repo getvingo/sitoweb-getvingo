@@ -1,10 +1,11 @@
 {% extends "base.html" %}
-{% from "_macro.html" import i %}
+{% from "_macro.html" import i, indietro %}
 {% from "console/_macro.html" import testa, domanda %}
 {% block titolo %}Analisi per proposta · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
 {# 03/12/2026, richiesta dell'utente: analisi del dealer a cui fare la proposta commerciale, con i suoi dati #}
+{{ indietro(url_for('piattaforma.prospect')) }}
 {% call testa('Acquisizione', 'Analisi per proposta', 'Inserisci i dati che ti dà il dealer: sotto compaiono subito tempo e soldi che risparmia, ogni pacchetto con i suoi numeri, i primi 12 mesi e il confronto con i dealer clienti simili. I dati restano nella sua trattativa.') %}
 <div class="azioni-titolo">
   {% if p %}<a class="btn" href="{{ url_for('piattaforma.analisi_proposta') }}">{{ i('piu', 's') }} Nuovo dealer</a>

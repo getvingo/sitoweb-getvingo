@@ -90,44 +90,39 @@
   <a class="bl-marchio" href="{{ url_for('main.home') }}"><span class="logo-tema"><img class="logo-chiaro" src="{{ url_for('static', filename='logo.svg') }}" alt="getvingo"><img class="logo-scuro" src="{{ url_for('static', filename='logo-negativo.svg') }}" alt="" aria-hidden="true"></span></a>
   <nav class="bl-menu">
     {% if console %}
-    {# 03/12/2026 sera, richiesta dell'utente: quattro sezioni ben distinte — clienti già acquisiti, acquisizione dei
-       nuovi, la demo, impostazioni generali #}
+    {# 03/12/2026 sera, richiesta dell'utente: sezioni ben distinte — clienti già acquisiti, acquisizione dei nuovi,
+       impostazioni generali. 05/12/2026 (analisi con l'utente): menu più corto. Mappa della rete dentro Analisi;
+       Analisi per proposta e Demo per i clienti dentro la trattativa; la demo in Impostazioni; Sicurezza dal profilo. #}
     <span class="bl-titolo">Clienti</span>
     <a href="{{ url_for('piattaforma.indice') }}" class="{{ 'attivo' if ep == 'piattaforma.indice' }}">{{ i('home') }}<span>Panoramica</span></a>
     {% if puo_console('dealer') %}<a href="{{ url_for('piattaforma.clienti') }}" class="{{ 'attivo' if ep in ('piattaforma.clienti', 'piattaforma.cliente', 'piattaforma.nuova') }}">{{ i('sede') }}<span>Dealer</span></a>{% endif %}
-    {% if puo_console('analisi') %}<a href="{{ url_for('piattaforma.analisi') }}" class="{{ 'attivo' if ep == 'piattaforma.analisi' }}">{{ i('barre') }}<span>Analisi e previsioni</span></a>{% endif %}
+    {% if puo_console('analisi') %}<a href="{{ url_for('piattaforma.analisi') }}" class="{{ 'attivo' if ep in ('piattaforma.analisi', 'piattaforma.mappa') }}">{{ i('barre') }}<span>Analisi e previsioni</span></a>{% endif %}
     {% if puo_console('incassi') %}<a href="{{ url_for('piattaforma.incassi') }}" class="{{ 'attivo' if ep == 'piattaforma.incassi' }}">{{ i('doc') }}<span>Incassi</span></a>{% endif %}
-    {% if puo_console('dealer') %}<a href="{{ url_for('piattaforma.mappa') }}" class="{{ 'attivo' if ep == 'piattaforma.mappa' }}">{{ i('pin') }}<span>Mappa della rete</span></a>{% endif %}
     {% if puo_console('comunicazioni') %}<a href="{{ url_for('piattaforma.comunicazioni') }}" class="{{ 'attivo' if ep == 'piattaforma.comunicazioni' }}">{{ i('chat') }}<span>Comunicazioni</span></a>{% endif %}
     {% if puo_console('acquisizione') or puo_console('pacchetti') %}
     <span class="bl-linea" role="separator"></span>
     <span class="bl-titolo">Acquisizione</span>
     {% if puo_console('acquisizione') %}
-    <a href="{{ url_for('piattaforma.prospect') }}" class="{{ 'attivo' if ep in ('piattaforma.prospect', 'piattaforma.vendita') }}">{{ i('bandiera') }}<span>Trattative e proposte</span></a>
-    <a href="{{ url_for('piattaforma.analisi_proposta') }}" class="{{ 'attivo' if ep == 'piattaforma.analisi_proposta' }}">{{ i('cronometro') }}<span>Analisi per proposta</span></a>
-    <a href="{{ url_for('piattaforma.demo_clienti') }}" class="{{ 'attivo' if ep == 'piattaforma.demo_clienti' }}">{{ i('simili') }}<span>Demo per i clienti</span></a>
+    <a href="{{ url_for('piattaforma.prospect') }}" class="{{ 'attivo' if ep in ('piattaforma.prospect', 'piattaforma.vendita', 'piattaforma.analisi_proposta', 'piattaforma.demo_clienti') }}">{{ i('bandiera') }}<span>Trattative e proposte</span></a>
     {% endif %}
     {% if puo_console('pacchetti') %}<a href="{{ url_for('piattaforma.piani') }}" class="{{ 'attivo' if ep == 'piattaforma.piani' }}">{{ i('gestione') }}<span>Pacchetti e prezzi</span></a>{% endif %}
     {% endif %}
-    {% if puo_console('demo') %}
     <span class="bl-linea" role="separator"></span>
-    <span class="bl-titolo">Demo</span>
-    <a href="{{ url_for('piattaforma.prova_demo') }}" class="{{ 'attivo' if ep == 'piattaforma.prova_demo' }}">{{ i('auto') }}<span>Demo Getvingo</span></a>
+    <span class="bl-titolo">Impostazioni</span>
+    {% if puo_console('demo') %}
+    <a href="{{ url_for('piattaforma.prova_demo') }}" class="{{ 'attivo' if ep == 'piattaforma.prova_demo' }}">{{ i('auto') }}<span>Demo e test</span></a>
     {% for o in concessionarie_prova() %}
     <form method="post" action="{{ url_for('piattaforma.entra', org_id=o.id) }}" class="bl-form"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
       <button class="bl-voce-btn" title="Apri {{ o.nome }} come la vede un dealer">{{ i('freccia') }}<span>Apri la demo</span></button></form>
     {% endfor %}
     {% endif %}
-    <span class="bl-linea" role="separator"></span>
-    <span class="bl-titolo">Impostazioni</span>
-    <a href="{{ url_for('piattaforma.profilo') }}" class="{{ 'attivo' if ep == 'piattaforma.profilo' }}">{{ i('utente') }}<span>Il mio profilo</span></a>
+    <a href="{{ url_for('piattaforma.profilo') }}" class="{{ 'attivo' if ep in ('piattaforma.profilo', 'piattaforma.sicurezza') }}">{{ i('utente') }}<span>Il mio profilo</span></a>
     {% if puo_console('team') %}<a href="{{ url_for('piattaforma.team') }}" class="{{ 'attivo' if ep == 'piattaforma.team' }}">{{ i('simili') }}<span>Team Getvingo</span></a>{% endif %}
     {% if puo_console('impostazioni') %}
     <a href="{{ url_for('piattaforma.glossario') }}" class="{{ 'attivo' if ep == 'piattaforma.glossario' }}">{{ i('mondo') }}<span>Glossario</span></a>
     <a href="{{ url_for('piattaforma.sistema') }}" class="{{ 'attivo' if ep == 'piattaforma.sistema' }}">{{ i('sole') }}<span>Stato del sistema</span></a>
     <a href="{{ url_for('piattaforma.registro') }}" class="{{ 'attivo' if ep == 'piattaforma.registro' }}">{{ i('archivio') }}<span>Registro</span></a>
     {% endif %}
-    <a href="{{ url_for('piattaforma.sicurezza') }}" class="{{ 'attivo' if ep == 'piattaforma.sicurezza' }}">{{ i('chiave') }}<span>Sicurezza</span></a>
     {% elif g.utente.venditore %}
     {# 23/11/2026: il venditore vede le sue vetture, quelle libere e le sue consegne #}
     <a href="{{ url_for('main.home') }}" class="{{ 'attivo' if ep == 'main.home' }}">{{ i('home') }}<span>Le mie vetture</span></a>
@@ -184,7 +179,7 @@
       {% if console %}
       <a href="{{ url_for('piattaforma.indice') }}" class="{{ 'attivo' if ep == 'piattaforma.indice' }}">{{ i('home', 's') }} Panoramica</a>
       {% if puo_console('dealer') %}<a href="{{ url_for('piattaforma.clienti') }}" class="{{ 'attivo' if ep in ('piattaforma.clienti', 'piattaforma.cliente') }}">{{ i('sede', 's') }} Dealer</a>{% endif %}
-      {% if puo_console('analisi') %}<a href="{{ url_for('piattaforma.analisi') }}" class="{{ 'attivo' if ep == 'piattaforma.analisi' }}">{{ i('cronometro', 's') }} Analisi</a>{% endif %}
+      {% if puo_console('analisi') %}<a href="{{ url_for('piattaforma.analisi') }}" class="{{ 'attivo' if ep in ('piattaforma.analisi', 'piattaforma.mappa') }}">{{ i('barre', 's') }} Analisi</a>{% endif %}
       {% if puo_console('incassi') %}<a href="{{ url_for('piattaforma.incassi') }}" class="{{ 'attivo' if ep == 'piattaforma.incassi' }}">{{ i('doc', 's') }} Incassi</a>{% endif %}
       {% if puo_console('acquisizione') %}<a href="{{ url_for('piattaforma.prospect') }}" class="{{ 'attivo' if ep in ('piattaforma.prospect', 'piattaforma.vendita', 'piattaforma.analisi_proposta', 'piattaforma.demo_clienti', 'piattaforma.piani') }}">{{ i('bandiera', 's') }} Acquisizione</a>{% endif %}
       {% if puo_console('demo') %}<a href="{{ url_for('piattaforma.prova_demo') }}" class="{{ 'attivo' if ep == 'piattaforma.prova_demo' }}">{{ i('auto', 's') }} Demo</a>{% endif %}
@@ -211,18 +206,14 @@
         {% if puo_console('dealer') %}<a href="{{ url_for('piattaforma.clienti') }}">{{ i('sede', 's') }} Dealer</a>{% endif %}
         {% if puo_console('analisi') %}<a href="{{ url_for('piattaforma.analisi') }}">{{ i('barre', 's') }} Analisi e previsioni</a>{% endif %}
         {% if puo_console('incassi') %}<a href="{{ url_for('piattaforma.incassi') }}">{{ i('doc', 's') }} Incassi</a>{% endif %}
-        {% if puo_console('dealer') %}<a href="{{ url_for('piattaforma.mappa') }}">{{ i('pin', 's') }} Mappa della rete</a>{% endif %}
         {% if puo_console('comunicazioni') %}<a href="{{ url_for('piattaforma.comunicazioni') }}">{{ i('chat', 's') }} Comunicazioni</a>{% endif %}
         {% if puo_console('acquisizione') or puo_console('pacchetti') %}<span class="menu-gruppo">Acquisizione</span>{% endif %}
         {% if puo_console('acquisizione') %}
         <a href="{{ url_for('piattaforma.prospect') }}">{{ i('bandiera', 's') }} Trattative e proposte</a>
-        <a href="{{ url_for('piattaforma.analisi_proposta') }}">{{ i('cronometro', 's') }} Analisi per proposta</a>
-        <a href="{{ url_for('piattaforma.demo_clienti') }}">{{ i('simili', 's') }} Demo per i clienti</a>
         {% endif %}
         {% if puo_console('pacchetti') %}<a href="{{ url_for('piattaforma.piani') }}">{{ i('gestione', 's') }} Pacchetti e prezzi</a>{% endif %}
-        {% if puo_console('demo') %}<span class="menu-gruppo">Demo</span>
-        <a href="{{ url_for('piattaforma.prova_demo') }}">{{ i('auto', 's') }} Demo Getvingo</a>{% endif %}
         <span class="menu-gruppo">Impostazioni</span>
+        {% if puo_console('demo') %}<a href="{{ url_for('piattaforma.prova_demo') }}">{{ i('auto', 's') }} Demo e test</a>{% endif %}
         <a href="{{ url_for('piattaforma.profilo') }}">{{ i('utente', 's') }} Il mio profilo</a>
         {% if puo_console('team') %}<a href="{{ url_for('piattaforma.team') }}">{{ i('simili', 's') }} Team Getvingo</a>{% endif %}
         {% if puo_console('impostazioni') %}
@@ -230,7 +221,6 @@
         <a href="{{ url_for('piattaforma.sistema') }}">{{ i('sole', 's') }} Stato del sistema</a>
         <a href="{{ url_for('piattaforma.registro') }}">{{ i('archivio', 's') }} Registro</a>
         {% endif %}
-        <a href="{{ url_for('piattaforma.sicurezza') }}">{{ i('chiave', 's') }} Sicurezza</a>
         {% else %}
         <a href="{{ url_for('main.profilo') }}">{{ i('utente', 's') }} Il mio profilo</a>
         {% endif %}

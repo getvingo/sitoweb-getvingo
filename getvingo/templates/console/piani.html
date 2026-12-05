@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i %}
 {% from "console/_macro.html" import testa %}
-{% block titolo %}Piani · Console Getvingo{% endblock %}
+{% block titolo %}Pacchetti e prezzi · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
 {% call testa('Acquisizione', 'Pacchetti e prezzi', 'Pacchetti pronti di mansioni, funzioni, limiti e prezzo. Si applicano a un dealer con un clic (scheda Prezzo e fatture): attivazione una tantum + una quota al mese per ogni veicolo in stock (con un minimo) + una per ogni adesivo NFC attivato. Ritoccato su un dealer, il pacchetto diventa "su misura".') %}
@@ -30,14 +30,14 @@
     </ul>
   </a>
   {% else %}
-  <div class="ios-vuoto">{{ i('gestione') }}<b>Nessun piano</b><span>Crea il primo qui a destra (es. Base, Completo).</span></div>
+  <div class="ios-vuoto">{{ i('gestione') }}<b>Nessun pacchetto</b><span>Crea il primo qui a destra (es. Base, Completo).</span></div>
   {% endfor %}
 </div>
 
 <section class="scheda cs-modulo-lato">
   {% set p = modifica %}
   {% set st = stati[p.id] if p else {} %}
-  <h2>{{ 'Modifica ' ~ p.nome if p else 'Nuovo piano' }}</h2>
+  <h2>{{ 'Modifica ' ~ p.nome if p else 'Nuovo pacchetto' }}</h2>
   <form method="post" class="cs-griglia-campi">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">{% if p %}<input type="hidden" name="id" value="{{ p.id }}">{% endif %}
     <label class="campo cs-largo"><span>Nome</span><input name="nome" required value="{{ p.nome if p else '' }}" placeholder="Es. Completo"></label>
@@ -75,8 +75,8 @@
     </div>
     <div class="cs-azioni-campi">
       {% if p %}<a class="btn" href="{{ url_for('piattaforma.piani') }}">Nuovo</a>
-      <button class="btn" name="azione" value="elimina" onclick="return confirm('Eliminare il piano {{ p.nome }}? I clienti che lo hanno tengono prezzo e funzioni.')">Elimina</button>{% endif %}
-      <button class="btn primario">Salva il piano</button>
+      <button class="btn" name="azione" value="elimina" onclick="return confirm('Eliminare il pacchetto {{ p.nome }}? I clienti che lo hanno tengono prezzo e funzioni.')">Elimina</button>{% endif %}
+      <button class="btn primario">Salva il pacchetto</button>
     </div>
   </form>
 </section>

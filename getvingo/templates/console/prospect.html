@@ -5,7 +5,10 @@
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
 {% call testa('Acquisizione', 'Trattative e proposte', 'I dealer da acquisire, zona per zona: cosa usano oggi, a che punto è la trattativa, il prossimo passo. Ogni dealer apre la sua scheda: qualifica, demo con i suoi dati, valore, proposta, onboarding.') %}
-<div class="azioni-titolo"><a class="btn primario" href="{{ url_for('piattaforma.analisi_proposta') }}">{{ i('cronometro', 's') }} Analisi per proposta</a></div>
+<div class="azioni-titolo">
+  {# 05/12/2026: Analisi per proposta e Demo per i clienti non sono più nel menu: si aprono da qui e dalla trattativa #}
+  <a class="btn" href="{{ url_for('piattaforma.demo_clienti') }}">{{ i('auto', 's') }} Demo per i clienti{% if demo_attive %} · {{ demo_attive }}{% endif %}</a>
+  <a class="btn primario" href="{{ url_for('piattaforma.analisi_proposta') }}">{{ i('cronometro', 's') }} Analisi per proposta</a></div>
 {% endcall %}
 
 <div class="cs-numeri">
@@ -49,7 +52,7 @@
     {% endfor %}
   </div>
   {% else %}
-  <div class="ios-vuoto">{{ i('bandiera') }}<b>Nessuna concessionaria in elenco</b><span>Aggiungi qui a destra quelle che vuoi contattare.</span></div>
+  <div class="ios-vuoto">{{ i('bandiera') }}<b>Nessun dealer in elenco</b><span>Aggiungi qui a destra quelle che vuoi contattare.</span></div>
   {% endif %}
   {% if prossimi %}
   <h3 class="ios-sezione">Prossimi passi</h3>

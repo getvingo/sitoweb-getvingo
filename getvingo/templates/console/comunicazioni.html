@@ -39,7 +39,7 @@
     <label class="campo"><span>Dal</span><input type="datetime-local" name="dal"></label>
     <label class="campo"><span>Al (vuoto = finché non la chiudi)</span><input type="datetime-local" name="al"></label>
     <label class="campo"><span>Chi la vede</span><select name="solo_admin"><option value="0">Tutti gli utenti</option><option value="1">Solo gli amministratori</option></select></label>
-    <label class="campo cs-largo"><span>Concessionarie (nessuna scelta = tutte)</span>
+    <label class="campo cs-largo"><span>Dealer (nessuna scelta = tutti)</span>
       <select name="clienti" multiple size="5">{% for o in clienti %}<option value="{{ o.id }}">{{ o.nome }}</option>{% endfor %}</select></label>
     <div class="cs-azioni-campi"><button class="btn primario">{{ i('invia', 's') }} Pubblica</button></div>
   </form>

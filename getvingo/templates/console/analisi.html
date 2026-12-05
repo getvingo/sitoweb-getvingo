@@ -4,13 +4,15 @@
 {% block titolo %}Analisi e previsioni · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
-{{ testa('Clienti', 'Analisi e previsioni', 'Getvingo come insieme, ogni concessionaria a confronto, le zone e le stime per i prossimi 12 mesi. Solo dati di Getvingo e quelli che inserisci tu in Nuovi clienti.') }}
+{% call testa('Clienti', 'Analisi e previsioni', 'Getvingo come insieme, ogni dealer a confronto, le zone e le stime per i prossimi 12 mesi. Solo dati di Getvingo e quelli che inserisci tu in Trattative e proposte.') %}
+{% if puo_console('dealer') %}<div class="azioni-titolo"><a class="btn" href="{{ url_for('piattaforma.mappa') }}">{{ i('pin', 's') }} Mappa della rete</a></div>{% endif %}
+{% endcall %}
 {{ selettore_periodo(per, fs.base_periodo, 'mese') }}
 {{ filtri_dealer(fs.filtri, fs.opz, fs.quanti, fs.totale_dealer, url_for('piattaforma.analisi'), fs.togli, fs.nascosti) }}
 
 <div class="cs-numeri">
   {{ numero('Canoni al mese', tot.mrr|euro, 'all\'anno ' ~ (tot.mrr * 12)|euro) }}
-  {{ numero('Canone medio', tot.arpu|euro, tot.clienti ~ ' concessionarie attive') }}
+  {{ numero('Canone medio', tot.arpu|euro, tot.clienti ~ ' dealer attivi') }}
   {{ numero('Veicoli gestiti', tot.auto, tot.ddt ~ ' DDT nel periodo') }}
   {{ numero('Risparmio per i clienti (stima)', tot.ore ~ ' h', 'nel periodo · ' ~ tot.euro ~ ' €') }}
 </div>
@@ -64,7 +66,7 @@
   <h2>Dealer a confronto · {{ per.testo|lower if per.chiave != 'pers' else per.testo }}</h2>
   <div class="tabella-scorre">
   <table class="cs-tabella">
-    <thead><tr><th>Concessionaria</th><th>Prov.</th><th class="num">Veicoli</th><th class="num">DDT</th><th class="num">DDT per veicolo</th><th class="num">Tocchi</th><th class="num">Km</th><th class="num">Canone</th><th class="num">€ per veicolo</th><th class="num">Risparmio</th><th class="num">Risparmio / canone</th></tr></thead>
+    <thead><tr><th>Dealer</th><th>Prov.</th><th class="num">Veicoli</th><th class="num">DDT</th><th class="num">DDT per veicolo</th><th class="num">Tocchi</th><th class="num">Km</th><th class="num">Canone</th><th class="num">€ per veicolo</th><th class="num">Risparmio</th><th class="num">Risparmio / canone</th></tr></thead>
     <tbody>
     {% for r in righe %}
     <tr>
@@ -77,7 +79,7 @@
       <td class="num">{{ r.rispar.ore }} h · {{ r.rispar.euro }} €</td>
       <td class="num">{% if r.roi %}<b class="{{ 'verde' if r.roi >= 3 else '' }}">{{ r.roi }}×</b>{% else %}—{% endif %}</td>
     </tr>
-    {% else %}<tr><td colspan="11" class="cs-niente">Nessuna concessionaria.</td></tr>{% endfor %}
+    {% else %}<tr><td colspan="11" class="cs-niente">Nessun dealer.</td></tr>{% endfor %}
     </tbody>
   </table>
   </div>
@@ -88,7 +90,7 @@
   <p class="tenue piccolo">Concessionarie (mandato di marca, nuovo e usato) e rivenditori (usato, spesso multimarca) lavorano in modo diverso: qui si vede quanto usano Getvingo e quanto rendono.</p>
   <div class="tabella-scorre">
   <table class="cs-tabella">
-    <thead><tr><th>Tipo</th><th class="num">Dealer</th><th class="num">Veicoli</th><th class="num">DDT nel periodo</th><th class="num">DDT per veicolo</th><th class="num">Canoni</th><th class="num">Canone medio</th><th class="num">Risparmio stimato 30 gg</th></tr></thead>
+    <thead><tr><th>Tipo</th><th class="num">Dealer</th><th class="num">Veicoli</th><th class="num">DDT nel periodo</th><th class="num">DDT per veicolo</th><th class="num">Canoni</th><th class="num">Canone medio</th><th class="num">Risparmio stimato nel periodo</th></tr></thead>
     <tbody>
     {% for k, t in per_tipo.items() %}
     <tr><td><b>{{ tipi.get(k, k) }}</b></td><td class="num">{{ t.n }}</td><td class="num">{{ t.auto }}</td><td class="num">{{ t.ddt }}</td>
@@ -101,7 +103,7 @@
 </section>
 
 <section class="scheda">
-  <h2>Per zona</h2>
+  <div class="cs-testa-sez"><h2>Per zona</h2>{% if puo_console('dealer') %}<a class="btn piccolo" href="{{ url_for('piattaforma.mappa') }}">{{ i('pin', 's') }} Vedi sulla mappa</a>{% endif %}</div>
   <p class="tenue piccolo">Dealer clienti e numeri di Getvingo per provincia. Trattative e concorrenti per zona stanno in Acquisizione.</p>
   <div class="tabella-scorre">
   <table class="cs-tabella">

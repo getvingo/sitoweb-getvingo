@@ -12,9 +12,9 @@
 <header class="cs-cliente-testa">
   <span class="ios-avatar grande">{{ org.nome|iniziali }}</span>
   <div class="cs-cliente-titolo">
-    <div class="sopratitolo">Concessionaria n. {{ org.id }} · cliente dal {{ (org.contratto_dal or org.creata_at)|data('%d/%m/%Y') if (org.contratto_dal or org.creata_at) else '—' }}</div>
+    <div class="sopratitolo">Dealer n. {{ org.id }} · cliente dal {{ (org.contratto_dal or org.creata_at)|data('%d/%m/%Y') if (org.contratto_dal or org.creata_at) else '—' }}</div>
     <h1>{{ org.nome }}</h1>
-    <p>{% if org.demo_getvingo %}<span class="ios-badge blu">Demo GETVINGO</span>{% elif org.prova %}<span class="ios-badge blu">{{ 'Demo temporanea' if org.demo_scade else 'Di prova' }}</span>{% endif %}{{ badge_stato(stato) }} {{ badge_salute(salute) }} <span class="tenue">{{ org.piano or 'Nessun piano' }}{% if org.canone_netto_cent %} · {{ org.canone_netto_cent|euro }}/mese{% endif %}</span></p>
+    <p>{% if org.demo_getvingo %}<span class="ios-badge blu">Demo GETVINGO</span>{% elif org.prova %}<span class="ios-badge blu">{{ 'Demo temporanea' if org.demo_scade else 'Di prova' }}</span>{% endif %}{{ badge_stato(stato) }} {{ badge_salute(salute) }} <span class="tenue">{{ org.piano or 'Nessun pacchetto' }}{% if org.canone_netto_cent %} · {{ org.canone_netto_cent|euro }}/mese{% endif %}</span></p>
   </div>
   <div class="azioni-titolo">
     {% if aperta %}
@@ -77,7 +77,7 @@
   </form>
   <p class="tenue piccolo">Oltre i limiti il portale non si blocca: gli amministratori del cliente vedono un avviso e qui la salute lo segnala.</p>
   <div class="cs-pericolo">
-    {% if org.demo_getvingo %}<p class="tenue piccolo">È la Demo GETVINGO: l'unica concessionaria demo, fuori da incassi, canoni e analisi.</p>
+    {% if org.demo_getvingo %}<p class="tenue piccolo">È la Demo GETVINGO: l'unico dealer demo, fuori da incassi, canoni e analisi.</p>
     {% elif org.prova and org.demo_scade %}
     <form method="post" action="{{ url_for('piattaforma.proroga_demo', org_id=org.id) }}" class="cs-in-riga">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">
@@ -146,8 +146,8 @@
 
 {# ------------------------------------------------------------------ ACCOUNT #}
 {% if scheda == 'account' %}
-<p class="descrizione-pagina">Tutte le persone che usano il portale di {{ org.nome }}: concessionaria e partner lavorazioni. Puoi rimandare l'invito, mandare un link per una nuova password o disattivare un account. Utenti nuovi e mansioni li crea il loro amministratore (o tu, entrando per assistenza).</p>
-{% for gruppo, titolo in [('interni', 'Concessionaria'), ('partner', 'Partner lavorazioni')] %}
+<p class="descrizione-pagina">Tutte le persone che usano il portale di {{ org.nome }}: dealer e partner lavorazioni. Puoi rimandare l'invito, mandare un link per una nuova password o disattivare un account. Utenti nuovi e mansioni li crea il loro amministratore (o tu, entrando per assistenza).</p>
+{% for gruppo, titolo in [('interni', 'Dealer'), ('partner', 'Partner lavorazioni')] %}
 {% set elenco = utenti|selectattr('ruolo', 'ne', 'fornitore')|list if gruppo == 'interni' else utenti|selectattr('ruolo', 'equalto', 'fornitore')|list %}
 <h3 class="ios-sezione">{{ titolo }} · {{ elenco|length }}</h3>
 {% if elenco %}
@@ -220,7 +220,7 @@
 </div>
 
 <h2 id="mansioni">Mansioni</h2>
-<p class="descrizione-pagina">Per ogni mansione: il nome che usa questa concessionaria, quanti account può avere e quali funzioni non vede. Le funzioni spente sopra valgono per tutti.</p>
+<p class="descrizione-pagina">Per ogni mansione: il nome che usa questo dealer, quanti account può avere e quali funzioni non vede. Le funzioni spente sopra valgono per tutti.</p>
 <form method="post" action="{{ url_for('piattaforma.mansioni_salva', org_id=org.id) }}" class="scheda cs-mansioni">
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
   <div class="tabella-scorre">
@@ -259,13 +259,13 @@
     <h2>Prezzo</h2>
     {% if piani %}
     <form method="post" action="{{ url_for('piattaforma.prezzo_salva', org_id=org.id) }}" class="cs-riga-form"
-          onsubmit="return confirm('Applicare il piano? Prezzo, limiti e funzioni prendono quelli del piano.')">
+          onsubmit="return confirm('Applicare il pacchetto? Prezzo, limiti e funzioni prendono quelli del pacchetto.')">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="piano">
-      <label class="campo"><span>Applica un piano</span><select name="piano_id">
+      <label class="campo"><span>Applica un pacchetto</span><select name="piano_id">
         {% for p in piani %}<option value="{{ p.id }}" {{ 'selected' if (org.piano or '').startswith(p.nome) }}>{{ p.nome }} · {{ (p.per_auto_cent or 0)|euro }}/veicolo in stock{% if p.auto_minime %} (min. {{ p.auto_minime }}){% endif %} + {{ (p.per_nfc_cent or 0)|euro }}/NFC · attivazione {{ (p.attivazione_cent or 0)|euro }}</option>{% endfor %}</select></label>
       <button class="btn">Applica</button>
     </form>
-    {% else %}<p class="tenue piccolo">Nessun piano pronto: puoi crearli in <a href="{{ url_for('piattaforma.piani') }}">Piani</a>.</p>{% endif %}
+    {% else %}<p class="tenue piccolo">Nessun pacchetto pronto: puoi crearli in <a href="{{ url_for('piattaforma.piani') }}">Pacchetti e prezzi</a>.</p>{% endif %}
     <form method="post" action="{{ url_for('piattaforma.prezzo_salva', org_id=org.id) }}" class="cs-griglia-campi">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">
       <label class="campo"><span>Per veicolo in stock al mese (€)</span><input name="per_auto" inputmode="decimal" value="{{ '%.2f'|format(org.per_auto_cent / 100) if org.per_auto_cent else '' }}"></label>

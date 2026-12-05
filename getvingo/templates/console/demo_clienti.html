@@ -1,10 +1,11 @@
 {% extends "base.html" %}
-{% from "_macro.html" import i %}
+{% from "_macro.html" import i, indietro %}
 {% from "console/_macro.html" import testa %}
 {% block titolo %}Demo per i clienti · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
 {# 03/12/2026 sera, richiesta dell'utente: le demo personalizzate fanno parte dell'acquisizione dei nuovi clienti #}
+{{ indietro(url_for('piattaforma.prospect')) }}
 {{ testa('Acquisizione', 'Demo per i clienti', 'Demo con nome, sedi e marchi di un possibile cliente, per fargliela vedere in tempo reale. Si creano dalla trattativa (2 Demo con i suoi dati) e valgono ' ~ giorni_demo ~ ' giorni.') }}
 
 {% macro riga(o, scaduta) %}

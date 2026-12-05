@@ -4,7 +4,7 @@
 {% block titolo %}Stato del sistema · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
-{{ testa('Impostazioni', 'Stato del sistema', 'I servizi da cui dipende Getvingo, gli ultimi errori del portale e le concessionarie di test. Versione ' ~ s.versione ~ ', avviato ' ~ (s.avvio|da_quanto) ~ '.') }}
+{{ testa('Impostazioni', 'Stato del sistema', 'I servizi da cui dipende Getvingo, gli ultimi errori del portale. Versione ' ~ s.versione ~ ', avviato ' ~ (s.avvio|da_quanto) ~ '.') }}
 
 <h3 class="ios-sezione">Servizi</h3>
 <div class="ios-gruppo">
@@ -30,21 +30,5 @@
 </ul>
 {% else %}
 <div class="ios-vuoto">{{ i('check') }}<b>Nessun errore</b><span>Il registro completo resta su Render → Logs.</span></div>
-{% endif %}
-{% if test %}
-{# 03/12/2026 sera: le concessionarie di test (es. il dealer Getvingo) non sono né clienti né la demo: stanno qui #}
-<h3 class="ios-sezione">Concessionarie di test · non sono clienti e non fanno statistica</h3>
-<div class="ios-gruppo">
-  {% for o in test %}
-  <div class="ios-riga">
-    <span class="ios-avatar">{{ o.nome|iniziali }}</span>
-    <span class="ios-testo"><b>{{ o.nome }}</b><small>{{ n.get(o.id, {}).get('auto', 0) }} veicoli</small></span>
-    <form method="post" action="{{ url_for('piattaforma.segna_prova', org_id=o.id) }}" onsubmit="return confirm({{ ('Riportare ' ~ o.nome ~ ' tra i dealer clienti? Conterà in incassi e analisi.')|tojson }})"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      <button class="btn piccolo">Riporta tra i clienti</button></form>
-    <form method="post" action="{{ url_for('piattaforma.entra', org_id=o.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      <button class="btn piccolo primario">{{ i('freccia', 's') }} Entra</button></form>
-  </div>
-  {% endfor %}
-</div>
 {% endif %}
 {% endblock %}

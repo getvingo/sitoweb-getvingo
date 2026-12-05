@@ -5152,11 +5152,11 @@ class TestPacchettiEDealerGetvingo(TestConsoleGetvingo):
             db.session.commit()
         carte = lambda: self.c.get("/piattaforma/clienti").get_data(as_text=True).split('class="cs-carte"')[1]  # noqa: E731
         self.assertNotIn("Dealer Getvingo", carte())
-        # 03/12/2026 sera: le concessionarie di test stanno in Impostazioni → Stato del sistema, non in Demo né nella barra
-        prova = self.c.get("/piattaforma/sistema").get_data(as_text=True)
-        self.assertIn("Concessionarie di test", prova)
+        # 05/12/2026: i dealer di test stanno in Impostazioni → Demo e test, non in Stato del sistema né nella barra
+        prova = self.c.get("/piattaforma/prova").get_data(as_text=True)
+        self.assertIn("Dealer di test", prova)
         self.assertIn(f"/piattaforma/{oid}/entra", prova)
-        self.assertNotIn(f"/piattaforma/{oid}/entra", self.c.get("/piattaforma/prova").get_data(as_text=True))
+        self.assertNotIn(f"/piattaforma/{oid}/entra", self.c.get("/piattaforma/sistema").get_data(as_text=True))
         self.assertNotIn("/piattaforma/" + str(oid) + "/entra", self.c.get("/piattaforma/").get_data(as_text=True))
         self.c.post(f"/piattaforma/{oid}/entra")  # entra senza chiedere il consenso
         self.assertIn("Dealer Getvingo", self.c.get("/").get_data(as_text=True))
@@ -5193,8 +5193,13 @@ class TestConsoleNotte3Dicembre(TestConsoleGetvingo):
             self.assertEqual(self.c.get(url).status_code, 200, url)
         pan = self.c.get("/piattaforma/").get_data(as_text=True)
         self.assertNotIn("Trattative aperte", pan)
-        for gruppo in ("Clienti", "Acquisizione", "Demo", "Impostazioni"):  # quattro sezioni nella barra laterale
+        for gruppo in ("Clienti", "Acquisizione", "Impostazioni"):  # 05/12/2026: tre sezioni, la demo in Impostazioni
             self.assertIn(f'<span class="bl-titolo">{gruppo}</span>', pan)
+        self.assertNotIn('<span class="bl-titolo">Demo</span>', pan)
+        barra = pan.split('class="bl-menu"')[1].split("</nav>")[0]
+        for tolta in ("Mappa della rete", "Analisi per proposta", "Demo per i clienti", "<span>Sicurezza</span>"):
+            self.assertNotIn(tolta, barra)
+        self.assertIn("/piattaforma/mappa", self.c.get("/piattaforma/analisi").get_data(as_text=True))
         self.assertNotIn("Partner ·", self.c.get("/piattaforma/mappa").get_data(as_text=True))
 
     def test_statistiche_della_proposta(self):
@@ -5247,7 +5252,8 @@ class TestConsoleNotte3Dicembre(TestConsoleGetvingo):
         self.c.get("/piattaforma/piani")
         vuota = self.c.get("/piattaforma/vendite/analisi").get_data(as_text=True)
         self.assertIn("Le statistiche compaiono qui", vuota)
-        self.assertIn("Analisi per proposta</span>", vuota)  # nella barra, sotto Vendite e onboarding
+        self.assertNotIn("Analisi per proposta</span>", vuota)  # 05/12/2026: non più nella barra
+        self.assertIn("/piattaforma/vendite/analisi", self.c.get("/piattaforma/nuovi-clienti").get_data(as_text=True))
         r = self.c.post("/piattaforma/vendite/analisi", data={"nome": "Autosalone Rossi", "provincia": "tv", "sedi": "2",
                                                               "auto_stimate": "80", "movimentazioni_mese": "40",
                                                               "ricerche_giorno": "6", "persone_n": "3", "partner_n": "5"})
@@ -5320,12 +5326,14 @@ class TestConsoleRichieste3Dicembre(TestConsoleGetvingo):
             r = self.c.get(f"{url}{'&' if '?' in url else '?'}periodo=pers&dal=2026-01-01&al=2026-02-15")
             self.assertIn("dal 01/01/2026 al 15/02/2026", r.get_data(as_text=True), url)
         pag = self.c.get("/piattaforma/").get_data(as_text=True)
-        self.assertIn("Denaro risparmiato", pag)
-        self.assertIn("Incassato nel periodo", pag)
-        # 03/12/2026, Panoramica ridisegnata: in cima "Da fare", poi soldi e uso, filtri richiusi
-        for testo in ("Da fare", "Quanto entra", "Come usano Getvingo", "Filtra i dealer", "Veicoli in stock"):
+        self.assertIn("Risparmiato dai dealer", pag)
+        self.assertIn("In arrivo", pag)
+        # 05/12/2026, la console serve a controllare i dealer: Da fare, i dealer oggi, l'uso nel periodo, i soldi in fondo
+        for testo in ("Da fare", "I tuoi dealer", "Quanto entra", "Come usano Getvingo", "Filtra i dealer", "Veicoli in stock"):
             self.assertIn(testo, pag)
-        self.assertLess(pag.index("Da fare"), pag.index("Quanto entra"))
+        self.assertLess(pag.index("Da fare"), pag.index("I tuoi dealer"))
+        self.assertLess(pag.index("I tuoi dealer"), pag.index("Come usano Getvingo"))
+        self.assertLess(pag.index("Come usano Getvingo"), pag.index("Quanto entra"))
 
     def test_una_sola_demo_ripristinabile_e_demo_dei_clienti_in_acquisizione(self):
         self.c.post("/piattaforma/prova/nuova")
@@ -5357,6 +5365,14 @@ class TestConsoleRichieste3Dicembre(TestConsoleGetvingo):
             db.session.commit()
         pag = self.c.get("/piattaforma/").get_data(as_text=True)
         self.assertIn("Sollecita: Altra Auto S.r.l. · € 123", pag)
+
+    def test_panoramica_da_fare_rate_e_dati_per_fatturare(self):
+        # 05/12/2026: in "Da fare" anche le rate del mese scorso da creare e i dealer senza dati per fatturare
+        self.c.post(f"/piattaforma/{self.org2}/prezzo", data={"per_auto": "2"})
+        pag = self.c.get("/piattaforma/").get_data(as_text=True)
+        self.assertIn("Crea le rate di", pag)
+        self.assertIn("senza i dati per fatturare", pag)
+        self.assertIn("Come va</b>: parte da 100", pag)  # legenda della salute
 
     def test_demo_getvingo_unica_e_fuori_dalle_statistiche(self):
         from getvingo import console

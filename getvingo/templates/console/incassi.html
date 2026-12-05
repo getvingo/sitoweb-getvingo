@@ -4,7 +4,7 @@
 {% block titolo %}Incassi · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
-{% call testa('Clienti', 'Incassi', 'Rate e fatture di tutte le concessionarie: chi ha pagato, chi è in ritardo, cosa scade. Per ora si segnano a mano; l\'incasso automatico con Stripe è predisposto.') %}
+{% call testa('Clienti', 'Incassi', 'Rate e fatture di tutti i dealer: chi ha pagato, chi è in ritardo, cosa scade. Per ora si segnano a mano; l\'incasso automatico con Stripe è predisposto.') %}
 <div class="azioni-titolo"><a class="btn" href="{{ url_for('piattaforma.incassi_csv') }}">{{ i('scarica', 's') }} Esporta per il commercialista</a></div>
 {% endcall %}
 

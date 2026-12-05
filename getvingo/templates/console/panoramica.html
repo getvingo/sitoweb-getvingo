@@ -1,17 +1,17 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i, selettore_periodo %}
 {% from "console/_macro.html" import filtri_dealer, numero, barre, stato, testa %}
-{# 03/12/2026, ridisegno richiesto dall'utente ("più chiara e comprensibile"): tre domande in ordine.
-   1) Cosa devo fare oggi?  2) Quanto entra?  3) I dealer usano Getvingo?  Poi l'elenco dei dealer, dal peggiore. #}
+{# 05/12/2026, scelta dell'utente: la console serve soprattutto a controllare i dealer. In ordine: Da fare, i dealer
+   oggi (numeri e tabella dal più a rischio), come usano Getvingo nel periodo, quanto entra. #}
 {% block titolo %}Panoramica · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
-{% call testa('Clienti', 'Panoramica', 'Cosa fare oggi, quanto entra e come usano Getvingo i tuoi dealer.') %}
+{% call testa('Clienti', 'Panoramica', 'Cosa fare oggi, come stanno i tuoi dealer, come usano Getvingo e quanto entra.') %}
 <div class="azioni-titolo"><a class="btn primario" href="{{ url_for('piattaforma.nuova') }}">{{ i('piu', 's') }} Nuovo dealer</a></div>
 {% endcall %}
 
 {% if senza_2fa %}
-<a class="avviso info cs-avviso-link" href="{{ url_for('piattaforma.sicurezza') }}">{{ i('chiave') }}<span><b>Attiva la verifica in due passaggi.</b> Questo account può entrare in tutte le concessionarie: proteggilo con un codice dal telefono.</span>{{ i('chevron', 's') }}</a>
+<a class="avviso info cs-avviso-link" href="{{ url_for('piattaforma.sicurezza') }}">{{ i('chiave') }}<span><b>Attiva la verifica in due passaggi.</b> Questo account può entrare in tutti i dealer: proteggilo con un codice dal telefono.</span>{{ i('chevron', 's') }}</a>
 {% endif %}
 
 {# 1 · Da fare: sempre aggiornato a oggi, non segue il periodo #}
@@ -27,11 +27,47 @@
   </ul>
   {% if da_fare|length > 8 %}<p class="cs-altri">E altre {{ da_fare|length - 8 }}: vedi <a href="{{ url_for('piattaforma.clienti', filtro='rischio') }}">dealer a rischio</a> e <a href="{{ url_for('piattaforma.incassi') }}">incassi</a>.</p>{% endif %}
   {% else %}
-  <div class="ios-vuoto cs-vuoto">{{ i('check') }}<b>Tutto in ordine</b><span>Nessun pagamento in ritardo, nessun dealer a rischio, nessuna richiesta in attesa.</span></div>
+  <div class="ios-vuoto cs-vuoto">{{ i('check') }}<b>Tutto in ordine</b><span>Nessun pagamento in ritardo, nessun dealer a rischio, nessuna richiesta in attesa, rate e dati per fatturare a posto.</span></div>
   {% endif %}
 </section>
 
-{# Periodo e filtri valgono per i numeri sotto #}
+{# 05/12/2026, analisi con l'utente: la console serve soprattutto a controllare i dealer. Prima come stanno oggi
+   (sempre a oggi, non seguono il periodo), poi l'uso nel periodo, i soldi in fondo. #}
+<h2 class="cs-titolo-gruppo">I tuoi dealer <small>oggi</small></h2>
+<div class="cs-numeri cs-numeri-4">
+  {{ numero('Dealer attivi', n_attivi, n_prova ~ ' in prova · ' ~ n_sospesi ~ (' sospeso' if n_sospesi == 1 else ' sospesi'), link=url_for('piattaforma.clienti')) }}
+  {{ numero('A rischio', n_rischio, n_seguire ~ ' da seguire', 'rosso' if n_rischio else '', link=url_for('piattaforma.clienti', filtro='rischio')) }}
+  {{ numero('Veicoli in stock', totali.auto, 'in tutti i dealer, senza le demo') }}
+  {{ numero('Account', totali.utenti, 'persone che usano Getvingo') }}
+</div>
+
+<section class="scheda">
+  <div class="cs-testa-sez"><h2>Dealer <small>dal più a rischio</small></h2><a class="btn piccolo" href="{{ url_for('piattaforma.clienti') }}">Vedi tutti</a></div>
+  <div class="tabella-scorre">
+  <table class="cs-tabella cs-tab-pano">
+    <thead><tr><th>Dealer</th><th>Come va</th><th class="num">Veicoli in stock</th><th class="num">DDT 30 giorni</th><th>Ultimo accesso</th><th class="num">Avvio</th><th class="num">Al mese</th></tr></thead>
+    <tbody>
+      {% for r in righe|sort(attribute='salute.0') %}
+      {% set d30, dp = r.n.get('ddt_30', 0), r.n.get('ddt_prec', 0) %}
+      <tr data-href="{{ url_for('piattaforma.cliente', org_id=r.o.id) }}">
+        <td><a href="{{ url_for('piattaforma.cliente', org_id=r.o.id) }}"><b>{{ r.o.nome }}</b></a>{% if r.stato[0] != 'attiva' %} {{ stato(r.stato) }}{% endif %}
+          <small>{{ r.salute[3]|join(' · ') if r.salute[3] else (r.o.piano or 'nessun pacchetto') }}</small></td>
+        <td><span class="cs-salute {{ r.salute[2] }}"><i></i>{{ r.salute[1] }}</span></td>
+        <td class="num">{{ r.n.get('auto', 0) }}</td>
+        <td class="num">{{ d30 }}{% if dp %} <small class="{{ 'cs-rosso' if d30 < dp * 0.5 else 'tenue' }}">{{ '▲' if d30 > dp else ('▼' if d30 < dp else '=') }} {{ dp }}</small>{% endif %}</td>
+        <td>{{ r.n.ultimo|da_quanto if r.n.get('ultimo') else 'mai' }}</td>
+        <td class="num" title="Passi dell'avvio fatti: dati aziendali, sedi, account, adesivi, primo DDT…">{{ r.avvio }}%</td>
+        <td class="num">{{ r.o.canone_mese_cent|euro if r.o.canone_mese_cent else '—' }}</td>
+      </tr>
+      {% else %}<tr><td colspan="7" class="cs-niente">Nessun dealer: creane uno.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="tenue piccolo cs-legenda-salute"><b>Come va</b>: parte da 100 e scende se nessuno entra da più di 7 giorni (−20) o 14 (−40), se i DDT degli ultimi 30 giorni sono zero (−25) o meno della metà del mese prima (−20), con pagamenti scaduti (−25) o con l'avvio incompleto dopo 2 settimane (−10). <span class="cs-salute verde"><i></i>Buona</span> da 75, <span class="cs-salute arancio"><i></i>Da seguire</span> da 50, sotto <span class="cs-salute rosso"><i></i>A rischio</span>. <b>DDT 30 giorni</b>: accanto, i 30 giorni prima.</p>
+</section>
+
+{# Periodo e filtri valgono solo per i numeri qui sotto #}
+<h2 class="cs-titolo-gruppo">Come usano Getvingo <small>{{ per.testo|lower if per.chiave != 'pers' else per.testo }}</small></h2>
 <div class="cs-periodo-riga">
   {{ selettore_periodo(per, fs.base_periodo, 'mese') }}
   {% set filtri_attivi = fs.filtri.values()|select|list|length %}
@@ -40,30 +76,11 @@
     {{ filtri_dealer(fs.filtri, fs.opz, fs.quanti, fs.totale_dealer, url_for('piattaforma.indice'), fs.togli, fs.nascosti) }}
   </details>
 </div>
-
-{# 2 · Soldi: solo per chi ha gli incassi (team Getvingo, 03/12) #}
-{% if puo_console('incassi') %}
-<h2 class="cs-titolo-gruppo">Quanto entra <small>{{ per.testo|lower if per.chiave != 'pers' else per.testo }}</small></h2>
 <div class="cs-numeri cs-numeri-4">
-  {{ numero('Canoni al mese', mrr|euro, 'stima con i veicoli in stock oggi · ' ~ (mrr * 12)|euro ~ ' all\'anno', link=url_for('piattaforma.analisi')) }}
-  {{ numero('Incassato nel periodo', incassato|euro, ('su ' ~ fatturato|euro ~ ' da incassare nel periodo') if fatturato else 'nessuna rata nel periodo', link=url_for('piattaforma.incassi')) }}
-  {{ numero('In ritardo', scaduto|euro, 'pagamenti oltre la scadenza' if scaduto else 'nessun pagamento in ritardo', 'rosso' if scaduto else '', link=url_for('piattaforma.incassi')) }}
-  {{ numero('Dealer attivi', n_attivi, (n_prova ~ ' in prova · ' ~ n_sospesi ~ ' sospesi · ' ~ nuovi ~ (' nuovo' if nuovi == 1 else ' nuovi') ~ ' nel periodo'), link=url_for('piattaforma.clienti')) }}
-</div>
-{% if serie_getvingo %}
-<section class="scheda cs-grafici-gruppo"><div class="cs-grafici">
-  {% for nome, valori in serie_getvingo.items() %}{{ barre(nome, valori, mesi) }}{% endfor %}
-</div></section>
-{% endif %}
-{% endif %}
-
-{# 3 · Uso dei dealer #}
-<h2 class="cs-titolo-gruppo">Come usano Getvingo <small>tutti i dealer, senza le demo</small></h2>
-<div class="cs-numeri cs-numeri-4">
-  {{ numero('Veicoli in stock oggi', totali.auto, (totali.stock_medio|string).replace('.', ',') ~ ' in media nel periodo · sono quelli che pagano') }}
   {{ numero('DDT emessi', totali.ddt_30, totali.km_30|round|int ~ ' km di spostamenti') }}
   {{ numero('Tocchi NFC', totali.tocchi_30, totali.nfc ~ (' adesivo attivato' if totali.nfc == 1 else ' adesivi attivati')) }}
-  {{ numero('Denaro risparmiato (stima)', (rispar.euro * 100)|euro, ('%.1f'|format(rispar.ore)).replace('.', ',') ~ ' ore di lavoro in meno · ' ~ totali.utenti ~ ' account', 'verde', link=url_for('piattaforma.analisi') ~ '#ipotesi') }}
+  {{ numero('Veicoli in stock in media', (totali.stock_medio|string).replace('.', ','), 'sono quelli che pagano') }}
+  {{ numero('Risparmiato dai dealer (stima)', (rispar.euro * 100)|euro, ('%.1f'|format(rispar.ore)).replace('.', ',') ~ ' ore di lavoro in meno', 'verde', link=url_for('piattaforma.analisi') ~ '#ipotesi') }}
 </div>
 {% if serie_dealer %}
 <section class="scheda cs-grafici-gruppo"><div class="cs-grafici">
@@ -71,25 +88,19 @@
 </div></section>
 {% endif %}
 
-{# 4 · Dealer, dal peggiore #}
-<section class="scheda">
-  <div class="cs-testa-sez"><h2>Dealer <small>{% if n_rischio %}{{ n_rischio }} a rischio · {% endif %}dal più a rischio</small></h2><a class="btn piccolo" href="{{ url_for('piattaforma.clienti') }}">Vedi tutti</a></div>
-  <div class="tabella-scorre">
-  <table class="cs-tabella cs-tab-pano">
-    <thead><tr><th>Dealer</th><th>Come va</th><th class="num">Veicoli in stock</th><th class="num">Canone al mese</th><th>Ultimo accesso</th></tr></thead>
-    <tbody>
-      {% for r in righe|sort(attribute='salute.0') %}
-      <tr data-href="{{ url_for('piattaforma.cliente', org_id=r.o.id) }}">
-        <td><a href="{{ url_for('piattaforma.cliente', org_id=r.o.id) }}"><b>{{ r.o.nome }}</b></a>{% if r.stato[0] != 'attiva' %} {{ stato(r.stato) }}{% endif %}
-          <small>{{ r.salute[3][0] if r.salute[3] else (r.o.piano or 'Tutto regolare') }}</small></td>
-        <td><span class="cs-salute {{ r.salute[2] }}" title="{{ r.salute[3]|join(' · ') if r.salute[3] else 'Nessun segnale' }}"><i></i>{{ r.salute[1] }}</span></td>
-        <td class="num">{{ r.n.get('auto', 0) }}</td>
-        <td class="num">{{ r.o.canone_mese_cent|euro if r.o.canone_mese_cent else '—' }}</td>
-        <td>{{ r.n.ultimo|da_quanto if r.n.get('ultimo') else 'mai' }}</td>
-      </tr>
-      {% else %}<tr><td colspan="5" class="cs-niente">Nessun dealer: creane uno.</td></tr>{% endfor %}
-    </tbody>
-  </table>
-  </div>
-</section>
+{# Soldi di Getvingo: solo per chi ha gli incassi (team Getvingo, 03/12) #}
+{% if puo_console('incassi') %}
+<h2 class="cs-titolo-gruppo">Quanto entra a Getvingo</h2>
+<div class="cs-numeri cs-numeri-4">
+  {{ numero('Canoni al mese', mrr|euro, 'oggi, con i veicoli in stock · ' ~ (mrr * 12)|euro ~ ' all\'anno', link=url_for('piattaforma.analisi')) }}
+  {{ numero('In arrivo', in_arrivo|euro, 'rate che scadono nei prossimi 30 giorni', link=url_for('piattaforma.incassi')) }}
+  {{ numero('In ritardo', scaduto|euro, 'oggi, oltre la scadenza' if scaduto else 'nessun pagamento in ritardo', 'rosso' if scaduto else '', link=url_for('piattaforma.incassi', filtro='scaduti')) }}
+  {{ numero('Incassato', incassato|euro, (per.testo|lower if per.chiave != 'pers' else per.testo) ~ ((' · su ' ~ fatturato|euro ~ ' in scadenza') if fatturato else '') ~ ' · ' ~ nuovi ~ (' dealer nuovo' if nuovi == 1 else ' dealer nuovi'), link=url_for('piattaforma.incassi')) }}
+</div>
+{% if serie_getvingo %}
+<section class="scheda cs-grafici-gruppo"><div class="cs-grafici">
+  {% for nome, valori in serie_getvingo.items() %}{{ barre(nome, valori, mesi) }}{% endfor %}
+</div></section>
+{% endif %}
+{% endif %}
 {% endblock %}

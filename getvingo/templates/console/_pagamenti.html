@@ -3,7 +3,7 @@
 {% if pagamenti %}
 <div class="tabella-scorre">
 <table class="cs-tabella">
-  <thead><tr>{% if mostra_cliente %}<th>Concessionaria</th>{% endif %}<th>Descrizione</th><th class="num">Importo</th><th>Scadenza</th><th>Stato</th><th></th></tr></thead>
+  <thead><tr>{% if mostra_cliente %}<th>Dealer</th>{% endif %}<th>Descrizione</th><th class="num">Importo</th><th>Scadenza</th><th>Stato</th><th></th></tr></thead>
   <tbody>
   {% for p in pagamenti %}
   <tr class="pag-{{ p.stato }}">
