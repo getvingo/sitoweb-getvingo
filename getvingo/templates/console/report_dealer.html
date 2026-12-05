@@ -30,6 +30,7 @@
   th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: #6E6E73; font-weight: 600; padding: 8px 6px; border-bottom: 1px solid #D1D1D6; }
   td { padding: 10px 6px; border-bottom: 1px solid #E5E5EA; vertical-align: top; }
   td small { display: block; color: #6E6E73; font-size: 12px; margin-top: 2px; }
+  .stima { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 6px; background: #FFF4E5; color: #B45309; font-size: 11px; font-weight: 600; }
   .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
   tr.totale td { font-weight: 700; border-top: 2px solid #1C1C1E; border-bottom: 0; }
   .barre { display: grid; gap: 8px; }
@@ -83,14 +84,14 @@
 
   <h2>Tempo risparmiato, attività per attività</h2>
   <table>
-    <thead><tr><th>Attività</th><th class="num">Volte al mese</th><th class="num">Oggi</th><th class="num">Con Getvingo</th><th class="num">Ore risparmiate</th><th class="num">Valore all'anno</th></tr></thead>
+    <thead><tr><th>Attività</th><th class="num">Volte al mese</th><th class="num">Ore oggi</th><th class="num">Con Getvingo</th><th class="num">Risparmiate</th><th class="num">€ al mese</th><th class="num">€ all'anno</th></tr></thead>
     <tbody>
     {% for a in st.argomenti %}
-    <tr><td><b>{{ a.titolo }}</b><small>{{ n(a.min_oggi, 1 if a.min_oggi % 1 else 0) }} min → {{ n(a.min_con, 1 if a.min_con % 1 else 0) }} min ogni volta</small></td>
+    <tr><td><b>{{ a.titolo }}</b>{% if a.proposto %} <span class="stima">stima</span>{% endif %}<small>{{ n(a.min_oggi, 1 if a.min_oggi % 1 else 0) }} min → {{ n(a.min_con, 1 if a.min_con % 1 else 0) }} min ogni volta</small></td>
       <td class="num">{{ n(a.volte) }}</td><td class="num">{{ n(a.ore_oggi, 1) }} h</td><td class="num">{{ n(a.ore_con, 1) }} h</td>
-      <td class="num"><b>{{ n(a.ore, 1) }} h</b></td><td class="num">{{ n(a.anno) }} €</td></tr>
+      <td class="num"><b>{{ n(a.ore, 1) }} h</b></td><td class="num">{{ n(a.euro) }} €</td><td class="num">{{ n(a.anno) }} €</td></tr>
     {% endfor %}
-    <tr class="totale"><td>Totale al mese</td><td></td><td class="num">{{ n(st.ore_oggi, 1) }} h</td><td class="num">{{ n(st.ore_oggi - st.ore_mese, 1) }} h</td><td class="num">{{ n(st.ore_mese, 1) }} h</td><td class="num">{{ n(st.euro_anno) }} €</td></tr>
+    <tr class="totale"><td>Totale al mese</td><td></td><td class="num">{{ n(st.ore_oggi, 1) }} h</td><td class="num">{{ n(st.ore_oggi - st.ore_mese, 1) }} h</td><td class="num">{{ n(st.ore_mese, 1) }} h</td><td class="num">{{ n(st.euro_mese) }} €</td><td class="num">{{ n(st.euro_anno) }} €</td></tr>
     </tbody>
   </table>
 

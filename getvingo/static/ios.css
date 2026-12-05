@@ -1127,3 +1127,115 @@ input[type=search]:focus, .ricerca input:focus, .trova input:focus, .y-cerca inp
   .y-home-tel .y-tab td:empty { display: none; }
 }
 @media (max-width: 1023px) { .y-home-tel .y-fascia > th { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; padding: 4px 0 !important; background: none; } .y-home-tel .y-fascia > th .icona { margin: 0; } }
+
+/* ==========================================================================================================
+   Analisi per proposta più chiara (05/12/2026 sera, richiesta dell'utente: "troppo testo, allineamenti sbagliati").
+   Modulo a sezioni (titolo a sinistra, campi su griglia fissa a 3 colonne allineati riga per riga con subgrid),
+   unità dentro il campo, aiuto solo sul campo attivo; risultati in carte con la stessa spaziatura.
+   ========================================================================================================== */
+#dati, #risultati > .scheda, #risultati > .tr-eroe, #risultati > .cs-avvisi-dati { scroll-margin-top: var(--sp-6); }
+.ap-modulo { padding: 0 !important; overflow: visible; }
+.ap-testa { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); flex-wrap: wrap;
+  padding: var(--sp-5) var(--sp-6); border-bottom: .5px solid var(--ios-separatore); }
+.ap-testa h2 { margin: 0; }
+.ap-trattativa select { min-width: 240px; height: 40px; }
+.ap-gruppo { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--sp-6);
+  padding: var(--sp-6); border-bottom: .5px solid var(--ios-separatore); }
+.ap-gruppo-t h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.ap-gruppo-t p { margin: 2px 0 0; font-size: 13px; color: var(--ios-testo-2); line-height: 1.35; }
+.ap-campi { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--sp-5); row-gap: var(--sp-5);
+  grid-auto-rows: auto; align-items: start; }
+.ap-campi > .campo { margin: 0; display: grid; grid-template-rows: subgrid; grid-row: span 3; row-gap: 6px; align-content: start; }
+.ap-campi > .campo > span:first-child { margin: 0 !important; align-self: end; line-height: 1.3; }
+.ap-campi > .campo:not(.cs-domanda)::after { content: ""; }
+.ap-campi input, .ap-campi select { width: 100%; }
+/* unità dentro il campo, a destra */
+.campo > span.cs-domanda-input { position: relative; display: block !important; margin: 0 !important; font: inherit !important;
+  font-size: inherit !important; letter-spacing: normal !important; text-transform: none !important; color: inherit !important; }
+.cs-domanda-input input { width: 100%; padding-right: calc(var(--sp-3) * 2 + var(--u, 12) * .82ch); }
+.cs-domanda-input:not(:has(.cs-domanda-unita)) input { padding-right: var(--sp-3); }
+.cs-domanda-unita { position: absolute; right: var(--sp-3); top: 50%; transform: translateY(-50%); pointer-events: none;
+  font-style: normal; font-size: 13px; color: var(--ios-testo-3, #8E8E93); white-space: nowrap; }
+.cs-domanda-unita-lunga { font-weight: 400; color: var(--ios-testo-3, #8E8E93); }
+.cs-domanda .cs-domanda-esito { margin-top: 0; }
+/* aiuto della domanda: nel modulo dell'analisi compare solo sul campo che si compila, sopra gli altri */
+.ap-campi .cs-domanda { position: relative; }
+.ap-campi .cs-domanda .cs-domanda-aiuto { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 5; margin: 0;
+  padding: var(--sp-3); border-radius: 12px; background: var(--ios-superficie); box-shadow: var(--ios-ombra-3, 0 8px 24px rgba(0,0,0,.14));
+  border: .5px solid var(--ios-separatore); opacity: 0; visibility: hidden; transform: translateY(-4px);
+  transition: opacity var(--ios-breve, .15s), transform var(--ios-breve, .15s), visibility 0s linear var(--ios-breve, .15s); }
+.ap-campi .cs-domanda:focus-within .cs-domanda-aiuto { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.ap-piede { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); flex-wrap: wrap; padding: var(--sp-5) var(--sp-6); }
+.ap-piede p { margin: 0; font-size: 13px; color: var(--ios-testo-2); }
+@media (max-width: 1180px) { .ap-campi { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 860px) {
+  .ap-gruppo { grid-template-columns: 1fr; gap: var(--sp-3); padding: var(--sp-5) var(--sp-4); }
+  .ap-testa, .ap-piede { padding: var(--sp-4); }
+  .ap-trattativa, .ap-trattativa select { width: 100%; min-width: 0; }
+  .ap-piede .btn { width: 100%; justify-content: center; }
+}
+@media (max-width: 560px) { .ap-campi { grid-template-columns: 1fr; row-gap: var(--sp-4); } }
+
+/* risultati: intestazione unica e la stessa distanza tra tutte le carte */
+.ap-risultati-t { display: flex; align-items: end; justify-content: space-between; gap: var(--sp-4); flex-wrap: wrap; margin: var(--sp-10, 40px) 0 var(--sp-4); }
+.ap-risultati-t h2 { margin: 2px 0 0; font-size: 24px; }
+.ap-risultati-t .sopratitolo { margin: 0; }
+#risultati > .scheda, #risultati > .tr-eroe, #risultati > .cs-avvisi-dati { margin: 0 0 var(--sp-5); }
+#risultati > .tr-ipotesi { margin: var(--sp-2) 0 0; }
+.tr-eroe { padding: var(--sp-6); }
+.tr-eroe-numeri { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-6); }
+.tr-eroe-numeri > div { display: grid; align-content: start; gap: 4px; }
+.tr-eroe-numeri > div + div { padding-left: var(--sp-6); border-left: .5px solid color-mix(in srgb, var(--ios-tinta) 25%, transparent); }
+.tr-eroe-numeri .tr-eroe-e { margin: 0; font-size: 13px; font-weight: 600; color: var(--ios-testo-2); }
+.tr-eroe-numeri b { margin: 0; }
+.tr-eroe-numeri small { font-size: 13px; color: var(--ios-testo-2); }
+.tr-eroe-nota { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; margin: var(--sp-5) 0 0; padding-top: var(--sp-4);
+  border-top: .5px solid color-mix(in srgb, var(--ios-tinta) 25%, transparent); }
+.tr-eroe-nota p { margin: 0; flex: 1 1 280px; }
+.tr-sicura { flex: none; width: 72px; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--ios-tinta) 18%, transparent); overflow: hidden; }
+.tr-sicura i { display: block; height: 100%; background: var(--ios-tinta); border-radius: 3px; }
+@media (max-width: 760px) {
+  .tr-eroe-numeri { grid-template-columns: 1fr; gap: var(--sp-4); }
+  .tr-eroe-numeri > div + div { padding: var(--sp-4) 0 0; border-left: 0; border-top: .5px solid color-mix(in srgb, var(--ios-tinta) 25%, transparent); }
+}
+.ap-tabella .num { white-space: nowrap; }
+.ap-tabella td:first-child { min-width: 220px; }
+.ap-tabella td small.ap-avviso { display: flex; align-items: center; gap: 4px; margin-top: 4px; color: #B45309; font-weight: 500; }
+.ap-tabella td small.ap-avviso .icona { width: 13px; height: 13px; flex: none; }
+.ap-tabella td .ios-badge { margin-left: 4px; vertical-align: 1px; }
+.ap-come { margin-top: var(--sp-3); font-size: 13px; color: var(--ios-testo-2); }
+.ap-come summary { cursor: pointer; color: var(--primario); font-weight: 500; width: max-content; }
+.ap-come p { margin: var(--sp-2) 0 0; line-height: 1.5; }
+.ap-sez-t { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2) var(--sp-4); flex-wrap: wrap; margin-bottom: var(--sp-2); }
+.ap-sez-t h2 { margin: 0; }
+.ap-sez-t p { margin: 0; font-size: 14px; color: var(--ios-testo-2); }
+.ap-sez-t p b { color: var(--ios-testo); }
+#risultati .cs-proiezione { margin: var(--sp-4) 0 var(--sp-2); }
+/* cosa dire e perché adesso: tessere grigie dentro la carta, righe allineate (titolo · numeri · frase) */
+#risultati .tr-argomenti { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: auto; gap: var(--sp-4); }
+#risultati .tr-arg { grid-row: span 3; grid-template-rows: subgrid; gap: var(--sp-2); background: var(--ios-riempimento-3); border: 0; padding: var(--sp-5); }
+#risultati .tr-arg header { align-items: flex-start; }
+#risultati .tr-arg h3 { font-size: 15px; line-height: 1.3; }
+#risultati .tr-leve { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; gap: var(--sp-4); }
+#risultati .tr-leva { align-content: start; padding: var(--sp-5); }
+@media (max-width: 1100px) { #risultati .tr-argomenti, #risultati .tr-leve { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { #risultati .tr-argomenti, #risultati .tr-leve { grid-template-columns: 1fr; } }
+
+/* Trattativa (05/12/2026): passo 1 Qualifica e passo 3 Valore con lo stesso modulo a sezioni dell'analisi per proposta */
+.ap-campi > .cs-largo { grid-column: 1 / -1; }
+.ap-campi > .campo textarea { width: 100%; }
+.ap-gruppo-solo { grid-template-columns: minmax(0, 1fr); }
+.ap-campi-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ap-testa p { margin: 2px 0 0; font-size: 13px; color: var(--ios-testo-2); }
+@media (max-width: 560px) { .ap-campi-2 { grid-template-columns: 1fr; } }
+/* Dal telefono la tabella "Tempo risparmiato, attività per attività" diventa una carta per attività (05/12/2026) */
+@media (max-width: 760px) {
+  .ap-carte, .ap-carte tbody, .ap-carte tr, .ap-carte td { display: block; width: auto; }
+  .ap-carte thead { display: none; }
+  .ap-carte tr { padding: var(--sp-3) 0; border-bottom: .5px solid var(--ios-separatore); }
+  .ap-carte td { padding: 2px 0 !important; border: 0 !important; min-width: 0 !important; }
+  .ap-carte td:first-child { margin-bottom: var(--sp-2); }
+  .ap-carte td.num { display: flex; justify-content: space-between; gap: var(--sp-3); text-align: right; }
+  .ap-carte td.num::before { content: attr(data-e); color: var(--ios-testo-2); font-weight: 400; text-align: left; }
+  .ap-carte td:empty { display: none; }
+}

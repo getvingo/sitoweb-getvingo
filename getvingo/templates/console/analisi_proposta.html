@@ -4,62 +4,78 @@
 {% block titolo %}Analisi per proposta · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
-{# 03/12/2026, richiesta dell'utente: analisi del dealer a cui fare la proposta commerciale, con i suoi dati #}
+{# 03/12/2026, richiesta dell'utente: analisi del dealer a cui fare la proposta commerciale, con i suoi dati.
+   05/12/2026 sera, richiesta dell'utente ("troppo testo confusionario, allineamenti sbagliati"): modulo a sezioni con
+   il titolo a sinistra e i campi su una griglia fissa allineata riga per riga, unità dentro il campo, aiuto solo sul
+   campo che si sta compilando, scelta della trattativa nell'intestazione del modulo #}
 {{ indietro(url_for('piattaforma.prospect')) }}
-{% call testa('Acquisizione', 'Analisi per proposta', 'Scrivi i numeri che ti dà il dealer e calcola: sotto trovi quanto tempo e quanti soldi risparmia, quanto gli costa ogni pacchetto, quando va in pari e cosa dirgli. I dati restano nella sua trattativa.') %}
-<div class="azioni-titolo">
-  {% if p %}<a class="btn" href="{{ url_for('piattaforma.analisi_proposta') }}">{{ i('piu', 's') }} Nuovo dealer</a>
-  <a class="btn" href="{{ url_for('piattaforma.vendita', pid=p.id, fase='proposta') }}">Apri la trattativa {{ i('chevron', 's') }}</a>{% endif %}
-</div>
+{% call testa('Acquisizione', 'Analisi per proposta', 'Scrivi i numeri del dealer e calcola quanto tempo e quanto denaro gli fa risparmiare Getvingo. I dati restano nella sua trattativa.') %}
+{% if p %}<div class="azioni-titolo">
+  <a class="btn" href="{{ url_for('piattaforma.analisi_proposta') }}">{{ i('piu', 's') }} Nuovo dealer</a>
+  <a class="btn" href="{{ url_for('piattaforma.vendita', pid=p.id, fase='proposta') }}">Apri la trattativa {{ i('chevron', 's') }}</a>
+</div>{% endif %}
 {% endcall %}
 
-{% if aperte %}
-<form method="get" class="cs-filtri-stat cs-stampa-no">
-  <span class="cs-filtri-stat-t">{{ i('bandiera', 's') }} Trattativa</span>
-  <label class="cs-filtro {{ 'attivo' if p }}"><span class="cs-vh">Trattativa aperta</span>
-    <select name="pid" onchange="this.form.submit()">
-      <option value="">Nuovo dealer</option>
-      {% for x in aperte %}<option value="{{ x.id }}" {{ 'selected' if p and p.id == x.id }}>{{ x.nome }}{{ ' (' ~ x.provincia ~ ')' if x.provincia }}</option>{% endfor %}
-    </select></label>
-  <noscript><button class="btn piccolo">Apri</button></noscript>
-</form>
-{% endif %}
-
-<form method="post" class="scheda cs-stampa-no" id="dati">
-  <input type="hidden" name="csrf" value="{{ csrf_token() }}">{% if p %}<input type="hidden" name="pid" value="{{ p.id }}">{% endif %}
-  <h2>{{ 'I dati di ' ~ p.nome if p else 'I dati del dealer' }}</h2>
-  <div class="cs-griglia-campi cs-griglia-3">
-    <label class="campo"><span>Nome del dealer</span><input name="nome" {{ 'required' if not p }} value="{{ p.nome if p else '' }}" placeholder="Es. Autosalone Rossi"></label>
-    <label class="campo"><span>Tipo</span><select name="tipo_cliente">{% for k, v in tipi.items() %}<option value="{{ k }}" {{ 'selected' if p and p.tipo_cliente == k }}>{{ v }}</option>{% endfor %}</select></label>
-    <label class="campo"><span>Marchi</span><input name="marchi" value="{{ p.marchi if p else '' }}" placeholder="Es. Volkswagen, Audi"></label>
-    <label class="campo"><span>Comune</span><input name="comune" value="{{ p.comune if p else '' }}"></label>
-    <label class="campo"><span>Provincia</span><input name="provincia" maxlength="4" value="{{ p.provincia if p else '' }}" placeholder="TV"></label>
-    <label class="campo"><span>Cosa usa oggi</span><input name="concorrente" value="{{ p.concorrente if p else '' }}" placeholder="Carta, Excel, gestionale…"></label>
-  </div>
-  {# 05/12/2026: domande raggruppate per argomento (prima "Quanto lavora" e "Per il report" divise a caso). I campi
-     della trattativa hanno il loro nome, quelli dell'analisi il prefisso a_ (vuoti = valore proposto, scritto in grigio) #}
-  <p class="tenue piccolo">Chiedi i numeri al dealer così come sono scritti, con il periodo indicato. Se ne lasci uno vuoto uso il valore proposto in grigio e il risultato lo segna come <span class="ios-badge arancio">stima</span>.</p>
-  {% set campi_trattativa = ('auto_stimate', 'sedi', 'movimentazioni_mese', 'ricerche_giorno', 'persone_n', 'partner_n') %}
-  {% for titolo, chiavi in [('Stock e sedi', ('auto_stimate', 'sedi', 'vendute_mese')),
-                            ('Spostamenti, DDT e partner', ('movimentazioni_mese', 'minuti_ddt', 'partner_n', 'lavori_partner', 'telefonate_lavoro')),
-                            ('Piazzale e colleghi', ('ricerche_giorno', 'minuti_ricerca', 'persone_n', 'telefonate_interne')),
-                            ('Costi e margini', ('costo_ora', 'margine_auto'))] %}
-  <h3 class="ios-sezione">{{ titolo }}</h3>
-  <div class="cs-griglia-campi cs-griglia-3">
-    {% for k in chiavi %}
-    {% if k in campi_trattativa %}
-    {% set v = p[k] if p and p[k] else '' %}
-    {{ domanda(domande[k], k, v, ('Proposto: ' ~ ricerche_proposte(p) if p else 'Proposto: 1 ogni 10 veicoli, da 5 a 30') if k == 'ricerche_giorno' else ('1' if k == 'sedi' else '')) }}
-    {% else %}
-    {% set v = salvati.get(k) %}
-    {{ domanda(domande[k], 'a_' ~ k, ('%g'|format(v)).replace('.', ',') if v is not none else '',
-               ('Proposto: ' ~ ('%g'|format(proposti[k])).replace('.', ',')) if proposti.get(k) is not none else '', decimali=True) }}
+<section class="scheda ap-modulo cs-stampa-no" id="dati">
+  <header class="ap-testa">
+    <h2>{{ 'I dati di ' ~ p.nome if p else 'I dati del dealer' }}</h2>
+    {% if aperte %}
+    <form method="get" class="ap-trattativa">
+      <label><span class="cs-vh">Trattativa aperta</span>
+        <select name="pid" onchange="this.form.submit()">
+          <option value="">Nuovo dealer</option>
+          {% for x in aperte %}<option value="{{ x.id }}" {{ 'selected' if p and p.id == x.id }}>{{ x.nome }}{{ ' (' ~ x.provincia ~ ')' if x.provincia }}</option>{% endfor %}
+        </select></label>
+      <noscript><button class="btn piccolo">Apri</button></noscript>
+    </form>
     {% endif %}
+  </header>
+
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">{% if p %}<input type="hidden" name="pid" value="{{ p.id }}">{% endif %}
+
+    <div class="ap-gruppo">
+      <div class="ap-gruppo-t"><h3>Il dealer</h3><p>Chi è e dove si trova</p></div>
+      <div class="ap-campi">
+        <label class="campo"><span>Nome del dealer</span><input name="nome" {{ 'required' if not p }} value="{{ p.nome if p else '' }}" placeholder="Es. Autosalone Rossi"></label>
+        <label class="campo"><span>Tipo</span><select name="tipo_cliente">{% for k, v in tipi.items() %}<option value="{{ k }}" {{ 'selected' if p and p.tipo_cliente == k }}>{{ v }}</option>{% endfor %}</select></label>
+        <label class="campo"><span>Marchi</span><input name="marchi" value="{{ p.marchi if p else '' }}" placeholder="Es. Volkswagen, Audi"></label>
+        <label class="campo"><span>Comune</span><input name="comune" value="{{ p.comune if p else '' }}" placeholder="Es. Treviso"></label>
+        <label class="campo"><span>Provincia</span><input name="provincia" maxlength="4" value="{{ p.provincia if p else '' }}" placeholder="TV"></label>
+        <label class="campo"><span>Cosa usa oggi</span><input name="concorrente" value="{{ p.concorrente if p else '' }}" placeholder="Carta, Excel, gestionale…"></label>
+      </div>
+    </div>
+
+    {# 05/12/2026: domande raggruppate per argomento. I campi della trattativa hanno il loro nome, quelli dell'analisi
+       il prefisso a_ (vuoti = valore proposto, scritto in grigio) #}
+    {% set campi_trattativa = ('auto_stimate', 'sedi', 'movimentazioni_mese', 'ricerche_giorno', 'persone_n', 'partner_n') %}
+    {% for titolo, sotto, chiavi in [('Stock e sedi', 'Quanti veicoli e dove', ('auto_stimate', 'sedi', 'vendute_mese')),
+                              ('Spostamenti, DDT e partner', 'Documenti e lavori esterni', ('movimentazioni_mese', 'minuti_ddt', 'partner_n', 'lavori_partner', 'telefonate_lavoro')),
+                              ('Piazzale e colleghi', 'Tempo perso a cercare', ('ricerche_giorno', 'minuti_ricerca', 'persone_n', 'telefonate_interne')),
+                              ('Costi e margini', 'Per tradurre il tempo in euro', ('costo_ora', 'margine_auto'))] %}
+    <div class="ap-gruppo">
+      <div class="ap-gruppo-t"><h3>{{ titolo }}</h3><p>{{ sotto }}</p></div>
+      <div class="ap-campi">
+        {% for k in chiavi %}
+        {% if k in campi_trattativa %}
+        {% set v = p[k] if p and p[k] else '' %}
+        {{ domanda(domande[k], k, v, ('Proposto: ' ~ ricerche_proposte(p) if p else 'Proposto: 1 ogni 10 veicoli') if k == 'ricerche_giorno' else ('1' if k == 'sedi' else '')) }}
+        {% else %}
+        {% set v = salvati.get(k) %}
+        {{ domanda(domande[k], 'a_' ~ k, ('%g'|format(v)).replace('.', ',') if v is not none else '',
+                   ('Proposto: ' ~ ('%g'|format(proposti[k])).replace('.', ',')) if proposti.get(k) is not none else '', decimali=True) }}
+        {% endif %}
+        {% endfor %}
+      </div>
+    </div>
     {% endfor %}
-  </div>
-  {% endfor %}
-  <div class="cs-azioni-campi"><button class="btn primario">{{ i('cronometro', 's') }} {{ 'Ricalcola' if p else 'Calcola e salva la trattativa' }}</button></div>
-</form>
+
+    <footer class="ap-piede">
+      <p>Un campo vuoto usa il valore proposto in grigio e il risultato lo segna <span class="ios-badge arancio">stima</span></p>
+      <button class="btn primario">{{ i('cronometro', 's') }} {{ 'Ricalcola' if p else 'Calcola e salva la trattativa' }}</button>
+    </footer>
+  </form>
+</section>
 
 <div id="risultati">
 {% if p and st %}

@@ -29,33 +29,45 @@
 
 {# ---------------------------------------------------------------- 1 QUALIFICA (pre-onboarding) #}
 {% if fase == 'qualifica' %}
-<form method="post" class="cs-due">
-  <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="qualifica">
-  <section class="scheda">
-    <h2>Chi è</h2>
-    <div class="cs-griglia-campi">
-      <label class="campo"><span>Tipo di dealer</span><select name="tipo_cliente" data-tipo-dealer>{% for k, v in tipi.items() %}<option value="{{ k }}" {{ 'selected' if (p.tipo_cliente or 'concessionaria') == k }}>{{ v }}</option>{% endfor %}</select></label>
-      <label class="campo"><span>Marchi (mandato o più trattati)</span><input name="marchi" value="{{ p.marchi or '' }}" placeholder="Es. Volkswagen, Audi"></label>
-      <label class="campo"><span>Comune</span><input name="comune" value="{{ p.comune or '' }}"></label>
-      <label class="campo"><span>Provincia</span><input name="provincia" value="{{ p.provincia or '' }}" maxlength="4" placeholder="TV"></label>
-      <label class="campo cs-largo"><span>Sedi e piazzali (uno per riga)</span><textarea name="sedi_nomi" rows="3" placeholder="Sede di Treviso&#10;Piazzale di Villorba">{{ p.sedi_nomi or '' }}</textarea></label>
-      <label class="campo"><span>Cosa usa oggi</span><input name="concorrente" value="{{ p.concorrente or '' }}" placeholder="Carta, Excel, gestionale, altro software"></label>
-      <label class="campo"><span>Contatto</span><input name="contatto" value="{{ p.contatto or '' }}"></label>
+{# 05/12/2026: stesso modulo a sezioni dell'Analisi per proposta (titolo a sinistra, campi allineati, unità nel campo,
+   aiuto solo sul campo che si compila) #}
+<section class="scheda ap-modulo">
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="qualifica">
+    <div class="ap-gruppo">
+      <div class="ap-gruppo-t"><h3>Chi è</h3><p>Tipo, marchi e dove si trova</p></div>
+      <div class="ap-campi">
+        <label class="campo"><span>Tipo di dealer</span><select name="tipo_cliente" data-tipo-dealer>{% for k, v in tipi.items() %}<option value="{{ k }}" {{ 'selected' if (p.tipo_cliente or 'concessionaria') == k }}>{{ v }}</option>{% endfor %}</select></label>
+        <label class="campo"><span>Marchi (mandato o più trattati)</span><input name="marchi" value="{{ p.marchi or '' }}" placeholder="Es. Volkswagen, Audi"></label>
+        <label class="campo"><span>Cosa usa oggi</span><input name="concorrente" value="{{ p.concorrente or '' }}" placeholder="Carta, Excel, gestionale…"></label>
+        <label class="campo"><span>Comune</span><input name="comune" value="{{ p.comune or '' }}" placeholder="Es. Treviso"></label>
+        <label class="campo"><span>Provincia</span><input name="provincia" value="{{ p.provincia or '' }}" maxlength="4" placeholder="TV"></label>
+        <label class="campo"><span>Contatto</span><input name="contatto" value="{{ p.contatto or '' }}"></label>
+        <label class="campo cs-largo"><span>Sedi e piazzali (uno per riga)</span><textarea name="sedi_nomi" rows="3" placeholder="Sede di Treviso&#10;Piazzale di Villorba">{{ p.sedi_nomi or '' }}</textarea></label>
+      </div>
     </div>
-  </section>
-  <section class="scheda">
-    <h2>Quanto lavora</h2>
-    <div class="cs-griglia-campi">
-      {% for k in ('auto_stimate', 'movimentazioni_mese', 'ricerche_giorno', 'partner_n', 'persone_n') %}
-      {{ domanda(domande[k], k, p[k] or '', (ricerche_proposte ~ ' (proposto)') if k == 'ricerche_giorno' else '') }}
-      {% endfor %}
-      <label class="campo"><span>Prossimo contatto</span><input type="date" name="prossimo_il" value="{{ p.prossimo_il.isoformat() if p.prossimo_il else '' }}"></label>
-      <label class="campo cs-largo"><span>Prossimo passo</span><input name="prossimo_passo" value="{{ p.prossimo_passo or '' }}"></label>
-      <label class="campo cs-largo"><span>Dove perdono tempo oggi (con le loro parole)</span><textarea name="problemi" rows="4" placeholder="Es. mezz'ora al giorno a cercare le auto in piazzale; DDT scritti a mano; non sanno quando la carrozzeria finisce">{{ p.problemi or '' }}</textarea></label>
-      <div class="cs-azioni-campi"><button class="btn primario">Salva e passa alla demo</button></div>
+    <div class="ap-gruppo">
+      <div class="ap-gruppo-t"><h3>Quanto lavora</h3><p>I numeri detti dal dealer</p></div>
+      <div class="ap-campi">
+        {% for k in ('auto_stimate', 'movimentazioni_mese', 'ricerche_giorno', 'partner_n', 'persone_n') %}
+        {{ domanda(domande[k], k, p[k] or '', ('Proposto: ' ~ ricerche_proposte) if k == 'ricerche_giorno' else '') }}
+        {% endfor %}
+      </div>
     </div>
-  </section>
-</form>
+    <div class="ap-gruppo">
+      <div class="ap-gruppo-t"><h3>Prossimo passo</h3><p>Cosa fare e quando</p></div>
+      <div class="ap-campi">
+        <label class="campo"><span>Prossimo contatto</span><input type="date" name="prossimo_il" value="{{ p.prossimo_il.isoformat() if p.prossimo_il else '' }}"></label>
+        <label class="campo" style="grid-column: span 2"><span>Prossimo passo</span><input name="prossimo_passo" value="{{ p.prossimo_passo or '' }}"></label>
+        <label class="campo cs-largo"><span>Dove perdono tempo oggi (con le loro parole)</span><textarea name="problemi" rows="4" placeholder="Es. mezz'ora al giorno a cercare le auto in piazzale; DDT scritti a mano; non sanno quando la carrozzeria finisce">{{ p.problemi or '' }}</textarea></label>
+      </div>
+    </div>
+    <footer class="ap-piede">
+      <p>Un campo vuoto usa il valore proposto in grigio</p>
+      <button class="btn primario">Salva e passa alla demo</button>
+    </footer>
+  </form>
+</section>
 {% endif %}
 
 {# ---------------------------------------------------------------- 2 DEMO con i suoi dati #}
@@ -83,17 +95,18 @@
 {% if fase == 'valore' %}
 <div class="cs-due cs-valore" data-valore data-sedi="{{ p.sedi or 1 }}"
      data-prezzi='{{ piani|map(attribute="id")|list|tojson }}'>
-  <section class="scheda">
-    <h2>I suoi numeri</h2>
-    <p class="tenue piccolo">Cambia i numeri insieme al dealer: il risultato si aggiorna subito.</p>
-    <div class="cs-griglia-campi">
-      {{ domanda(domande.movimentazioni_mese, '', p.movimentazioni_mese or 40, attr='data-v="mov"') }}
-      {{ domanda(domande.ricerche_giorno, '', p.ricerche_giorno or ricerche_proposte, attr='data-v="ric"') }}
-      <label class="campo"><span>Minuti per compilare un DDT a mano</span><input data-v="mdd" inputmode="numeric" value="{{ ip.minuti_ddt|round|int }}"></label>
-      <label class="campo"><span>Minuti per trovare un'auto oggi, senza Getvingo</span><input data-v="mri" inputmode="numeric" value="{{ ip.minuti_ricerca|round|int }}"></label>
-      <label class="campo"><span>Costo aziendale di un'ora di lavoro (€)</span><input data-v="ora" inputmode="numeric" value="{{ ip.costo_ora|round|int }}"></label>
-      <label class="campo"><span>Pacchetto</span><select data-v="piano">
-        {% for x in piani %}{% set stima = x.prezzo_per(p.auto_stimate or 0, nfc_mese) %}<option value="{{ stima / 100 }}" {{ 'selected' if scelto and x.id == scelto.id }}>{{ x.nome }} · {{ stima|euro }}/mese stimati</option>{% endfor %}</select></label>
+  <section class="scheda ap-modulo">
+    <header class="ap-testa"><div><h2>I suoi numeri</h2><p>Cambiali insieme al dealer: il risultato si aggiorna subito</p></div></header>
+    <div class="ap-gruppo ap-gruppo-solo">
+      <div class="ap-campi ap-campi-2">
+        {{ domanda(domande.movimentazioni_mese, '', p.movimentazioni_mese or 40, attr='data-v="mov"') }}
+        {{ domanda(domande.ricerche_giorno, '', p.ricerche_giorno or ricerche_proposte, attr='data-v="ric"') }}
+        {{ domanda(domande.minuti_ddt, '', ip.minuti_ddt|round|int, attr='data-v="mdd"') }}
+        {{ domanda(domande.minuti_ricerca, '', ip.minuti_ricerca|round|int, attr='data-v="mri"') }}
+        {{ domanda(domande.costo_ora, '', ip.costo_ora|round|int, attr='data-v="ora"') }}
+        <label class="campo"><span>Pacchetto</span><select data-v="piano">
+          {% for x in piani %}{% set stima = x.prezzo_per(p.auto_stimate or 0, nfc_mese) %}<option value="{{ stima / 100 }}" {{ 'selected' if scelto and x.id == scelto.id }}>{{ x.nome }} · {{ stima|euro }}/mese stimati</option>{% endfor %}</select></label>
+      </div>
     </div>
   </section>
   <section class="scheda cs-risultato">

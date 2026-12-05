@@ -69,8 +69,10 @@
    non contare; mentre si scrive "= N al mese" per i numeri al giorno e l'avviso se il valore è fuori scala (app.js). #}
 {% macro domanda(q, nome, valore='', segnaposto='', decimali=False, attr='') %}
 <label class="campo cs-domanda" data-domanda data-max="{{ q.max }}" data-min="{{ q.get('min', 0) }}"{{ ' data-giorno' if q.get('giorno') }}>
-  <span>{{ q.etichetta }} <small class="tenue">({{ q.unita }})</small></span>
-  <input name="{{ nome }}" inputmode="{{ 'decimal' if decimali else 'numeric' }}" value="{{ valore }}" placeholder="{{ segnaposto }}" {{ attr|safe }}>
+  {# 05/12/2026 sera: unità breve dentro il campo, a destra; quella lunga resta accanto all'etichetta #}
+  {% set breve = q.unita|length <= 18 %}
+  <span>{{ q.etichetta }}{% if not breve %} <small class="cs-domanda-unita-lunga">{{ q.unita }}</small>{% endif %}</span>
+  <span class="cs-domanda-input"{% if breve %} style="--u: {{ q.unita|length }}"{% endif %}><input name="{{ nome }}" inputmode="{{ 'decimal' if decimali else 'numeric' }}" value="{{ valore }}" placeholder="{{ segnaposto }}" {{ attr|safe }}>{% if breve %}<em class="cs-domanda-unita" aria-hidden="true">{{ q.unita }}</em>{% endif %}</span>
   <small class="cs-domanda-aiuto">{{ q.aiuto }}</small>
   <small class="cs-domanda-esito" data-esito aria-live="polite"></small>
 </label>

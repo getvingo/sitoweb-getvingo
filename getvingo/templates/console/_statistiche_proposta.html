@@ -4,7 +4,11 @@
 {% from "console/_macro.html" import numero %}
 {% set L, T, S, V = st.lavoro, st.tempo, st.soldi, st.leve %}
 {# 03/12/2026, richiesta dell'utente: argomenti che danno forza nella trattativa (tempo → denaro, e altri dati) #}
-<div class="azioni-titolo cs-stampa-no"><a class="btn primario" href="{{ url_for('piattaforma.report_dealer', pid=p.id) }}" target="_blank" rel="noopener">{{ i('doc', 's') }} Genera il report per {{ p.nome }}</a></div>
+{# 05/12/2026 sera, richiesta dell'utente: risultati con un'intestazione sola, sezioni tutte in carte allineate, meno testo #}
+<header class="ap-risultati-t">
+  <div><p class="sopratitolo">Risultati</p><h2>Cosa cambia per {{ p.nome }}</h2></div>
+  <a class="btn primario cs-stampa-no" href="{{ url_for('piattaforma.report_dealer', pid=p.id) }}" target="_blank" rel="noopener">{{ i('doc', 's') }} Genera il report</a>
+</header>
 
 {# 05/12/2026: prima i dati da controllare, poi i risultati #}
 {% if st.fuori_scala %}<div class="cs-avvisi-dati cs-stampa-no" role="alert"><b>Prima di usare questi numeri, controlla i dati: probabilmente c'è un errore di periodo o di cosa si conta</b>
@@ -14,30 +18,33 @@
 <section class="tr-eroe">
   <p class="tr-eroe-sopra">Il tempo che Getvingo restituisce a {{ p.nome }}</p>
   <div class="tr-eroe-numeri">
-    <div><b>{{ st.ore_mese|string|replace('.', ',') }} ore</b><span>al mese su {{ st.ore_oggi|string|replace('.', ',') }} spese oggi in queste attività{% if V %} · {{ V.giornate }} giornate all'anno{% endif %}</span></div>
-    <div><b>{{ '{:,}'.format(st.euro_mese).replace(',', '.') }} €</b><span>al mese · {{ '{:,}'.format(st.euro_anno).replace(',', '.') }} € all'anno, a {{ st.dati.costo_ora|round|int }} € l'ora</span></div>
-    {% if V and V.rende %}<div><b>{{ V.rende|string|replace('.', ',') }}×</b><span>ogni euro speso in Getvingo ({{ V.piano }}) ne rende {{ V.rende|string|replace('.', ',') }}</span></div>{% endif %}
+    <div><span class="tr-eroe-e">Ore risparmiate al mese</span><b>{{ st.ore_mese|string|replace('.', ',') }} h</b><small>su {{ st.ore_oggi|string|replace('.', ',') }} h di oggi{% if V %} · {{ V.giornate }} giornate all'anno{% endif %}</small></div>
+    <div><span class="tr-eroe-e">Valore al mese</span><b>{{ '{:,}'.format(st.euro_mese).replace(',', '.') }} €</b><small>{{ '{:,}'.format(st.euro_anno).replace(',', '.') }} € all'anno · {{ st.dati.costo_ora|round|int }} € l'ora</small></div>
+    {% if V and V.rende %}<div><span class="tr-eroe-e">Ritorno con {{ V.piano }}</span><b>{{ V.rende|string|replace('.', ',') }}×</b><small>ogni euro di canone</small></div>{% endif %}
   </div>
-  <p class="tr-eroe-nota cs-stampa-no"><b>Quanto è sicura la stima: {{ st.dal_dealer }} {{ 'dato' if st.dal_dealer == 1 else 'dati' }} su {{ st.domande_n }} {{ 'detto' if st.dal_dealer == 1 else 'detti' }} dal dealer</b>{% if st.dal_dealer < st.domande_n %}, gli altri sono valori proposti (segnati <span class="ios-badge arancio">stima</span> qui sotto): chiedili per un'analisi più forte{% endif %}.
-    {% if st.manca %}Mancano: {{ st.manca|join(', ') }}. {% endif %}{% if st.manca or st.dal_dealer < st.domande_n %}<a href="{{ url_for('piattaforma.analisi_proposta', pid=p.id) }}#dati">Completa i dati</a>{% endif %}</p>
+  <div class="tr-eroe-nota cs-stampa-no">
+    <span class="tr-sicura"><i style="width:{{ (100 * st.dal_dealer / st.domande_n)|round|int if st.domande_n else 0 }}%"></i></span>
+    <p><b>Quanto è sicura la stima: {{ st.dal_dealer }} {{ 'dato' if st.dal_dealer == 1 else 'dati' }} su {{ st.domande_n }} {{ 'detto' if st.dal_dealer == 1 else 'detti' }} dal dealer</b>{% if st.dal_dealer < st.domande_n %} · gli altri sono proposti{% endif %}{% if st.manca %} · mancano {{ st.manca|join(', ') }}{% endif %}</p>
+    {% if st.manca or st.dal_dealer < st.domande_n %}<a class="btn piccolo" href="{{ url_for('piattaforma.analisi_proposta', pid=p.id) }}#dati">Completa i dati</a>{% endif %}
+  </div>
 </section>
 
 <section class="scheda">
   <h2>Tempo risparmiato, attività per attività</h2>
   <div class="tabella-scorre">
-  <table class="cs-tabella">
-    <thead><tr><th>Attività</th><th class="num">Volte al mese</th><th class="num">Ore oggi</th><th class="num">Ore con Getvingo</th>
-      <th class="num">Ore risparmiate</th><th class="num">Al mese</th><th class="num">All'anno</th></tr></thead>
+  <table class="cs-tabella ap-tabella ap-carte">
+    <thead><tr><th>Attività</th><th class="num">Volte al mese</th><th class="num">Ore oggi</th><th class="num">Con Getvingo</th>
+      <th class="num">Risparmiate</th><th class="num">€ al mese</th><th class="num">€ all'anno</th></tr></thead>
     <tbody>
     {% for a in st.argomenti %}
-    <tr><td><b>{{ a.titolo }}</b>{% if a.proposto %} <span class="ios-badge arancio" title="Almeno un numero di questa riga è un valore proposto, non detto dal dealer">stima</span>{% endif %}<small>{{ a.come }}</small></td><td class="num">{{ '{:,}'.format(a.volte).replace(',', '.') }}</td>
-      <td class="num">{{ a.ore_oggi|string|replace('.', ',') }}</td><td class="num">{{ a.ore_con|string|replace('.', ',') }}</td>
-      <td class="num"><b>{{ a.ore|string|replace('.', ',') }}</b></td><td class="num">{{ '{:,}'.format(a.euro).replace(',', '.') }} €</td>
-      <td class="num">{{ '{:,}'.format(a.anno).replace(',', '.') }} €</td></tr>
+    <tr><td><b>{{ a.titolo }}</b>{% if a.proposto %} <span class="ios-badge arancio" title="Almeno un numero di questa riga è un valore proposto, non detto dal dealer">stima</span>{% endif %}<small>{{ a.come }}</small></td><td class="num" data-e="Volte al mese">{{ '{:,}'.format(a.volte).replace(',', '.') }}</td>
+      <td class="num" data-e="Ore oggi">{{ a.ore_oggi|string|replace('.', ',') }}</td><td class="num" data-e="Con Getvingo">{{ a.ore_con|string|replace('.', ',') }}</td>
+      <td class="num" data-e="Risparmiate"><b>{{ a.ore|string|replace('.', ',') }}</b></td><td class="num" data-e="€ al mese">{{ '{:,}'.format(a.euro).replace(',', '.') }} €</td>
+      <td class="num" data-e="€ all'anno">{{ '{:,}'.format(a.anno).replace(',', '.') }} €</td></tr>
     {% endfor %}
-    <tr class="cs-riga-scelta"><td><b>Totale</b></td><td></td><td class="num">{{ st.ore_oggi|string|replace('.', ',') }}</td><td></td>
-      <td class="num"><b>{{ st.ore_mese|string|replace('.', ',') }}</b></td><td class="num"><b>{{ '{:,}'.format(st.euro_mese).replace(',', '.') }} €</b></td>
-      <td class="num"><b>{{ '{:,}'.format(st.euro_anno).replace(',', '.') }} €</b></td></tr>
+    <tr class="cs-riga-scelta"><td><b>Totale</b></td><td></td><td class="num" data-e="Ore oggi">{{ st.ore_oggi|string|replace('.', ',') }}</td><td></td>
+      <td class="num" data-e="Risparmiate"><b>{{ st.ore_mese|string|replace('.', ',') }}</b></td><td class="num" data-e="€ al mese"><b>{{ '{:,}'.format(st.euro_mese).replace(',', '.') }} €</b></td>
+      <td class="num" data-e="€ all'anno"><b>{{ '{:,}'.format(st.euro_anno).replace(',', '.') }} €</b></td></tr>
     </tbody>
   </table>
   </div>
@@ -46,32 +53,35 @@
 <section class="scheda">
   <h2>I pacchetti con i suoi numeri</h2>
   <div class="tabella-scorre">
-  <table class="cs-tabella">
-    <thead><tr><th>Pacchetto</th><th class="num">Al mese</th><th class="num">All'anno</th><th class="num">Attivazione</th><th class="num">Per veicolo</th>
-      <th class="num">Primo mese</th><th class="num">Gli resta al mese</th><th class="num">Il primo anno</th><th class="num">Rende</th><th class="num">In pari dal</th><th>Da sapere</th></tr></thead>
+  <table class="cs-tabella ap-tabella">
+    <thead><tr><th>Pacchetto</th><th class="num">Canone al mese</th><th class="num">Per veicolo</th><th class="num">Attivazione</th>
+      <th class="num">Primo mese</th><th class="num">Gli resta al mese</th><th class="num">Il primo anno</th><th class="num">Rende</th><th class="num">In pari dal</th></tr></thead>
     <tbody>
     {% for c in st.confronto %}
     <tr class="{{ 'cs-riga-scelta' if st.scelto and c.piano.id == st.scelto.id }}">
       <td><b>{{ c.piano.nome }}</b>{% if st.scelto and c.piano.id == st.scelto.id %} <span class="ios-badge verde">{{ 'Scelto' if p.piano_id else 'Consigliato' }}</span>{% endif %}
-        <small>{{ c.piano.sedi_incluse ~ (' sede compresa' if c.piano.sedi_incluse == 1 else ' sedi comprese') if c.piano.sedi_incluse else 'sedi illimitate' }}</small></td>
-      <td class="num">{{ '{:,}'.format(c.mese).replace(',', '.') }} €</td><td class="num">{{ '{:,}'.format(c.anno).replace(',', '.') }} €</td><td class="num">{{ '{:,}'.format(c.attivazione).replace(',', '.') }} €</td>
+        <small>{{ c.piano.sedi_incluse ~ (' sede compresa' if c.piano.sedi_incluse == 1 else ' sedi comprese') if c.piano.sedi_incluse else 'sedi illimitate' }}</small>
+        {% for a in c.avvisi %}<small class="ap-avviso">{{ i('attenzione', 's') }} {{ a }}</small>{% endfor %}</td>
+      <td class="num">{{ '{:,}'.format(c.mese).replace(',', '.') }} €</td>
       <td class="num">{{ (c.per_auto|string|replace('.', ',') ~ ' €') if c.per_auto is not none else '—' }}</td>
+      <td class="num">{{ '{:,}'.format(c.attivazione).replace(',', '.') }} €</td>
       <td class="num" title="Attivazione + canone + adesivi per tutto lo stock ({{ '{:,}'.format(c.adesivi_iniziali).replace(',', '.') }} €)">{{ '{:,}'.format(c.primo_mese).replace(',', '.') }} €</td>
       <td class="num {{ 'cs-rosso' if c.netto_mese < 0 }}">{{ '{:,}'.format(c.netto_mese).replace(',', '.') }} €</td>
       <td class="num {{ 'cs-rosso' if c.netto_anno < 0 }}">{{ '{:,}'.format(c.netto_anno).replace(',', '.') }} €</td>
       <td class="num">{{ (c.volte|string|replace('.', ',') ~ '×') if c.volte else '—' }}</td>
       <td class="num">{{ ('mese ' ~ c.pareggio) if c.pareggio else 'oltre 12 mesi' }}</td>
-      <td>{% for a in c.avvisi %}<span class="ios-badge arancio">{{ a }}</span> {% else %}<span class="tenue">—</span>{% endfor %}</td>
     </tr>
     {% endfor %}
     </tbody>
   </table>
   </div>
-  <p class="tenue piccolo"><b>Al mese</b> = canone a regime: {{ st.lavoro.stock }} veicoli in stock (o il minimo del pacchetto) e {{ st.lavoro.nfc }} adesivi nuovi al mese, quanti i veicoli consegnati. <b>Primo mese</b> = attivazione + canone + adesivi per tutto lo stock. <b>Gli resta al mese</b> = risparmio meno canone, a regime. <b>Il primo anno</b> e <b>In pari dal</b> contano l'avvio: il primo mese risparmia il {{ (st.rampa[0] * 100)|int }}%, il secondo l'{{ (st.rampa[1] * 100)|int }}%, poi tutto. <b>Rende</b> = quante volte il risparmio copre il canone.</p>
+  <details class="ap-come"><summary>Come leggere la tabella</summary>
+  <p><b>Canone al mese</b> = a regime: {{ st.lavoro.stock }} veicoli in stock (o il minimo del pacchetto) e {{ st.lavoro.nfc }} adesivi nuovi al mese, quanti i veicoli consegnati. <b>Primo mese</b> = attivazione + canone + adesivi per tutto lo stock. <b>Gli resta al mese</b> = risparmio meno canone, a regime. <b>Il primo anno</b> e <b>In pari dal</b> contano l'avvio: il primo mese risparmia il {{ (st.rampa[0] * 100)|int }}%, il secondo l'{{ (st.rampa[1] * 100)|int }}%, poi tutto. <b>Rende</b> = quante volte il risparmio copre il canone.</p></details>
 </section>
 
 <section class="scheda">
-  <h2>Primi 12 mesi{{ ' con ' ~ st.scelto.nome if st.scelto }}</h2>
+  <header class="ap-sez-t"><h2>Primi 12 mesi{{ ' con ' ~ st.scelto.nome if st.scelto }}</h2>
+    {% if st.proiezione %}<p><b>{{ ('In pari dal mese ' ~ st.pareggio) if st.pareggio else 'Nel primo anno non va in pari' }}</b> · dopo 12 mesi gli restano <b>{{ '{:,}'.format(st.proiezione[-1].netto).replace(',', '.') }} €</b></p>{% endif %}</header>
   {% if st.proiezione %}
   {% set mx = [st.proiezione[-1].risparmio, st.proiezione[-1].costo]|max %}
   <div class="cs-proiezione" role="img" aria-label="Risparmio e costo cumulati per 12 mesi">
@@ -82,12 +92,11 @@
     </div>
     {% endfor %}
   </div>
-  <p class="cs-legenda"><span class="base"></span> risparmio cumulato <span class="costo-leg"></span> costo cumulato (con l'attivazione)</p>
-  <p class="tenue piccolo">Primo mese con gli adesivi per tutto lo stock; risparmio al {{ (st.rampa[0] * 100)|int }}% il primo mese e all'{{ (st.rampa[1] * 100)|int }}% il secondo, il tempo di imparare.</p>
-  <p><b>{{ ('In pari dal mese ' ~ st.pareggio) if st.pareggio else 'Nel primo anno il risparmio stimato non copre il costo' }}</b>{% if st.proiezione %} · dopo 12 mesi gli restano <b>{{ '{:,}'.format(st.proiezione[-1].netto).replace(',', '.') }} €</b>{% endif %}</p>
+  <p class="cs-legenda"><span class="base"></span> risparmio cumulato <span class="costo-leg"></span> costo cumulato · risparmio al {{ (st.rampa[0] * 100)|int }}% il primo mese e all'{{ (st.rampa[1] * 100)|int }}% il secondo</p>
   {% else %}<p class="tenue">Crea i pacchetti per vedere la proiezione.</p>{% endif %}
 </section>
-<h2 class="tr-titolo">Cosa dire al dealer</h2>
+<section class="scheda">
+<h2>Cosa dire al dealer</h2>
 <div class="tr-argomenti">
   {% for a in st.argomenti %}
   <article class="tr-arg">
@@ -97,9 +106,11 @@
   </article>
   {% endfor %}
 </div>
+</section>
 
 {% if V %}
-<h2 class="tr-titolo">Perché decidere adesso</h2>
+<section class="scheda">
+<h2>Perché decidere adesso</h2>
 <div class="tr-leve">
   {% if V.attesa %}<div class="tr-leva forte"><b>{{ '{:,}'.format(V.attesa).replace(',', '.') }} €</b><span>è quanto gli costa <em>ogni mese</em> che rimanda la decisione</span></div>{% endif %}
   {% if V.auto_equivalenti %}<div class="tr-leva"><b>{{ V.auto_equivalenti|string|replace('.', ',') }} auto</b><span>vendute in più: tanto vale il risparmio del primo anno, al suo margine di {{ st.dati.margine_auto|round|int }} € per auto</span></div>{% endif %}
@@ -108,6 +119,7 @@
   {% if V.pareggio %}<div class="tr-leva"><b>Mese {{ V.pareggio }}</b><span>da quando il risparmio ha ripagato tutto: attivazione, adesivi e canoni</span></div>{% endif %}
   <div class="tr-leva"><b>{{ '{:,}'.format(V.netto_anno).replace(',', '.') }} €</b><span>gli restano il primo anno, tolti attivazione, adesivi e canoni</span></div>
 </div>
+</section>
 {% endif %}
 
 <section class="scheda">
