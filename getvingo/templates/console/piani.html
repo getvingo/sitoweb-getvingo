@@ -4,10 +4,10 @@
 {% block titolo %}Pacchetti e prezzi · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
-{% call testa('Ricavi', 'Pacchetti e prezzi', 'Pacchetti pronti di mansioni, funzioni, limiti e prezzo. Si applicano a un dealer con un clic (scheda Prezzo e fatture): attivazione una tantum + una quota al mese per ogni veicolo in stock (con un minimo) + una per ogni adesivo NFC attivato. Ritoccato su un dealer, il pacchetto diventa "su misura".') %}
+{% call testa('Ricavi', 'Pacchetti e prezzi', 'Pacchetti pronti di mansioni, funzioni, limiti e prezzo. Si applicano a un dealer con un clic (scheda Prezzo e fatture): attivazione una tantum + un fisso mensile (ingressi in stock compresi × prezzo per ingresso) + una quota al mese per ogni veicolo in stock (con un minimo); gli ingressi oltre i compresi si pagano allo stesso prezzo. Ritoccato su un dealer, il pacchetto diventa "su misura".') %}
 <div class="azioni-titolo"><a class="btn" href="{{ url_for('piattaforma.piani', proposti=1) }}" onclick="return confirm('Riportare Piazzale, Dealer e Gruppo ai contenuti e prezzi proposti? Gli altri pacchetti restano come sono.')">Ripristina i pacchetti proposti</a></div>
 {% endcall %}
-<p class="avviso info">{{ i('attenzione') }}<span><b>Come si paga (proposta):</b> {{ tipo_prezzo }} I prezzi sono una proposta basata sul mercato (vedi la ricerca in knowledge): cambiali qui. La <b>stima</b> conta tutte le sedi comprese in uso, {{ auto_per_sede }} veicoli in stock per sede (almeno il minimo) e un adesivo nuovo ogni due veicoli al mese.</span></p>
+<p class="avviso info">{{ i('attenzione') }}<span><b>Come si paga (proposta):</b> {{ tipo_prezzo }} I prezzi sono una proposta basata sul mercato (vedi la ricerca in knowledge): cambiali qui. La <b>stima</b> conta tutte le sedi comprese in uso, {{ auto_per_sede }} veicoli in stock per sede (almeno il minimo) e ingressi al mese pari allo stock diviso 2,5 (si rinnova in circa due mesi e mezzo). I nomi dicono cosa c'è dentro, non chi lo compra: anche un dealer grande può prendere lo Start.</span></p>
 
 <div class="cs-due cs-due-larga">
 <div class="cs-piani">
@@ -15,10 +15,10 @@
   <a class="cs-piano {{ 'attivo' if modifica and modifica.id == p.id }}" href="{{ url_for('piattaforma.piani', modifica=p.id) }}">
     <div class="cs-piano-testa"><b>{{ p.nome }}</b><span class="ios-badge">{{ usati.get(p.nome, 0) }} client{{ 'e' if usati.get(p.nome, 0) == 1 else 'i' }}</span></div>
     <p class="cs-piano-prezzo">{{ (p.per_auto_cent or 0)|euro }}<small>/veicolo in stock al mese</small></p>
-    <p class="tenue piccolo">{% if p.auto_minime %}minimo {{ p.auto_minime }} veicoli · {% endif %}+ {{ (p.per_nfc_cent or 0)|euro }} per NFC attivato{% if p.canone_cent %} · + {{ p.canone_cent|euro }}/mese fisso{% endif %}</p>
+    <p class="tenue piccolo">{% if p.auto_minime %}minimo {{ p.auto_minime }} veicoli · {% endif %}fisso: ingressi compresi × {{ (p.per_nfc_cent or 0)|euro }}, gli ingressi in più allo stesso prezzo{% if p.canone_cent %} · + {{ p.canone_cent|euro }}/mese fisso{% endif %}</p>
     {% if p.descrizione %}<p class="tenue piccolo">{{ p.descrizione }}</p>{% endif %}
     {% set st_m = stime[p.id] %}
-    <p class="cs-piano-stima"><b>Stima ≈ {{ st_m.cent|euro }}/mese</b><small>con {{ st_m.sedi }} sed{{ 'e' if st_m.sedi == 1 else 'i' }} · {{ st_m.auto }} veicoli in stock e {{ st_m.nfc }} adesivi attivati al mese</small></p>
+    <p class="cs-piano-stima"><b>Stima ≈ {{ st_m.cent|euro }}/mese</b><small>con {{ st_m.sedi }} sed{{ 'e' if st_m.sedi == 1 else 'i' }} · {{ st_m.auto }} veicoli in stock e {{ st_m.ingressi }} ingressi al mese</small></p>
     <p class="cs-piano-dati"><span>{{ p.sedi_incluse ~ (' sede' if p.sedi_incluse == 1 else ' sedi') if p.sedi_incluse else 'sedi illimitate' }}</span><span>{{ p.limite_auto or '∞' }} veicoli</span><span>{{ p.limite_utenti or '∞' }} account</span><span>{{ p.adesivi_inclusi or '∞' }} adesivi</span>{% if p.attivazione_cent %}<span>attivazione {{ p.attivazione_cent|euro }}</span>{% endif %}</p>
     <p class="tenue piccolo">Per: {{ {'tutti': 'concessionarie e rivenditori', 'concessionaria': 'concessionarie', 'rivenditore': 'rivenditori'}.get(p.destinato or 'tutti') }}</p>
     <p class="cs-piano-ruoli"><b>Mansioni:</b> {% if ruoli[p.id] is none %}tutte{% else %}{{ nomi_ruoli['admin'] }}{% for r in ruoli[p.id] %}, {{ nomi_ruoli.get(r, r) }}{% if massimi[p.id].get(r) %} (fino a {{ massimi[p.id][r] }} account){% endif %}{% endfor %}{% endif %}</p>
@@ -30,7 +30,7 @@
     </ul>
   </a>
   {% else %}
-  <div class="ios-vuoto">{{ i('gestione') }}<b>Nessun pacchetto</b><span>Crea il primo qui a destra (es. Base, Completo).</span></div>
+  <div class="ios-vuoto">{{ i('gestione') }}<b>Nessun pacchetto</b><span>Crea il primo qui a destra (es. Start, Pro, Max).</span></div>
   {% endfor %}
 </div>
 
@@ -40,12 +40,12 @@
   <h2>{{ 'Modifica ' ~ p.nome if p else 'Nuovo pacchetto' }}</h2>
   <form method="post" class="cs-griglia-campi">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">{% if p %}<input type="hidden" name="id" value="{{ p.id }}">{% endif %}
-    <label class="campo cs-largo"><span>Nome</span><input name="nome" required value="{{ p.nome if p else '' }}" placeholder="Es. Completo"></label>
+    <label class="campo cs-largo"><span>Nome</span><input name="nome" required value="{{ p.nome if p else '' }}" placeholder="Es. Start"></label>
     <label class="campo cs-largo"><span>Descrizione</span><input name="descrizione" value="{{ p.descrizione if p else '' }}"></label>
     <label class="campo"><span>Per veicolo in stock al mese (€)</span><input name="per_auto" inputmode="decimal" value="{{ '%.2f'|format(p.per_auto_cent / 100) if p and p.per_auto_cent else '' }}" placeholder="Es. 1,50"></label>
     <label class="campo"><span>Veicoli minimi fatturati</span><input name="auto_minime" inputmode="numeric" value="{{ p.auto_minime if p and p.auto_minime else '' }}" placeholder="nessun minimo"></label>
-    <label class="campo"><span>Per adesivo NFC attivato (€)</span><input name="per_nfc" inputmode="decimal" value="{{ '%.2f'|format(p.per_nfc_cent / 100) if p and p.per_nfc_cent else '' }}" placeholder="Es. 0,50"></label>
-    <label class="campo"><span>Fisso mensile (€, facoltativo)</span><input name="canone" inputmode="decimal" value="{{ '%.2f'|format(p.canone_cent / 100) if p and p.canone_cent else '' }}" placeholder="nessuno"></label>
+    <label class="campo"><span>Per ingresso in stock (€, fa il fisso)</span><input name="per_nfc" inputmode="decimal" value="{{ '%.2f'|format(p.per_nfc_cent / 100) if p and p.per_nfc_cent else '' }}" placeholder="Es. 0,50"></label>
+    <label class="campo"><span>Altro fisso mensile (€, facoltativo)</span><input name="canone" inputmode="decimal" value="{{ '%.2f'|format(p.canone_cent / 100) if p and p.canone_cent else '' }}" placeholder="nessuno"></label>
     <label class="campo"><span>Attivazione (€)</span><input name="attivazione" inputmode="decimal" value="{{ '%.2f'|format(p.attivazione_cent / 100) if p and p.attivazione_cent else '' }}"></label>
     <label class="campo"><span>Sedi comprese</span><input name="sedi_incluse" inputmode="numeric" value="{{ p.sedi_incluse if p and p.sedi_incluse else '' }}" placeholder="illimitate"></label>
     <label class="campo"><span>Veicoli compresi</span><input name="limite_auto" inputmode="numeric" value="{{ p.limite_auto if p and p.limite_auto else '' }}" placeholder="illimitati"></label>

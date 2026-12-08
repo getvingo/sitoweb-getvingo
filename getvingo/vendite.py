@@ -31,24 +31,29 @@ TUTTE = [c[0] for c in funzioni.CATALOGO]
 BASE = ["lavorazioni", "danni", "trova_auto", "adesivi_telefono"]
 SECONDO = BASE + ["preparazione", "consegne", "calendario", "ddt_multiplo", "trasferimento", "catalogo"]
 COMPLETO = SECONDO + ["statistiche", "file", "import_gestionale"]
+# 08/12/2026, scelta dell'utente: nomi generici Start · Pro · Max (prima Piazzale · Dealer · Gruppo: un dealer grande
+# può prendere anche solo lo Start). € per NFC = PREZZO PER INGRESSO in stock: il fisso mensile = ingressi compresi ×
+# prezzo, gli ingressi oltre i compresi si pagano allo stesso prezzo.
 PACCHETTI = [
-    ("piazzale", "Piazzale", "tutti",
-     "Il base: DDT con un tocco, auto in stock dal telefono, danni, Trova l'auto e 10 account per le lavorazioni esterne.",
+    ("start", "Start", "tutti",
+     "Le basi: DDT con un tocco, auto in stock dal telefono, danni, Trova l'auto e 10 account per le lavorazioni esterne.",
      0, 1.80, 0.50, 40, 15, 300, 499, 1, ["consegne", "fornitore"], {"fornitore": 10}, BASE),
-    ("dealer", "Dealer", "tutti",
+    ("pro", "Pro", "tutti",
      "Aggiunge preparazioni, calendari, DDT multiplo, trasferimento ad altro dealer e gli account backoffice e venditore.",
      0, 1.50, 0.50, 100, 40, 1000, 999, 3, ["consegne", "fornitore", "preparatore", "backoffice", "venditore"], {}, SECONDO),
-    ("gruppo", "Gruppo", "concessionaria",
+    ("max", "Max", "tutti",
      "Il più completo: aggiunge il responsabile commerciale con statistiche e generazione dei file (Excel).",
      0, 1.00, 0.50, 500, None, None, 1999, 10, None, {}, COMPLETO),
 ]
-VERSIONE_PACCHETTI = 3  # i pacchetti proposti già creati si aggiornano una volta a questa versione (3: prezzo per stock)
+VERSIONE_PACCHETTI = 4  # i pacchetti proposti già creati si aggiornano una volta (3: prezzo per stock; 4: Start/Pro/Max)
+NOMI_VECCHI = {"Piazzale": "Start", "Dealer": "Pro", "Gruppo": "Max"}
 # Sempre comprese, in ogni pacchetto: non sono funzioni da accendere o spegnere
 SEMPRE = ["Tocca l'adesivo NFC", "DDT automatico con le firme", "Auto in stock dal telefono", "Mappa dei veicoli"]
-TIPO_PREZZO = ("Niente fisso mensile: attivazione una tantum (avvio e formazione) + una quota al mese per ogni veicolo "
-               "in stock (media giornaliera del mese: ogni veicolo conta dall'ingresso finché non è segnato consegnato), "
-               "con un minimo di veicoli fatturati, + una quota per ogni adesivo NFC attivato (primo abbinamento a "
-               "un'auto). Il pacchetto fissa i prezzi di base; ogni dealer può avere i suoi.")
+TIPO_PREZZO = ("Attivazione una tantum (avvio e formazione) + un fisso mensile = ingressi in stock compresi al mese "
+               "(stimati su nuove, usate acquistate e permute) × prezzo per ingresso + una quota al mese per ogni "
+               "veicolo in stock (media giornaliera del mese, con un minimo di veicoli fatturati). Se in un mese entrano "
+               "più veicoli di quelli compresi, quelli in più si pagano allo stesso prezzo; se ne entrano meno il fisso "
+               "resta. Il pacchetto fissa i prezzi di base; ogni dealer può avere i suoi.")
 AUTO_PER_SEDE = 100  # stima: veicoli in stock per sede (per la stima del costo mensile del pacchetto)
 
 
@@ -79,12 +84,49 @@ def aggiorna_pacchetti():
     org, dati = console.impostazioni()
     if dati.get("versione_pacchetti", 1) >= VERSIONE_PACCHETTI:
         return 0
-    n = crea_pacchetti(sovrascrivi=True) if Piano.query.first() else 0
+    prima = dati.get("versione_pacchetti", 1)
+    if prima < 4:
+        rinomina_pacchetti()  # 08/12/2026: solo i nomi, i prezzi ritoccati in Pacchetti e prezzi restano
+    n = crea_pacchetti(sovrascrivi=True) if prima < 3 and Piano.query.first() else 0
     if dati.get("versione_pacchetti", 1) < 3:
         listino_ai_clienti()
+    if dati.get("versione_pacchetti", 1) < 4:
+        assegna_ingressi_compresi()
     dati["versione_pacchetti"] = VERSIONE_PACCHETTI
     org.impostazioni = json.dumps(dati, ensure_ascii=False)
     return n
+
+
+def rinomina_pacchetti():
+    """08/12/2026: Piazzale → Start, Dealer → Pro, Gruppo → Max, anche sui dealer ("Dealer (su misura)" → "Pro (su misura)")."""
+    for vecchio, nuovo in NOMI_VECCHI.items():
+        p = Piano.query.filter_by(nome=vecchio).first()
+        if p is not None and Piano.query.filter_by(nome=nuovo).first() is None:
+            p.nome = nuovo
+    for o in Organizzazione.query.execution_options(tutte_le_organizzazioni=True).filter(Organizzazione.piano != ""):
+        for vecchio, nuovo in NOMI_VECCHI.items():
+            if o.piano == vecchio or (o.piano or "").startswith(vecchio + " "):
+                o.piano = nuovo + o.piano[len(vecchio):]
+                break
+
+
+def assegna_ingressi_compresi():
+    """08/12/2026: ai dealer con un prezzo e senza ingressi compresi si dà la stima (media degli ultimi mesi o, se non
+    c'è, lo stock di oggi diviso 2,5: lo stock si rinnova in circa due mesi e mezzo). Ritorna quanti."""
+    elenco = [o for o in Organizzazione.query.execution_options(tutte_le_organizzazioni=True)
+              if not o.piattaforma and o.per_nfc_cent and o.ingressi_compresi is None]
+    if not elenco:
+        return 0
+    suggeriti = console.ingressi_suggeriti(elenco)
+    stock = console.stock_oggi()
+    for o in elenco:
+        o.ingressi_compresi = suggeriti.get(o.id) or ingressi_da_stock(max(stock.get(o.id, 0), o.auto_minime or 0))
+    return len(elenco)
+
+
+def ingressi_da_stock(stock):
+    """Ingressi al mese stimati dallo stock quando non c'è altro: lo stock si rinnova in circa due mesi e mezzo."""
+    return max(1, round((stock or 0) / 2.5))
 
 
 def listino_ai_clienti():
@@ -128,13 +170,13 @@ def massimi_piano(p):
 
 
 def stima_mensile(p):
-    """Stima del costo al mese con tutte le sedi comprese in uso: 100 veicoli in stock per sede, adesivi attivati
-    per metà dei veicoli (lo stock si rinnova in circa due mesi)."""
+    """Stima del costo al mese con tutte le sedi comprese in uso: 100 veicoli in stock per sede, ingressi al mese
+    = stock / 2,5 (lo stock si rinnova in circa due mesi e mezzo)."""
     sedi = p.sedi_incluse or 1
     auto = max(sedi * AUTO_PER_SEDE, p.auto_minime or 0)
-    nfc = nfc_mese_stimati(auto)
-    cent = p.prezzo_per(auto, nfc)
-    return {"sedi": sedi, "auto": auto, "nfc": nfc, "cent": cent}
+    ingressi = ingressi_da_stock(auto)
+    cent = p.prezzo_per(auto, ingressi)
+    return {"sedi": sedi, "auto": auto, "ingressi": ingressi, "cent": cent}
 
 
 def funzioni_ordinate(piani, stati):
@@ -152,20 +194,23 @@ def funzioni_ordinate(piani, stati):
 
 
 def consiglia(tipo, sedi, veicoli):
-    """Pacchetto consigliato: piccolo o solo piazzale → Piazzale; più sedi di quelle del Dealer → Gruppo; il resto → Dealer."""
+    """Pacchetto consigliato: piccolo o solo piazzale → Start; più sedi di quelle del Pro → Max; il resto → Pro.
+    È solo un consiglio: un dealer grande può prendere anche lo Start."""
     piani = {p.nome: p for p in Piano.query.all()}
     if (sedi or 1) > 3 or (veicoli or 0) > 250:
-        nome = "Gruppo"
+        nome = "Max"
     elif tipo == "rivenditore" and (veicoli or 0) <= 60 and (sedi or 1) <= 1:
-        nome = "Piazzale"
+        nome = "Start"
     else:
-        nome = "Dealer"
+        nome = "Pro"
     return piani.get(nome) or next(iter(sorted(piani.values(), key=lambda p: p.ordine or 0)), None)
 
 
-def nfc_mese_stimati(auto_stimate):
-    """Adesivi attivati al mese, stima: lo stock si rinnova in circa due mesi."""
-    return round((auto_stimate or 0) / 2)
+def ingressi_stimati(p):
+    """Ingressi in stock al mese di una trattativa (08/12/2026, richiesta dell'utente): nuove + usate acquistate +
+    permute dalle consegne, con i dati del dealer o quelli proposti."""
+    d, _ = dati_analisi(p)
+    return round(d["nuove_mese"] + d["usate_acquistate"] + d["vendute_mese"] * d["permute_pct"] / 100)
 
 
 def valore(movimentazioni_mese, ricerche_giorno, ipotesi=None, canone_cent=0):
@@ -193,6 +238,11 @@ DATI_ANALISI = [
      lambda p: max(1, round((p.movimentazioni_mese or 30) / 3))),
     ("telefonate_lavoro", "Telefonate al partner per sapere a che punto è un lavoro", "per ogni veicolo", lambda p: 2),
     ("vendute_mese", "Veicoli consegnati ai clienti", "in un mese", lambda p: max(1, round((p.auto_stimate or 40) / 2.5))),
+    # 08/12/2026, richiesta dell'utente: gli ingressi in stock al mese fanno il fisso mensile (nuove + usate acquistate
+    # + permute dalle consegne). Vuoti = proposti in dati_analisi dalle consegne al mese (stock stabile)
+    ("nuove_mese", "Veicoli nuovi che entrano in stock (dalla casa o da altri dealer)", "in un mese", lambda p: None),
+    ("usate_acquistate", "Usati acquistati (da privati, aste, altri commercianti)", "in un mese", lambda p: None),
+    ("permute_pct", "Consegne con un usato preso in permuta", "% delle consegne", lambda p: 30),
     # 05/12/2026: i minuti di oggi del dealer (prima valevano per tutti le ipotesi della console)
     ("minuti_ddt", "Minuti per compilare a mano un DDT, oggi", "minuti per DDT", lambda p: None),
     ("minuti_ricerca", "Minuti per trovare un veicolo in piazzale, oggi", "minuti per ricerca", lambda p: None),
@@ -226,6 +276,9 @@ DOMANDE = {
     "lavori_partner": {"max": 1000, "aiuto": "Ogni veicolo che va da un partner per un lavoro, contato una volta (non andata e ritorno)."},
     "telefonate_lavoro": {"max": 10, "aiuto": "In media, per un veicolo dal partner. Es. 2: una a metà lavoro, una per sapere se è pronto."},
     "vendute_mese": {"max": 1000, "aiuto": "Consegne al cliente finale in un mese normale, nuovo e usato."},
+    "nuove_mese": {"max": 1000, "aiuto": "Auto e commerciali nuovi che arrivano in un mese normale: dalla casa madre, dall'importatore o da un altro dealer. Un rivenditore di solito 0."},
+    "usate_acquistate": {"max": 1000, "aiuto": "Usati comprati in un mese normale, senza contare le permute: da privati, aste, noleggiatori, altri commercianti."},
+    "permute_pct": {"max": 100, "aiuto": "Su 10 consegne, quante lasciano un usato in permuta. Es. 3 su 10 = 30%."},
     "minuti_ddt": {"min": 1, "max": 30, "aiuto": "Dal foglio vuoto al DDT firmato: dati del veicolo, tratta, vettore, firme. Di solito 8–15 minuti."},
     "minuti_ricerca": {"min": 1, "max": 30, "aiuto": "Da quando si parte a cercarlo a quando lo si trova, in media. Di solito 5–10 minuti."},
     "costo_ora": {"min": 10, "max": 80, "aiuto": "Stipendio lordo più contributi, diviso le ore lavorate. Di solito tra 22 e 35 €."},
@@ -306,7 +359,15 @@ def dati_analisi(p, ip=None):
             if v is None and k in ("costo_ora", "minuti_ddt", "minuti_ricerca"):
                 v = ip[k]
             proposti.append(k)
+        if v is None:
+            continue
         out[k] = float(v)
+    # 08/12/2026: nuove e usate acquistate proposte dalle consegne al mese (stock stabile: entra quanto esce)
+    vend, perm = out["vendute_mese"], out["permute_pct"]
+    if "nuove_mese" not in out:
+        out["nuove_mese"] = 0.0 if p.tipo_cliente == "rivenditore" else float(round(vend * 0.5))
+    if "usate_acquistate" not in out:
+        out["usate_acquistate"] = float(max(0, round(vend - out["nuove_mese"] - vend * perm / 100)))
     if not p.ricerche_giorno:
         proposti.append("ricerche_giorno")
     return out, proposti
@@ -354,12 +415,14 @@ CHIAVI_DOMANDE = ["ricerche_giorno"] + [k for k, *_ in DATI_ANALISI]
 
 
 def primo_anno(piano, stock, nfc_mese, euro_mese):
-    """Mese per mese, cumulati: costo (attivazione + canone; il primo mese con gli adesivi di tutto lo stock) e
-    risparmio (con la RAMPA di avvio)."""
+    """Mese per mese, cumulati: costo (attivazione + canone; il primo mese entra in Getvingo tutto lo stock, quindi la
+    rata di quel mese ha anche lo stock iniziale come ingressi oltre i compresi) e risparmio (con la RAMPA di avvio)."""
     attiv = (piano.attivazione_cent or 0) / 100
     costo, rispar, out = attiv, 0, []
     for m, quota in enumerate(RAMPA, start=1):
-        costo += piano.prezzo_per(stock, stock if m == 1 else nfc_mese) / 100
+        costo += piano.prezzo_per(stock, nfc_mese) / 100
+        if m == 1:
+            costo += stock * (piano.per_nfc_cent or 0) / 100
         rispar += euro_mese * quota
         out.append({"mese": m, "costo": round(costo), "risparmio": round(rispar), "netto": round(rispar - costo)})
     return out
@@ -378,9 +441,9 @@ def statistiche_proposta(p, piani, ip=None):
     partner = p.partner_n or 0
     ric_m = ric_g * 21
     d, proposti = dati_analisi(p, ip)
-    # 05/12/2026: adesivi al mese = veicoli nuovi che entrano, cioè circa quelli consegnati (stock stabile); il primo
-    # mese si attaccano gli adesivi a tutto lo stock che c'è
-    nfc = round(d["vendute_mese"])
+    # 08/12/2026: ingressi in stock al mese = nuove + usate acquistate + permute dalle consegne (il fisso mensile);
+    # il primo mese entra tutto lo stock che c'è: gli ingressi oltre i compresi si pagano il mese dopo
+    nfc = round(d["nuove_mese"] + d["usate_acquistate"] + d["vendute_mese"] * d["permute_pct"] / 100)
     ore_ddt = mov * d["minuti_ddt"] / 60
     ore_ric = ric_m * d["minuti_ricerca"] / 60
     argomenti = argomenti_trattativa(p, ip, d, proposti)

@@ -65,7 +65,7 @@
       <td class="num">{{ '{:,}'.format(c.mese).replace(',', '.') }} €</td>
       <td class="num">{{ (c.per_auto|string|replace('.', ',') ~ ' €') if c.per_auto is not none else '—' }}</td>
       <td class="num">{{ '{:,}'.format(c.attivazione).replace(',', '.') }} €</td>
-      <td class="num" title="Attivazione + canone + adesivi per tutto lo stock ({{ '{:,}'.format(c.adesivi_iniziali).replace(',', '.') }} €)">{{ '{:,}'.format(c.primo_mese).replace(',', '.') }} €</td>
+      <td class="num" title="Attivazione + canone + lo stock iniziale come ingressi in più ({{ '{:,}'.format(c.adesivi_iniziali).replace(',', '.') }} €)">{{ '{:,}'.format(c.primo_mese).replace(',', '.') }} €</td>
       <td class="num {{ 'cs-rosso' if c.netto_mese < 0 }}">{{ '{:,}'.format(c.netto_mese).replace(',', '.') }} €</td>
       <td class="num {{ 'cs-rosso' if c.netto_anno < 0 }}">{{ '{:,}'.format(c.netto_anno).replace(',', '.') }} €</td>
       <td class="num">{{ (c.volte|string|replace('.', ',') ~ '×') if c.volte else '—' }}</td>
@@ -76,7 +76,7 @@
   </table>
   </div>
   <details class="ap-come"><summary>Come leggere la tabella</summary>
-  <p><b>Canone al mese</b> = a regime: {{ st.lavoro.stock }} veicoli in stock (o il minimo del pacchetto) e {{ st.lavoro.nfc }} adesivi nuovi al mese, quanti i veicoli consegnati. <b>Primo mese</b> = attivazione + canone + adesivi per tutto lo stock. <b>Gli resta al mese</b> = risparmio meno canone, a regime. <b>Il primo anno</b> e <b>In pari dal</b> contano l'avvio: il primo mese risparmia il {{ (st.rampa[0] * 100)|int }}%, il secondo l'{{ (st.rampa[1] * 100)|int }}%, poi tutto. <b>Rende</b> = quante volte il risparmio copre il canone.</p></details>
+  <p><b>Canone al mese</b> = a regime: {{ st.lavoro.stock }} veicoli in stock (o il minimo del pacchetto) e {{ st.lavoro.nfc }} ingressi in stock al mese (nuove + usate acquistate + permute) compresi nel fisso. <b>Primo mese</b> = attivazione + canone + lo stock che entra in Getvingo, come ingressi oltre i compresi. <b>Gli resta al mese</b> = risparmio meno canone, a regime. <b>Il primo anno</b> e <b>In pari dal</b> contano l'avvio: il primo mese risparmia il {{ (st.rampa[0] * 100)|int }}%, il secondo l'{{ (st.rampa[1] * 100)|int }}%, poi tutto. <b>Rende</b> = quante volte il risparmio copre il canone.</p></details>
 </section>
 
 <section class="scheda">
@@ -116,8 +116,8 @@
   {% if V.auto_equivalenti %}<div class="tr-leva"><b>{{ V.auto_equivalenti|string|replace('.', ',') }} auto</b><span>vendute in più: tanto vale il risparmio del primo anno, al suo margine di {{ st.dati.margine_auto|round|int }} € per auto</span></div>{% endif %}
   {% if V.per_venduta %}<div class="tr-leva"><b>{{ V.per_venduta|string|replace('.', ',') }} €</b><span>il costo di Getvingo per ogni auto che vende ({{ V.costo_mese }} € al mese)</span></div>{% endif %}
   {% if V.persona_mesi >= 0.5 %}<div class="tr-leva"><b>{{ V.persona_mesi|string|replace('.', ',') }} mesi</b><span>di lavoro di una persona restituiti ogni anno, da usare per vendere e consegnare</span></div>{% endif %}
-  {% if V.pareggio %}<div class="tr-leva"><b>Mese {{ V.pareggio }}</b><span>da quando il risparmio ha ripagato tutto: attivazione, adesivi e canoni</span></div>{% endif %}
-  <div class="tr-leva"><b>{{ '{:,}'.format(V.netto_anno).replace(',', '.') }} €</b><span>gli restano il primo anno, tolti attivazione, adesivi e canoni</span></div>
+  {% if V.pareggio %}<div class="tr-leva"><b>Mese {{ V.pareggio }}</b><span>da quando il risparmio ha ripagato tutto: attivazione, stock iniziale e canoni</span></div>{% endif %}
+  <div class="tr-leva"><b>{{ '{:,}'.format(V.netto_anno).replace(',', '.') }} €</b><span>gli restano il primo anno, tolti attivazione, stock iniziale e canoni</span></div>
 </div>
 </section>
 {% endif %}

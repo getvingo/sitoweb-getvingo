@@ -135,7 +135,7 @@
 </div>
 <div class="cs-numeri cs-numeri-4">
   {{ numero('DDT emessi', totali.ddt_30, totali.km_30|round|int ~ ' km di spostamenti') }}
-  {{ numero('Tocchi NFC', totali.tocchi_30, totali.nfc ~ (' adesivo attivato' if totali.nfc == 1 else ' adesivi attivati')) }}
+  {{ numero('Tocchi NFC', totali.tocchi_30, totali.nfc ~ (' veicolo entrato in stock' if totali.nfc == 1 else ' veicoli entrati in stock')) }}
   {{ numero('Veicoli in stock in media', (totali.stock_medio|string).replace('.', ','), 'sono quelli che pagano') }}
   {{ numero('Risparmiato dai dealer (stima)', (rispar.euro * 100)|euro, ('%.1f'|format(rispar.ore)).replace('.', ',') ~ ' ore di lavoro in meno', 'verde', link=url_for('piattaforma.analisi') ~ '#ipotesi') }}
 </div>

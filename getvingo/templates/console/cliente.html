@@ -265,7 +265,7 @@
           onsubmit="return confirm('Applicare il pacchetto? Prezzo, limiti e funzioni prendono quelli del pacchetto.')">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="piano">
       <label class="campo"><span>Applica un pacchetto</span><select name="piano_id">
-        {% for p in piani %}<option value="{{ p.id }}" {{ 'selected' if (org.piano or '').startswith(p.nome) }}>{{ p.nome }} · {{ (p.per_auto_cent or 0)|euro }}/veicolo in stock{% if p.auto_minime %} (min. {{ p.auto_minime }}){% endif %} + {{ (p.per_nfc_cent or 0)|euro }}/NFC · attivazione {{ (p.attivazione_cent or 0)|euro }}</option>{% endfor %}</select></label>
+        {% for p in piani %}<option value="{{ p.id }}" {{ 'selected' if (org.piano or '').startswith(p.nome) }}>{{ p.nome }} · {{ (p.per_auto_cent or 0)|euro }}/veicolo in stock{% if p.auto_minime %} (min. {{ p.auto_minime }}){% endif %} + {{ (p.per_nfc_cent or 0)|euro }}/ingresso · attivazione {{ (p.attivazione_cent or 0)|euro }}</option>{% endfor %}</select></label>
       <button class="btn">Applica</button>
     </form>
     {% else %}<p class="tenue piccolo">Nessun pacchetto pronto: puoi crearli in <a href="{{ url_for('piattaforma.piani') }}">Pacchetti e prezzi</a>.</p>{% endif %}
@@ -273,18 +273,26 @@
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">
       <label class="campo"><span>Per veicolo in stock al mese (€)</span><input name="per_auto" inputmode="decimal" value="{{ '%.2f'|format(org.per_auto_cent / 100) if org.per_auto_cent else '' }}"></label>
       <label class="campo"><span>Veicoli minimi fatturati</span><input name="auto_minime" inputmode="numeric" value="{{ org.auto_minime or '' }}" placeholder="nessun minimo"></label>
-      <label class="campo"><span>Fisso mensile (€, facoltativo)</span><input name="canone" inputmode="decimal" value="{{ '%.2f'|format(org.canone_cent / 100) if org.canone_cent else '' }}" placeholder="nessuno"></label>
-      <label class="campo"><span>Per adesivo NFC attivato (€)</span><input name="per_nfc" inputmode="decimal" value="{{ '%.2f'|format(org.per_nfc_cent / 100) if org.per_nfc_cent else '' }}"></label>
+      <label class="campo"><span>Ingressi in stock al mese compresi</span><input name="ingressi_compresi" inputmode="numeric" value="{{ org.ingressi_compresi or '' }}" placeholder="{{ fee.suggeriti if fee and fee.suggeriti else 'stima' }}"></label>
+      <label class="campo"><span>Per ingresso in stock (€)</span><input name="per_nfc" inputmode="decimal" value="{{ '%.2f'|format(org.per_nfc_cent / 100) if org.per_nfc_cent else '' }}"></label>
+      <label class="campo"><span>Altro fisso mensile (€, facoltativo)</span><input name="canone" inputmode="decimal" value="{{ '%.2f'|format(org.canone_cent / 100) if org.canone_cent else '' }}" placeholder="nessuno"></label>
       <label class="campo"><span>Sconto (%)</span><input name="sconto" inputmode="numeric" value="{{ org.sconto_pct or '' }}"></label>
       <label class="campo"><span>Attivazione una tantum (€)</span><input name="attivazione" inputmode="decimal" value="{{ '%.2f'|format(org.attivazione_cent / 100) if org.attivazione_cent else '' }}"></label>
       <label class="campo"><span>Cliente Stripe (quando attivo)</span><input name="stripe_cliente" value="{{ org.stripe_cliente or '' }}" placeholder="cus_…"></label>
       <label class="campo cs-largo"><span>Note sul prezzo</span><input name="prezzo_note" value="{{ org.prezzo_note or '' }}" placeholder="Es. prezzo bloccato 12 mesi"></label>
-      <div class="cs-azioni-campi"><button class="btn primario">Salva il prezzo personalizzato</button></div>
+      <div class="cs-azioni-campi"><button class="btn primario">Salva il prezzo</button></div>
     </form>
-    <p class="tenue piccolo">Prezzo personalizzato di questo dealer: cambia uno qualsiasi dei valori e il pacchetto diventa "su misura". Veicoli in stock = media giornaliera del mese: ogni veicolo conta dall'ingresso in stock finché non è segnato consegnato, e se sono meno del minimo si fattura il minimo; NFC attivato = adesivo abbinato per la prima volta a un'auto (non quelli di prova).</p>
+    {% if fee and fee.suggeriti and fee.suggeriti != org.ingressi_compresi %}
+    <form method="post" action="{{ url_for('piattaforma.prezzo_salva', org_id=org.id) }}" class="cs-riga-form cs-stima-ingressi">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="stima">
+      <span class="tenue piccolo">Negli ultimi mesi entrano in media <b>{{ fee.suggeriti }}</b> veicoli al mese{% if org.ingressi_compresi %} (compresi oggi: {{ org.ingressi_compresi }}){% endif %}.</span>
+      <button class="btn piccolo">Usa {{ fee.suggeriti }} ingressi</button>
+    </form>
+    {% endif %}
+    <p class="tenue piccolo"><b>Fisso mensile</b> = ingressi compresi × prezzo per ingresso (gli ingressi sono nuove, usate acquistate e permute: ogni veicolo che entra in stock). Se in un mese ne entrano di più, quelli in più si pagano allo stesso prezzo; se ne entrano meno il fisso resta. <b>Veicoli in stock</b> = media giornaliera del mese, almeno il minimo. Cambiando un prezzo il pacchetto diventa "su misura"; gli ingressi compresi no (sono una stima del dealer).</p>
     <div class="cs-numeri cs-numeri-2 cs-prezzo-mese">
       <div class="cs-num"><span class="cs-num-e">Al mese con lo stock di oggi</span><b class="cs-num-v">{{ org.canone_mese_cent|euro if org.canone_mese_cent else '—' }}</b><small class="cs-num-n">stima{{ (' · sconto ' ~ org.sconto_pct ~ '%') if org.sconto_pct }}{{ (' · attivazione ' ~ org.attivazione_cent|euro) if org.attivazione_cent }}</small></div>
-      {% if not fee %}<div class="cs-num"><span class="cs-num-e">Questo mese finora</span><b class="cs-num-v">{{ mese[2]|euro }}</b><small class="cs-num-n">{{ ('%g'|format(mese[0])).replace('.', ',') }} veicoli in stock in media{{ (' (minimo ' ~ org.auto_minime ~ ')') if org.auto_minime and org.auto_minime > mese[0] }} · {{ mese[1] }} NFC attivati</small></div>{% endif %}
+      {% if not fee %}<div class="cs-num"><span class="cs-num-e">Questo mese finora</span><b class="cs-num-v">{{ mese[2]|euro }}</b><small class="cs-num-n">{{ ('%g'|format(mese[0])).replace('.', ',') }} veicoli in stock in media{{ (' (minimo ' ~ org.auto_minime ~ ')') if org.auto_minime and org.auto_minime > mese[0] }} · {{ mese[1] }} ingressi</small></div>{% endif %}
     </div>
   </section>
   <section class="scheda">

@@ -52,7 +52,10 @@ class Organizzazione(db.Model):
     # prezzo (03/12/2026, scelta dell'utente): attivazione una tantum + per auto in stock (media giornaliera del mese,
     # con un minimo di auto fatturate) + per ogni adesivo NFC attivato; il fisso mensile (canone_cent) resta facoltativo
     per_auto_cent = db.Column(db.Integer)
+    # 08/12/2026, scelta dell'utente: per_nfc_cent è il PREZZO PER INGRESSO in stock (0,50 €). Il fisso mensile =
+    # ingressi_compresi × prezzo; gli ingressi del mese oltre i compresi si pagano a parte, allo stesso prezzo
     per_nfc_cent = db.Column(db.Integer)
+    ingressi_compresi = db.Column(db.Integer)    # ingressi in stock al mese compresi nel fisso (stima del dealer)
     auto_minime = db.Column(db.Integer)          # auto in stock fatturate almeno (vuoto = nessun minimo)
     # dati per la fatturazione e i pagamenti (li tiene Getvingo; quelli fiscali stanno nei Dati aziendali del dealer)
     fatt_sdi = db.Column(db.String(7), default="")          # codice destinatario della fattura elettronica
@@ -1147,10 +1150,11 @@ class Piano(db.Model):
     per_nfc_cent = db.Column(db.Integer)
     auto_minime = db.Column(db.Integer)
 
-    def prezzo_per(self, auto_stock=0, nfc_mese=0):
-        """Stima del mese in centesimi: fisso (se c'è) + auto in stock (almeno il minimo) × prezzo + adesivi attivati × prezzo."""
+    def prezzo_per(self, auto_stock=0, ingressi_mese=0):
+        """Stima del mese in centesimi (08/12/2026): fisso facoltativo + ingressi al mese compresi × prezzo per ingresso
+        (per_nfc_cent) + veicoli in stock (almeno il minimo) × prezzo per veicolo."""
         auto = max(auto_stock or 0, self.auto_minime or 0)
-        return (self.canone_cent or 0) + round(auto * (self.per_auto_cent or 0)) + (nfc_mese or 0) * (self.per_nfc_cent or 0)
+        return (self.canone_cent or 0) + round(auto * (self.per_auto_cent or 0)) + (ingressi_mese or 0) * (self.per_nfc_cent or 0)
 
 
 class Fattura(db.Model):

@@ -93,6 +93,14 @@ def create_app(config=None):
                 migrazioni.aggiorna_ruoli()
             except OperationalError:
                 pass
+            try:  # 08/12/2026: pacchetti Start/Pro/Max e ingressi compresi, una volta, anche senza aprire la console
+                from .models import Piano
+                from . import vendite
+                if "piano" in db.inspect(db.engine).get_table_names() and Piano.query.first() is not None \
+                        and vendite.aggiorna_pacchetti():
+                    db.session.commit()
+            except (OperationalError, IntegrityError):
+                db.session.rollback()
             try:  # 15/11/2026: impronta alle auto caricate prima, nell'ordine di caricamento
                 from . import impronte
                 impronte.assegna_mancanti()

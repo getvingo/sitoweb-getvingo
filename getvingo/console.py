@@ -653,14 +653,47 @@ def stock_medio(dal, al, org_ids=None):
     return {i: round(v / durata, 1) for i, v in somma.items()}
 
 
+def stock_oggi():
+    """{org_id: veicoli in stock adesso}."""
+    return dict(_tutte(db.session.query(Veicolo.org_id, func.count(Veicolo.id))
+                       .filter(Veicolo.stato != "consegnato").group_by(Veicolo.org_id)).all())
+
+
+def ingressi_periodo(dal, al, org_ids=None):
+    """{org_id: veicoli entrati in stock nel periodo} (08/12/2026): nuove, usate acquistate, permute, arrivate da un
+    altro dealer. Ogni ingresso è un adesivo da mettere: la base del fisso mensile."""
+    q = db.session.query(Veicolo.org_id, func.count(Veicolo.id)).filter(Veicolo.creato_at >= dal, Veicolo.creato_at < al)
+    if org_ids:
+        q = q.filter(Veicolo.org_id.in_(list(org_ids)))
+    return dict(_tutte(q.group_by(Veicolo.org_id)).all())
+
+
 def uso_periodo(dal, al, org_ids=None):
-    """{org_id: (veicoli in stock in media, adesivi NFC attivati)} nel periodo: la base del prezzo variabile."""
+    """{org_id: (veicoli in stock in media, veicoli entrati in stock)} nel periodo: la base del prezzo."""
     auto = stock_medio(dal, al, org_ids)
-    nfc = dict(_tutte(db.session.query(Tag.org_id, func.count(Tag.id))
-                      .filter(Tag.primo_abbinamento_at >= dal, Tag.primo_abbinamento_at < al, ~Tag.codice.like("%-P%"))
-                      .group_by(Tag.org_id)).all())
-    ids = org_ids or set(auto) | set(nfc)
-    return {i: (auto.get(i, 0), nfc.get(i, 0)) for i in ids}
+    ingressi = ingressi_periodo(dal, al, org_ids)
+    ids = org_ids or set(auto) | set(ingressi)
+    return {i: (auto.get(i, 0), ingressi.get(i, 0)) for i in ids}
+
+
+def ingressi_suggeriti(elenco, oggi=None):
+    """{org_id: ingressi al mese da comprendere nel fisso}: la media dei 3 mesi interi prima di questo (arrotondata
+    per eccesso), dei soli mesi in cui il dealer c'era già; None se non ha ancora un mese intero."""
+    oggi = oggi or adesso()
+    fine = inizio_mese(oggi)
+    mesi = []
+    for _ in range(3):
+        inizio = mese_prima(fine)
+        mesi.append((inizio, fine))
+        fine = inizio
+    ids = {o.id for o in elenco}
+    conti = [ingressi_periodo(a, b, ids) for a, b in mesi]
+    out = {}
+    for o in elenco:
+        nato = o.creata_at or oggi
+        validi = [c.get(o.id, 0) for (a, b), c in zip(mesi, conti) if nato <= a]
+        out[o.id] = -(-sum(validi) // len(validi)) if validi else None
+    return out
 
 
 def auto_fatturate(org, auto_n):
@@ -668,17 +701,32 @@ def auto_fatturate(org, auto_n):
     return max(auto_n or 0, org.auto_minime or 0)
 
 
-def costo(org, auto_n, nfc_n):
-    """Importo in centesimi: fisso (se c'è, con lo sconto) + veicoli in stock (almeno il minimo) × prezzo
-    + adesivi attivati × prezzo."""
-    variabile = auto_fatturate(org, auto_n) * (org.per_auto_cent or 0) + nfc_n * (org.per_nfc_cent or 0)
+def ingressi_oltre(org, ingressi_n):
+    return max(0, (ingressi_n or 0) - (org.ingressi_compresi or 0))
+
+
+def costo(org, auto_n, ingressi_n):
+    """Importo in centesimi (08/12/2026, scelta dell'utente): fisso facoltativo + FISSO DEGLI INGRESSI (ingressi al
+    mese compresi × prezzo per ingresso) + veicoli in stock (almeno il minimo) × prezzo per veicolo + ingressi oltre i
+    compresi × prezzo per ingresso (solo in più: se ne entrano meno il fisso resta). Lo sconto vale su tutto."""
+    prezzo = org.per_nfc_cent or 0
+    variabile = auto_fatturate(org, auto_n) * (org.per_auto_cent or 0) \
+        + ((org.ingressi_compresi or 0) + ingressi_oltre(org, ingressi_n)) * prezzo
     if org.sconto_pct:
         variabile = variabile * (100 - org.sconto_pct) / 100
     return org.canone_netto_cent + round(variabile)
 
 
+def fisso_mese(org):
+    """Fisso mensile in centesimi, con lo sconto: fisso facoltativo + ingressi compresi × prezzo per ingresso."""
+    f = (org.ingressi_compresi or 0) * (org.per_nfc_cent or 0)
+    if org.sconto_pct:
+        f = f * (100 - org.sconto_pct) / 100
+    return org.canone_netto_cent + round(f)
+
+
 def mese_corrente(org):
-    """Il mese in corso finora: (veicoli in stock in media, adesivi attivati, importo stimato)."""
+    """Il mese in corso finora: (veicoli in stock in media, veicoli entrati, importo stimato)."""
     oggi = adesso()
     dal = oggi.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     a, n = uso_periodo(dal, oggi + timedelta(seconds=1), {org.id}).get(org.id, (0, 0))
@@ -686,15 +734,14 @@ def mese_corrente(org):
 
 
 def canone_mese(org):
-    """Canone del mese stimato con lo stock di adesso e gli adesivi degli ultimi 30 giorni (in centesimi).
+    """Canone del mese stimato con lo stock di adesso e gli ingressi degli ultimi 30 giorni (in centesimi).
     Calcolato una volta per richiesta per tutti i dealer insieme (due query)."""
     cache = g.get("_canoni_mese")
     if cache is None:
         stock = dict(_tutte(db.session.query(Veicolo.org_id, func.count(Veicolo.id))
                             .filter(Veicolo.stato != "consegnato").group_by(Veicolo.org_id)).all())
-        dal = adesso() - timedelta(days=30)
-        nfc = dict(_tutte(db.session.query(Tag.org_id, func.count(Tag.id))
-                          .filter(Tag.primo_abbinamento_at >= dal, ~Tag.codice.like("%-P%")).group_by(Tag.org_id)).all())
+        oggi = adesso()
+        nfc = ingressi_periodo(oggi - timedelta(days=30), oggi + timedelta(seconds=1))
         cache = {"stock": stock, "nfc": nfc, "org": {}}
         g._canoni_mese = cache
     if org.id not in cache["org"]:
@@ -708,8 +755,9 @@ def _numero(x):
 
 
 def crea_rate(anno, mese):
-    """Una rata per ogni cliente attivo con un prezzo: veicoli in stock in media nel mese (almeno il minimo) e adesivi
-    attivati in quel mese. Non crea doppioni né rate per i mesi di prova. Ritorna quante create."""
+    """Una rata per ogni cliente attivo con un prezzo, a mese finito: fisso degli ingressi compresi + veicoli in stock
+    in media nel mese (almeno il minimo) + ingressi oltre i compresi. Non crea doppioni né rate per i mesi di prova.
+    Ritorna quante create."""
     periodo = f"{anno}-{mese:02d}"
     gia = {p.cliente_id for p in Pagamento.query.filter_by(periodo=periodo)}
     oggi = adesso().date()
@@ -728,9 +776,15 @@ def crea_rate(anno, mese):
             continue
         fatt = auto_fatturate(o, a)
         auto_txt = f"{_numero(a)} veicoli in stock in media" + (f" (minimo {o.auto_minime})" if fatt > a else "")
+        if o.ingressi_compresi:
+            ingr_txt = f"{o.ingressi_compresi} ingressi compresi nel fisso, entrati {k}"
+            oltre = ingressi_oltre(o, k)
+            ingr_txt += f" ({oltre} in più)" if oltre else ""
+        else:
+            ingr_txt = f"{k} ingressi in stock"
         scad = fine.date() + timedelta(days=o.fatt_giorni or 30)
         db.session.add(Pagamento(cliente_id=o.id, periodo=periodo, importo_cent=importo, scadenza=max(scad, oggi),
-                                 descrizione=f"{NOMI_MESI[mese - 1]} {anno}: {auto_txt} + {k} NFC attivati"[:200]))
+                                 descrizione=f"{NOMI_MESI[mese - 1]} {anno}: {auto_txt} · {ingr_txt}"[:200]))
         n += 1
     return n
 
@@ -1025,14 +1079,17 @@ def stock_per_fee(elenco, oggi=None):
                            .filter(Veicolo.stato != "consegnato").group_by(Veicolo.org_id)).all())
     corso = uso_periodo(dal, oggi + timedelta(seconds=1), ids)
     scorso = uso_periodo(prima, dal, ids)
+    suggeriti = ingressi_suggeriti(elenco, oggi)
     out = {}
     for o in elenco:
         a_c, nfc_c = corso.get(o.id, (0, 0))
         a_s, nfc_s = scorso.get(o.id, (0, 0))
         con_prezzo = bool(o.canone_cent or o.per_auto_cent or o.per_nfc_cent)
         out[o.id] = {
-            "oggi": adesso_n.get(o.id, 0), "media": a_c, "nfc": nfc_c,
-            "media_scorso": a_s, "nfc_scorso": nfc_s, "minimo": o.auto_minime or 0,
+            "oggi": adesso_n.get(o.id, 0), "media": a_c, "ingressi": nfc_c, "compresi": o.ingressi_compresi or 0,
+            "oltre": ingressi_oltre(o, nfc_c), "oltre_scorso": ingressi_oltre(o, nfc_s),
+            "suggeriti": suggeriti.get(o.id), "fisso": fisso_mese(o),
+            "media_scorso": a_s, "ingressi_scorso": nfc_s, "minimo": o.auto_minime or 0,
             "fatturati": auto_fatturate(o, a_c), "fatturati_scorso": auto_fatturate(o, a_s),
             "importo": costo(o, a_c, nfc_c) if con_prezzo else None,
             "importo_scorso": costo(o, a_s, nfc_s) if con_prezzo else None,
@@ -1111,7 +1168,7 @@ def occasioni(elenco, n, fee):
         piu = None
         if dopo:
             f = fee.get(o.id, {})
-            piu = dopo.prezzo_per(f.get("oggi", 0), f.get("nfc_scorso", 0)) - canone_mese(o)
+            piu = dopo.prezzo_per(f.get("oggi", 0), f.get("ingressi_scorso", 0)) - canone_mese(o)
         out.append({"o": o, "vicini": vicini, "dopo": dopo, "piu": piu})
     return out
 

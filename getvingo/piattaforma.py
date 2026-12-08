@@ -902,6 +902,19 @@ def mansioni_salva(org_id):
 
 # ---------------------------------------------------------------- prezzo, piani, pagamenti
 
+def _ingressi_stimati(org):
+    """Ingressi al mese da comprendere nel fisso: media degli ultimi mesi del dealer; se è nuovo, la stima della sua
+    trattativa (nuove + usate acquistate + permute); altrimenti dallo stock (minimo del pacchetto compreso)."""
+    from . import vendite
+    n = console.ingressi_suggeriti([org]).get(org.id)
+    if n:
+        return n
+    t = Prospect.query.filter_by(cliente_id=org.id).first()
+    if t is not None and (t.auto_stimate or t.analisi):
+        return max(1, vendite.ingressi_stimati(t))
+    return vendite.ingressi_da_stock(max(console.stock_oggi().get(org.id, 0), org.auto_minime or 0))
+
+
 def _applica_piano(org, piano):
     """Prezzo (calcolato sulle sedi del cliente), limiti, adesivi, mansioni comprese e funzioni del pacchetto."""
     from . import vendite
@@ -912,6 +925,8 @@ def _applica_piano(org, piano):
     org.per_auto_cent, org.per_nfc_cent = piano.per_auto_cent, piano.per_nfc_cent
     org.auto_minime = piano.auto_minime
     org.attivazione_cent = piano.attivazione_cent
+    if not org.ingressi_compresi:  # 08/12/2026: il fisso mensile = ingressi compresi × prezzo per ingresso
+        org.ingressi_compresi = _ingressi_stimati(org)
     org.limite_auto = piano.limite_auto
     org.limite_utenti = piano.limite_utenti
     org.limite_adesivi = piano.adesivi_inclusi
@@ -937,16 +952,26 @@ def prezzo_salva(org_id):
     if request.form.get("azione") == "piano" and piano:
         _applica_piano(org, piano)
         console.registra(f"Applicato il pacchetto {piano.nome} ({(piano.per_auto_cent or 0) / 100:.2f} € per veicolo in stock, "
-                         f"minimo {piano.auto_minime or 0}, {(piano.per_nfc_cent or 0) / 100:.2f} € per NFC, "
+                         f"minimo {piano.auto_minime or 0}, {(piano.per_nfc_cent or 0) / 100:.2f} € per ingresso, "
+                         f"{org.ingressi_compresi or 0} ingressi compresi, "
                          f"attivazione {(piano.attivazione_cent or 0) / 100:.2f} €)", org.id)
         db.session.add(NotaCliente(cliente_id=org.id, autore=_chi(), tipo="piano", testo=f"Applicato il pacchetto {piano.nome}."))
         db.session.commit()
         flash(f"{org.nome}: pacchetto {piano.nome} applicato (prezzo, limiti e funzioni).", "ok")
         return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="prezzo"))
+    if request.form.get("azione") == "stima":  # 08/12/2026: ingressi compresi dalla stima degli ultimi mesi
+        prima, org.ingressi_compresi = org.ingressi_compresi, _ingressi_stimati(org)
+        console.registra(f"Ingressi compresi: {prima or 0} → {org.ingressi_compresi} al mese (stima)", org.id)
+        db.session.commit()
+        flash(f"Ingressi compresi nel fisso: {org.ingressi_compresi} al mese.", "ok")
+        return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="prezzo"))
+    prezzo_prima = (org.canone_cent, org.per_auto_cent, org.per_nfc_cent, org.auto_minime, org.sconto_pct, org.attivazione_cent)
     try:
         org.canone_cent = _euro(request.form.get("canone"))
         org.per_auto_cent = _euro(request.form.get("per_auto"))
         org.per_nfc_cent = _euro(request.form.get("per_nfc"))
+        if "ingressi_compresi" in request.form:
+            org.ingressi_compresi = _intero(request.form.get("ingressi_compresi"))
         org.auto_minime = _intero(request.form.get("auto_minime"))
         org.sconto_pct = min(100, _intero(request.form.get("sconto")) or 0) or None
         org.attivazione_cent = _euro(request.form.get("attivazione"))
@@ -955,11 +980,14 @@ def prezzo_salva(org_id):
     except servizi.Vietato as e:
         flash(str(e), "errore")
         return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="prezzo"))
-    if org.piano and not org.piano.endswith("(su misura)"):
-        org.piano += " (su misura)"
-    org.piano = org.piano or "Su misura"
-    console.registra(f"Prezzo personalizzato: {(org.per_auto_cent or 0) / 100:.2f} € per veicolo in stock "
-                     f"(minimo {org.auto_minime or 0}), {(org.per_nfc_cent or 0) / 100:.2f} € per NFC attivato, "
+    # gli ingressi compresi sono una stima del dealer, non un prezzo: cambiarli non rende il pacchetto "su misura"
+    if (org.canone_cent, org.per_auto_cent, org.per_nfc_cent, org.auto_minime, org.sconto_pct, org.attivazione_cent) != prezzo_prima:
+        if org.piano and not org.piano.endswith("(su misura)"):
+            org.piano += " (su misura)"
+        org.piano = org.piano or "Su misura"
+    console.registra(f"Prezzo: {(org.per_auto_cent or 0) / 100:.2f} € per veicolo in stock "
+                     f"(minimo {org.auto_minime or 0}), {(org.per_nfc_cent or 0) / 100:.2f} € per ingresso, "
+                     f"{org.ingressi_compresi or 0} ingressi compresi, "
                      f"fisso {org.canone_netto_cent / 100:.2f} €/mese, attivazione {(org.attivazione_cent or 0) / 100:.2f} €", org.id)
     db.session.commit()
     flash("Prezzo salvato.", "ok")
@@ -1434,13 +1462,14 @@ def stock_fee_csv():
     w = csv.writer(buf, delimiter=";")
     m_c, m_s = f"{MESI_INTERI[dal.month - 1]} {dal.year}", f"{MESI_INTERI[prima.month - 1]} {prima.year}"
     w.writerow(["Dealer", "Pacchetto", "Veicoli in stock oggi", "Minimo del contratto",
-                f"Media {m_c} (finora)", f"Da fatturare {m_c}", f"Adesivi attivati {m_c}", f"Importo {m_c} (finora)",
-                f"Media {m_s}", f"Da fatturare {m_s}", f"Adesivi attivati {m_s}", f"Importo {m_s}"])
+                "Ingressi compresi al mese", f"Media {m_c} (finora)", f"Da fatturare {m_c}", f"Ingressi {m_c}",
+                f"Importo {m_c} (finora)", f"Media {m_s}", f"Da fatturare {m_s}", f"Ingressi {m_s}",
+                f"Ingressi in più {m_s}", f"Importo {m_s}"])
     for o in elenco:
         f = fee[o.id]
-        w.writerow([o.nome, o.piano or "", f["oggi"], f["minimo"] or "", num(f["media"]), num(f["fatturati"]), f["nfc"],
-                    eu(f["importo"]), num(f["media_scorso"]), num(f["fatturati_scorso"]), f["nfc_scorso"],
-                    eu(f["importo_scorso"])])
+        w.writerow([o.nome, o.piano or "", f["oggi"], f["minimo"] or "", f["compresi"] or "", num(f["media"]),
+                    num(f["fatturati"]), f["ingressi"], eu(f["importo"]), num(f["media_scorso"]),
+                    num(f["fatturati_scorso"]), f["ingressi_scorso"], f["oltre_scorso"], eu(f["importo_scorso"])])
     return Response("\ufeff" + buf.getvalue(), mimetype="text/csv",
                     headers={"Content-Disposition": f"attachment; filename=getvingo-stock-fee-{adesso():%Y%m%d}.csv"})
 
@@ -1593,11 +1622,10 @@ def piani():
         flash(f"Pacchetto {p.nome} salvato. Ai dealer si applica dalla loro scheda Prezzo e fatture.", "ok")
         return redirect(url_for("piattaforma.piani"))
     if vendite.aggiorna_pacchetti():
-        console.registra("Pacchetti proposti aggiornati (base, dealer, gruppo: 03/12/2026)")
+        console.registra("Pacchetti aggiornati: Start, Pro, Max (08/12/2026)")
         db.session.commit()
-        flash("Pacchetti proposti aggiornati: Piazzale senza preparazioni e calendari, Dealer con preparazioni, calendari, "
-              "DDT multiplo, trasferimento, backoffice e venditore; Gruppo con responsabile commerciale, statistiche e file. "
-              "Assistente IA tolto da tutti. Ai dealer che li hanno già si applicano dalla loro scheda.", "ok")
+        flash("Pacchetti aggiornati: si chiamano Start, Pro e Max; il fisso mensile è fatto dagli ingressi in stock "
+              "compresi. Ai dealer che li hanno già si applicano dalla loro scheda.", "ok")
     if request.args.get("proposti") == "1" or not Piano.query.first():
         n = vendite.crea_pacchetti(sovrascrivi=request.args.get("proposti") == "1")
         if n:
@@ -2096,7 +2124,7 @@ def vendita(pid):
                 piano = db.session.get(Piano, request.form.get("piano_id", type=int) or 0)
                 p.piano_id = piano.id if piano else None
                 if piano:
-                    p.valore_cent = piano.prezzo_per(p.auto_stimate or 0, vendite.nfc_mese_stimati(p.auto_stimate))
+                    p.valore_cent = piano.prezzo_per(p.auto_stimate or 0, vendite.ingressi_stimati(p))
                 p.fase = "offerta" if p.fase not in ("vinta", "persa") else p.fase
                 flash("Proposta salvata.", "ok")
                 fase = "proposta"
@@ -2125,7 +2153,7 @@ def vendita(pid):
     consigliato = vendite.consiglia(p.tipo_cliente, p.sedi, p.auto_stimate)
     scelto = db.session.get(Piano, p.piano_id) if p.piano_id else consigliato
     ip = console.ipotesi()
-    nfc_mese = vendite.nfc_mese_stimati(p.auto_stimate)
+    nfc_mese = vendite.ingressi_stimati(p)
     val = vendite.valore(p.movimentazioni_mese, vendite.ricerche_giorno(p), ip,
                          scelto.prezzo_per(p.auto_stimate or 0, nfc_mese) if scelto else 0)
     demo = db.session.get(Organizzazione, p.demo_id) if p.demo_id else None

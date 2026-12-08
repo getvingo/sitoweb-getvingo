@@ -117,7 +117,7 @@
     <div><b>{{ n(V.costo_mese) }} €</b><span>al mese, stimato sui vostri veicoli in stock</span></div>
     <div><b>{{ n(st.euro_mese) }} €</b><span>al mese di lavoro restituito</span></div>
     <div><b>{{ n(V.rende, 1) if V.rende else '—' }}×</b><span>il valore del tempo risparmiato sul costo</span></div>
-    <div><b>{{ n(V.netto_anno) }} €</b><span>il primo anno, tolti attivazione, adesivi e canoni{{ (' · in pari dal mese ' ~ V.pareggio) if V.pareggio }}</span></div>
+    <div><b>{{ n(V.netto_anno) }} €</b><span>il primo anno, tolti attivazione, stock iniziale e canoni{{ (' · in pari dal mese ' ~ V.pareggio) if V.pareggio }}</span></div>
   </div>
   {% if V.attesa %}<p style="margin-top:14px">Ogni mese senza Getvingo vale circa <b>{{ n(V.attesa) }} €</b> di tempo che si potrebbe dedicare a vendere e consegnare.</p>{% endif %}
   {% endif %}
