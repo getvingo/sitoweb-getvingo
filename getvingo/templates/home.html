@@ -171,7 +171,7 @@
       <tbody>
       {% for x in agenda %}
       <tr data-href="{{ x.url }}" tabindex="0">
-        <td><span class="y-mono">{% if x.at.date() != ora.date() or periodo == '7' %}{{ giorni_brevi[x.at.weekday()] }} {{ x.at.day }} · {% endif %}{{ x.at.strftime('%H:%M') }}</span><small>{{ x.quando }}</small></td>
+        <td><span class="y-ora">{% if x.at.date() != ora.date() or periodo == '7' %}{{ giorni_brevi[x.at.weekday()] }} {{ x.at.day }} · {% endif %}{{ x.at.strftime('%H:%M') }}</span><small>{{ x.quando }}</small></td>
         <td><b>{{ x.attivita }}</b>{% if x.ddt %}<small class="y-mono">DDT {{ x.ddt }}</small>{% endif %}{% if x.nota %}<small class="y-att">{{ x.nota|capitalize }}</small>{% endif %}</td>
         <td><div class="y-auto">{{ logo_marca(x.v.marca, 30) }}<div><b>{{ x.v.descrizione }}{% if x.altre %} <span class="tenue">+ {{ x.altre }} {{ "auto" }}</span>{% endif %}</b>
           <small class="y-vin"><span class="y-mono">…{{ x.v.vin[-8:] }}</span>{% if x.v.targa %} · {{ x.v.targa }}{% endif %}</small></div></div></td>
