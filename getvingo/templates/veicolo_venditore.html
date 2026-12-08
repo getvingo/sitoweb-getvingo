@@ -9,7 +9,7 @@
 {{ carta_auto(v) }}
 
 <section class="y-box vend-scheda">
-  <div class="y-box-testa"><div><h2>A che punto è</h2><span>{{ quando_pronta(v) }}</span></div>
+  <div class="y-box-testa"><div><h2>A che punto è</h2><span class="dato">{{ quando_pronta(v) }}</span></div>
     {% if v.venditore_id is none %}
     <form method="post" action="{{ url_for('main.prendi_vettura', veicolo_id=v.id) }}">{{ csrf_input() }}<button class="btn piccolo primario">{{ i('check', 's') }} È mia</button></form>
     {% elif v.venditore_id == g.utente.id %}

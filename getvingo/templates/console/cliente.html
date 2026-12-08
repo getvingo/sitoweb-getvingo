@@ -15,7 +15,7 @@
   <div class="cs-cliente-titolo">
     <div class="sopratitolo">Dealer n. {{ org.id }} · cliente dal {{ (org.contratto_dal or org.creata_at)|data('%d/%m/%Y') if (org.contratto_dal or org.creata_at) else '—' }}</div>
     <h1>{{ org.nome }}</h1>
-    <p>{% if org.demo_getvingo %}<span class="ios-badge blu">Demo GETVINGO</span>{% elif org.prova %}<span class="ios-badge blu">{{ 'Demo temporanea' if org.demo_scade else 'Di prova' }}</span>{% endif %}{% if fase %}<a class="ios-badge blu" href="{{ url_for('piattaforma.clienti', fase=fase) }}" title="Fase del dealer">{{ {'onboarding': 'Onboarding', 'prova': 'In prova', 'attivi': 'Attivo', 'sospesi': 'Sospeso'}[fase] }}</a> {% endif %}{% if not fase or fase == 'onboarding' %}{{ badge_stato(stato) }} {% endif %}{{ badge_salute(salute) }} <span class="tenue">{{ org.piano or 'Nessun pacchetto' }}{% if org.canone_netto_cent %} · {{ org.canone_netto_cent|euro }}/mese{% endif %}</span></p>
+    <p>{% if org.demo_getvingo %}<span class="ios-badge blu">Demo GETVINGO</span>{% elif org.prova %}<span class="ios-badge blu">{{ 'Demo temporanea' if org.demo_scade else 'Di prova' }}</span>{% endif %}{% if fase %}<a class="ios-badge blu" href="{{ url_for('piattaforma.clienti', fase=fase) }}" title="Fase del dealer">{{ {'onboarding': 'Onboarding', 'prova': 'In prova', 'attivi': 'Attivo', 'sospesi': 'Sospeso'}[fase] }}</a> {% if mancano %}<a class="cs-manca-avvio" href="{{ url_for('piattaforma.cliente', org_id=org.id) }}#avvio">manca {{ mancano|join(', ')|lower }}</a> {% endif %}{% endif %}{% if not fase or fase == 'onboarding' %}{{ badge_stato(stato) }} {% endif %}{{ badge_salute(salute) }} <span class="tenue">{{ org.piano or 'Nessun pacchetto' }}{% if org.canone_netto_cent %} · {{ org.canone_netto_cent|euro }}/mese{% endif %}</span></p>
   </div>
   <div class="azioni-titolo">
     {% if aperta %}
@@ -53,7 +53,7 @@
     {% else %}<p class="tenue">Usa Getvingo con regolarità e non ha pagamenti scaduti.</p>{% endif %}
     <p class="tenue piccolo">Ultimo accesso: {{ n.ultimo|da_quanto if n.get('ultimo') else 'mai' }} · {{ n.get('tocchi_30', 0) }} tocchi NFC e {{ n.get('prep_30', 0) }} preparazioni in 30 giorni.</p>
   </section>
-  <section class="scheda">
+  <section class="scheda" id="avvio">
     <h2>Avvio · {{ avvio }}%</h2>
     <div class="cs-avvio grande"><i style="width:{{ avvio }}%"></i></div>
     <ul class="cs-passi">
@@ -77,7 +77,7 @@
     <label class="campo cs-largo"><span>Marchi del mandato (solo concessionarie)</span><input name="marchi_mandato" value="{{ org.marchi_mandato or '' }}" placeholder="Es. Volkswagen, Audi, Škoda"></label>
     <div class="cs-azioni-campi"><button class="btn primario">Salva</button></div>
   </form>
-  <p class="tenue piccolo">Oltre i limiti il portale non si blocca: gli amministratori del cliente vedono un avviso e qui la salute lo segnala.</p>
+  <p class="tenue piccolo spiega">Oltre i limiti il portale non si blocca: gli amministratori del cliente vedono un avviso e qui la salute lo segnala.</p>
   <div class="cs-pericolo">
     {% if org.demo_getvingo %}<p class="tenue piccolo">È la Demo GETVINGO: l'unico dealer demo, fuori da incassi, canoni e analisi.</p>
     {% elif org.prova and org.demo_scade %}
@@ -205,7 +205,7 @@
     {% endfor %}
   </div>
   {% endfor %}
-  <p class="ios-nota">Sempre attive per tutti: veicoli in stock, tocco NFC, nuova auto, DDT e arrivi, Gestione, profilo.</p>
+  <p class="ios-nota spiega">Sempre attive per tutti: veicoli in stock, tocco NFC, nuova auto, DDT e arrivi, Gestione, profilo.</p>
   <div class="ff-salva"><button class="btn primario">Salva le funzioni</button></div>
 </form>
 <div>
@@ -249,7 +249,7 @@
     </tbody>
   </table>
   </div>
-  <p class="ios-nota"><b>Compresa</b> = la mansione fa parte del pacchetto (se no, il dealer non può creare account con quella mansione). Spunta nelle colonne = funzione <b>spenta</b> per quella mansione. Nomi vuoti = nome del portale (Glossario). Massimo vuoto = account illimitati.</p>
+  <p class="ios-nota spiega"><b>Compresa</b> = la mansione fa parte del pacchetto (se no, il dealer non può creare account con quella mansione). Spunta nelle colonne = funzione <b>spenta</b> per quella mansione. Nomi vuoti = nome del portale (Glossario). Massimo vuoto = account illimitati.</p>
   <button class="btn primario">Salva le mansioni</button>
 </form>
 {% endif %}
@@ -289,7 +289,7 @@
       <button class="btn piccolo">Usa {{ fee.suggeriti }} ingressi</button>
     </form>
     {% endif %}
-    <p class="tenue piccolo"><b>Fisso mensile</b> = ingressi compresi × prezzo per ingresso (gli ingressi sono nuove, usate acquistate e permute: ogni veicolo che entra in stock). Se in un mese ne entrano di più, quelli in più si pagano allo stesso prezzo; se ne entrano meno il fisso resta. <b>Veicoli in stock</b> = media giornaliera del mese, almeno il minimo. Cambiando un prezzo il pacchetto diventa "su misura"; gli ingressi compresi no (sono una stima del dealer).</p>
+    <p class="tenue piccolo spiega"><b>Fisso mensile</b> = ingressi compresi × prezzo per ingresso (gli ingressi sono nuove, usate acquistate e permute: ogni veicolo che entra in stock). Se in un mese ne entrano di più, quelli in più si pagano allo stesso prezzo; se ne entrano meno il fisso resta. <b>Veicoli in stock</b> = media giornaliera del mese, almeno il minimo. Cambiando un prezzo il pacchetto diventa "su misura"; gli ingressi compresi no (sono una stima del dealer).</p>
     <div class="cs-numeri cs-numeri-2 cs-prezzo-mese">
       <div class="cs-num"><span class="cs-num-e">Al mese con lo stock di oggi</span><b class="cs-num-v">{{ org.canone_mese_cent|euro if org.canone_mese_cent else '—' }}</b><small class="cs-num-n">stima{{ (' · sconto ' ~ org.sconto_pct ~ '%') if org.sconto_pct }}{{ (' · attivazione ' ~ org.attivazione_cent|euro) if org.attivazione_cent }}</small></div>
       {% if not fee %}<div class="cs-num"><span class="cs-num-e">Questo mese finora</span><b class="cs-num-v">{{ mese[2]|euro }}</b><small class="cs-num-n">{{ ('%g'|format(mese[0])).replace('.', ',') }} veicoli in stock in media{{ (' (minimo ' ~ org.auto_minime ~ ')') if org.auto_minime and org.auto_minime > mese[0] }} · {{ mese[1] }} ingressi</small></div>{% endif %}
@@ -335,7 +335,7 @@
     <label class="campo cs-largo"><span>Note per l'amministrazione</span><input name="fatt_note" value="{{ org.fatt_note or '' }}" placeholder="Es. ordine d'acquisto da citare in fattura"></label>
     <div class="cs-azioni-campi"><button class="btn primario">Salva i dati</button></div>
   </form>
-  <p class="tenue piccolo">Ragione sociale, P. IVA e codice fiscale sono gli stessi dei Dati aziendali del dealer (mittente dei DDT). Le rate scadono dopo i giorni per pagare indicati (30 se vuoto).</p>
+  <p class="tenue piccolo spiega">Ragione sociale, P. IVA e codice fiscale sono gli stessi dei Dati aziendali del dealer (mittente dei DDT). Le rate scadono dopo i giorni per pagare indicati (30 se vuoto).</p>
 </section>
 
 <h3 class="ios-sezione">Pagamenti</h3>
@@ -398,7 +398,7 @@
 <section class="scheda">
   <h2>Risparmio stimato nel periodo</h2>
   <p class="cs-netto"><b>{{ rispar_p.ore }} ore</b> di lavoro · circa <b>{{ rispar_p.euro }} €</b></p>
-  <p class="tenue piccolo">Stima con le tue ipotesi ({{ ipotesi.minuti_ddt|round|int }} min per DDT a mano, {{ ipotesi.minuti_ricerca|round|int }} min per trovare un'auto, {{ ipotesi.costo_ora|round|int }} €/h): le cambi in <a href="{{ url_for('piattaforma.analisi') }}#ipotesi">Analisi e previsioni</a>.</p>
+  <p class="tenue piccolo spiega">Stima con le tue ipotesi ({{ ipotesi.minuti_ddt|round|int }} min per DDT a mano, {{ ipotesi.minuti_ricerca|round|int }} min per trovare un'auto, {{ ipotesi.costo_ora|round|int }} €/h): le cambi in <a href="{{ url_for('piattaforma.analisi') }}#ipotesi">Analisi e previsioni</a>.</p>
 </section>
 <div class="cs-analisi-completa">
   <h2 class="cs-titolo-analisi">Statistiche complete</h2>

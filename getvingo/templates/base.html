@@ -9,6 +9,7 @@
   <meta name="theme-color" content="#F2F2F7">
   {# 02/12/2026: tema Automatico (segue il telefono) · Chiaro · Scuro, scelto in Il mio profilo e ricordato su questo
      dispositivo. Si applica prima che la pagina si disegni, così non lampeggia #}
+  <script>document.documentElement.classList.add('con-info');{# 09/12/2026: spiegazioni dietro il pulsante ? (app.js "Spiegazioni") #}</script>
   <script>(function(){var d=document.documentElement,t=null,m=window.matchMedia('(prefers-color-scheme: dark)');
     try{t=localStorage.getItem('getvingo-tema')}catch(e){}
     function a(){var s=t==='scuro'||(t!=='chiaro'&&m.matches);d.setAttribute('data-tema',s?'scuro':'chiaro');d.setAttribute('data-tema-scelto',t||'auto');

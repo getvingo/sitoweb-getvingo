@@ -53,7 +53,7 @@
 </section>
 {% endif %}
 <section class="y-box">
-  <div class="y-box-testa"><div><h2>Le tue vetture</h2><span>{{ mie|length }} da consegnare</span></div></div>
+  <div class="y-box-testa"><div><h2>Le tue vetture</h2><span class="dato">{{ mie|length }} da consegnare</span></div></div>
   {{ righe(mie) }}
 </section>
 <section class="y-box">
@@ -65,13 +65,13 @@
 </section>
 {% if consegnate %}
 <section class="y-box">
-  <div class="y-box-testa"><div><h2>Consegnate negli ultimi 30 giorni</h2><span>{{ consegnate|length }}</span></div></div>
+  <div class="y-box-testa"><div><h2>Consegnate negli ultimi 30 giorni</h2><span class="dato">{{ consegnate|length }}</span></div></div>
   {{ righe(consegnate) }}
 </section>
 {% endif %}
 {% else %}
 <section class="y-box">
-  <div class="y-box-testa"><div><h2>Vetture libere</h2><span>{{ libere|length }} vetture senza venditore</span></div></div>
+  <div class="y-box-testa"><div><h2>Vetture libere</h2><span class="dato">{{ libere|length }} vetture senza venditore</span></div></div>
   {{ righe(libere, libere=True) }}
 </section>
 {% endif %}

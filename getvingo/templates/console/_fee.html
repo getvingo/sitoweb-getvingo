@@ -5,7 +5,7 @@
 {% macro num(x) %}{{ (x|string).replace('.', ',') }}{% endmacro %}
 
 {% macro nota_fee() %}
-<p class="tenue piccolo"><b>Media</b> = veicoli in stock in media al giorno: ogni veicolo conta dall'ingresso finché non è consegnato, per il tempo che c'è stato. <b>Da fatturare</b> = la media, almeno il minimo del contratto. <b>Ingressi</b> = veicoli entrati in stock (nuove, usate acquistate, permute): quelli compresi fanno il fisso, quelli in più si pagano allo stesso prezzo. <b>Importo</b> = col prezzo del dealer (fisso, per veicolo, ingressi in più, sconto).</p>
+<p class="tenue piccolo spiega"><b>Media</b> = veicoli in stock in media al giorno: ogni veicolo conta dall'ingresso finché non è consegnato, per il tempo che c'è stato. <b>Da fatturare</b> = la media, almeno il minimo del contratto. <b>Ingressi</b> = veicoli entrati in stock (nuove, usate acquistate, permute): quelli compresi fanno il fisso, quelli in più si pagano allo stesso prezzo. <b>Importo</b> = col prezzo del dealer (fisso, per veicolo, ingressi in più, sconto).</p>
 {% endmacro %}
 
 {# righe = [{"o": Organizzazione, "fee": f}] #}

@@ -6009,3 +6009,110 @@ class TestConsole8Dicembre(TestConsoleGetvingo):
             o = db.session.get(Organizzazione, self.org2)
             self.assertEqual(o.piano, "Pro (su misura)")
             self.assertTrue(o.ingressi_compresi)
+
+
+class TestConsole9Dicembre(TestConsoleGetvingo):
+    """09/12/2026: stato e chiusura delle trattative, Archivia ora dalla Panoramica, pacchetti in riga con la pagina del
+    singolo pacchetto, spiegazioni dietro il "?", cosa manca all'avvio nella scheda del dealer."""
+
+    def _trattativa(self, fase="contattata"):
+        from getvingo.models import Prospect
+        with self.app.app_context():
+            p = Prospect(nome="Autosile Prova", fase=fase, provincia="TV")
+            db.session.add(p)
+            db.session.commit()
+            return p.id
+
+    def test_stato_e_chiusura_della_trattativa(self):
+        from getvingo.models import Prospect
+        pid = self._trattativa()
+        r = self.c.get("/piattaforma/nuovi-clienti").get_data(as_text=True)
+        self.assertIn("Autosile Prova", r)
+        self.assertIn(f'action="/piattaforma/vendite/{pid}/stato"', r)
+        self.c.post(f"/piattaforma/vendite/{pid}/stato", data={"fase": "offerta", "torna": "/piattaforma/nuovi-clienti"})
+        with self.app.app_context():
+            self.assertEqual(db.session.get(Prospect, pid).fase, "offerta")
+        # senza motivo non si chiude
+        r = self.c.post(f"/piattaforma/vendite/{pid}/stato", data={"azione": "chiudi"}, follow_redirects=True)
+        self.assertIn("Scegli perché la chiudi", r.get_data(as_text=True))
+        self.c.post(f"/piattaforma/vendite/{pid}/stato", data={"azione": "chiudi", "motivo": "concorrente", "nota": "Ha preso X"})
+        with self.app.app_context():
+            p = db.session.get(Prospect, pid)
+            self.assertEqual((p.fase, p.chiusa_motivo, p.chiusa_nota), ("persa", "concorrente", "Ha preso X"))
+            self.assertIsNotNone(p.chiusa_at)
+        self.assertNotIn("<b>Autosile Prova</b>", self.c.get("/piattaforma/nuovi-clienti").get_data(as_text=True))  # di base le aperte
+        chiuse = self.c.get("/piattaforma/nuovi-clienti?fase=persa").get_data(as_text=True)
+        self.assertIn("Autosile Prova", chiuse)
+        self.assertIn("ha scelto un altro sistema", chiuse)
+        self.c.post(f"/piattaforma/vendite/{pid}/stato", data={"azione": "riapri"})
+        with self.app.app_context():
+            p = db.session.get(Prospect, pid)
+            self.assertEqual((p.fase, p.chiusa_motivo), ("contattata", None))
+        self.assertIn("Chiudi la trattativa", self.c.get(f"/piattaforma/vendite/{pid}").get_data(as_text=True))
+
+    def test_archivia_ora_dalla_riga_di_da_fare(self):
+        self.app.config["ARCHIVIO_ATTIVO"] = False
+        self.c.post("/piattaforma/prova/nuova")
+        with self.app.app_context():
+            Ddt.query.execution_options(tutte_le_organizzazioni=True).update(
+                {Ddt.emesso_at: datetime.now() - timedelta(days=1)}, synchronize_session=False)
+            db.session.commit()
+        self.app.config["ARCHIVIO_ATTIVO"] = True
+        r = self.c.get("/piattaforma/").get_data(as_text=True)
+        self.assertIn("Archivio dei DDT da controllare", r)
+        self.assertIn('action="/piattaforma/sistema/archivia-ddt"', r)
+        r = self.c.post("/piattaforma/sistema/archivia-ddt", data={"torna": "/piattaforma/"}, follow_redirects=True)
+        testo = r.get_data(as_text=True)
+        self.assertIn("Copie dei DDT archiviate", testo)
+        self.assertNotIn("Archivio dei DDT da controllare", testo)
+
+    def test_un_ddt_che_non_si_archivia_non_ferma_gli_altri(self):
+        self.app.config["ARCHIVIO_ATTIVO"] = False
+        self.c.post("/piattaforma/prova/nuova")
+        self.app.config["ARCHIVIO_ATTIVO"] = True
+        vero, chiamate = archivio.archivia, []
+
+        def a_volte(ddt, dest=None):
+            chiamate.append(ddt.id)
+            if len(chiamate) == 1:
+                raise RuntimeError("PDF non riuscito")
+            return vero(ddt, dest)
+        archivio.archivia = a_volte
+        try:
+            r = self.c.post("/piattaforma/sistema/archivia-ddt", follow_redirects=True).get_data(as_text=True)
+        finally:
+            archivio.archivia = vero
+        self.assertIn("Non riuscite: 1", r)
+        self.assertGreater(len(chiamate), 5)
+
+    def test_pacchetti_in_riga_e_pagina_del_pacchetto(self):
+        from getvingo.models import Piano
+        r = self.c.get("/piattaforma/piani").get_data(as_text=True)
+        self.assertIn("cs-piani-riga", r)
+        self.assertNotIn("Modifica il pacchetto", r)  # la modifica sta nella pagina del pacchetto
+        with self.app.app_context():
+            pid = Piano.query.filter_by(nome="Pro").one().id
+        self.assertIn(f'href="/piattaforma/piani/{pid}"', r)
+        pagina = self.c.get(f"/piattaforma/piani/{pid}").get_data(as_text=True)
+        self.assertIn("Modifica il pacchetto", pagina)
+        self.assertIn('value="Pro"', pagina)
+        self.assertEqual(self.c.get(f"/piattaforma/piani?modifica={pid}").status_code, 302)
+        self.assertIn("Nuovo pacchetto", self.c.get("/piattaforma/piani/nuovo").get_data(as_text=True))
+        dati = {"id": pid, "nome": "Pro", "per_auto": "1,40", "per_nfc": "0,50", "destinato": "tutti"}
+        r = self.c.post("/piattaforma/piani", data=dati)
+        self.assertEqual(r.headers["Location"].split("?")[0][-len(f"/piattaforma/piani/{pid}"):], f"/piattaforma/piani/{pid}")
+        with self.app.app_context():
+            self.assertEqual(db.session.get(Piano, pid).per_auto_cent, 140)
+
+    def test_spiegazioni_dietro_il_punto_di_domanda(self):
+        r = self.c.get("/piattaforma/").get_data(as_text=True)
+        self.assertIn("classList.add('con-info')", r)
+        self.assertIn("cs-legenda-salute spiega", r)
+        self.assertIn('class="descrizione-pagina"', r)
+        css = open(self.app.static_folder + "/ios.css").read()
+        self.assertIn("html.con-info .descrizione-pagina", css)
+
+    def test_scheda_del_dealer_dice_cosa_manca_all_avvio(self):
+        r = self.c.get(f"/piattaforma/cliente/{self.org2}").get_data(as_text=True)
+        self.assertIn("cs-manca-avvio", r)
+        self.assertIn('id="avvio"', r)

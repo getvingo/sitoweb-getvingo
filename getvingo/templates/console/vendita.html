@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i, indietro %}
-{% from "console/_macro.html" import numero, domanda %}
+{% from "console/_macro.html" import numero, domanda, stato_trattativa %}
 {% block titolo %}{{ p.nome }} · Vendite · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
@@ -11,10 +11,10 @@
   <div class="cs-cliente-titolo">
     <div class="sopratitolo">Acquisizione · {{ tipi.get(p.tipo_cliente or 'concessionaria') }}{{ ' · ' ~ p.comune if p.comune }}{{ ' (' ~ p.provincia ~ ')' if p.provincia }}</div>
     <h1>{{ p.nome }}</h1>
-    <p><span class="ios-badge {{ 'verde' if p.fase == 'vinta' else 'grigio' if p.fase == 'persa' else 'blu' }}">{{ fasi_trattativa[p.fase] }}</span>
-      {% if p.marchi %}<span class="tenue">{{ p.marchi }}</span>{% endif %}
+    <p>{% if p.marchi %}<span class="tenue">{{ p.marchi }}</span>{% endif %}
       {% if p.concorrente %}<span class="tenue">· oggi usa {{ p.concorrente }}</span>{% endif %}</p>
   </div>
+  {{ stato_trattativa(p, fasi_trattativa, aperte, motivi, request.full_path) }}
   <a class="btn primario" href="{{ url_for('piattaforma.report_dealer', pid=p.id) }}" target="_blank" rel="noopener">{{ i('doc', 's') }} Genera il report</a>
   <form method="post" action="{{ url_for('piattaforma.vendita_elimina', pid=p.id) }}"
         onsubmit="return confirm({{ ('Eliminare la trattativa con ' ~ p.nome ~ '? Si cancellano qualifica, analisi e note. Non si può annullare.')|tojson }})">
@@ -75,7 +75,7 @@
 <div class="cs-due">
   <section class="scheda">
     <h2>Demo con i suoi dati</h2>
-    <p class="tenue">In un minuto nasce un portale di prova con il nome di <b>{{ p.nome }}</b>, le sue sedi{% if p.sedi_nomi %} ({{ p.sedi_nomi.splitlines()|select|join(', ') }}){% endif %} e veicoli dei suoi marchi{% if p.marchi %} ({{ p.marchi }}){% endif %}{{ ', quasi tutti usati' if p.tipo_cliente == 'rivenditore' }}, in ogni stato: in sede, in viaggio con il DDT, dal partner, in preparazione, pronti per la consegna.</p>
+    <p class="tenue spiega">In un minuto nasce un portale di prova con il nome di <b>{{ p.nome }}</b>, le sue sedi{% if p.sedi_nomi %} ({{ p.sedi_nomi.splitlines()|select|join(', ') }}){% endif %} e veicoli dei suoi marchi{% if p.marchi %} ({{ p.marchi }}){% endif %}{{ ', quasi tutti usati' if p.tipo_cliente == 'rivenditore' }}, in ogni stato: in sede, in viaggio con il DDT, dal partner, in preparazione, pronti per la consegna.</p>
     <form method="post" data-una-volta><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="demo">
       <button class="btn {{ '' if demo else 'primario' }} pieno">{{ i('brilla', 's') }} {{ 'Crea una nuova demo' if demo else 'Crea la demo adesso' }}</button></form>
   </section>
@@ -85,7 +85,7 @@
     <p class="tenue">Pronta. Aprila come la vedrà il dealer: Home, Veicoli in stock con la mappa, un tocco sull'adesivo (Demo · Simula tocco NFC), il DDT che nasce da solo.</p>
     <form method="post" action="{{ url_for('piattaforma.entra', org_id=demo.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
       <button class="btn primario pieno">{{ i('freccia', 's') }} Apri la demo</button></form>
-    <p class="ios-nota">Dalla barra in alto torni qui. La demo è un dealer di prova: fuori da incassi e analisi.</p>
+    <p class="ios-nota spiega">Dalla barra in alto torni qui. La demo è un dealer di prova: fuori da incassi e analisi.</p>
     {% else %}<p class="tenue">Compila la qualifica (marchi, sedi) per una demo più vicina alla sua realtà.</p>{% endif %}
   </section>
 </div>
@@ -117,7 +117,7 @@
       <div class="cs-num"><span class="cs-num-e">Canone Getvingo</span><b class="cs-num-v" data-r="canone">{{ val.canone }} €</b><small class="cs-num-n">al mese</small></div>
       <div class="cs-num verde"><span class="cs-num-e">Gli resta in tasca</span><b class="cs-num-v" data-r="netto">{{ val.netto }} €</b><small class="cs-num-n">al mese · <span data-r="volte">{{ val.volte or '—' }}</span>× il canone</small></div>
     </div>
-    <p class="tenue piccolo">Stima: DDT compilati a mano evitati + ricerche in piazzale evitate (21 giorni lavorativi al mese). Non conta il valore di sapere sempre a che punto sono i partner e le preparazioni, né gli errori sui documenti.</p>
+    <p class="tenue piccolo spiega">Stima: DDT compilati a mano evitati + ricerche in piazzale evitate (21 giorni lavorativi al mese). Non conta il valore di sapere sempre a che punto sono i partner e le preparazioni, né gli errori sui documenti.</p>
   </section>
 </div>
 {% endif %}
@@ -147,12 +147,6 @@
   {% else %}<div class="ios-vuoto">{{ i('gestione') }}<b>Nessun pacchetto</b><span><a href="{{ url_for('piattaforma.piani') }}">Crea i pacchetti</a>.</span></div>{% endfor %}
   <div class="cs-azioni-campi cs-largo"><button type="button" class="btn" onclick="window.print()">{{ i('scarica', 's') }} Stampa la proposta</button><button class="btn primario">Salva la proposta</button></div>
 </form>
-<details class="ripiega cs-persa">
-  <summary>Non se ne fa niente</summary>
-  <form method="post" class="cs-riga-form"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="persa">
-    <label class="campo"><span>Perché (serve per migliorare)</span><input name="motivo" placeholder="Prezzo, tempi, usa già altro…"></label>
-    <button class="btn">Segna come persa</button></form>
-</details>
 {% endif %}
 
 {# ---------------------------------------------------------------- 6 ONBOARDING #}
@@ -179,7 +173,7 @@
     <a class="btn primario" href="{{ url_for('piattaforma.cliente', org_id=cliente.id) }}">{{ i('freccia', 's') }} Apri la scheda del dealer</a>
     {% else %}
     <h2>Ha firmato? Crea il dealer</h2>
-    <p class="tenue">Nasce il portale vero con il nome, il tipo, i marchi e le sedi della qualifica e il pacchetto della proposta{% if scelto %} ({{ scelto.nome }}){% endif %}; l'amministratore riceve l'invito per scegliere la password.</p>
+    <p class="tenue spiega">Nasce il portale vero con il nome, il tipo, i marchi e le sedi della qualifica e il pacchetto della proposta{% if scelto %} ({{ scelto.nome }}){% endif %}; l'amministratore riceve l'invito per scegliere la password.</p>
     <form method="post" action="{{ url_for('piattaforma.vendita_cliente', pid=p.id) }}" class="cs-griglia-campi" data-una-volta>
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">
       <label class="campo"><span>Nome dell'amministratore</span><input name="nome" required></label>

@@ -92,10 +92,11 @@ def dimentica(ddt):
         db.session.delete(riga)
 
 
-def archivia_tutti():
+def archivia_tutti(con_errori=False):
     """Recupero: archivia ogni DDT la cui versione attuale non è ancora in archivio."""
     # 08/12/2026: tutte le organizzazioni, ognuna con la sua attiva (anche dal pulsante "Archivia ora" della console)
-    dest, nuovi = destinazione(), 0
+    # 09/12/2026: un DDT che non si riesce a archiviare non ferma gli altri; si dice quali sono
+    dest, nuovi, falliti = destinazione(), 0, []
     mia = g.get("org_id")
     righe = db.session.execute(db.select(Ddt.id, Ddt.org_id).order_by(Ddt.id)
                                .execution_options(tutte_le_organizzazioni=True)).all()
@@ -103,11 +104,21 @@ def archivia_tutti():
         for ddt_id, org_id in righe:
             g.org_id = org_id
             ddt = db.session.get(Ddt, ddt_id)
-            if ddt is not None and archivia(ddt, dest):
-                nuovi += 1
-                db.session.commit()
+            if ddt is None:
+                continue
+            sigla = ddt.sigla
+            try:
+                if archivia(ddt, dest):
+                    nuovi += 1
+                    db.session.commit()
+            except Exception:  # noqa: BLE001 — si prosegue con gli altri, l'errore va nel registro
+                db.session.rollback()
+                current_app.logger.exception(f"Archivio: DDT {sigla} (id {ddt_id}) non archiviato")
+                falliti.append(sigla)
     finally:
         g.org_id = mia
+    if con_errori:
+        return nuovi, dest.descrizione(), falliti
     return nuovi, dest.descrizione()
 
 

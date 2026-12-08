@@ -210,7 +210,7 @@ SEZIONE_DI = {
     "indice": "panoramica",
     "prospect": "proposte", "vendita": "proposte", "analisi_proposta": "proposte", "report_dealer": "proposte",
     "clienti": "dealer", "cliente": "dealer", "nuova": "dealer",
-    "comunicazioni": "comunicazioni", "incassi": "incassi", "piani": "pacchetti",
+    "comunicazioni": "comunicazioni", "incassi": "incassi", "piani": "pacchetti", "piano": "pacchetti", "piano_nuovo": "pacchetti",
     "analisi": "analisi", "mappa": "analisi",
     "prova_demo": "demo", "demo_clienti": "demo",
     "profilo": "impostazioni", "sicurezza": "impostazioni", "team": "impostazioni", "glossario": "impostazioni",
@@ -475,7 +475,9 @@ def _da_fare_altro(elenco, oggi):
         for nome, ok, _, *nota in console.stato_sistema()["controlli"]:
             if nome == "Archivio PDF dei DDT" and not ok:
                 righe.append({"icona": "attenzione", "classe": "rossa", "titolo": "Archivio dei DDT da controllare",
-                              "sotto": nota[0] if nota else "", "link": url_for("piattaforma.sistema")})
+                              "sotto": (nota[0] if nota else "").replace(": premi Archivia ora", ""),
+                              "link": url_for("piattaforma.sistema"),
+                              "azione": ("Archivia ora", url_for("piattaforma.sistema_archivia_ddt"))})
     return righe
 
 
@@ -549,6 +551,8 @@ def cliente(org_id):
     riga = next((r for r in console.righe_dealer() if r["o"].id == org.id), None)
     g.fase_console = riga["fase"] if riga else None
     ctx["fase"] = riga["fase"] if riga else None
+    # 09/12/2026 (caso Autosile): in Onboarding si dice subito quale passo dell'avvio lo tiene lì
+    ctx["mancano"] = [nome for k, nome, _ in console.PASSI_AVVIO if not passi.get(k)] if ctx["fase"] == "onboarding" else []
     if scheda in ("riepilogo", "prezzo") and not org.prova and console.puo(g.utente, "incassi"):
         fee, ctx["mese_dal"], ctx["mese_prec"] = console.stock_per_fee([org])
         ctx["fee"] = fee[org.id]
@@ -1537,6 +1541,8 @@ def prospect():
     q = Prospect.query
     if fase in Prospect.FASI:
         q = q.filter_by(fase=fase)
+    elif fase != "tutte":  # 09/12/2026: di base solo le trattative aperte; vinte e chiuse con i loro filtri
+        q = q.filter(Prospect.fase.in_(Prospect.APERTE))
     if provincia:
         q = q.filter_by(provincia=provincia)
     elenco = q.order_by(Prospect.prossimo_il.is_(None), Prospect.prossimo_il, Prospect.nome).all()
@@ -1568,6 +1574,7 @@ def prospect():
                       key=lambda p: p.prossimo_il)[:8]
     modifica = db.session.get(Prospect, request.args.get("modifica", type=int) or 0)
     return render_template("console/prospect.html", elenco=elenco, fasi=Prospect.FASI, conta=conta, fase=fase,
+                           aperte=Prospect.APERTE, motivi=Prospect.MOTIVI_CHIUSURA,
                            zone=sorted(zone.items(), key=lambda z: -z[1]["n"]), prossimi=prossimi,
                            provincia=provincia, province=province, pesato=round(pesato), modifica=modifica,
                            concorrenti=sorted(concorrenti.items(), key=lambda x: -x[1]), oggi=adesso().date(),
@@ -1614,13 +1621,13 @@ def piani():
             p.funzioni = json.dumps({k: request.form.get("f_" + k) == "1" for k in funzioni.CHIAVI})
         except servizi.Vietato as e:
             flash(str(e), "errore")
-            return redirect(url_for("piattaforma.piani"))
+            return redirect(url_for("piattaforma.piano", pid=pid) if pid else url_for("piattaforma.piano_nuovo"))
         if not pid:
             db.session.add(p)
         console.registra(f"Pacchetto {'aggiornato' if pid else 'creato'}: {p.nome}")
         db.session.commit()
         flash(f"Pacchetto {p.nome} salvato. Ai dealer si applica dalla loro scheda Prezzo e fatture.", "ok")
-        return redirect(url_for("piattaforma.piani"))
+        return redirect(url_for("piattaforma.piano", pid=p.id))
     if vendite.aggiorna_pacchetti():
         console.registra("Pacchetti aggiornati: Start, Pro, Max (08/12/2026)")
         db.session.commit()
@@ -1634,20 +1641,38 @@ def piani():
             flash(f"Pacchetti proposti pronti: {', '.join(p[1] for p in vendite.PACCHETTI)}. Prezzi e contenuti sono una proposta: cambiali qui.", "ok")
         if request.args.get("proposti"):
             return redirect(url_for("piattaforma.piani"))
+    if request.args.get("modifica", type=int):  # indirizzi vecchi: la modifica sta nella pagina del pacchetto
+        return redirect(url_for("piattaforma.piano", pid=request.args.get("modifica", type=int)))
+    return render_template("console/piani.html", **_dati_pacchetti(), auto_per_sede=vendite.AUTO_PER_SEDE,
+                           tipo_prezzo=vendite.TIPO_PREZZO)
+
+
+def _dati_pacchetti():
     elenco = Piano.query.order_by(Piano.ordine, Piano.canone_cent).all()
     usati = {}
     for o in console.clienti():
         base = (o.piano or "").replace(" (su misura)", "")
         usati[base] = usati.get(base, 0) + 1
     stati = {p.id: json.loads(p.funzioni or "{}") for p in elenco}
-    ruoli = {p.id: vendite.ruoli_piano(p) for p in elenco}
-    massimi = {p.id: vendite.massimi_piano(p) for p in elenco}
-    stime = {p.id: vendite.stima_mensile(p) for p in elenco}
-    return render_template("console/piani.html", elenco=elenco, catalogo=funzioni.CATALOGO, stati=stati, usati=usati,
-                           righe=vendite.funzioni_ordinate(elenco, stati), sempre=vendite.SEMPRE, massimi=massimi,
-                           stime=stime, auto_per_sede=vendite.AUTO_PER_SEDE,
-                           ruoli=ruoli, nomi_ruoli={k: funzioni.nome_ruolo(k) for k in Utente.RUOLI}, tipo_prezzo=vendite.TIPO_PREZZO,
-                           modifica=db.session.get(Piano, request.args.get("modifica", type=int) or 0))
+    return dict(elenco=elenco, catalogo=funzioni.CATALOGO, stati=stati, usati=usati,
+                righe=vendite.funzioni_ordinate(elenco, stati), sempre=vendite.SEMPRE,
+                massimi={p.id: vendite.massimi_piano(p) for p in elenco}, stime={p.id: vendite.stima_mensile(p) for p in elenco},
+                ruoli={p.id: vendite.ruoli_piano(p) for p in elenco}, nomi_ruoli={k: funzioni.nome_ruolo(k) for k in Utente.RUOLI})
+
+
+@bp.route("/piani/<int:pid>")
+@solo_gestore
+def piano(pid):
+    """09/12/2026, richiesta dell'utente: ogni pacchetto ha la sua pagina con la sua modifica (prima un modulo a lato
+    dell'elenco, che mandava Max da solo sulla riga sotto)."""
+    p = db.session.get(Piano, pid) or abort(404)
+    return render_template("console/piano.html", p=p, **_dati_pacchetti())
+
+
+@bp.route("/piani/nuovo")
+@solo_gestore
+def piano_nuovo():
+    return render_template("console/piano.html", p=None, **_dati_pacchetti())
 
 
 # ================================================================ COMUNICAZIONI
@@ -1702,16 +1727,21 @@ def sistema_archivia_ddt():
     """08/12/2026: recupera subito le copie PDF mancanti (come flask archivia-ddt), senza aprire la Shell di Render."""
     from . import archivio
     try:
-        nuovi, dove = archivio.archivia_tutti()
+        nuovi, dove, falliti = archivio.archivia_tutti(con_errori=True)
     except Exception as e:  # noqa: BLE001 — storage non raggiungibile: si riprova
         db.session.rollback()
         current_app.logger.exception("Recupero dell'archivio DDT non riuscito")
         flash(f"Archivio non raggiungibile: {e}", "errore")
         return redirect(url_for("piattaforma.sistema"))
-    console.registra(f"Archivio DDT: {nuovi} copie recuperate")
+    console.registra(f"Archivio DDT: {nuovi} copie recuperate" + (f", {len(falliti)} non riuscite" if falliti else ""))
     db.session.commit()
-    flash(f"Copie dei DDT archiviate: {nuovi} ({dove})." if nuovi else "Tutti i DDT hanno già la copia in archivio.", "ok")
-    return redirect(url_for("piattaforma.sistema"))
+    if falliti:
+        flash(f"Copie archiviate: {nuovi}. Non riuscite: {len(falliti)} (DDT {', '.join(falliti[:10])}): il problema è "
+              "nel registro degli errori in Stato del sistema.", "errore")
+    else:
+        flash(f"Copie dei DDT archiviate: {nuovi} ({dove})." if nuovi else "Tutti i DDT hanno già la copia in archivio.", "ok")
+    torna = request.form.get("torna") or ""
+    return redirect(torna if torna.startswith("/") and not torna.startswith("//") else url_for("piattaforma.sistema"))
 
 
 @bp.route("/registro")
@@ -2160,6 +2190,7 @@ def vendita(pid):
     cliente = db.session.get(Organizzazione, p.cliente_id) if p.cliente_id else None
     passi_cliente = console.avvio({cliente.id}).get(cliente.id, {}) if cliente else {}
     return render_template("console/vendita.html", p=p, fase=fase, fasi=FASI_VENDITA, piani=piani, consigliato=consigliato,
+                           aperte=Prospect.APERTE, motivi=Prospect.MOTIVI_CHIUSURA,
                            scelto=scelto, val=val, ip=ip, ricerche_proposte=vendite.ricerche_giorno(p), domande=vendite.DOMANDE, demo=demo, cliente=cliente, tipi=Organizzazione.TIPI_CLIENTE,
                            passi=vendite.PASSI_ONBOARDING, fatti=json.loads(p.onboarding or "{}"),
                            passi_avvio=console.PASSI_AVVIO, passi_cliente=passi_cliente, fasi_trattativa=Prospect.FASI,
@@ -2167,6 +2198,36 @@ def vendita(pid):
                            nomi_ruoli={k: funzioni.nome_ruolo(k) for k in Utente.RUOLI},
                            stati_piano={x.id: json.loads(x.funzioni or "{}") for x in piani}, catalogo=funzioni.CATALOGO,
                            st=vendite.statistiche_proposta(p, piani, ip) if fase == "statistiche" else None)
+
+
+@bp.route("/vendite/<int:pid>/stato", methods=["POST"])
+@solo_gestore
+def vendita_stato(pid):
+    """09/12/2026, richiesta dell'utente: lo stato della trattativa si cambia dalla sua riga in Proposte e dalla scheda;
+    se non è più recuperabile si chiude con il motivo (e si può riaprire)."""
+    p = db.session.get(Prospect, pid) or abort(404)
+    azione = request.form.get("azione")
+    if azione == "chiudi":
+        motivo = request.form.get("motivo")
+        if motivo not in Prospect.MOTIVI_CHIUSURA:
+            flash("Scegli perché la chiudi: serve per capire cosa migliorare.", "errore")
+        else:
+            p.fase, p.chiusa_motivo, p.chiusa_at = "persa", motivo, adesso()
+            p.chiusa_nota = (request.form.get("nota") or "").strip()[:300]
+            console.registra(f"Trattativa chiusa: {p.nome} ({Prospect.MOTIVI_CHIUSURA[motivo]})")
+            flash(f"Trattativa con {p.nome} chiusa: {Prospect.MOTIVI_CHIUSURA[motivo].lower()}. La trovi in Chiuse.", "ok")
+    elif azione == "riapri" and p.fase == "persa":
+        p.fase, p.chiusa_motivo, p.chiusa_at, p.chiusa_nota = "contattata", None, None, ""
+        console.registra(f"Trattativa riaperta: {p.nome}")
+        flash(f"Trattativa con {p.nome} riaperta come Contattata.", "ok")
+    elif request.form.get("fase") in Prospect.APERTE:
+        p.fase = request.form.get("fase")
+        console.registra(f"Trattativa {p.nome}: {Prospect.FASI[p.fase]}")
+        flash(f"{p.nome}: {Prospect.FASI[p.fase]}.", "ok")
+    p.aggiornato_at = adesso()
+    db.session.commit()
+    torna = request.form.get("torna") or ""
+    return redirect(torna if torna.startswith("/") and not torna.startswith("//") else url_for("piattaforma.vendita", pid=p.id))
 
 
 @bp.route("/vendite/<int:pid>/elimina", methods=["POST"])

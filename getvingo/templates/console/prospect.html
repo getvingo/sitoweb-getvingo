@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i %}
-{% from "console/_macro.html" import numero, testa, sottomenu %}
+{% from "console/_macro.html" import numero, testa, sottomenu, stato_trattativa %}
 {% block titolo %}Vendite · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
@@ -23,8 +23,11 @@
 <div>
   <div class="cs-filtri">
     <div class="ios-segmenti" role="group" aria-label="Fase">
-      <a href="{{ url_for('piattaforma.prospect', provincia=provincia) }}" class="cs-seg {{ 'attivo' if not fase }}">Tutte</a>
-      {% for k, n in fasi.items() %}<a href="{{ url_for('piattaforma.prospect', fase=k, provincia=provincia) }}" class="cs-seg {{ 'attivo' if fase == k }}">{{ n }}</a>{% endfor %}
+      <a href="{{ url_for('piattaforma.prospect', provincia=provincia) }}" class="cs-seg {{ 'attivo' if not fase }}">Aperte</a>
+      {% for k in aperte %}<a href="{{ url_for('piattaforma.prospect', fase=k, provincia=provincia) }}" class="cs-seg {{ 'attivo' if fase == k }}">{{ fasi[k] }}</a>{% endfor %}
+      <a href="{{ url_for('piattaforma.prospect', fase='vinta', provincia=provincia) }}" class="cs-seg {{ 'attivo' if fase == 'vinta' }}">Clienti · {{ conta['vinta'] }}</a>
+      <a href="{{ url_for('piattaforma.prospect', fase='persa', provincia=provincia) }}" class="cs-seg {{ 'attivo' if fase == 'persa' }}">Chiuse · {{ conta['persa'] }}</a>
+      <a href="{{ url_for('piattaforma.prospect', fase='tutte', provincia=provincia) }}" class="cs-seg {{ 'attivo' if fase == 'tutte' }}">Tutte</a>
     </div>
     {% if province %}
     <div class="ios-segmenti" role="group" aria-label="Provincia">
@@ -42,8 +45,8 @@
       <span class="ios-testo"><b>{{ p.nome }}</b>
         <small>{{ p.comune }}{{ ' (' ~ p.provincia ~ ')' if p.provincia }}{{ ' · ' ~ p.marchi if p.marchi }}{{ ' · ~' ~ p.auto_stimate ~ ' veicoli' if p.auto_stimate }}{{ ' · usa ' ~ p.concorrente if p.concorrente }}</small>
         {% if p.prossimo_passo or p.prossimo_il %}<small class="{{ 'cs-rosso' if p.prossimo_il and p.prossimo_il < oggi }}">{{ i('orologio', 's') }} {{ p.prossimo_il.strftime('%d/%m') if p.prossimo_il }} {{ p.prossimo_passo }}</small>{% endif %}</span>
-      <span class="ios-badge {{ 'verde' if p.fase == 'vinta' else 'grigio' if p.fase == 'persa' else 'blu' }}">{{ fasi[p.fase] }}</span>
     </a>
+    {{ stato_trattativa(p, fasi, aperte, motivi, request.full_path) }}
     <form method="post" action="{{ url_for('piattaforma.vendita_elimina', pid=p.id, fase=fase) }}"
           onsubmit="return confirm({{ ('Eliminare la trattativa con ' ~ p.nome ~ '? Si cancellano qualifica, analisi e note. Non si può annullare.')|tojson }})">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">
@@ -53,7 +56,7 @@
     {% endfor %}
   </div>
   {% else %}
-  <div class="ios-vuoto">{{ i('bandiera') }}<b>Nessun dealer in elenco</b><span>Aggiungi qui a destra quelle che vuoi contattare.</span></div>
+  <div class="ios-vuoto">{{ i('bandiera') }}<b>{{ 'Nessuna trattativa chiusa' if fase == 'persa' else 'Nessun dealer in elenco' }}</b><span>{{ '' if fase == 'persa' else 'Aggiungi qui a destra quelli che vuoi contattare.' }}</span></div>
   {% endif %}
   {% if prossimi %}
   <h3 class="ios-sezione">Prossimi passi</h3>

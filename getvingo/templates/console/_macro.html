@@ -89,3 +89,36 @@
 </nav>
 {% endif %}
 {% endmacro %}
+
+{# 09/12/2026, richiesta dell'utente: lo stato della trattativa si cambia sul posto (riga di Proposte e scheda) e una
+   trattativa non più recuperabile si chiude con il motivo. piattaforma.vendita_stato #}
+{% macro stato_trattativa(p, fasi, aperte, motivi, torna) %}
+<div class="cs-stato-tratt">
+  {% if p.fase == 'persa' %}
+  <span class="ios-badge grigio" title="{{ p.chiusa_nota }}">Chiusa{{ ' · ' ~ motivi[p.chiusa_motivo]|lower if p.chiusa_motivo in motivi }}{{ ' · ' ~ p.chiusa_at.strftime('%d/%m') if p.chiusa_at }}</span>
+  <form method="post" action="{{ url_for('piattaforma.vendita_stato', pid=p.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="torna" value="{{ torna }}"><button class="btn piccolo" name="azione" value="riapri">Riapri</button></form>
+  {% elif p.fase == 'vinta' %}
+  <span class="ios-badge verde">Cliente</span>
+  {% else %}
+  <form method="post" action="{{ url_for('piattaforma.vendita_stato', pid=p.id) }}" class="cs-stato-scelta">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="torna" value="{{ torna }}">
+    <select name="fase" aria-label="Stato della trattativa con {{ p.nome }}" onchange="this.form.requestSubmit()">
+      {% for k in aperte %}<option value="{{ k }}" {{ 'selected' if p.fase == k }}>{{ fasi[k] }}</option>{% endfor %}
+    </select><noscript><button class="btn piccolo">Salva</button></noscript>
+  </form>
+  <details class="cs-chiudi">
+    <summary class="btn piccolo">Chiudi</summary>
+    <form method="post" action="{{ url_for('piattaforma.vendita_stato', pid=p.id) }}" class="cs-chiudi-foglio">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="torna" value="{{ torna }}">
+      <b>Chiudi la trattativa con {{ p.nome }}</b>
+      <span class="tenue piccolo">Quando non è più recuperabile. Resta in Chiuse e si può riaprire.</span>
+      <label class="campo"><span>Perché</span><select name="motivo" required><option value="">Scegli…</option>
+        {% for k, n in motivi.items() %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></label>
+      <label class="campo"><span>Nota (facoltativa)</span><input name="nota" maxlength="300" placeholder="Es. ha firmato con un altro fornitore"></label>
+      <button class="btn primario" name="azione" value="chiudi">Chiudi la trattativa</button>
+    </form>
+  </details>
+  {% endif %}
+</div>
+{% endmacro %}

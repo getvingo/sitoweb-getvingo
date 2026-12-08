@@ -21,9 +21,12 @@
   {% if da_fare %}
   <ul class="cs-lista">
     {% for f in da_fare[:8] %}
-    <li><a href="{{ f.link }}">
+    <li class="{{ 'cs-lista-con-azione' if f.azione }}"><a href="{{ f.link }}">
       <span class="ios-icona {{ f.classe }}">{{ i(f.icona, 's') }}</span>
-      <span class="ios-testo"><b>{{ f.titolo }}</b><small>{{ f.sotto }}</small></span>{{ i('chevron', 's') }}</a></li>
+      <span class="ios-testo"><b>{{ f.titolo }}</b><small>{{ f.sotto }}</small></span>{% if not f.azione %}{{ i('chevron', 's') }}{% endif %}</a>
+      {% if f.azione %}{# 09/12/2026: l'azione si fa dalla riga, senza passare da un'altra pagina #}
+      <form method="post" action="{{ f.azione[1] }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <input type="hidden" name="torna" value="{{ request.full_path }}"><button class="btn piccolo primario">{{ f.azione[0] }}</button></form>{% endif %}</li>
     {% endfor %}
   </ul>
   {% if da_fare|length > 8 %}<p class="cs-altri">E altre {{ da_fare|length - 8 }}: vedi <a href="{{ url_for('piattaforma.clienti', fase='attivi', rischio=1) }}">dealer a rischio</a> e <a href="{{ url_for('piattaforma.incassi') }}">incassi</a>.</p>{% endif %}
@@ -72,7 +75,7 @@
     </tbody>
   </table>
   </div>
-  <p class="tenue piccolo cs-legenda-salute"><b>Come va</b>: parte da 100 e scende se nessuno entra da più di 7 giorni (−20) o 14 (−40), se i DDT degli ultimi 30 giorni sono zero (−25) o meno della metà del mese prima (−20), con pagamenti scaduti (−25), con l'avvio incompleto dopo 2 settimane (−10), con meno del {{ adesivo_minimo }}% dei veicoli con l'adesivo (−10) o se risparmia meno di {{ rende_minimo }} volte il canone (−10). <span class="cs-salute verde"><i></i>Buona</span> da 75, <span class="cs-salute arancio"><i></i>Da seguire</span> da 50, sotto <span class="cs-salute rosso"><i></i>A rischio</span>. <b>Veicoli in stock</b>: sotto, la media del mese finora. <b>Funzioni usate</b>: negli ultimi 30 giorni, tra DDT, lavorazioni, preparazioni, danni e consegne comprese nel pacchetto. <b>Rende</b>: risparmio stimato dei 30 giorni diviso il canone. <b>DDT 30 giorni</b>: accanto, i 30 giorni prima.</p>
+  <p class="tenue piccolo cs-legenda-salute spiega"><b>Come va</b>: parte da 100 e scende se nessuno entra da più di 7 giorni (−20) o 14 (−40), se i DDT degli ultimi 30 giorni sono zero (−25) o meno della metà del mese prima (−20), con pagamenti scaduti (−25), con l'avvio incompleto dopo 2 settimane (−10), con meno del {{ adesivo_minimo }}% dei veicoli con l'adesivo (−10) o se risparmia meno di {{ rende_minimo }} volte il canone (−10). <span class="cs-salute verde"><i></i>Buona</span> da 75, <span class="cs-salute arancio"><i></i>Da seguire</span> da 50, sotto <span class="cs-salute rosso"><i></i>A rischio</span>. <b>Veicoli in stock</b>: sotto, la media del mese finora. <b>Funzioni usate</b>: negli ultimi 30 giorni, tra DDT, lavorazioni, preparazioni, danni e consegne comprese nel pacchetto. <b>Rende</b>: risparmio stimato dei 30 giorni diviso il canone. <b>DDT 30 giorni</b>: accanto, i 30 giorni prima.</p>
 </section>
 
 {# 06/12/2026, richiesta dell'utente: veicoli in stock e media del mese di ogni dealer, per calcolare la fee

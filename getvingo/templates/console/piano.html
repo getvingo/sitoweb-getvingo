@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i, indietro %}
+{% from "console/_macro.html" import testa %}
+{% from "console/_piano.html" import carta, modulo %}
+{% block titolo %}{{ p.nome if p else 'Nuovo pacchetto' }} · Pacchetti · Console Getvingo{% endblock %}
+{% block larghezza %}largo{% endblock %}
+{% block contenuto %}
+{{ indietro(url_for('piattaforma.piani')) }}
+{% call testa('Pacchetti e prezzi', p.nome if p else 'Nuovo pacchetto', ('Come lo vede chi lo compra a sinistra, la modifica a destra. Ai dealer che lo hanno già si applica dalla loro scheda Prezzo e fatture.' if p else 'Prezzo, limiti, mansioni e funzioni del nuovo pacchetto.')) %}{% endcall %}
+<div class="cs-piano-pagina {{ 'senza-carta' if not p }}">
+  {% if p %}<div class="cs-piano-lato">{{ carta(p, none, usati, stime, ruoli, massimi, nomi_ruoli, sempre, righe, stati) }}</div>{% endif %}
+  {{ modulo(p, stati, ruoli, massimi, nomi_ruoli, catalogo) }}
+</div>
+{% endblock %}

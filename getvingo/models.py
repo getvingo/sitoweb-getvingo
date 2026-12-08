@@ -1233,7 +1233,12 @@ class RichiestaAccesso(db.Model):
 class Prospect(db.Model):
     """Concessionaria da acquisire (dati inseriti a mano dal gestore), con la fase della trattativa."""
     FASI = {"da_contattare": "Da contattare", "contattata": "Contattata", "demo": "Demo fatta",
-            "offerta": "Offerta inviata", "vinta": "Cliente", "persa": "Persa"}
+            "offerta": "Offerta inviata", "vinta": "Cliente", "persa": "Chiusa"}
+    # 09/12/2026, richiesta dell'utente: lo stato si cambia dalla riga e dalla scheda; "chiusa" = non più recuperabile
+    APERTE = ("da_contattare", "contattata", "demo", "offerta")
+    MOTIVI_CHIUSURA = {"prezzo": "Prezzo troppo alto", "concorrente": "Ha scelto un altro sistema",
+                       "non_ora": "Non è il momento", "non_risponde": "Non risponde più",
+                       "non_serve": "Non gli serve", "altro": "Altro"}
     PROBABILITA = {"da_contattare": 5, "contattata": 15, "demo": 35, "offerta": 60, "vinta": 100, "persa": 0}
     id = db.Column(db.Integer, primary_key=True)
     nome = db.Column(db.String(200), nullable=False)
@@ -1264,6 +1269,9 @@ class Prospect(db.Model):
     demo_id = db.Column(db.Integer, db.ForeignKey("organizzazione.id"))
     onboarding = db.Column(db.Text)                        # JSON {passo: data}
     analisi = db.Column(db.Text)                           # 03/12/2026: JSON dei dati per gli argomenti della trattativa
+    chiusa_motivo = db.Column(db.String(30))               # 09/12/2026: chiave di MOTIVI_CHIUSURA
+    chiusa_nota = db.Column(db.String(300), default="")
+    chiusa_at = db.Column(db.DateTime)
 
 
 class Comunicazione(db.Model):

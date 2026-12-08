@@ -763,3 +763,98 @@
     box.addEventListener('input', function () { aggiorna(box); });
   });
 })();
+
+/* ---------------------------------------------------------------- Spiegazioni dietro il "?"
+   09/12/2026, richiesta dell'utente: le spiegazioni delle sezioni e dei grafici non restano sempre visibili, compaiono
+   solo passando sopra (o toccando) un pulsante "?" accanto al titolo. Sono spiegazioni: la descrizione sotto il titolo
+   della pagina (.descrizione-pagina), il sottotitolo delle sezioni (.y-box-testa span) e ogni elemento .spiega.
+   html.con-info (messo in testa a base.html) le nasconde prima del disegno, così non lampeggiano. */
+(function () {
+  var fumetto = null, aperto = null, chiudiTimer = null;
+  function crea() {
+    fumetto = document.createElement('div');
+    fumetto.className = 'info-fumetto'; fumetto.setAttribute('role', 'tooltip'); fumetto.id = 'info-fumetto'; fumetto.hidden = true;
+    fumetto.addEventListener('mouseenter', function () { clearTimeout(chiudiTimer); });
+    fumetto.addEventListener('mouseleave', function () { chiudiPresto(); });
+    document.body.appendChild(fumetto);
+  }
+  function posiziona(btn) {
+    var r = btn.getBoundingClientRect(), w = Math.min(380, window.innerWidth - 24);
+    fumetto.style.maxWidth = w + 'px';
+    var x = Math.max(12, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 12));
+    fumetto.style.left = (x + window.scrollX) + 'px';
+    fumetto.hidden = false;
+    var h = fumetto.offsetHeight, sotto = r.bottom + 8;
+    var y = (sotto + h > window.innerHeight - 8 && r.top - h - 8 > 0) ? r.top - h - 8 : sotto;
+    fumetto.style.top = (y + window.scrollY) + 'px';
+  }
+  function apri(btn) {
+    if (!fumetto) crea();
+    clearTimeout(chiudiTimer);
+    if (aperto && aperto !== btn) aperto.setAttribute('aria-expanded', 'false');
+    aperto = btn; btn.setAttribute('aria-expanded', 'true');
+    fumetto.innerHTML = btn._testo;
+    posiziona(btn);
+  }
+  function chiudi() {
+    clearTimeout(chiudiTimer);
+    if (fumetto) fumetto.hidden = true;
+    if (aperto) aperto.setAttribute('aria-expanded', 'false');
+    aperto = null;
+  }
+  function chiudiPresto() { clearTimeout(chiudiTimer); chiudiTimer = setTimeout(chiudi, 180); }
+  function pulsante(html, etichetta) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'info-btn'; b.textContent = '?';
+    b.setAttribute('aria-label', etichetta ? 'Spiegazione: ' + etichetta : 'Spiegazione');
+    b.setAttribute('aria-describedby', 'info-fumetto'); b.setAttribute('aria-expanded', 'false');
+    b._testo = html;
+    b.addEventListener('mouseenter', function () { apri(b); });
+    b.addEventListener('mouseleave', chiudiPresto);
+    b.addEventListener('focus', function () { apri(b); });
+    b.addEventListener('blur', chiudiPresto);
+    b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); aperto === b && !fumetto.hidden ? chiudi() : apri(b); });
+    return b;
+  }
+  function titoloVicino(el) {
+    // 1) un titolo prima, tra i fratelli; 2) il titolo della sezione che lo contiene
+    for (var s = el.previousElementSibling; s; s = s.previousElementSibling) {
+      if (/^H[1-4]$/.test(s.tagName)) return s;
+      var h = s.matches && s.matches('.cs-testa-sez, .y-box-testa, .titolo-pagina, header') && s.querySelector('h1, h2, h3');
+      if (h) return h;
+    }
+    var c = el.parentElement && el.parentElement.closest('section, .scheda, .y-box, .cs-sez, .titolo-pagina, details');
+    if (c) { var t = c.querySelector('h1, h2, h3, summary'); if (t && !t.contains(el) && !(t.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING)) return t; }
+    return null;
+  }
+  function converti(el) {
+    if (el.dataset.infoFatto) return;
+    el.dataset.infoFatto = '1';
+    var html = el.innerHTML.trim();
+    if (!html) return;
+    var t = titoloVicino(el);
+    if (t) {
+      var esistente = t.querySelector(':scope > .info-btn');
+      if (esistente) { esistente._testo += '<br><br>' + html; return; }
+      var b = pulsante(html, t.textContent.trim().slice(0, 60));
+      var small = t.querySelector(':scope > small');
+      small ? t.insertBefore(b, small) : t.appendChild(b);
+    } else {
+      // nessun titolo vicino: il "?" resta al posto della spiegazione, con "Come si legge"
+      var riga = document.createElement('div'); riga.className = 'info-riga';
+      var b2 = pulsante(html, 'come si legge'); riga.appendChild(b2);
+      var s = document.createElement('span'); s.textContent = 'Come si legge'; riga.appendChild(s);
+      el.parentNode.insertBefore(riga, el);
+    }
+  }
+  function tutte(radice) {
+    (radice || document).querySelectorAll('.descrizione-pagina, .y-box-testa > div > span:not(.dato), .spiega').forEach(converti);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { tutte(); });
+  else tutte();
+  window.getvingoSpiegazioni = tutte;
+  document.addEventListener('click', function (e) { if (aperto && fumetto && !fumetto.contains(e.target)) chiudi(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') chiudi(); });
+  window.addEventListener('scroll', function () { if (aperto && !fumetto.hidden) posiziona(aperto); }, { passive: true });
+  window.addEventListener('resize', chiudi);
+})();

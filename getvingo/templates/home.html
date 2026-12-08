@@ -33,7 +33,7 @@
   {% endfor %}
   {# 23/11/2026: calendario dal telefono, da oggi ai 6 giorni dopo (scorre di lato) #}
   <section class="y-box cal-partner cal-tel">
-    <div class="y-box-testa"><div><h2>Calendario</h2><span>{{ {('preparazione',): 'Preparazioni', ('preparazione', 'lavorazione'): 'Lavorazioni e preparazioni'}.get(tipi_tel, 'Lavorazioni, preparazioni e consegne') }} · da oggi ai prossimi 6 giorni</span></div></div>
+    <div class="y-box-testa"><div><h2>Calendario</h2><span class="dato">{{ {('preparazione',): 'Preparazioni', ('preparazione', 'lavorazione'): 'Lavorazioni e preparazioni'}.get(tipi_tel, 'Lavorazioni, preparazioni e consegne') }} · da oggi ai prossimi 6 giorni</span></div></div>
     <div class="y-box-dentro">
       <div class="y-scorre y-cal-scorre"><div class="y-cal">
         {% for d, ev in calendario_tel %}
@@ -135,7 +135,8 @@
         </div>
         {% endfor %}
       </div></div>
-      <div class="y-legenda"><span><i class="forn"></i>Fine lavorazione = la vettura sarà pronta dal fornitore</span><span><i class="prep"></i>Vettura pronta alla consegna = finita la preparazione in sede</span>{% if g.utente.puo('fissare_consegne') %}<span><i class="p-consegna"></i>Consegna al cliente = appuntamento fissato in Consegne</span>{% endif %}</div>
+      <div class="y-legenda"><span><i class="forn"></i>Fine lavorazione</span><span><i class="prep"></i>Vettura pronta alla consegna</span>{% if g.utente.puo('fissare_consegne') %}<span><i class="p-consegna"></i>Consegna al cliente</span>{% endif %}</div>
+      <p class="spiega"><b>Fine lavorazione</b> = la vettura sarà pronta dal fornitore. <b>Vettura pronta alla consegna</b> = finita la preparazione in sede.{% if g.utente.puo('fissare_consegne') %} <b>Consegna al cliente</b> = appuntamento fissato in Consegne.{% endif %}</p>
     </div>
   </section>
 
@@ -188,7 +189,7 @@
   <div class="y-due">
     <section class="y-box">
       {% set in_sede = piazzali|sum(attribute='n') %}
-      <div class="y-box-testa"><div><h2>Stock e piazzali</h2><span>{{ n_attivi }} vetture in carico · {{ in_sede }} nelle vostre sedi</span></div>
+      <div class="y-box-testa"><div><h2>Stock e piazzali</h2><span class="dato">{{ n_attivi }} vetture in carico · {{ in_sede }} nelle vostre sedi</span></div>
         <a class="btn piccolo" href="{{ url_for('main.piazzale') }}">{{ i('pin', 's') }} Apri la mappa</a></div>
       {% for p in piazzali %}
       <div class="y-piazzale">

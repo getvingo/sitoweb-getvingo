@@ -27,7 +27,7 @@
     <button class="btn primario">Attiva</button>
   </form>
   {% else %}
-  <p class="tenue">Dopo la password ti chiediamo un codice che cambia ogni 30 secondi, generato dal tuo telefono: senza il telefono nessuno entra, anche se conosce la password.</p>
+  <p class="tenue spiega">Dopo la password ti chiediamo un codice che cambia ogni 30 secondi, generato dal tuo telefono: senza il telefono nessuno entra, anche se conosce la password.</p>
   <form method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="prepara">
     <button class="btn primario">{{ i('chiave', 's') }} Attiva la verifica in due passaggi</button></form>
   {% endif %}
@@ -50,5 +50,5 @@
   <div class="ios-riga"><span class="ios-testo"><b>Nessun gestore</b><small>Aggiungi le email in GETVINGO_GESTORI su Render.</small></span></div>
   {% endfor %}
 </div>
-<p class="ios-nota">I gestori si decidono su Render (Environment → <b>GETVINGO_GESTORI</b>, email separate da virgola), non da qui: così nessuno può diventarlo dal portale. Un'email aggiunta senza account compare qui col pulsante per crearlo e mandare l'invito.</p>
+<p class="ios-nota spiega">I gestori si decidono su Render (Environment → <b>GETVINGO_GESTORI</b>, email separate da virgola), non da qui: così nessuno può diventarlo dal portale. Un'email aggiunta senza account compare qui col pulsante per crearlo e mandare l'invito.</p>
 {% endblock %}

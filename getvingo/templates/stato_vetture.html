@@ -76,7 +76,7 @@
   <div class="y-box-dentro">{{ calendario_mese(calendario, url_for('main.stato_vetture', chiave='consegnate', mese=calendario.prec), url_for('main.stato_vetture', chiave='consegnate', mese=calendario.succ), tipi_evento) }}</div>
 </section>
 <section class="y-box">
-  <div class="y-box-testa"><div><h2>Consegnate · {{ calendario.titolo }}</h2><span>{{ righe|length }} {{ 'consegna' if righe|length == 1 else 'consegne' }} nel mese</span></div></div>
+  <div class="y-box-testa"><div><h2>Consegnate · {{ calendario.titolo }}</h2><span class="dato">{{ righe|length }} {{ 'consegna' if righe|length == 1 else 'consegne' }} nel mese</span></div></div>
   <div class="y-scorre"><table class="y-tab">
     <thead><tr><th>Vettura</th><th>Consegnata</th><th>Sede</th><th>Cliente · venditore</th><th></th></tr></thead>
     <tbody>
