@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i, selettore_periodo %}
+{% from "console/_fee.html" import tabella_fee %}
 {% from "console/_macro.html" import filtri_dealer, numero, barre, stato, testa %}
 {# 05/12/2026, scelta dell'utente: la console serve soprattutto a controllare i dealer. In ordine: Da fare, i dealer
    oggi (numeri e tabella dal più a rischio), come usano Getvingo nel periodo, quanto entra. #}
@@ -25,7 +26,7 @@
       <span class="ios-testo"><b>{{ f.titolo }}</b><small>{{ f.sotto }}</small></span>{{ i('chevron', 's') }}</a></li>
     {% endfor %}
   </ul>
-  {% if da_fare|length > 8 %}<p class="cs-altri">E altre {{ da_fare|length - 8 }}: vedi <a href="{{ url_for('piattaforma.clienti', filtro='rischio') }}">dealer a rischio</a> e <a href="{{ url_for('piattaforma.incassi') }}">incassi</a>.</p>{% endif %}
+  {% if da_fare|length > 8 %}<p class="cs-altri">E altre {{ da_fare|length - 8 }}: vedi <a href="{{ url_for('piattaforma.clienti', fase='attivi', rischio=1) }}">dealer a rischio</a> e <a href="{{ url_for('piattaforma.incassi') }}">incassi</a>.</p>{% endif %}
   {% else %}
   <div class="ios-vuoto cs-vuoto">{{ i('check') }}<b>Tutto in ordine</b><span>Nessun pagamento in ritardo, nessun dealer a rischio, nessuna richiesta in attesa, rate e dati per fatturare a posto.</span></div>
   {% endif %}
@@ -35,14 +36,14 @@
    (sempre a oggi, non seguono il periodo), poi l'uso nel periodo, i soldi in fondo. #}
 <h2 class="cs-titolo-gruppo">I tuoi dealer <small>oggi</small></h2>
 <div class="cs-numeri cs-numeri-4">
-  {{ numero('Dealer attivi', n_attivi, n_prova ~ ' in prova · ' ~ n_sospesi ~ (' sospeso' if n_sospesi == 1 else ' sospesi'), link=url_for('piattaforma.clienti')) }}
-  {{ numero('A rischio', n_rischio, n_seguire ~ ' da seguire', 'rosso' if n_rischio else '', link=url_for('piattaforma.clienti', filtro='rischio')) }}
+  {{ numero('Dealer attivi', n_attivi, n_prova ~ ' in prova · ' ~ n_sospesi ~ (' sospeso' if n_sospesi == 1 else ' sospesi'), link=url_for('piattaforma.clienti', fase='attivi')) }}
+  {{ numero('A rischio', n_rischio, n_seguire ~ ' da seguire', 'rosso' if n_rischio else '', link=url_for('piattaforma.clienti', fase='attivi', rischio=1)) }}
   {{ numero('Veicoli in stock', totali.auto, 'in tutti i dealer, senza le demo') }}
   {{ numero('Account', totali.utenti, 'persone che usano Getvingo') }}
 </div>
 
 <section class="scheda">
-  <div class="cs-testa-sez"><h2>Dealer <small>dal più a rischio</small></h2><a class="btn piccolo" href="{{ url_for('piattaforma.clienti') }}">Vedi tutti</a></div>
+  <div class="cs-testa-sez"><h2>Dealer <small>dal più a rischio</small></h2><a class="btn piccolo" href="{{ url_for('piattaforma.clienti', fase='tutti') }}">Vedi tutti</a></div>
   <div class="tabella-scorre">
   <table class="cs-tabella cs-tab-pano">
     <thead><tr><th>Dealer</th><th>Come va</th>
@@ -74,32 +75,9 @@
   <p class="tenue piccolo cs-legenda-salute"><b>Come va</b>: parte da 100 e scende se nessuno entra da più di 7 giorni (−20) o 14 (−40), se i DDT degli ultimi 30 giorni sono zero (−25) o meno della metà del mese prima (−20), con pagamenti scaduti (−25), con l'avvio incompleto dopo 2 settimane (−10), con meno del {{ adesivo_minimo }}% dei veicoli con l'adesivo (−10) o se risparmia meno di {{ rende_minimo }} volte il canone (−10). <span class="cs-salute verde"><i></i>Buona</span> da 75, <span class="cs-salute arancio"><i></i>Da seguire</span> da 50, sotto <span class="cs-salute rosso"><i></i>A rischio</span>. <b>Veicoli in stock</b>: sotto, la media del mese finora. <b>Funzioni usate</b>: negli ultimi 30 giorni, tra DDT, lavorazioni, preparazioni, danni e consegne comprese nel pacchetto. <b>Rende</b>: risparmio stimato dei 30 giorni diviso il canone. <b>DDT 30 giorni</b>: accanto, i 30 giorni prima.</p>
 </section>
 
-{# 06/12/2026, richiesta dell'utente: veicoli in stock e media del mese di ogni dealer, per calcolare la fee #}
-{% if puo_console('incassi') %}
-<section class="scheda">
-  <div class="cs-testa-sez"><h2>Stock per la fee <small>{{ mese_dal|mese_anno }} finora · {{ mese_prec|mese_anno }}</small></h2>
-    <a class="btn piccolo" href="{{ url_for('piattaforma.stock_fee_csv') }}">{{ i('scarica', 's') }} Scarica in Excel</a></div>
-  <div class="tabella-scorre">
-  <table class="cs-tabella cs-tab-fee">
-    <thead><tr><th>Dealer</th><th class="num">In stock oggi</th><th class="num">Minimo</th>
-      <th class="num">Media {{ mese_dal|mese_anno }}</th><th class="num">Adesivi attivati</th><th class="num">Importo finora</th>
-      <th class="num">Media {{ mese_prec|mese_anno }}</th><th class="num">Da fatturare</th><th class="num">Importo</th></tr></thead>
-    <tbody>
-      {% for r in righe|sort(attribute='o.nome') %}{% set f = r.fee %}
-      <tr><td><a href="{{ url_for('piattaforma.cliente', org_id=r.o.id, scheda='prezzo') }}"><b>{{ r.o.nome }}</b></a><small>{{ r.o.piano or 'nessun pacchetto' }}</small></td>
-        <td class="num">{{ f.oggi }}</td><td class="num">{{ f.minimo or '—' }}</td>
-        <td class="num"><b>{{ (f.media|string).replace('.', ',') }}</b></td><td class="num">{{ f.nfc }}</td>
-        <td class="num">{{ f.importo|euro if f.importo is not none else '—' }}</td>
-        <td class="num"><b>{{ (f.media_scorso|string).replace('.', ',') }}</b></td>
-        <td class="num">{{ (f.fatturati_scorso|string).replace('.', ',') }}</td>
-        <td class="num">{{ f.importo_scorso|euro if f.importo_scorso is not none else '—' }}</td></tr>
-      {% else %}<tr><td colspan="9" class="cs-niente">Nessun dealer.</td></tr>{% endfor %}
-    </tbody>
-  </table>
-  </div>
-  <p class="tenue piccolo"><b>Media</b> = veicoli in stock in media al giorno: ogni veicolo conta dall'ingresso finché non è consegnato, per il tempo che c'è stato. <b>Da fatturare</b> = la media, almeno il minimo del contratto. <b>Importo</b> = col prezzo del dealer (fisso, per veicolo, per adesivo, sconto).</p>
-</section>
-{% endif %}
+{# 06/12/2026, richiesta dell'utente: veicoli in stock e media del mese di ogni dealer, per calcolare la fee
+   (08/12/2026: lo stesso pezzo anche in Incassi → Stock per la fee e nella scheda del dealer) #}
+{% if puo_console('incassi') %}{{ tabella_fee(righe, mese_dal, mese_prec) }}{% endif %}
 
 {# 06/12/2026: occasioni di vendita, scadenze e dealer nuovi (si mostrano solo se c'è qualcosa) #}
 {% if occasioni or scadenze_dealer or nuovi_dealer %}

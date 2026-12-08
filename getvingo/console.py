@@ -63,7 +63,7 @@ AREE_PAGINE = {
     "pacchetti": ("piani",),
     "demo": ("prova_demo", "prova_ripristina", "prova_nuova"),
     "comunicazioni": ("comunicazioni",),
-    "impostazioni": ("glossario", "sistema", "registro"),
+    "impostazioni": ("glossario", "sistema", "sistema_archivia_ddt", "registro"),
     "team": ("team", "team_nuovo", "team_modifica", "team_invito"),
 }
 PAGINA_AREA = {pagina: area for area, pagine in AREE_PAGINE.items() for pagina in pagine}
@@ -426,6 +426,69 @@ def salute(org, n, passi, insoluti):
     return punti, "A rischio", "rosso", motivi
 
 
+# ---------------------------------------------------------------- ciclo del dealer (08/12/2026)
+# Richiesta dell'utente: console divisa per fase (proposte, onboarding, in prova, attivi e a rischio, sospesi).
+# Scelta dell'utente: chi non ha finito gli 8 passi dell'avvio è in Onboarding anche se è in prova; In prova = avvio
+# finito e prova non scaduta. "A rischio" = attivi con salute sotto 50 (stanno dentro Attivi e a rischio).
+
+FASI_DEALER = [("onboarding", "Onboarding"), ("prova", "In prova"), ("attivi", "Attivi e a rischio"),
+               ("sospesi", "Sospesi")]
+NOMI_FASE = dict(FASI_DEALER)
+
+
+def fase_dealer(org, avvio_pct, oggi=None):
+    oggi = oggi or adesso().date()
+    if not org.attiva:
+        return "sospesi"
+    if avvio_pct < 100:
+        return "onboarding"
+    if org.prova_fino and org.prova_fino >= oggi:
+        return "prova"
+    return "attivi"
+
+
+def righe_dealer():
+    """Tutti i dealer clienti con numeri, salute, avvio e fase. Una volta per richiesta (barra laterale, elenco,
+    scheda): i filtri delle statistiche non valgono qui."""
+    if "righe_dealer" in g:
+        return g.righe_dealer
+    filtro, g.filtro_dealer = g.get("filtro_dealer"), None
+    try:
+        elenco = clienti()
+    finally:
+        g.filtro_dealer = filtro
+    n, passi, insoluti = numeri(), avvio({o.id for o in elenco}), pagamenti_aperti()
+    oggi = adesso().date()
+    righe = []
+    for o in elenco:
+        p = passi.get(o.id, {})
+        pct = percento_avvio(p)
+        s = salute(o, n.get(o.id, {}), p, insoluti.get(o.id))
+        righe.append({"o": o, "n": n.get(o.id, {}), "passi": p, "avvio": pct, "salute": s,
+                      "stato": stato_cliente(o), "insoluti": insoluti.get(o.id),
+                      "fase": fase_dealer(o, pct, oggi), "rischio": o.attiva and s[0] < 50})
+    g.righe_dealer = righe
+    return righe
+
+
+def conta_fasi():
+    """{fase: n} + "rischio" (attivi a rischio) + "proposte" (trattative aperte) + "da_creare" (vinte senza dealer)."""
+    if "conta_fasi" in g:
+        return g.conta_fasi
+    from .models import Prospect
+    conta = {k: 0 for k, _ in FASI_DEALER}
+    conta["rischio"] = 0
+    for r in righe_dealer():
+        conta[r["fase"]] += 1
+        conta["rischio"] += 1 if r["fase"] == "attivi" and r["rischio"] else 0
+    trattative = Prospect.query.all()
+    conta["proposte"] = sum(1 for p in trattative if p.fase not in ("vinta", "persa"))
+    conta["da_creare"] = sum(1 for p in trattative if p.fase == "vinta" and not p.cliente_id)
+    conta["onboarding"] += conta["da_creare"]
+    g.conta_fasi = conta
+    return conta
+
+
 def stato_cliente(org):
     oggi = adesso().date()
     if not org.attiva:
@@ -735,7 +798,7 @@ def stato_sistema():
         ("Database", True, cfg.get("SQLALCHEMY_DATABASE_URI", "").split(":")[0].replace("+psycopg", "")),
         ("Archivio PDF dei DDT", ddt_senza == 0,
          "S3/R2" if cfg.get("ARCHIVIO_S3_BUCKET") else "cartella locale",
-         f"{ddt_senza} DDT senza copia in archivio (recupero orario con flask archivia-ddt)" if ddt_senza else ""),
+         f"{ddt_senza} DDT senza copia in archivio: premi Archivia ora" if ddt_senza else ""),
         ("Email (server di posta)", posta.configurata(), "attiva" if posta.configurata() else "non configurata",
          "" if posta.configurata() else "inviti e password si mandano col link da copiare"),
         ("Assistente IA", bool(os.environ.get("ANTHROPIC_API_KEY")), "chiave presente" if os.environ.get("ANTHROPIC_API_KEY") else "manca ANTHROPIC_API_KEY"),

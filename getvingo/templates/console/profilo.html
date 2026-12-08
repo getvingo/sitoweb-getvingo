@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i %}
-{% from "console/_macro.html" import testa %}
+{% from "console/_macro.html" import testa, sottomenu %}
 {% block titolo %}Profilo · Console Getvingo{% endblock %}
 {% block contenuto %}
 {# 03/12/2026 sera, richiesta dell'utente: la sezione profilo della console #}
 {{ testa('Impostazioni', 'Il mio profilo') }}
+{{ sottomenu('impostazioni', 'profilo') }}
 
 <section class="scheda cs-profilo-chi">
   <span class="ios-avatar grande">{{ u.nome|iniziali }}</span>

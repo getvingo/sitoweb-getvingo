@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i %}
+{% from "console/_fee.html" import tabella_fee %}
+{% from "console/_macro.html" import numero, testa, sottomenu %}
+{% block titolo %}Stock per la fee · Incassi · Console Getvingo{% endblock %}
+{% block larghezza %}largo{% endblock %}
+{% block contenuto %}
+{# 08/12/2026, richiesta dell'utente: lo stock per la fee anche nella sezione dei pagamenti (prima solo in Panoramica) #}
+{{ testa('Ricavi', 'Incassi', 'Quanto fatturare a ogni dealer: veicoli in stock in media nel mese, adesivi attivati e importo col suo prezzo. Le rate si creano da Rate e pagamenti con gli stessi numeri.') }}
+{{ sottomenu('incassi', 'fee') }}
+
+<div class="cs-numeri">
+  {{ numero('Veicoli in stock oggi', tot.oggi, 'tutti i dealer clienti') }}
+  {{ numero('Fee ' ~ (mese_dal|mese_anno) ~ ' finora', tot.corso|euro, 'col prezzo di ogni dealer') }}
+  {{ numero('Fee ' ~ (mese_prec|mese_anno), tot.scorso|euro, 'mese intero', link=url_for('piattaforma.incassi')) }}
+  {{ numero('Dealer senza prezzo', tot.senza_prezzo|length, (tot.senza_prezzo[:3]|map(attribute='nome')|join(', ')) if tot.senza_prezzo else 'tutti hanno un prezzo', 'rosso' if tot.senza_prezzo else '') }}
+</div>
+
+{{ tabella_fee(righe, mese_dal, mese_prec, titolo=False) }}
+{% endblock %}

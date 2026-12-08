@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i %}
-{% from "console/_macro.html" import testa %}
+{% from "console/_macro.html" import testa, sottomenu %}
 {% block titolo %}Glossario · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
 {{ testa('Impostazioni', 'Glossario', 'Un nome per ogni figura e ogni ruolo, uguale ovunque: nel portale, nella console, nelle demo e nei contratti. È una proposta: i nomi delle mansioni si cambiano qui sotto per tutto il portale; ogni dealer può poi averne di suoi (scheda Funzioni e mansioni).') }}
+{{ sottomenu('impostazioni', 'glossario') }}
 
 <div class="cs-due cs-due-larga">
 <div>

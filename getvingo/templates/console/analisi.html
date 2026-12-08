@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i, selettore_periodo %}
-{% from "console/_macro.html" import filtri_dealer, numero, barre, testa %}
+{% from "console/_macro.html" import filtri_dealer, numero, barre, testa, sottomenu %}
 {% block titolo %}Analisi e previsioni · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
-{% call testa('Clienti', 'Analisi e previsioni', 'Getvingo come insieme, ogni dealer a confronto, le zone e le stime per i prossimi 12 mesi. Solo dati di Getvingo e quelli che inserisci tu in Trattative e proposte.') %}
-{% if puo_console('dealer') %}<div class="azioni-titolo"><a class="btn" href="{{ url_for('piattaforma.mappa') }}">{{ i('pin', 's') }} Mappa della rete</a></div>{% endif %}
+{% call testa('Analisi', 'Analisi e previsioni', 'Getvingo come insieme, ogni dealer a confronto, le zone e le stime per i prossimi 12 mesi. Solo dati di Getvingo e quelli che inserisci tu in Trattative e proposte.') %}
 {% endcall %}
+{{ sottomenu('analisi', 'analisi') }}
 {{ selettore_periodo(per, fs.base_periodo, 'mese') }}
 {{ filtri_dealer(fs.filtri, fs.opz, fs.quanti, fs.totale_dealer, url_for('piattaforma.analisi'), fs.togli, fs.nascosti) }}
 

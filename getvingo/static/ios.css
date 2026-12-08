@@ -1243,3 +1243,19 @@ input[type=search]:focus, .ricerca input:focus, .trova input:focus, .y-cerca inp
 /* Stock per la fee (06/12/2026) */
 .cs-tab-fee td:first-child { min-width: 170px; }
 .cs-tab-pano th, .cs-tab-fee th { white-space: nowrap; }
+
+/* Console per fasi del dealer (08/12/2026): numeri nella barra laterale e nei sottomenu */
+.bl-conta { margin-left: auto; min-width: 22px; padding: 1px 8px; border-radius: 999px; background: var(--ios-riempimento);
+  color: var(--ios-testo-2); font-size: 12px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.bl-conta.rosso { background: rgba(225, 29, 46, .12); color: #B4141F; }
+:where([data-tema="scuro"]) .bl-conta.rosso { color: #FF8A93; }
+.bl-menu a.attivo .bl-conta { background: var(--carta, #fff); }
+.cs-sottomenu-n { margin-left: 6px; padding: 0 7px; border-radius: 999px; background: var(--ios-riempimento); color: var(--ios-testo-2);
+  font-size: 12px; font-variant-numeric: tabular-nums; }
+.cs-fase-info { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; color: var(--ios-testo-2); }
+.cs-fase-info .cs-manca { display: inline-flex; align-items: center; gap: 4px; }
+.cs-fee-dealer { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--sp-3); margin: 0; }
+.cs-fee-dealer div { padding: var(--sp-3); border-radius: 12px; background: var(--ios-riempimento); }
+.cs-fee-dealer dt { font-size: 12px; color: var(--ios-testo-2); }
+.cs-fee-dealer dd { margin: 2px 0 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cs-fee-dealer dd small { display: block; font-size: 12px; font-weight: 400; color: var(--ios-testo-2); }

@@ -1,12 +1,13 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i, selettore_periodo %}
-{% from "console/_macro.html" import filtri_dealer, numero, testa %}
+{% from "console/_macro.html" import filtri_dealer, numero, testa, sottomenu %}
 {% block titolo %}Incassi · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
-{% call testa('Clienti', 'Incassi', 'Rate e fatture di tutti i dealer: chi ha pagato, chi è in ritardo, cosa scade. Per ora si segnano a mano; l\'incasso automatico con Stripe è predisposto.') %}
+{% call testa('Ricavi', 'Incassi', 'Rate e fatture di tutti i dealer: chi ha pagato, chi è in ritardo, cosa scade. Per ora si segnano a mano; l\'incasso automatico con Stripe è predisposto.') %}
 <div class="azioni-titolo"><a class="btn" href="{{ url_for('piattaforma.incassi_csv') }}">{{ i('scarica', 's') }} Esporta per il commercialista</a></div>
 {% endcall %}
+{{ sottomenu('incassi', 'rate') }}
 
 {{ selettore_periodo(per, fs.base_periodo, '12m') }}
 {{ filtri_dealer(fs.filtri, fs.opz, fs.quanti, fs.totale_dealer, url_for('piattaforma.incassi'), fs.togli, fs.nascosti) }}

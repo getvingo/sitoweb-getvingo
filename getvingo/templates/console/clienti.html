@@ -1,21 +1,51 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i %}
-{% from "console/_macro.html" import salute, stato, testa %}
-{% block titolo %}Dealer · Console Getvingo{% endblock %}
+{% from "console/_macro.html" import salute, stato, testa, sottomenu %}
+{% block titolo %}{{ nome_fase }} · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
-{% call testa('Clienti', 'Dealer', 'Concessionarie (con mandato di marca) e rivenditori (usato, spesso multimarca). Ogni dealer con la sua rete (sedi, piazzali, partner) ha una pagina sua.') %}
+{# 08/12/2026, richiesta dell'utente: i dealer divisi per fase del ciclo, ognuna con le informazioni utili lì #}
+{% set descrizioni = {
+  'onboarding': "Dealer che non hanno ancora finito gli 8 passi dell'avvio, anche se sono in prova: per ognuno cosa manca. In cima le trattative vinte da trasformare in dealer.",
+  'prova': "Avvio finito, periodo di prova non ancora scaduto: quando scade e come stanno usando Getvingo.",
+  'attivi': "I dealer clienti a regime, dal più a rischio. La salute guarda accessi, DDT, pagamenti, adesivi e quanto rende.",
+  'sospesi': "Accesso sospeso: gli utenti non entrano, i dati restano intatti. Si riattivano dalla loro scheda.",
+  'tutti': "Tutti i dealer clienti, in qualunque fase.",
+} %}
+{% call testa('Acquisizione' if fase == 'onboarding' else 'Dealer', nome_fase, descrizioni[fase]) %}
 <div class="azioni-titolo"><a class="btn primario" href="{{ url_for('piattaforma.nuova') }}">{{ i('piu', 's') }} Nuovo dealer</a></div>
 {% endcall %}
+{{ sottomenu('dealer', fase) }}
 
 <form class="cs-filtri" method="get">
+  <input type="hidden" name="fase" value="{{ fase }}">
   <label class="ricerca cs-cerca">{{ i('cerca', 's') }}<input type="search" name="q" value="{{ q }}" placeholder="Cerca per nome o provincia"></label>
-  <div class="ios-segmenti" role="group" aria-label="Filtro">
-    {% for k, n in [('', 'Tutti'), ('concessionaria', 'Concessionarie'), ('rivenditore', 'Rivenditori'), ('attiva', 'Attivi'), ('prova', 'In prova'), ('rischio', 'A rischio'), ('sospesa', 'Sospesi')] %}
-    <button name="filtro" value="{{ '' if filtro == k else k }}" class="{{ 'attivo' if filtro == k }}" {{ 'aria-pressed=true' if filtro == k }}>{{ n }}</button>
+  <div class="ios-segmenti" role="group" aria-label="Tipo di dealer">
+    {% for k, n in [('', 'Tutti i tipi'), ('concessionaria', 'Concessionarie'), ('rivenditore', 'Rivenditori')] %}
+    <button name="tipo" value="{{ '' if tipo == k else k }}" class="{{ 'attivo' if tipo == k }}" {{ 'aria-pressed=true' if tipo == k }}>{{ n }}</button>
     {% endfor %}
   </div>
+  {% if fase == 'attivi' %}
+  <div class="ios-segmenti" role="group" aria-label="Salute">
+    <button name="rischio" value="" class="{{ 'attivo' if not solo_rischio }}" data-no-deseleziona>Tutti</button>
+    <button name="rischio" value="1" class="{{ 'attivo' if solo_rischio }}" data-no-deseleziona>Solo a rischio · {{ conta.rischio }}</button>
+  </div>
+  {% endif %}
 </form>
+
+{% if da_creare %}
+<h3 class="ios-sezione">Trattative vinte · dealer da creare</h3>
+<div class="ios-gruppo">
+  {% for p in da_creare %}
+  <a class="ios-riga ios-riga-link" href="{{ url_for('piattaforma.vendita', pid=p.id, fase='onboarding') }}">
+    <span class="ios-avatar">{{ p.nome|iniziali }}</span>
+    <span class="ios-testo"><b>{{ p.nome }}</b><small>{{ p.comune }}{{ ' (' ~ p.provincia ~ ')' if p.provincia }} · passo 6 della trattativa: Crea il dealer e invita</small></span>
+    <span class="ios-badge arancio">Da creare</span>
+  </a>
+  {% endfor %}
+</div>
+<h3 class="ios-sezione">Dealer in avvio</h3>
+{% endif %}
 
 <div class="cs-carte">
   {% for r in righe %}
@@ -23,7 +53,7 @@
     <div class="cs-carta-testa">
       <span class="ios-avatar">{{ r.o.nome|iniziali }}</span>
       <span class="ios-testo"><b>{{ r.o.nome }}</b><small>{{ r.o.TIPI_CLIENTE.get(r.o.tipo_cliente or 'concessionaria') }}{{ ' · ' ~ r.o.marchi_mandato if r.o.marchi_mandato }} · {{ r.provincia or 'provincia non indicata' }} · {{ r.o.piano or 'nessun pacchetto' }}</small></span>
-      {{ stato(r.stato) }}
+      {% if fase == 'tutti' %}<span class="ios-badge">{{ {'onboarding': 'Onboarding', 'prova': 'In prova', 'attivi': 'Attivo', 'sospesi': 'Sospeso'}[r.fase] }}</span>{% else %}{{ stato(r.stato) }}{% endif %}
     </div>
     <dl class="cs-carta-numeri">
       <div><dt>Veicoli</dt><dd>{{ r.n.get('auto', 0) }}</dd></div>
@@ -32,13 +62,24 @@
       <div><dt>Al mese</dt><dd>{{ r.o.canone_mese_cent|euro if r.o.canone_mese_cent else '—' }}</dd></div>
     </dl>
     <div class="cs-carta-piede">
-      {{ salute(r.salute) }}
+      {% if r.fase == 'onboarding' %}
       <span class="cs-avvio" title="Avvio del cliente"><i style="width:{{ r.avvio }}%"></i></span><small>avvio {{ r.avvio }}%</small>
+      <span class="cs-fase-info">Manca: {{ r.mancano[:3]|join(', ') }}{% if r.mancano|length > 3 %} e altri {{ r.mancano|length - 3 }}{% endif %}</span>
+      {% elif r.fase == 'prova' %}
+      {% set giorni = (r.o.prova_fino - oggi).days %}
+      <span class="ios-badge {{ 'arancio' if giorni <= 7 else 'blu' }}">Prova fino al {{ r.o.prova_fino.strftime('%d/%m/%Y') }} · {{ 'oggi' if giorni == 0 else (giorni ~ (' giorno' if giorni == 1 else ' giorni')) }}</span>
+      {{ salute(r.salute) }}
+      {% elif r.fase == 'sospesi' %}
+      <span class="cs-fase-info">Ultimo accesso: {{ r.n.ultimo|da_quanto if r.n.get('ultimo') else 'mai' }}</span>
+      {% else %}
+      {{ salute(r.salute) }}
+      {% if r.salute[3] and r.rischio %}<span class="cs-fase-info">{{ r.salute[3][:2]|join(' · ') }}</span>{% endif %}
+      {% endif %}
       {% if r.insoluti %}<span class="ios-badge rosso">{{ r.insoluti[0] }} scadut{{ 'o' if r.insoluti[0] == 1 else 'i' }}</span>{% endif %}
     </div>
   </a>
   {% else %}
-  <div class="ios-vuoto">{{ i('sede') }}<b>Nessun dealer</b><span>{{ 'Nessun risultato con questi filtri.' if q or filtro else 'Crea il primo con "Nuovo dealer".' }}</span></div>
+  <div class="ios-vuoto">{{ i('sede') }}<b>Nessun dealer {{ {'onboarding': 'in onboarding', 'prova': 'in prova', 'attivi': ('a rischio' if solo_rischio else 'attivo'), 'sospesi': 'sospeso', 'tutti': ''}[fase] }}</b><span>{{ 'Nessun risultato con questi filtri.' if q or tipo else ('Crea il primo con "Nuovo dealer".' if fase in ('onboarding', 'tutti') else 'Qui compariranno quando ce ne saranno.') }}</span></div>
   {% endfor %}
 </div>
 {% endblock %}

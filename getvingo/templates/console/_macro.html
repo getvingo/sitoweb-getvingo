@@ -77,3 +77,15 @@
   <small class="cs-domanda-esito" data-esito aria-live="polite"></small>
 </label>
 {% endmacro %}
+
+{# 08/12/2026, richiesta dell'utente: sottomenu in alto nelle pagine della stessa sezione (piattaforma.SOTTOMENU) #}
+{% macro sottomenu(sezione, attiva) %}
+{% set voci = sottomenu_voci(sezione) %}
+{% if voci|length > 1 %}
+<nav class="cs-schede cs-sottomenu" aria-label="Sottomenu">
+  {% for k, nome, url, n in voci %}
+  <a href="{{ url }}" class="{{ 'attivo' if k == attiva }}" {{ 'aria-current=page' if k == attiva }}>{{ nome }}{% if n %}<span class="cs-sottomenu-n">{{ n }}</span>{% endif %}</a>
+  {% endfor %}
+</nav>
+{% endif %}
+{% endmacro %}

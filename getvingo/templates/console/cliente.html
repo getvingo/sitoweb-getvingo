@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i, indietro, selettore_periodo %}
+{% from "console/_fee.html" import fee_dealer %}
 {% from "console/_macro.html" import numero, barre, salute as badge_salute, stato as badge_stato %}
 {% block titolo %}{{ org.nome }} · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
@@ -8,13 +9,13 @@
 <script src="{{ url_for('static', filename='console-mappa.js', v=versione_statici) }}"></script>{% endif %}{% endblock %}
 {% block contenuto %}
 {# 02/12/2026: una pagina per ogni concessionaria e il suo ecosistema (piattaforma.cliente) #}
-{{ indietro(url_for('piattaforma.clienti')) }}
+{{ indietro(url_for('piattaforma.clienti', fase=fase or 'tutti')) }}
 <header class="cs-cliente-testa">
   <span class="ios-avatar grande">{{ org.nome|iniziali }}</span>
   <div class="cs-cliente-titolo">
     <div class="sopratitolo">Dealer n. {{ org.id }} · cliente dal {{ (org.contratto_dal or org.creata_at)|data('%d/%m/%Y') if (org.contratto_dal or org.creata_at) else '—' }}</div>
     <h1>{{ org.nome }}</h1>
-    <p>{% if org.demo_getvingo %}<span class="ios-badge blu">Demo GETVINGO</span>{% elif org.prova %}<span class="ios-badge blu">{{ 'Demo temporanea' if org.demo_scade else 'Di prova' }}</span>{% endif %}{{ badge_stato(stato) }} {{ badge_salute(salute) }} <span class="tenue">{{ org.piano or 'Nessun pacchetto' }}{% if org.canone_netto_cent %} · {{ org.canone_netto_cent|euro }}/mese{% endif %}</span></p>
+    <p>{% if org.demo_getvingo %}<span class="ios-badge blu">Demo GETVINGO</span>{% elif org.prova %}<span class="ios-badge blu">{{ 'Demo temporanea' if org.demo_scade else 'Di prova' }}</span>{% endif %}{% if fase %}<a class="ios-badge blu" href="{{ url_for('piattaforma.clienti', fase=fase) }}" title="Fase del dealer">{{ {'onboarding': 'Onboarding', 'prova': 'In prova', 'attivi': 'Attivo', 'sospesi': 'Sospeso'}[fase] }}</a> {% endif %}{% if not fase or fase == 'onboarding' %}{{ badge_stato(stato) }} {% endif %}{{ badge_salute(salute) }} <span class="tenue">{{ org.piano or 'Nessun pacchetto' }}{% if org.canone_netto_cent %} · {{ org.canone_netto_cent|euro }}/mese{% endif %}</span></p>
   </div>
   <div class="azioni-titolo">
     {% if aperta %}
@@ -43,6 +44,7 @@
   {{ numero('Account attivi', n.get('utenti', 0), (n.get('utenti_30', 0) ~ ' entrati in 30 giorni') ~ ((' · limite ' ~ org.limite_utenti) if org.limite_utenti else ''), 'rosso' if org.limite_utenti and n.get('utenti', 0) > org.limite_utenti else '') }}
   {{ numero('Tempo risparmiato (stima)', rispar.ore ~ ' h', 'ultimi 30 giorni · ' ~ rispar.euro ~ ' €') }}
 </div>
+{% if fee %}{{ fee_dealer(org, fee, mese_dal, mese_prec, url_for('piattaforma.cliente', org_id=org.id, scheda='prezzo')) }}{% endif %}
 <div class="cs-due">
   <section class="scheda">
     <h2>Salute del cliente</h2>
@@ -254,6 +256,7 @@
 
 {# ------------------------------------------------------------------ PREZZO E PAGAMENTI #}
 {% if scheda == 'prezzo' %}
+{% if fee %}{{ fee_dealer(org, fee, mese_dal, mese_prec) }}{% endif %}
 <div class="cs-due">
   <section class="scheda">
     <h2>Prezzo</h2>
@@ -281,7 +284,7 @@
     <p class="tenue piccolo">Prezzo personalizzato di questo dealer: cambia uno qualsiasi dei valori e il pacchetto diventa "su misura". Veicoli in stock = media giornaliera del mese: ogni veicolo conta dall'ingresso in stock finché non è segnato consegnato, e se sono meno del minimo si fattura il minimo; NFC attivato = adesivo abbinato per la prima volta a un'auto (non quelli di prova).</p>
     <div class="cs-numeri cs-numeri-2 cs-prezzo-mese">
       <div class="cs-num"><span class="cs-num-e">Al mese con lo stock di oggi</span><b class="cs-num-v">{{ org.canone_mese_cent|euro if org.canone_mese_cent else '—' }}</b><small class="cs-num-n">stima{{ (' · sconto ' ~ org.sconto_pct ~ '%') if org.sconto_pct }}{{ (' · attivazione ' ~ org.attivazione_cent|euro) if org.attivazione_cent }}</small></div>
-      <div class="cs-num"><span class="cs-num-e">Questo mese finora</span><b class="cs-num-v">{{ mese[2]|euro }}</b><small class="cs-num-n">{{ ('%g'|format(mese[0])).replace('.', ',') }} veicoli in stock in media{{ (' (minimo ' ~ org.auto_minime ~ ')') if org.auto_minime and org.auto_minime > mese[0] }} · {{ mese[1] }} NFC attivati</small></div>
+      {% if not fee %}<div class="cs-num"><span class="cs-num-e">Questo mese finora</span><b class="cs-num-v">{{ mese[2]|euro }}</b><small class="cs-num-n">{{ ('%g'|format(mese[0])).replace('.', ',') }} veicoli in stock in media{{ (' (minimo ' ~ org.auto_minime ~ ')') if org.auto_minime and org.auto_minime > mese[0] }} · {{ mese[1] }} NFC attivati</small></div>{% endif %}
     </div>
   </section>
   <section class="scheda">

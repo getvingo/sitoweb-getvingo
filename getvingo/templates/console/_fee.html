@@ -1,0 +1,52 @@
+{# Stock per la fee (06/12/2026, richiesta dell'utente; 08/12/2026: lo stesso pezzo in Panoramica, Incassi → Stock per
+   la fee e nella scheda del dealer). f = console.stock_per_fee()[0][org_id] #}
+{% from "_macro.html" import i %}
+
+{% macro num(x) %}{{ (x|string).replace('.', ',') }}{% endmacro %}
+
+{% macro nota_fee() %}
+<p class="tenue piccolo"><b>Media</b> = veicoli in stock in media al giorno: ogni veicolo conta dall'ingresso finché non è consegnato, per il tempo che c'è stato. <b>Da fatturare</b> = la media, almeno il minimo del contratto. <b>Importo</b> = col prezzo del dealer (fisso, per veicolo, per adesivo, sconto).</p>
+{% endmacro %}
+
+{# righe = [{"o": Organizzazione, "fee": f}] #}
+{% macro tabella_fee(righe, mese_dal, mese_prec, titolo=True) %}
+<section class="scheda">
+  <div class="cs-testa-sez">{% if titolo %}<h2>Stock per la fee <small>{{ mese_dal|mese_anno }} finora · {{ mese_prec|mese_anno }}</small></h2>{% else %}<h2>{{ mese_dal|mese_anno }} finora · {{ mese_prec|mese_anno }}</h2>{% endif %}
+    <a class="btn piccolo" href="{{ url_for('piattaforma.stock_fee_csv') }}">{{ i('scarica', 's') }} Scarica in Excel</a></div>
+  <div class="tabella-scorre">
+  <table class="cs-tabella cs-tab-fee">
+    <thead><tr><th>Dealer</th><th class="num">In stock oggi</th><th class="num">Minimo</th>
+      <th class="num">Media {{ mese_dal|mese_anno }}</th><th class="num">Adesivi attivati</th><th class="num">Importo finora</th>
+      <th class="num">Media {{ mese_prec|mese_anno }}</th><th class="num">Da fatturare</th><th class="num">Importo</th></tr></thead>
+    <tbody>
+      {% for r in righe|sort(attribute='o.nome') %}{% set f = r.fee %}
+      <tr><td><a href="{{ url_for('piattaforma.cliente', org_id=r.o.id, scheda='prezzo') }}"><b>{{ r.o.nome }}</b></a><small>{{ r.o.piano or 'nessun pacchetto' }}</small></td>
+        <td class="num">{{ f.oggi }}</td><td class="num">{{ f.minimo or '—' }}</td>
+        <td class="num"><b>{{ num(f.media) }}</b></td><td class="num">{{ f.nfc }}</td>
+        <td class="num">{{ f.importo|euro if f.importo is not none else '—' }}</td>
+        <td class="num"><b>{{ num(f.media_scorso) }}</b></td>
+        <td class="num">{{ num(f.fatturati_scorso) }}</td>
+        <td class="num">{{ f.importo_scorso|euro if f.importo_scorso is not none else '—' }}</td></tr>
+      {% else %}<tr><td colspan="9" class="cs-niente">Nessun dealer.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {{ nota_fee() }}
+</section>
+{% endmacro %}
+
+{# Un solo dealer: mese in corso e mese scorso affiancati #}
+{% macro fee_dealer(org, f, mese_dal, mese_prec, link=None) %}
+<section class="scheda" id="fee">
+  <div class="cs-testa-sez"><h2>Stock per la fee</h2>
+    {% if link %}<a class="btn piccolo" href="{{ link }}">Prezzo e fatture</a>{% endif %}</div>
+  <dl class="cs-fee-dealer">
+    <div><dt>In stock oggi</dt><dd>{{ f.oggi }}<small>minimo del contratto {{ f.minimo or '—' }}</small></dd></div>
+    <div><dt>Media {{ mese_dal|mese_anno }} finora</dt><dd>{{ num(f.media) }}<small>da fatturare {{ num(f.fatturati) }} · {{ f.nfc }} adesivi</small></dd></div>
+    <div><dt>Importo {{ mese_dal|mese_anno }} finora</dt><dd>{{ f.importo|euro if f.importo is not none else '—' }}<small>{{ 'col prezzo del dealer' if f.importo is not none else 'manca il prezzo' }}</small></dd></div>
+    <div><dt>Media {{ mese_prec|mese_anno }}</dt><dd>{{ num(f.media_scorso) }}<small>da fatturare {{ num(f.fatturati_scorso) }} · {{ f.nfc_scorso }} adesivi</small></dd></div>
+    <div><dt>Importo {{ mese_prec|mese_anno }}</dt><dd>{{ f.importo_scorso|euro if f.importo_scorso is not none else '—' }}<small>mese intero</small></dd></div>
+  </dl>
+  {{ nota_fee() }}
+</section>
+{% endmacro %}

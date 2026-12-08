@@ -7,7 +7,7 @@ Se l'invio non riesce il DDT resta valido: `flask archivia-ddt` recupera le copi
 import hashlib
 import os
 
-from flask import current_app
+from flask import current_app, g
 from sqlalchemy import event
 from sqlalchemy.orm import Session
 
@@ -94,11 +94,20 @@ def dimentica(ddt):
 
 def archivia_tutti():
     """Recupero: archivia ogni DDT la cui versione attuale non è ancora in archivio."""
+    # 08/12/2026: tutte le organizzazioni, ognuna con la sua attiva (anche dal pulsante "Archivia ora" della console)
     dest, nuovi = destinazione(), 0
-    for ddt in Ddt.query.order_by(Ddt.id).all():
-        if archivia(ddt, dest):
-            nuovi += 1
-            db.session.commit()
+    mia = g.get("org_id")
+    righe = db.session.execute(db.select(Ddt.id, Ddt.org_id).order_by(Ddt.id)
+                               .execution_options(tutte_le_organizzazioni=True)).all()
+    try:
+        for ddt_id, org_id in righe:
+            g.org_id = org_id
+            ddt = db.session.get(Ddt, ddt_id)
+            if ddt is not None and archivia(ddt, dest):
+                nuovi += 1
+                db.session.commit()
+    finally:
+        g.org_id = mia
     return nuovi, dest.descrizione()
 
 
@@ -129,9 +138,19 @@ def init_app(app):
         ids = db.session.info.pop("ddt_da_archiviare", None)
         if not ids or not app.config.get("ARCHIVIO_ATTIVO", True):
             return risposta
+        # 08/12/2026: ogni DDT si archivia con la SUA organizzazione attiva. Prima si usava quella di chi chiede:
+        # ricaricando la Demo GETVINGO (o una demo per un cliente) dalla console, a fine richiesta l'organizzazione
+        # era già tornata quella della console, il filtro automatico nascondeva i DDT della demo e nessuno finiva
+        # in archivio ("32 DDT senza copia in archivio" in Stato del sistema).
+        mia = g.get("org_id")
         try:
             dest = destinazione()
             for ddt_id in sorted(ids):
+                org_id = db.session.execute(db.select(Ddt.org_id).where(Ddt.id == ddt_id)
+                                            .execution_options(tutte_le_organizzazioni=True)).scalar()
+                if org_id is None:
+                    continue
+                g.org_id = org_id
                 ddt = db.session.get(Ddt, ddt_id)
                 if ddt is not None:
                     archivia(ddt, dest)
@@ -140,4 +159,6 @@ def init_app(app):
         except Exception:
             db.session.rollback()
             app.logger.exception("Archivio DDT non riuscito (recupero: flask archivia-ddt)")
+        finally:
+            g.org_id = mia
         return risposta

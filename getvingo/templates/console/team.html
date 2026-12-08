@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i %}
-{% from "console/_macro.html" import testa %}
+{% from "console/_macro.html" import testa, sottomenu %}
 {% block titolo %}Team Getvingo · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
@@ -8,6 +8,7 @@
 {% call testa('Impostazioni', 'Team Getvingo', 'Chi lavora nella console e cosa può fare. Ognuno entra con il suo account e vede solo le aree della sua mansione.') %}
 <div class="azioni-titolo"><a class="btn primario" href="#nuovo-collaboratore" onclick="document.getElementById('nuovo-collaboratore').open = true">{{ i('piu', 's') }} Aggiungi collaboratore</a></div>
 {% endcall %}
+{{ sottomenu('impostazioni', 'team') }}
 
 <h3 class="ios-sezione">Nel team · {{ membri|length + altri|length }}</h3>
 <div class="ios-gruppo cs-team">

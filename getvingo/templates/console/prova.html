@@ -1,12 +1,17 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i %}
-{% from "console/_macro.html" import testa %}
-{% block titolo %}Demo e test · Console Getvingo{% endblock %}
+{% from "console/_macro.html" import testa, sottomenu %}
+{% block titolo %}{{ 'Dealer di test' if scheda == 'test' else 'Demo Getvingo' }} · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
 {# 03/12/2026 sera, richiesta dell'utente: una sola demo, per provare nuove funzioni e visualizzazioni senza entrare in un
    cliente vero. Le demo per i possibili clienti stanno in Acquisizione → Demo per i clienti. #}
-{{ testa('Impostazioni', 'Demo e test', 'Il dealer di prova di Getvingo: aprilo per provare nuove funzioni e visualizzazioni come le vede un dealer, senza entrare in un cliente. Non entra in incassi, canoni e analisi.') }}
+{% if scheda == 'test' %}
+{{ testa('Demo', 'Dealer di test', 'Dealer usati per i test interni (es. il dealer Getvingo): non sono clienti e non fanno statistica. Si entra senza chiedere il consenso.') }}
+{{ sottomenu('demo', 'test') }}
+{% else %}
+{{ testa('Demo', 'Demo Getvingo', 'Il dealer di prova di Getvingo: aprilo per provare nuove funzioni e visualizzazioni come le vede un dealer, senza entrare in un cliente. Non entra in incassi, canoni e analisi.') }}
+{{ sottomenu('demo', 'getvingo') }}
 
 {% if demo %}
 <section class="scheda cs-demo">
@@ -34,9 +39,11 @@
   </form>
 </section>
 {% endif %}
+{% endif %}
+{% if scheda == 'test' %}
 {% if test %}
 {# 05/12/2026: i dealer di test (es. il dealer Getvingo) stanno con la demo, non in Stato del sistema #}
-<h3 class="ios-sezione">Dealer di test · non sono clienti e non fanno statistica</h3>
+<h3 class="ios-sezione">Non sono clienti e non fanno statistica</h3>
 <div class="ios-gruppo">
   {% for o in test %}
   <div class="ios-riga">
@@ -49,6 +56,10 @@
   </div>
   {% endfor %}
 </div>
+{% else %}
+<div class="ios-vuoto">{{ i('auto') }}<b>Nessun dealer di test</b><span>Un dealer con "getvingo" nel nome finisce qui da solo; uno vero non si segna di prova.</span></div>
 {% endif %}
+{% else %}
 <p class="ios-nota">Per far vedere Getvingo a un possibile cliente con nome, sedi e marchi suoi: dalla trattativa, passo 2 Demo con i suoi dati (elenco in <a href="{{ url_for('piattaforma.demo_clienti') }}">Demo per i clienti</a>).</p>
+{% endif %}
 {% endblock %}

@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i %}
-{% from "console/_macro.html" import testa %}
+{% from "console/_macro.html" import testa, sottomenu %}
 {% block titolo %}Stato del sistema · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
 {{ testa('Impostazioni', 'Stato del sistema', 'I servizi da cui dipende Getvingo, gli ultimi errori del portale. Versione ' ~ s.versione ~ ', avviato ' ~ (s.avvio|da_quanto) ~ '.') }}
+{{ sottomenu('impostazioni', 'sistema') }}
 
 <h3 class="ios-sezione">Servizi</h3>
 <div class="ios-gruppo">
@@ -12,7 +13,12 @@
   <div class="ios-riga">
     <span class="ios-icona {{ '' if c[1] else 'arancio' }}">{{ i('check' if c[1] else 'attenzione', 's') }}</span>
     <span class="ios-testo"><b>{{ c[0] }}</b><small>{{ c[2] }}{% if c|length > 3 and c[3] %} · {{ c[3] }}{% endif %}</small></span>
+    {% if c[0] == 'Archivio PDF dei DDT' and not c[1] and puo_console('impostazioni') %}
+    <form method="post" action="{{ url_for('piattaforma.sistema_archivia_ddt') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button class="btn piccolo primario">{{ i('archivio', 's') }} Archivia ora</button></form>
+    {% else %}
     <span class="ios-badge {{ 'verde' if c[1] else 'arancio' }}">{{ 'OK' if c[1] else 'Da controllare' }}</span>
+    {% endif %}
   </div>
   {% endfor %}
   <div class="ios-riga">

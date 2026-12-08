@@ -5150,10 +5150,10 @@ class TestPacchettiEDealerGetvingo(TestConsoleGetvingo):
             org = servizi.crea_organizzazione("Dealer Getvingo", "prove@getvingo.com", "password9")
             oid = org.id
             db.session.commit()
-        carte = lambda: self.c.get("/piattaforma/clienti").get_data(as_text=True).split('class="cs-carte"')[1]  # noqa: E731
+        carte = lambda: self.c.get("/piattaforma/clienti?fase=tutti").get_data(as_text=True).split('class="cs-carte"')[1]  # noqa: E731
         self.assertNotIn("Dealer Getvingo", carte())
-        # 05/12/2026: i dealer di test stanno in Impostazioni → Demo e test, non in Stato del sistema né nella barra
-        prova = self.c.get("/piattaforma/prova").get_data(as_text=True)
+        # 08/12/2026: i dealer di test stanno in Demo → Dealer di test, non in Stato del sistema né nella barra
+        prova = self.c.get("/piattaforma/prova?scheda=test").get_data(as_text=True)
         self.assertIn("Dealer di test", prova)
         self.assertIn(f"/piattaforma/{oid}/entra", prova)
         self.assertNotIn(f"/piattaforma/{oid}/entra", self.c.get("/piattaforma/sistema").get_data(as_text=True))
@@ -5193,9 +5193,10 @@ class TestConsoleNotte3Dicembre(TestConsoleGetvingo):
             self.assertEqual(self.c.get(url).status_code, 200, url)
         pan = self.c.get("/piattaforma/").get_data(as_text=True)
         self.assertNotIn("Trattative aperte", pan)
-        for gruppo in ("Clienti", "Acquisizione", "Impostazioni"):  # 05/12/2026: tre sezioni, la demo in Impostazioni
+        # 08/12/2026, richiesta dell'utente: sezioni per ciclo del dealer, la Demo separata dalle Impostazioni
+        for gruppo in ("Acquisizione", "Dealer", "Ricavi", "Analisi", "Demo", "Impostazioni"):
             self.assertIn(f'<span class="bl-titolo">{gruppo}</span>', pan)
-        self.assertNotIn('<span class="bl-titolo">Demo</span>', pan)
+        self.assertNotIn('<span class="bl-titolo">Clienti</span>', pan)
         barra = pan.split('class="bl-menu"')[1].split("</nav>")[0]
         for tolta in ("Mappa della rete", "Analisi per proposta", "Demo per i clienti", "<span>Sicurezza</span>"):
             self.assertNotIn(tolta, barra)
@@ -5800,3 +5801,139 @@ class TestVinDaFotoConAssistente(TestAssistenteIA):
         r = self.c.post("/api/vin/leggi-foto", data={"foto": (io.BytesIO(self.FOTO), "vin.jpg", "image/jpeg")},
                         content_type="multipart/form-data")
         self.assertEqual(r.status_code, 503)
+
+
+class TestConsole8Dicembre(TestConsoleGetvingo):
+    """08/12/2026: archivio dei DDT delle demo caricate dalla console; console riordinata per ciclo del dealer."""
+
+    def _ddt_senza_copia(self, org_id):
+        with self.app.app_context():
+            tutte = {"tutte_le_organizzazioni": True}
+            ddt = Ddt.query.filter_by(org_id=org_id).execution_options(**tutte).all()
+            archiviati = {a.ddt_id for a in DdtArchivio.query.filter_by(org_id=org_id).execution_options(**tutte)}
+            return len(ddt), [d.id for d in ddt if d.id not in archiviati]
+
+    def test_ddt_della_demo_ricaricata_dalla_console_vanno_in_archivio(self):
+        self.c.post("/piattaforma/prova/nuova")
+        with self.app.app_context():
+            from getvingo import console
+            demo_id = console.demo_getvingo().id
+        self.assertEqual(self.c.post("/piattaforma/prova/ripristina").status_code, 302)
+        quanti, senza = self._ddt_senza_copia(demo_id)
+        self.assertGreater(quanti, 5)
+        self.assertEqual(senza, [])
+        self.assertNotIn("senza copia in archivio", self.c.get("/piattaforma/sistema").get_data(as_text=True))
+
+    def test_archivia_ora_dalla_console_recupera_le_copie(self):
+        self.app.config["ARCHIVIO_ATTIVO"] = False  # come un invio non riuscito: i DDT restano senza copia
+        self.c.post("/piattaforma/prova/nuova")
+        with self.app.app_context():
+            from getvingo import console
+            demo_id = console.demo_getvingo().id
+        self.assertTrue(self._ddt_senza_copia(demo_id)[1])
+        self.app.config["ARCHIVIO_ATTIVO"] = True
+        r = self.c.post("/piattaforma/sistema/archivia-ddt", follow_redirects=True)
+        self.assertIn("Copie dei DDT archiviate", r.get_data(as_text=True))
+        self.assertEqual(self._ddt_senza_copia(demo_id)[1], [])
+
+    def test_fase_del_dealer(self):
+        from getvingo import console
+        from datetime import date
+        o = Organizzazione(nome="X", attiva=True)
+        oggi = date(2026, 12, 8)
+        self.assertEqual(console.fase_dealer(o, 50, oggi), "onboarding")
+        o.prova_fino = date(2026, 12, 20)
+        self.assertEqual(console.fase_dealer(o, 50, oggi), "onboarding")  # scelta dell'utente: prima l'onboarding
+        self.assertEqual(console.fase_dealer(o, 100, oggi), "prova")
+        o.prova_fino = date(2026, 12, 1)
+        self.assertEqual(console.fase_dealer(o, 100, oggi), "attivi")
+        o.attiva = False
+        self.assertEqual(console.fase_dealer(o, 100, oggi), "sospesi")
+
+    def test_dealer_per_fase_con_numeri_nella_barra(self):
+        from getvingo.models import Prospect
+        with self.app.app_context():
+            db.session.add(Prospect(nome="Autosalone Vinto", fase="vinta"))
+            db.session.add(Prospect(nome="Autosalone Aperto", fase="contattata"))
+            db.session.commit()
+        onb = self.c.get("/piattaforma/clienti?fase=onboarding").get_data(as_text=True)
+        self.assertIn("Altra Auto S.r.l.", onb)          # appena creato: avvio non finito
+        self.assertIn("Manca:", onb)
+        self.assertIn("Autosalone Vinto", onb)           # trattativa vinta, dealer da creare
+        self.assertNotIn("Autosalone Aperto", onb)
+        self.assertNotIn("Altra Auto S.r.l.", self.c.get("/piattaforma/clienti?fase=attivi").get_data(as_text=True)
+                         .split('class="cs-carte"')[1])
+        barra = onb.split('class="bl-menu"')[1].split("</nav>")[0]
+        for voce in ("Proposte", "Onboarding", "In prova", "Attivi e a rischio", "Sospesi", "Incassi", "Demo", "Impostazioni"):
+            self.assertIn(f"<span>{voce}</span>", barra)
+        self.assertIn('class="bl-conta"', barra)
+        self.assertIn('aria-current=page><svg class="icona " aria-hidden="true"><use href="#i-freccia-up"/>'.replace("freccia-up", "freccia-su") + "</svg><span>Onboarding</span>", barra)
+        self.c.post(f"/piattaforma/{self.org2}/stato", data={"azione": "sospendi"})
+        with self.app.app_context():
+            o = db.session.get(Organizzazione, self.org2)
+            o.attiva = False
+            db.session.commit()
+        self.assertIn("Altra Auto S.r.l.", self.c.get("/piattaforma/clienti?fase=sospesi").get_data(as_text=True))
+        for url in ("/piattaforma/clienti", "/piattaforma/clienti?filtro=rischio", "/piattaforma/clienti?fase=prova",
+                    "/piattaforma/clienti?fase=tutti&tipo=rivenditore", "/piattaforma/clienti?fase=attivi&rischio=1"):
+            self.assertEqual(self.c.get(url).status_code, 200, url)
+        scheda = self.c.get(f"/piattaforma/cliente/{self.org2}").get_data(as_text=True)
+        self.assertIn("fase=sospesi", scheda)             # la fase accende la sua voce e il ritorno
+
+    def test_stock_per_la_fee_in_incassi_e_nel_dealer(self):
+        self.c.post(f"/piattaforma/{self.org2}/prezzo", data={"per_auto": "1,50", "auto_minime": "3"})
+        fee = self.c.get("/piattaforma/incassi?scheda=fee").get_data(as_text=True)
+        self.assertIn("Stock per la fee", fee)
+        self.assertIn("Altra Auto S.r.l.", fee)
+        self.assertIn("Scarica in Excel", fee)
+        self.assertIn("Rate e pagamenti", fee)           # sottomenu
+        for scheda in ("riepilogo", "prezzo"):
+            pag = self.c.get(f"/piattaforma/cliente/{self.org2}?scheda={scheda}").get_data(as_text=True)
+            self.assertIn("Stock per la fee", pag, scheda)
+            self.assertIn("minimo del contratto 3", pag, scheda)
+
+    def test_sottomenu_di_demo_analisi_proposte_impostazioni(self):
+        with self.app.app_context():
+            servizi.crea_organizzazione("Dealer Getvingo", "prove@getvingo.com", "password9")
+            db.session.commit()
+        demo = self.c.get("/piattaforma/prova").get_data(as_text=True)
+        self.assertIn("Demo per i clienti", demo)
+        self.assertNotIn("Riporta tra i clienti", demo)  # i dealer di test hanno la loro scheda
+        self.assertIn("Riporta tra i clienti", self.c.get("/piattaforma/prova?scheda=test").get_data(as_text=True))
+        self.assertIn("Mappa della rete", self.c.get("/piattaforma/analisi").get_data(as_text=True))
+        self.assertIn("Analisi per proposta", self.c.get("/piattaforma/nuovi-clienti").get_data(as_text=True))
+        sistema = self.c.get("/piattaforma/sistema").get_data(as_text=True)
+        for scheda in ("Il mio profilo", "Team Getvingo", "Glossario", "Registro"):
+            self.assertIn(scheda, sistema.split('class="cs-schede cs-sottomenu"')[1].split("</nav>")[0])
+
+    def test_ogni_mansione_apre_tutte_le_voci_che_vede(self):
+        import re as _re2
+        from getvingo import console
+        self.c.post("/piattaforma/prova/nuova")
+        for mansione in console.MANSIONI_CONSOLE:
+            email = f"{mansione}@getvingo.com"
+            with self.app.app_context():
+                piatt = console.piattaforma_org()
+                g.org_id = piatt.id
+                u = Utente(org_id=piatt.id, nome=mansione, email=email, ruolo="admin", mansione_console=mansione)
+                u.imposta_password("pw")
+                db.session.add(u)
+                db.session.commit()
+            self.app.config["GESTORI"] = "console@getvingo.com,admin@t.it"
+            self.c.post("/logout")
+            self.c.post("/login", data={"email": email, "password": "pw"})
+            visti, da_vedere = set(), ["/piattaforma/"]
+            while da_vedere:
+                url = da_vedere.pop()
+                if url in visti:
+                    continue
+                visti.add(url)
+                r = self.c.get(url)
+                self.assertEqual(r.status_code, 200, (mansione, url))
+                pag = r.get_data(as_text=True)
+                pezzi = pag.split('class="bl-menu"')[1].split("</nav>")[0]
+                if 'cs-sottomenu' in pag:
+                    pezzi += pag.split('class="cs-schede cs-sottomenu"')[1].split("</nav>")[0]
+                for link in _re2.findall(r'href="(/piattaforma/[^"#]*)"', pezzi):
+                    da_vedere.append(link.replace("&amp;", "&"))
+            self.assertGreater(len(visti), 3, mansione)

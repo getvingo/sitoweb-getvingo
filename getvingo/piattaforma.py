@@ -190,6 +190,8 @@ def init_app(app):
             out["limiti"] = limiti
         return out
 
+    app.jinja_env.globals["menu_console"] = menu_console
+    app.jinja_env.globals["sottomenu_voci"] = sottomenu_voci
     from . import periodo as periodo_mod
     app.jinja_env.globals["periodi_scelte"] = periodo_mod.SCELTE
     app.jinja_env.globals["console_attiva"] = console_attiva
@@ -197,6 +199,106 @@ def init_app(app):
     app.jinja_env.filters["euro"] = lambda cent: "—" if cent is None else (
         f"€ {cent / 100:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".").replace(",00", ""))
     app.jinja_env.filters["mese_anno"] = lambda d: f"{MESI_INTERI[d.month - 1].capitalize()} {d.year}"
+
+
+# ================================================================ MENU DELLA CONSOLE (08/12/2026)
+# Richiesta dell'utente: sezioni per fase del dealer (Proposte, Onboarding, In prova, Attivi e a rischio, Sospesi),
+# Incassi, la Demo separata dalle Impostazioni, sottomenu in alto nelle pagine. Una sola definizione per barra
+# laterale, menu in alto e menu da telefono (prima tre copie scritte a mano in base.html).
+
+SEZIONE_DI = {
+    "indice": "panoramica",
+    "prospect": "proposte", "vendita": "proposte", "analisi_proposta": "proposte", "report_dealer": "proposte",
+    "clienti": "dealer", "cliente": "dealer", "nuova": "dealer",
+    "comunicazioni": "comunicazioni", "incassi": "incassi", "piani": "pacchetti",
+    "analisi": "analisi", "mappa": "analisi",
+    "prova_demo": "demo", "demo_clienti": "demo",
+    "profilo": "impostazioni", "sicurezza": "impostazioni", "team": "impostazioni", "glossario": "impostazioni",
+    "sistema": "impostazioni", "registro": "impostazioni",
+}
+
+# sezione → [(chiave, nome, endpoint, parametri)]: i sottomenu in alto nelle pagine
+SOTTOMENU = {
+    "dealer": [("onboarding", "Onboarding", "clienti", {"fase": "onboarding"}),
+               ("prova", "In prova", "clienti", {"fase": "prova"}),
+               ("attivi", "Attivi e a rischio", "clienti", {"fase": "attivi"}),
+               ("sospesi", "Sospesi", "clienti", {"fase": "sospesi"}),
+               ("tutti", "Tutti i dealer", "clienti", {"fase": "tutti"})],
+    "proposte": [("trattative", "Trattative", "prospect", {}),
+                 ("analisi", "Analisi per proposta", "analisi_proposta", {})],
+    "incassi": [("rate", "Rate e pagamenti", "incassi", {}),
+                ("fee", "Stock per la fee", "incassi", {"scheda": "fee"})],
+    "analisi": [("analisi", "Analisi e previsioni", "analisi", {}),
+                ("mappa", "Mappa della rete", "mappa", {})],
+    "demo": [("getvingo", "Demo Getvingo", "prova_demo", {}),
+             ("clienti", "Demo per i clienti", "demo_clienti", {}),
+             ("test", "Dealer di test", "prova_demo", {"scheda": "test"})],
+    "impostazioni": [("profilo", "Il mio profilo", "profilo", {}), ("sicurezza", "Sicurezza", "sicurezza", {}),
+                     ("team", "Team Getvingo", "team", {}), ("glossario", "Glossario", "glossario", {}),
+                     ("sistema", "Stato del sistema", "sistema", {}), ("registro", "Registro", "registro", {})],
+}
+
+
+def sottomenu_voci(sezione):
+    """[(chiave, nome, url, numero)] del sottomenu, solo le pagine permesse a chi guarda."""
+    u = g.get("utente")
+    conta = console.conta_fasi() if sezione == "dealer" else {}
+    if sezione == "demo":
+        attive = len(console.demo_temporanee()[0]) if console.puo(u, "acquisizione") else 0
+        conta = {"clienti": attive or None, "test": len(console.concessionarie_test()) or None}
+    out = []
+    for chiave, nome, ep, par in SOTTOMENU.get(sezione, []):
+        if not console.puo_pagina(u, "piattaforma." + ep)[0]:
+            continue
+        out.append((chiave, nome, url_for("piattaforma." + ep, **par), conta.get(chiave)))
+    return out
+
+
+def menu_console():
+    """[(titolo del gruppo o None, [voce])]: voce = dict(nome, url, icona, attiva, conta, rischio, entra)."""
+    u = g.get("utente")
+    ep = (request.endpoint or "").split(".")[-1]
+    sezione = SEZIONE_DI.get(ep)
+    fase = g.get("fase_console") if sezione == "dealer" else None
+    puo = lambda area: console.puo(u, area)  # noqa: E731
+    conta = console.conta_fasi() if puo("dealer") else {}
+
+    def voce(nome, endpoint, icona, attiva, numero=None, rischio=None, **par):
+        return {"nome": nome, "url": url_for("piattaforma." + endpoint, **par), "icona": icona, "attiva": attiva,
+                "conta": numero or None, "rischio": rischio or None}
+
+    gruppi = [(None, [voce("Panoramica", "indice", "home", sezione == "panoramica")])]
+    acq = []
+    if puo("acquisizione"):
+        acq.append(voce("Proposte", "prospect", "bandiera", sezione == "proposte", conta.get("proposte")))
+    if puo("dealer"):
+        acq.append(voce("Onboarding", "clienti", "freccia-su", fase == "onboarding", conta.get("onboarding"),
+                        fase="onboarding"))
+    gruppi.append(("Acquisizione", acq))
+    dealer = []
+    if puo("dealer"):
+        dealer += [voce("In prova", "clienti", "orologio", fase == "prova", conta.get("prova"), fase="prova"),
+                   voce("Attivi e a rischio", "clienti", "sede", fase == "attivi", conta.get("attivi"),
+                        conta.get("rischio"), fase="attivi"),
+                   voce("Sospesi", "clienti", "x", fase == "sospesi", conta.get("sospesi"), fase="sospesi")]
+    if puo("comunicazioni"):
+        dealer.append(voce("Comunicazioni", "comunicazioni", "chat", sezione == "comunicazioni"))
+    gruppi.append(("Dealer", dealer))
+    ricavi = []
+    if puo("incassi"):
+        ricavi.append(voce("Incassi", "incassi", "doc", sezione == "incassi"))
+    if puo("pacchetti"):
+        ricavi.append(voce("Pacchetti e prezzi", "piani", "simili", sezione == "pacchetti"))
+    gruppi.append(("Ricavi", ricavi))
+    if puo("analisi"):
+        gruppi.append(("Analisi", [voce("Analisi e previsioni", "analisi", "barre", sezione == "analisi")]))
+    elif puo("dealer"):
+        gruppi.append(("Analisi", [voce("Mappa della rete", "mappa", "pin", sezione == "analisi")]))
+    if puo("demo") or puo("acquisizione"):
+        prima = "prova_demo" if puo("demo") else "demo_clienti"
+        gruppi.append(("Demo", [voce("Demo", prima, "auto", sezione == "demo")]))
+    gruppi.append(("Impostazioni", [voce("Impostazioni", "profilo", "gestione", sezione == "impostazioni")]))
+    return [(t, v) for t, v in gruppi if v]
 
 
 # ================================================================ PANORAMICA
@@ -291,7 +393,7 @@ def indice():
     if len(chiamare) > 3:
         da_fare.append({"icona": "attenzione", "classe": "arancio", "titolo": f"Altri {len(chiamare) - 3} dealer da seguire",
                         "sotto": ", ".join(r["o"].nome for r in chiamare[3:6]) + (" e altri" if len(chiamare) > 6 else ""),
-                        "link": url_for("piattaforma.clienti", filtro="rischio")})
+                        "link": url_for("piattaforma.clienti", fase="attivi", rischio=1)})
     for t in prossimi:
         da_fare.append({"icona": "bandiera", "classe": "rossa" if t.prossimo_il < oggi else "",
                         "titolo": f"{t.prossimo_passo or 'Prossimo passo'} · {t.nome}",
@@ -382,29 +484,43 @@ def _da_fare_altro(elenco, oggi):
 @bp.route("/clienti")
 @solo_gestore
 def clienti():
+    """08/12/2026, richiesta dell'utente: i dealer per fase del ciclo (Onboarding, In prova, Attivi e a rischio,
+    Sospesi; console.fase_dealer). Ogni fase mostra quello che serve lì: cosa manca all'avvio, quando scade la prova,
+    la salute, da quando è sospeso. I vecchi indirizzi con ?filtro= portano alla fase giusta."""
     q = (request.args.get("q") or "").strip().lower()
+    vecchio = {"attiva": "attivi", "prova": "prova", "sospesa": "sospesi", "rischio": "attivi"}
     filtro = request.args.get("filtro", "")
+    fase = request.args.get("fase") or vecchio.get(filtro) or "attivi"
+    if fase not in console.NOMI_FASE and fase != "tutti":
+        fase = "attivi"
+    solo_rischio = fase == "attivi" and (request.args.get("rischio") == "1" or filtro == "rischio")
+    tipo = request.args.get("tipo") or (filtro if filtro in ("concessionaria", "rivenditore") else "")
     if console.sposta_dealer_getvingo():
         db.session.commit()
-    n = console.numeri()
-    passi = console.avvio()
-    insoluti = console.pagamenti_aperti()
+    g.fase_console = fase
     province = {a.org_id: a.provincia for a in console._tutte(Azienda.query)}
     righe = []
-    for o in console.clienti():
+    for r in console.righe_dealer():
+        o = r["o"]
+        if fase != "tutti" and r["fase"] != fase:
+            continue
+        if solo_rischio and not r["rischio"]:
+            continue
+        if tipo and (o.tipo_cliente or "concessionaria") != tipo:
+            continue
         if q and q not in o.nome.lower() and q not in (province.get(o.id) or "").lower():
             continue
-        s = console.salute(o, n.get(o.id, {}), passi.get(o.id, {}), insoluti.get(o.id))
-        st = console.stato_cliente(o)
-        if filtro in ("attiva", "prova", "sospesa") and st[0] != filtro:
-            continue
-        if filtro == "rischio" and s[0] >= 50:
-            continue
-        if filtro in ("concessionaria", "rivenditore") and (o.tipo_cliente or "concessionaria") != filtro:
-            continue
-        righe.append({"o": o, "n": n.get(o.id, {}), "salute": s, "stato": st, "provincia": province.get(o.id, ""),
-                      "avvio": console.percento_avvio(passi.get(o.id, {})), "insoluti": insoluti.get(o.id)})
-    return render_template("console/clienti.html", righe=righe, q=q, filtro=filtro)
+        righe.append(dict(r, provincia=province.get(o.id, ""),
+                          mancano=[nome for k, nome, _ in console.PASSI_AVVIO if not r["passi"].get(k)]))
+    if fase == "attivi":  # i più a rischio in cima
+        righe.sort(key=lambda r: (r["salute"][0], r["o"].nome.lower()))
+    da_creare = []
+    if fase in ("onboarding", "tutti") and console.puo(g.utente, "acquisizione"):
+        da_creare = Prospect.query.filter(Prospect.fase == "vinta", Prospect.cliente_id.is_(None)) \
+            .order_by(Prospect.aggiornato_at.desc()).all()
+    return render_template("console/clienti.html", righe=righe, q=q, fase=fase, tipo=tipo, solo_rischio=solo_rischio,
+                           conta=console.conta_fasi(), da_creare=da_creare, oggi=adesso().date(),
+                           nome_fase=console.NOMI_FASE.get(fase, "Tutti i dealer"))
 
 
 SCHEDE = [("riepilogo", "Riepilogo", "home"), ("rete", "Rete", "pin"), ("analisi", "Analisi", "cronometro"),
@@ -429,6 +545,13 @@ def cliente(org_id):
                azienda=console._tutte(Azienda.query.filter_by(org_id=org.id)).first(),
                rispar=console.risparmio(n.get("ddt_30", 0), n.get("tocchi_30", 0)), aperta=assistenza_aperta(org))
     ctx["manca_fatt"] = dati_mancanti(org, ctx["azienda"])
+    # 08/12/2026: la fase del dealer accende la sua voce nella barra; lo stock per la fee anche nella sua scheda
+    riga = next((r for r in console.righe_dealer() if r["o"].id == org.id), None)
+    g.fase_console = riga["fase"] if riga else None
+    ctx["fase"] = riga["fase"] if riga else None
+    if scheda in ("riepilogo", "prezzo") and not org.prova and console.puo(g.utente, "incassi"):
+        fee, ctx["mese_dal"], ctx["mese_prec"] = console.stock_per_fee([org])
+        ctx["fee"] = fee[org.id]
     if scheda in ("riepilogo", "account"):
         ctx["utenti"] = console._tutte(Utente.query.filter_by(org_id=org.id, supporto=False, eliminato=False)
                                        .order_by(Utente.ruolo != "admin", Utente.ruolo, Utente.nome)).all()
@@ -601,6 +724,7 @@ def dati_mancanti(org, az):
 @bp.route("/nuova", methods=["GET", "POST"])
 @solo_gestore
 def nuova():
+    g.fase_console = "onboarding"  # 08/12/2026: un dealer nuovo comincia dall'onboarding
     piani = Piano.query.order_by(Piano.ordine, Piano.id).all()
     if request.method == "POST":
         f = {k: request.form.get(k, "").strip() for k in ("ragione_sociale", "nome", "email")}
@@ -1036,7 +1160,8 @@ def prova_demo():
     demo = console.demo_getvingo()
     console.sposta_dealer_getvingo()
     db.session.commit()
-    return render_template("console/prova.html", demo=demo, n=console.numeri(), test=console.concessionarie_test())
+    return render_template("console/prova.html", demo=demo, n=console.numeri(), test=console.concessionarie_test(),
+                           scheda="test" if request.args.get("scheda") == "test" else "")
 
 
 @bp.route("/prova/ripristina", methods=["POST"])
@@ -1257,6 +1382,17 @@ def incassi():
         flash(f"Create {n} rate del canone di {console.NOMI_MESI[mese - 1]} {anno}." if n
               else "Nessuna rata da creare: ci sono già, o i clienti non hanno un canone o sono in prova.", "ok")
         return redirect(url_for("piattaforma.incassi"))
+    if request.args.get("scheda") == "fee":
+        # 08/12/2026, richiesta dell'utente: lo stock per la fee anche nella sezione dei pagamenti
+        elenco = console.clienti()
+        fee, mese_dal, mese_prec = console.stock_per_fee(elenco)
+        righe = [{"o": o, "fee": fee[o.id]} for o in elenco]
+        tot_fee = {"corso": sum(r["fee"]["importo"] or 0 for r in righe),
+                   "scorso": sum(r["fee"]["importo_scorso"] or 0 for r in righe),
+                   "oggi": sum(r["fee"]["oggi"] for r in righe),
+                   "senza_prezzo": [r["o"] for r in righe if r["fee"]["importo"] is None and r["o"].attiva]}
+        return render_template("console/incassi_fee.html", righe=righe, mese_dal=mese_dal, mese_prec=mese_prec,
+                               tot=tot_fee)
     filtro = request.args.get("filtro", "aperti")
     fs = _filtri_stat("piattaforma.incassi", filtro=filtro)
     solo = g.get("filtro_dealer")
@@ -1530,6 +1666,24 @@ def comunicazioni():
 @solo_gestore
 def sistema():
     return render_template("console/sistema.html", s=console.stato_sistema())
+
+
+@bp.route("/sistema/archivia-ddt", methods=["POST"])
+@solo_gestore
+def sistema_archivia_ddt():
+    """08/12/2026: recupera subito le copie PDF mancanti (come flask archivia-ddt), senza aprire la Shell di Render."""
+    from . import archivio
+    try:
+        nuovi, dove = archivio.archivia_tutti()
+    except Exception as e:  # noqa: BLE001 — storage non raggiungibile: si riprova
+        db.session.rollback()
+        current_app.logger.exception("Recupero dell'archivio DDT non riuscito")
+        flash(f"Archivio non raggiungibile: {e}", "errore")
+        return redirect(url_for("piattaforma.sistema"))
+    console.registra(f"Archivio DDT: {nuovi} copie recuperate")
+    db.session.commit()
+    flash(f"Copie dei DDT archiviate: {nuovi} ({dove})." if nuovi else "Tutti i DDT hanno già la copia in archivio.", "ok")
+    return redirect(url_for("piattaforma.sistema"))
 
 
 @bp.route("/registro")
