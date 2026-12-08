@@ -6116,3 +6116,35 @@ class TestConsole9Dicembre(TestConsoleGetvingo):
         r = self.c.get(f"/piattaforma/cliente/{self.org2}").get_data(as_text=True)
         self.assertIn("cs-manca-avvio", r)
         self.assertIn('id="avvio"', r)
+
+
+class TestCopieInArchivioDalPortale(Base):
+    """09/12/2026, richiesta dell'utente: dalla pagina del DDT si aprono e si verificano le copie salvate in archivio."""
+
+    def test_apri_e_verifica_le_copie(self):
+        vid = self.abbina()
+        self.parti(vid, "Carrozzeria B")
+        d = self.ddt()
+        with self.app.app_context():
+            riga = DdtArchivio.query.filter_by(ddt_id=d).one()
+            rid, chiave = riga.id, riga.chiave
+        pagina = self.c.get(f"/ddt/{d}").get_data(as_text=True)
+        self.assertIn("Copie in archivio", pagina)
+        self.assertIn(f"/ddt/{d}/archivio/{rid}", pagina)
+        r = self.c.get(f"/ddt/{d}/archivio/{rid}")
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.data.startswith(b"%PDF"))
+        self.assertIn("Integra", self.c.get(f"/ddt/{d}?verifica=1").get_data(as_text=True))
+        # una copia cambiata o sparita si vede
+        percorso = f"{self.app.config['ARCHIVIO_DIR']}/{chiave}"
+        with open(percorso, "ab") as f:
+            f.write(b"x")
+        self.assertIn("Diversa da quella salvata", self.c.get(f"/ddt/{d}?verifica=1").get_data(as_text=True))
+        import os
+        os.remove(percorso)
+        self.assertIn("Non trovata", self.c.get(f"/ddt/{d}?verifica=1").get_data(as_text=True))
+        self.assertEqual(self.c.get(f"/ddt/{d}/archivio/{rid}").status_code, 404)
+        # il partner lavorazioni non vede l'archivio della concessionaria
+        self.entra("carr")
+        self.assertNotIn("Copie in archivio", self.c.get(f"/ddt/{d}").get_data(as_text=True))
+        self.assertIn(self.c.get(f"/ddt/{d}/archivio/{rid}").status_code, (403, 404))

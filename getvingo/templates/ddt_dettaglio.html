@@ -204,6 +204,31 @@
   {% endif %}
 </ul>
 
+{# 09/12/2026, richiesta dell'utente: dal portale si vede e si verifica la copia fissa salvata in archivio #}
+{% if copie is not none %}
+<h2 class="ddt-titolo" id="archivio">{{ i('archivio', 's') }} Copie in archivio</h2>
+<p class="spiega">A ogni cambio del DDT (emissione, firme, arrivo, modifiche, annullamento) si salva una copia PDF fissa,
+  che non si sovrascrive mai, {{ 'su uno spazio esterno (S3/R2)' if copie.dove == 'S3' else 'sul disco del server' }}.
+  "Verifica" rilegge ogni copia e controlla che sia identica a quella salvata (stessa impronta SHA-256).</p>
+{% if copie.righe %}
+<ul class="ddt-copie">
+  {% for x, esito in copie.righe %}
+  <li><span class="ddt-copie-testo"><b>{{ x.at|data }}</b><small>{{ 'Prima copia' if loop.first else 'Versione ' ~ loop.index }} · impronta {{ x.impronta[:12] }}…</small></span>
+    {% if esito == 'integra' %}<span class="badge ok">Integra</span>
+    {% elif esito == 'diversa' %}<span class="badge danno">Diversa da quella salvata</span>
+    {% elif esito == 'mancante' %}<span class="badge danno">Non trovata</span>{% endif %}
+    <a class="btn piccolo" href="{{ url_for('main.ddt_copia_archivio', ddt_id=d.id, riga_id=x.id) }}" target="_blank" rel="noopener">{{ i('doc', 's') }} Apri</a></li>
+  {% endfor %}
+</ul>
+<div class="azioni" style="margin-top:8px">
+  {% if copie.verificate %}<span class="tenue piccolo">{{ copie.righe|selectattr(1, 'equalto', 'integra')|list|length }} di {{ copie.righe|length }} integre · verificato adesso</span>
+  {% else %}<a class="btn piccolo" href="{{ url_for('main.ddt_dettaglio', ddt_id=d.id, verifica=1) }}#archivio">{{ i('check', 's') }} Verifica le copie</a>{% endif %}
+</div>
+{% else %}
+<p class="tenue piccolo">Ancora nessuna copia in archivio: si salva entro pochi secondi da ogni cambio. Se resta vuota, nella console premi "Archivia ora".</p>
+{% endif %}
+{% endif %}
+
 {% if false %}{# 22/11/2026: il ritiro non scade, niente da rinnovare #}
 <form method="post" action="{{ url_for('main.ddt_rinnova', ddt_id=d.id) }}" class="azioni" style="margin-top:6px">
   {{ csrf_input() }}<input type="hidden" name="ore" value="24">

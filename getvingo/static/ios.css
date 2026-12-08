@@ -1352,3 +1352,10 @@ h1 > .info-btn { width: 24px; height: 24px; font-size: 13px; vertical-align: 6px
 .info-riga { display: flex; align-items: center; gap: 0; margin: var(--sp-2) 0; color: var(--ios-testo-2); font-size: 13px; }
 .info-riga .info-btn { margin: 0 8px 0 0; }
 .cs-manca-avvio { font-size: 13px; font-weight: 600; color: var(--ios-arancio); }
+/* Copie in archivio del DDT (09/12/2026) */
+.ddt-copie { list-style: none; margin: 0; padding: 0; border-radius: 12px; background: var(--ios-superficie); }
+.ddt-copie li { display: flex; align-items: center; gap: var(--sp-3); padding: 10px 14px; border-top: 1px solid var(--ios-separatore); }
+.ddt-copie li:first-child { border-top: 0; }
+.ddt-copie-testo { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ddt-copie-testo small { color: var(--ios-testo-2); font-size: 12px; }
+.ddt-copie .badge.ok { background: color-mix(in srgb, var(--ios-verde) 16%, transparent); color: var(--ios-verde); }

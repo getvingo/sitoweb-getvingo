@@ -2591,7 +2591,37 @@ def ddt_dettaglio(ddt_id):
         puo_lavorazione=attivo and not d.multiplo and servizi.puo_completare_lavorazione(m, g.utente),
         puo_annullare=attivo and g.utente.ruolo == "admin",
         puo_rinnovare=attivo and m.stato == "predisposto" and servizi.puo_modificare(d, g.utente),
-        nome_suggerito=m.conducente or g.utente.nome, raggio=servizi.RAGGIO_ARRIVO_M, lavorazioni=Movimento.LAVORAZIONI)
+        nome_suggerito=m.conducente or g.utente.nome, raggio=servizi.RAGGIO_ARRIVO_M, lavorazioni=Movimento.LAVORAZIONI,
+        copie=_copie_archivio(d))
+
+
+def _copie_archivio(d):
+    """Le copie in archivio del DDT per la sezione "Copie in archivio" (solo personale interno). Con ?verifica=1 si
+    rilegge ogni copia e si confronta l'impronta (integra / diversa / mancante)."""
+    if not g.utente.interno:
+        return None
+    from . import archivio
+    verifica = request.args.get("verifica") == "1"
+    dest = archivio.destinazione() if verifica else None
+    return {"righe": [(x, archivio.verifica(x, dest) if verifica else None) for x in d.archiviazioni],
+            "verificate": verifica, "dove": archivio.destinazione().descrizione().split(" ")[0]}
+
+
+@bp.route("/ddt/<int:ddt_id>/archivio/<int:riga_id>")
+@login_richiesto
+def ddt_copia_archivio(ddt_id, riga_id):
+    """09/12/2026, richiesta dell'utente: aprire dal portale la copia PDF fissa salvata in archivio (non il PDF rifatto
+    adesso), per verificare cosa c'è davvero. Solo personale interno che vede il DDT."""
+    from . import archivio
+    d = _ddt_visibile(ddt_id)
+    if not g.utente.interno:
+        abort(403)
+    riga = next((x for x in d.archiviazioni if x.id == riga_id), None) or abort(404)
+    dati = archivio.destinazione().leggi(riga.chiave)
+    if dati is None:
+        abort(404, "La copia non è più nell'archivio.")
+    nome = f"DDT_{d.numero:05d}_{d.anno}_archivio_{riga.at:%Y%m%d-%H%M%S}.pdf"
+    return Response(dati, mimetype="application/pdf", headers={"Content-Disposition": f'inline; filename="{nome}"'})
 
 
 # ---------------------------------------------------------------- DDT multiplo

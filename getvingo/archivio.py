@@ -29,6 +29,14 @@ class _Cartella:
     def descrizione(self):
         return "cartella " + self.cartella
 
+    def leggi(self, chiave):
+        """I byte della copia, o None se il file non c'è più."""
+        try:
+            with open(os.path.join(self.cartella, chiave), "rb") as f:
+                return f.read()
+        except OSError:
+            return None
+
     def elimina(self, chiave):
         try:
             os.remove(os.path.join(self.cartella, chiave))
@@ -48,6 +56,12 @@ class _S3:
 
     def descrizione(self):
         return "S3 bucket " + self.bucket
+
+    def leggi(self, chiave):
+        try:
+            return self.client.get_object(Bucket=self.bucket, Key=chiave)["Body"].read()
+        except Exception:
+            return None
 
     def elimina(self, chiave):
         try:  # con la conservazione bloccata (retention) lo storage può rifiutare: la copia resta lì
@@ -82,6 +96,15 @@ def archivia(ddt, dest=None):
     riga = DdtArchivio(ddt=ddt, org_id=ddt.org_id, at=ora, impronta=impronta, chiave=chiave)
     db.session.add(riga)
     return riga
+
+
+def verifica(riga, dest=None):
+    """09/12/2026, richiesta dell'utente (verificare l'archivio dal portale): "integra" se il PDF in archivio ha ancora
+    la stessa impronta registrata, "diversa" se è stato cambiato, "mancante" se non c'è più."""
+    dati = (dest or destinazione()).leggi(riga.chiave)
+    if dati is None:
+        return "mancante"
+    return "integra" if hashlib.sha256(dati).hexdigest() == riga.impronta else "diversa"
 
 
 def dimentica(ddt):
