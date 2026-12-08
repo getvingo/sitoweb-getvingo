@@ -15,7 +15,7 @@
     data-cerca="{{ [v.marca, v.modello, v.versione, v.colore, v.vin, v.targa, v.sede.nome if v.sede else '', p.prossima_fase]|select|join(' ')|lower }}">
   <td class="cella-auto"><div>{{ marchio(v) }}
     <span><a href="{{ url_for('main.veicolo', veicolo_id=v.id) }}#preparazione"><b>{{ v.descrizione }}</b></a>
-      <small>{{ badge_condizione(v) }}{% if v.targa %} <span class="targa-chip">{{ v.targa }}</span>{% endif %} <span class="vin">{{ v.vin[-8:] }}</span></small></span></div></td>
+      <small>{{ badge_condizione(v) }}{% if v.targa %} <span class="targa-chip">{{ v.targa }}</span>{% endif %} <span class="vin">…{{ v.vin[-8:] }}</span></small></span></div></td>
   {# 14/11/2026: stesse colonne delle Lavorazioni (Auto · Cosa · Avanzamento · Entro · Da) #}
   <td class="cella-cosa">{% if bloccata %}<b class="testo-ritardo">{{ p.prossima_fase }}: in attesa</b><small>prima va verificato il danno</small>{% else %}<b>{{ p.prossima_fase }}</b><small>attività {{ fatti + 1 }} di 4{% if v.sede %} · {{ v.sede.nome }}{% endif %}</small>{% endif %}</td>
   <td class="cella-avanz"><span class="pillola-stato"><i aria-hidden="true"></i>{% if rit %}In ritardo di {{ rit }}{% else %}Nei tempi{% endif %}</span>
@@ -142,7 +142,7 @@
         data-cerca="{{ [v.marca, v.modello, v.versione, v.colore, v.vin, v.targa, v.consegna_sede.nome if v.consegna_sede else '']|select|join(' ')|lower }}">
       <td class="cella-auto"><div>{{ marchio(v) }}
         <span><a href="{{ url_for('main.veicolo', veicolo_id=v.id) }}#consegna"><b>{{ v.descrizione }}</b></a>
-          <small>{{ badge_condizione(v) }} · <span class="vin">{{ v.vin[-8:] }}</span>{% if v.targa %} · <span class="targa">{{ v.targa }}</span>{% endif %}</small></span></div></td>
+          <small>{{ badge_condizione(v) }} · <span class="vin">…{{ v.vin[-8:] }}</span>{% if v.targa %} · <span class="targa">{{ v.targa }}</span>{% endif %}</small></span></div></td>
       <td class="cella-stato">{% if v.verso_consegna %}<span class="pillola-stato"><i aria-hidden="true"></i>In viaggio verso {{ v.consegna_sede.nome }}</span><small>con l'ultimo DDT {{ v.movimento_aperto.ddt.sigla }}</small>
         {% elif not v.consegna_sede %}<span class="pillola-stato"><i aria-hidden="true"></i>Sede di consegna da indicare</span>
         {% else %}<span class="pillola-stato"><i aria-hidden="true"></i>{{ v.consegna_sede.nome }}</span>
@@ -194,7 +194,7 @@
     {% for v in consegnate %}
     <tr class="riga-stock consegnato" data-url="{{ url_for('main.veicolo', veicolo_id=v.id) }}">
       <td class="cella-auto"><div>{{ marchio(v) }}<span><a href="{{ url_for('main.veicolo', veicolo_id=v.id) }}"><b>{{ v.descrizione }}</b></a>
-        <small>{{ badge_condizione(v) }} · <span class="vin">{{ v.vin[-8:] }}</span>{% if v.targa %} · <span class="targa">{{ v.targa }}</span>{% endif %}</small></span></div></td>
+        <small>{{ badge_condizione(v) }} · <span class="vin">…{{ v.vin[-8:] }}</span>{% if v.targa %} · <span class="targa">{{ v.targa }}</span>{% endif %}</small></span></div></td>
       <td class="cella-stato">{{ v.sede.nome if v.sede else '—' }}</td>
       <td class="cella-da">{{ v.consegnato_at|data('%d/%m/%Y %H:%M') }}</td>
       <td class="cella-azione">{{ annulla(annullabile(v.id, 'consegna'), 'Annulla consegna', url_for('main.preparazione', vista='consegnate', tipologia=tipologia)) }}</td>

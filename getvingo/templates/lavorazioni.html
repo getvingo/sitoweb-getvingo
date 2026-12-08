@@ -62,7 +62,7 @@
         data-cerca="{{ [v.marca, v.modello, v.versione, v.colore, v.vin, v.targa, sede.nome, m.lavorazione, m.lavorazione_note]|select|join(' ')|lower }}">
       <td class="cella-auto"><div>{{ marchio(v) }}
         <span><a href="{{ url_for('main.veicolo', veicolo_id=v.id) }}"><b>{{ v.descrizione }}</b></a>
-          <small>{{ badge_condizione(v) }}{% if v.targa %} <span class="targa-chip">{{ v.targa }}</span>{% endif %} <span class="vin">{{ v.vin[-8:] }}</span></small></span></div></td>
+          <small>{{ badge_condizione(v) }}{% if v.targa %} <span class="targa-chip">{{ v.targa }}</span>{% endif %} <span class="vin">…{{ v.vin[-8:] }}</span></small></span></div></td>
       <td class="cella-cosa"><b>{{ m.lavorazione }}</b><small title="{{ m.lavorazione_note }}">{{ m.lavorazione_note or '—' }}</small></td>
       <td class="cella-avanz"><span class="pillola-stato"><i aria-hidden="true"></i>{% if stato_m == 'finita' %}Finita, da ritirare{% elif stato_m == 'ritardo' %}In ritardo di {{ m.giorni_ritardo }} {{ 'giorno' if m.giorni_ritardo == 1 else 'giorni' }}{% else %}Nei tempi{% endif %}</span>
         <div class="mini-barra" aria-hidden="true"><span style="width:{{ m.avanzamento_lavorazione }}%"></span></div>

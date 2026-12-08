@@ -23,6 +23,7 @@
   <h1>Consegne</h1>
   <p class="descrizione-pagina">{{ 'Il calendario delle consegne al cliente finale: si fissano negli orari d’ufficio, una per sede ogni mezz’ora, dopo che l’auto è pronta.' if modifica else 'Le consegne fissate per i tuoi clienti.' }}</p>
 </div></div>
+<div class="cons-sezioni">
 
 {% set primo, ultimo = per_giorno[0][0], per_giorno[-1][0] %}
 <section class="y-box">
@@ -51,8 +52,9 @@
   <div class="y-box-testa"><div><h2>Da fissare · {{ candidati|length }}</h2><span>Auto pronte o in preparazione senza appuntamento: prima le pronte</span></div></div>
   {% for v in candidati %}
   <div class="cons-riga">
-    <div class="y-auto">{{ logo_marca(v.marca, 30) }}<div><b>{{ v.descrizione }}</b>
-      <small class="y-vin"><span class="y-mono">…{{ v.vin[-8:] }}</span> · {{ quando_pronta(v) }}{% if v.cliente_nome %} · {{ v.cliente_nome }}{% endif %}{% if v.venditore %} · {{ v.venditore.nome }}{% endif %}</small></div></div>
+    <div class="y-auto">{{ logo_marca(v.marca, 30) }}<div><b><a class="cons-nome" href="{{ url_for('main.dati_auto', veicolo_id=v.id, torna=request.full_path) }}">{{ v.descrizione }}</a></b>
+      <small class="y-vin"><span class="y-mono">…{{ v.vin[-8:] }}</span> · {{ quando_pronta(v) }}{% if v.cliente_nome %} · {{ v.cliente_nome }}{% endif %}{% if v.venditore %} · {{ v.venditore.nome }}{% endif %}</small>
+      <a class="cons-anagrafica" href="{{ url_for('main.dati_auto', veicolo_id=v.id, torna=request.full_path) }}">Anagrafica del veicolo ›</a></div></div>
     {{ modulo(v) }}
   </div>
   {% else %}<p class="y-vuoto">Nessuna auto da fissare.</p>{% endfor %}
@@ -63,8 +65,9 @@
   <div class="y-box-testa"><div><h2>Prossime consegne · {{ prossime|length }}</h2><span>In ordine di data</span></div></div>
   {% for v in prossime %}
   <div class="cons-riga">
-    <div class="y-auto">{{ logo_marca(v.marca, 30) }}<div><b>{{ v.consegna_prevista_at|data('%d/%m %H:%M') }} · {{ v.descrizione }}</b>
-      <small class="y-vin">{{ v.cliente_nome or 'cliente da indicare' }} · {{ v.consegna_sede.nome if v.consegna_sede }} · {{ quando_pronta(v) }}</small></div></div>
+    <div class="y-auto">{{ logo_marca(v.marca, 30) }}<div><b>{{ v.consegna_prevista_at|data('%d/%m %H:%M') }} · <a class="cons-nome" href="{{ url_for('main.dati_auto', veicolo_id=v.id, torna=request.full_path) }}">{{ v.descrizione }}</a></b>
+      <small class="y-vin"><span class="y-mono">…{{ v.vin[-8:] }}</span> · {{ v.cliente_nome or 'cliente da indicare' }} · {{ v.consegna_sede.nome if v.consegna_sede }} · {{ quando_pronta(v) }}</small>
+      <a class="cons-anagrafica" href="{{ url_for('main.dati_auto', veicolo_id=v.id, torna=request.full_path) }}">Anagrafica del veicolo ›</a></div></div>
     {% if modifica %}
     <details class="cons-cambia"><summary class="btn piccolo">Sposta</summary>{{ modulo(v) }}
       <form method="post" action="{{ url_for('main.appuntamento_consegna', veicolo_id=v.id) }}">{{ csrf_input() }}
@@ -74,4 +77,5 @@
   </div>
   {% else %}<p class="y-vuoto">Nessuna consegna in programma.</p>{% endfor %}
 </section>
+</div>
 {% endblock %}

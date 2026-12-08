@@ -6,7 +6,7 @@
 <form method="post" enctype="multipart/form-data" id="form-danno" class="tocco" data-foto data-foto-manca="Serve almeno una foto del danno.">
   {{ csrf_input() }}{% if mov %}<input type="hidden" name="movimento" value="{{ mov.id }}">{% endif %}
   {{ indietro(url_for('main.tocco_scelta', veicolo_id=v.id) if g.utente.interno else url_for('main.home')) }}
-  <div class="tocco-titolo"><small class="sopra">{{ v.descrizione }} · {{ v.vin[-8:] }}{% if mov %} · all'arrivo del DDT {{ mov.ddt.sigla }}{% endif %}</small>
+  <div class="tocco-titolo"><small class="sopra">{{ v.descrizione }} · …{{ v.vin[-8:] }}{% if mov %} · all'arrivo del DDT {{ mov.ddt.sigla }}{% endif %}</small>
     <h1>Segnala un danno</h1></div>
   <div class="foto-danno">
     <div class="anteprime" data-foto-anteprime></div>

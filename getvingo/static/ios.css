@@ -670,7 +670,7 @@ small { font-size: max(12px, .85em); }
 .nav-basso a, .pillola-togli, .y-reparto, .y-ev b, .y-fascia th span, .etichette-auto .km-lista, .etichette-auto .badge,
 .cella-auto small .badge, .badge-comm, .tabella-stock thead th, .cella-auto small .targa-chip, .bl-titolo, .targa-grande.piccola,
 .vend-dati dt, .y-tab th, .campo > span, .etichetta-campo, .sezione-t, .sopratitolo, .y-tab td small, .v-marca small,
-.na-riga .fonte, .na-vin-gruppi small, .y-vin, .y-vin .y-mono, small.y-mono, .y-mono small, .y-att, small.tenue, .targa-chip, .badge,
+.na-riga .fonte, .na-vin-gruppi small, .y-vin, .y-vin .y-mono, small.y-mono, .y-mono small, .y-att:not(.y-num-n):not(b), small.tenue, .targa-chip, .badge,
 .cs-salute small, .cs-carta-piede small, .cs-carta-numeri dt, .cs-tab-mansioni th.cs-verticale span, .cs-barra small,
 .cs-prev-col small, .cs-prev-col b, .vend-consegna small, .cs-num-n, .cs-tabella td small, .cs-tabella th {
   font-size: 12px !important; }
@@ -1259,3 +1259,59 @@ input[type=search]:focus, .ricerca input:focus, .trova input:focus, .y-cerca inp
 .cs-fee-dealer dt { font-size: 12px; color: var(--ios-testo-2); }
 .cs-fee-dealer dd { margin: 2px 0 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .cs-fee-dealer dd small { display: block; font-size: 12px; font-weight: 400; color: var(--ios-testo-2); }
+
+/* ============================================================
+   7 · Controllo del 08/12/2026 (richiesta dell'utente: allineamenti, coerenza tra pagine, chiaro e scuro)
+   ============================================================ */
+/* Veicoli in stock: intestazione su una riga, colonne fisse per telaio, tempo e mappa, segnaposto staccato dal bordo */
+.tabella-stock thead th { white-space: nowrap; vertical-align: bottom; }
+.stock-elenco .tabella-stock .c-telaio { width: 118px; }
+.stock-elenco .tabella-stock .c-da { width: 92px; }
+.stock-elenco .tabella-stock .c-mappa { width: 64px; }
+.stock-elenco .tabella-stock .cella-telaio { white-space: nowrap; }
+.stock-elenco .tabella-stock .cella-da { white-space: nowrap; }
+.tabella-stock .cella-mappa { text-align: center; padding-right: 16px !important; }
+.tabella-stock thead th:last-child { padding-right: 16px; }
+/* DDT da computer: numero e stato stretti quanto serve, lo spazio va a auto, tratta e conducente (prima "Piazzale Villo…" con Stato mezzo vuoto) */
+@media (min-width: 1024px) {
+  .tabella-ddt .c-num { width: 116px; } .tabella-ddt .c-stato { width: 150px; }
+  .tabella-ddt .c-auto { width: 27%; } .tabella-ddt .c-tratta { width: 29%; } .tabella-ddt .c-chi { width: auto; }
+  .tabella-ddt .cella-num small { white-space: nowrap; overflow: visible; text-overflow: clip; }
+  .tabella-ddt .cella-tratta span, .tabella-ddt .cella-tratta small, .tabella-ddt .cella-chi span, .tabella-ddt .cella-chi small {
+    white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+}
+/* Consegne: riquadri staccati come nelle altre pagine e anagrafica del veicolo da ogni riga */
+.cons-sezioni { display: grid; gap: var(--sp-4); }
+.cons-nome { color: inherit; text-decoration: none; }
+.cons-nome:hover { color: var(--ios-tinta); text-decoration: underline; }
+.cons-anagrafica { display: inline-block; margin-top: 4px; font-size: 13px; font-weight: 600; color: var(--ios-tinta); text-decoration: none; }
+.cons-anagrafica:hover { text-decoration: underline; }
+/* Filtri di stato: nella voce "Tutte" attiva l'icona si vede (prima bianca su cerchio bianco, un pallino vuoto) */
+.stato-voce.tutte.attivo .stato-icona { background: color-mix(in srgb, var(--ios-tinta-testo) 20%, transparent) !important; }
+/* Lavorazioni e preparazioni da computer: più spazio al nome dell'auto (prima "Volkswagen Tiguan …" e telaio tagliato), meno alla colonna dei pulsanti */
+@media (min-width: 1024px) {
+  .tabella-fasi .c-auto { width: 27%; } .tabella-fasi .c-cosa { width: 20%; } .tabella-fasi .c-avanz { width: 17%; }
+  .tabella-fasi .c-entro { width: 11%; } .tabella-fasi .c-da { width: 8%; } .tabella-fasi .c-azione { width: 200px; }
+  .tabella-fasi .cella-auto small.etichette-auto, .tabella-fasi .cella-auto small { white-space: normal; flex-wrap: wrap; }
+}
+/* Danni da computer: stato e "⋯" stretti, lo spazio a danno e "dove e quando" che vanno a capo invece di tagliarsi */
+@media (min-width: 1024px) {
+  .tabella-danni .c-auto { width: 26%; } .tabella-danni .c-danno { width: 32%; } .tabella-danni .c-dove { width: auto; }
+  .tabella-danni .c-stato { width: 180px; } .tabella-danni .c-azione { width: 64px; }
+  .tabella-danni td:nth-child(2) small, .tabella-danni td:nth-child(3) small, .tabella-danni td:nth-child(3) span {
+    white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+}
+/* Scheda auto da computer: se la colonna principale non ha niente (auto ferma senza DDT, lavori o preparazione) non resta un buco */
+.scheda-colonna .col-principale:not(:has(*))::before {
+  content: "Nessun DDT su questo telaio. Per spostarla emetti un DDT dal tocco dell'adesivo o predisponi un DDT da ritirare; per prepararla usa Metti in preparazione.";
+  display: block; padding: var(--sp-5, 20px); border-radius: var(--ios-r-carta, 16px); background: var(--ios-superficie);
+  color: var(--ios-testo-2); font-size: 14px; line-height: 1.5; }
+/* Console: numeri delle carte dei dealer a 4 colonne solo se ci stanno (prima "DDT 30 gg" andava a capo), tabella della fee compatta */
+.cs-carta-numeri { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); }
+.cs-carta-numeri dt { white-space: nowrap; }
+.cs-tab-fee th, .cs-tab-fee td { padding-left: 8px !important; padding-right: 8px !important; }
+.cs-tab-fee th { white-space: normal; vertical-align: bottom; line-height: 1.25; }
+.cs-tab-fee td:first-child, .cs-tab-fee th:first-child { min-width: 150px; }
+/* Pacchetti e prezzi: Start, Pro e Max sulla stessa riga a tutta larghezza, il modulo del nuovo pacchetto sotto (prima Max finiva da solo sotto) */
+.cs-due-larga:has(> .cs-piani) { grid-template-columns: minmax(0, 1fr) !important; }
+@media (min-width: 900px) { .cs-due-larga > .cs-piani { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
