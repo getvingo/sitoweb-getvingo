@@ -528,7 +528,7 @@ def primo_adesivo_libero(uid, origine, utente=None):
 
 
 def blocco_telaio(tag, vin):
-    """10/12/2026, scelta dell'utente: l'abbinamento è definitivo. Un adesivo già abbinato a un telaio non si
+    """09/12/2026, scelta dell'utente: l'abbinamento è definitivo. Un adesivo già abbinato a un telaio non si
     abbina mai a un altro (nemmeno dopo consegna o eliminazione dell'auto): solo di nuovo a quello stesso telaio.
     Ritorna il messaggio d'errore, o None se si può abbinare."""
     if tag is not None and tag.primo_vin and vin and tag.primo_vin != vin:

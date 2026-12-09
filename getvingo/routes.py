@@ -2039,7 +2039,7 @@ def _targa_insolita():
 def nuova_auto():
     """Auto nuova in stock: entra solo abbinata al suo adesivo NFC (scelto tra quelli liberi)."""
     sedi = Sede.query.filter_by(attiva=True, tipo="propria").order_by(Sede.nome).all()
-    # 10/12/2026: abbinamento definitivo, si scelgono solo adesivi mai stati su un telaio
+    # 09/12/2026: abbinamento definitivo, si scelgono solo adesivi mai stati su un telaio
     liberi = Tag.query.filter(Tag.veicolo_id.is_(None), or_(Tag.primo_vin.is_(None), Tag.primo_vin == ""),
                               Tag.trasferito_at.is_(None)).order_by(Tag.codice).all()
     if request.method == "POST":
