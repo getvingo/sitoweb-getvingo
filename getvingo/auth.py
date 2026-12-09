@@ -312,6 +312,22 @@ def robots():
                     f"Sitemap: {sito}/sitemap.xml\n", mimetype="text/plain")
 
 
+@bp.route("/.well-known/apple-app-site-association")
+@bp.route("/apple-app-site-association")
+def apple_app_site_association():
+    """09/12/2026: link universali dell'app iPhone (app-iphone/): un adesivo toccato con l'app installata apre
+    l'app invece di Safari. Spento finché su Render non c'è GETVINGO_APPLE_TEAM_ID (Team ID dell'account Apple
+    Developer a pagamento: con l'account gratuito i link universali non si possono attivare)."""
+    import json
+    import os
+    team = (os.environ.get("GETVINGO_APPLE_TEAM_ID") or "").strip()
+    if not team:
+        abort(404)
+    app_id = f"{team}.{os.environ.get('GETVINGO_APPLE_BUNDLE_ID') or 'com.getvingo.app'}"
+    dati = {"applinks": {"details": [{"appIDs": [app_id], "components": [{"/": "/t"}, {"/": "/t/*"}]}]}}
+    return Response(json.dumps(dati), mimetype="application/json")
+
+
 @bp.route("/sitemap.xml")
 def sitemap():
     sito = current_app.config["SITO_URL"]

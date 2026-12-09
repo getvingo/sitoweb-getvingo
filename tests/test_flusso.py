@@ -4338,6 +4338,28 @@ class TestLinkUnicoAdesivi(Base):
         self.assertIn("/t?uid=", self.c.get("/admin/adesivi/scrivi").get_data(as_text=True))
 
 
+class TestAppIphone(Base):
+    """09/12/2026: app iPhone (app-iphone/): link universali spenti finché non c'è il Team ID di Apple."""
+
+    def test_link_universali_solo_col_team_id(self):
+        import json, os
+        self.assertEqual(self.c.get("/.well-known/apple-app-site-association").status_code, 404)
+        os.environ["GETVINGO_APPLE_TEAM_ID"] = "ABCDE12345"
+        try:
+            r = self.c.get("/.well-known/apple-app-site-association")
+        finally:
+            del os.environ["GETVINGO_APPLE_TEAM_ID"]
+        self.assertEqual((r.status_code, r.mimetype), (200, "application/json"))
+        dettagli = json.loads(r.data)["applinks"]["details"][0]
+        self.assertEqual(dettagli["appIDs"], ["ABCDE12345.com.getvingo.app"])
+        self.assertIn({"/": "/t/*"}, dettagli["components"])
+
+    def test_scrivi_adesivi_sa_dell_app(self):
+        html = self.c.get("/admin/adesivi/scrivi").get_data(as_text=True)
+        self.assertIn("getvingoNfcApp", html)
+        self.assertIn("app Getvingo per iPhone", html)
+
+
 class TestUnSoloModoPerGliAdesivi(Base):
     """24/11/2026, scelta dell'utente: gli adesivi si preparano solo col link unico (via Prepara adesivi e Forza)."""
     def tocca(self, seriale):

@@ -5,14 +5,14 @@
 {# 25/11/2026, richiesta dell'utente: senza UID mirror né app. Da Android con Chrome (Web NFC) il telefono legge
    il numero di serie del chip e ci scrive il link unico già completo: {{ base }}/t?uid=<numero di serie> #}
 <div class="titolo-pagina"><div>{{ indietro(url_for('admin.tag')) }}<div class="sopratitolo">Gestione · Adesivi NFC</div><h1>Scrivi adesivi</h1>
-  <p class="descrizione">Appoggia gli adesivi uno dopo l'altro: Getvingo ci scrive da solo il link con il loro numero di serie.</p></div></div>
+  <p class="descrizione">Appoggia gli adesivi uno dopo l'altro: Getvingo ci scrive da solo il link con il loro numero di serie. Da Android con Chrome o dall'app Getvingo per iPhone.</p></div></div>
 {% if link_locale %}
 <div class="avviso errore">{{ i('attenzione') }}<span>Stai aprendo il portale da questo computer ({{ base }}): gli adesivi scritti da qui funzionano solo qui.</span></div>
 {% endif %}
 
 <div class="scheda pila" id="sa-senza-nfc" hidden>
   <p><b>Questa pagina funziona da un telefono Android con Chrome.</b></p>
-  <p class="tenue piccolo">iPhone e gli altri browser non possono scrivere gli adesivi da un sito. Apri questa pagina con Chrome da un Android con l'NFC: gli adesivi scritti così funzionano poi su tutti i telefoni, iPhone compresi.</p>
+  <p class="tenue piccolo">Da Safari e dagli altri browser un sito non può scrivere gli adesivi. Apri questa pagina con Chrome da un Android con l'NFC, oppure dall'app Getvingo per iPhone: gli adesivi scritti così funzionano poi su tutti i telefoni.</p>
 </div>
 
 <div class="scheda pila" id="sa-box" hidden>
@@ -56,7 +56,8 @@
 (function () {
   var BASE = {{ (base ~ '/t?uid=')|tojson }}, REGISTRA = {{ url_for('admin.registra_adesivo')|tojson }},
       CSRF = {{ csrf_token()|tojson }};
-  if (!('NDEFReader' in window)) { document.getElementById('sa-senza-nfc').hidden = false; return; }
+  var APP = window.getvingoNfcApp;  // 09/12/2026: app iPhone di Getvingo, scrittura nativa (Core NFC)
+  if (!APP && !('NDEFReader' in window)) { document.getElementById('sa-senza-nfc').hidden = false; return; }
   var box = document.getElementById('sa-box'), btn = document.getElementById('sa-inizia'),
       titolo = document.getElementById('sa-titolo'), testo = document.getElementById('sa-testo'),
       tondo = document.getElementById('sa-tondo'), blocca = document.getElementById('sa-blocca'),
@@ -94,7 +95,28 @@
              (riscritto ? '' : ' · era già scritto') + (j.nuovo ? '' : ' · già nel registro, ' + esc(j.stato)) + '</small>');
   }
 
+  // App iPhone: ogni adesivo apre la finestra di sistema; dopo uno scritto si riparte da soli col prossimo
+  function prossimoApp() {
+    mostra('Avvicina l’iPhone all’adesivo', 'Parte alta dell’iPhone sull’adesivo, finché non compare la spunta.');
+    APP('scrivi', { base: BASE, blocca: blocca.checked }).then(function (r) {
+      var avviso = blocca.checked && !r.bloccato && !r.gia ? 'non bloccato' : '';
+      if (r.gia) {
+        mostra('Già pronto', 'Questo adesivo ha già il suo link e non va riscritto.', 'ok');
+        aggiungi('<small class="tenue">n. serie ' + esc(r.uid) + ' · già pronto, non riscritto</small>');
+        return;
+      }
+      return registra(r.uid).then(function (j) { fatto(r.uid, j, r.scritto, avviso); }, function (err) {
+        mostra('Scritto, ma non registrato', (err && err.message) || 'Connessione assente: si registrerà al primo tocco.', 'errore');
+        aggiungi('<small class="tenue">n. serie ' + esc(r.uid) + ' · scritto, non ancora nel registro</small>');
+      });
+    }).then(function () { setTimeout(prossimoApp, 1200); }, function (err) {
+      if (err && err.code === 'ANNULLATO') { mostra('Pronto per iniziare', 'Tocca “Inizia” per scrivere altri adesivi.'); btn.hidden = false; return; }
+      mostra('Non scritto', (err && err.message) || 'Riprova.', 'errore'); btn.hidden = false;
+    });
+  }
+
   btn.addEventListener('click', function () {
+    if (APP) { btn.hidden = true; prossimoApp(); return; }
     lettore = new NDEFReader();
     lettore.scan().then(function () {
       btn.hidden = true;

@@ -340,6 +340,18 @@
   // iPhone non permette ai siti di leggere l'NFC (solo app native, Core NFC): il foglio spiega la lettura
   // dell'iPhone (notifica → Safari). App iPhone con lettura nativa: da fare (vedi CLAUDE.md)
   var IPHONE = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  // 09/12/2026: dentro l'app iPhone (Capacitor) la lettura e la scrittura degli adesivi sono native (Core NFC,
+  // GetvingoNfc in app-iphone/). Fuori dall'app è null e tutto resta come prima.
+  var CAP = window.Capacitor;
+  window.getvingoNfcApp = CAP && CAP.isNativePlatform && CAP.isNativePlatform() && CAP.getPlatform() === 'ios' && CAP.nativePromise
+    ? function (metodo, opzioni) { return CAP.nativePromise('GetvingoNfc', metodo, opzioni || {}); } : null;
+  // dove porta un adesivo letto: /t/<codice> oppure il link unico col numero di serie (scritto o letto dal telefono)
+  function vaiAdesivo(link, seriale) {
+    var m = (link || '').match(/\/t\/([A-Za-z0-9-]+)/);
+    if (m) return '/t/' + m[1];
+    var u = ((link || '').match(/[?&]uid=([0-9A-Fa-f]{8,20})/) || [])[1] || (seriale || '').replace(/:/g, '');
+    return u ? '/t?uid=' + encodeURIComponent(u) : null;
+  }
   function foglioNfc() {
     var f = document.createElement('div');
     f.className = 'foglio-nfc'; f.setAttribute('role', 'dialog'); f.setAttribute('aria-modal', 'true');
@@ -352,6 +364,16 @@
   }
   document.querySelectorAll('[data-leggi-nfc]').forEach(function (b) {
     b.addEventListener('click', function () {
+      if (window.getvingoNfcApp) {  // app iPhone: la finestra "Pronto per la scansione" è quella di sistema
+        window.getvingoNfcApp('leggi').then(function (r) {
+          var vai = vaiAdesivo(r.link, r.uid);
+          if (vai) location.href = vai;
+          else if (window.getvingoAvviso) window.getvingoAvviso('Questo adesivo non è di Getvingo.', 'errore');
+        }, function (err) {
+          if (err && err.code !== 'ANNULLATO' && window.getvingoAvviso) window.getvingoAvviso(err.message || 'Adesivo non letto', 'errore');
+        });
+        return;
+      }
       var f = foglioNfc(), titolo = f.querySelector('.foglio-nfc-titolo'), testo = f.querySelector('.foglio-nfc-testo'),
           nota = f.querySelector('.foglio-nfc-nota'), ferma = window.AbortController ? new AbortController() : null;
       function chiudi() { if (ferma) ferma.abort(); f.remove(); document.removeEventListener('keydown', esc); }
@@ -367,13 +389,9 @@
             var vai = null;
             e.message.records.forEach(function (r) {
               if (vai || (r.recordType !== 'url' && r.recordType !== 'absolute-url')) return;
-              var link = new TextDecoder().decode(r.data), m = link.match(/\/t\/([A-Za-z0-9-]+)/);
-              if (m) vai = '/t/' + m[1];
+              var link = new TextDecoder().decode(r.data);
               // link unico (20/11/2026): numero di serie scritto dall'adesivo o, se manca, letto dal telefono
-              else if (/\/t\/?(\?|$)/.test(link)) {
-                var u = (link.match(/[?&]uid=([0-9A-Fa-f]{8,20})/) || [])[1] || (e.serialNumber || '').replace(/:/g, '');
-                if (u) vai = '/t?uid=' + encodeURIComponent(u);
-              }
+              if (/\/t\//.test(link) || /\/t\/?(\?|$)/.test(link)) vai = vaiAdesivo(link, e.serialNumber);
             });
             if (vai) { if (navigator.vibrate) navigator.vibrate(60); titolo.textContent = 'Adesivo letto'; location.href = vai; }
           };
