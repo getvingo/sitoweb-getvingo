@@ -646,8 +646,9 @@ def _base_adesivi():
     """Indirizzo del portale da scrivere sugli adesivi (sempre HTTPS fuori dal computer locale)."""
     host = request.host.split(":")[0]
     locale = host in ("127.0.0.1", "localhost") or host.startswith(("192.168.", "10."))
-    # 24/11/2026: online sempre l'indirizzo ufficiale (getvingo.com), anche aprendo da getvingo.onrender.com
-    base = (current_app.config["BASE_URL"] or (request.url_root if locale else current_app.config["SITO_URL"])).rstrip("/")
+    # 24/11/2026: online sempre l'indirizzo ufficiale (getvingo.com), anche aprendo da getvingo.onrender.com.
+    # 09/12/2026: BASE_URL non vale più qui (su Render è sempre getvingo.onrender.com e passava davanti al sito)
+    base = (request.url_root if locale else current_app.config["SITO_URL"]).rstrip("/")
     if not locale and base.startswith("http://"):
         base = "https://" + base[len("http://"):]
     return base, locale
@@ -657,8 +658,7 @@ def _base_adesivi():
 @ruolo_richiesto("admin")
 def tag():
     """Adesivi NFC (21/11/2026): registro di ogni adesivo della concessionaria (come è nato, chi l'ha registrato,
-    primo abbinamento, dove si trova). 24/11/2026, scelta dell'utente: un solo modo di preparare gli adesivi, il
-    link unico /t?uid= con UID mirror (tolti Prepara adesivi da Android e "Forza: crea un codice a mano")."""
+    primo abbinamento, dove si trova). 09/12/2026: un solo modo di preparare gli adesivi, Scrivi adesivi da Android."""
     base, locale = _base_adesivi()  # sugli adesivi serve sempre HTTPS (il GPS del browser funziona solo così)
     tutti = Tag.query.all()
     tutti.sort(key=lambda t: (len(t.codice), t.codice), reverse=True)
@@ -693,28 +693,10 @@ def scrivi_adesivi():
 @bp.route("/adesivi/iphone", methods=["GET", "POST"])
 @ruolo_richiesto("admin")
 def adesivi_iphone():
-    """Adesivi da iPhone (29/11/2026, richiesta dell'utente): un sito non può scrivere l'NFC da iPhone, un'app sì.
-    Getvingo genera i link /t/<SIGLA-000N> (uno per adesivo, mai riusati) da copiare in un'app NFC (NFC Tools,
-    NXP TagWriter…) che li scrive sull'adesivo. Al primo tocco l'adesivo apre "Nuova auto" come gli altri."""
-    base, locale = _base_adesivi()
-    if request.method == "POST":
-        quanti = max(1, min(20, request.form.get("quanti", type=int) or 1))
-        try:
-            codici = servizi.nuovi_codici_adesivi(quanti)
-        except servizi.Vietato as e:
-            flash(str(e), "errore")
-            return redirect(url_for("admin.adesivi_iphone"))
-        db.session.flush()
-        for t in Tag.query.filter(Tag.codice.in_(codici)):
-            t.origine, t.preparato_da, t.preparato_at = "iphone", g.utente, adesso()
-        db.session.commit()
-        flash(f"{quanti} {'link pronto' if quanti == 1 else 'link pronti'}: copiali uno alla volta nell'app NFC.", "ok")
-        return redirect(url_for("admin.adesivi_iphone"))
-    da_scrivere = [t for t in Tag.query.filter_by(origine="iphone", veicolo_id=None, uid=None)
-                   if t.mai_usato]
-    da_scrivere.sort(key=lambda t: (len(t.codice), t.codice))
-    return render_template("admin/adesivi_iphone.html", base=base, link_locale=locale and not current_app.config["BASE_URL"],
-                           da_scrivere=da_scrivere)
+    """09/12/2026, codifica definitiva (scelta dell'utente): non si generano più link /t/<codice> da scrivere con
+    un'app su iPhone. Gli adesivi già scritti così restano validi; la pagina porta al registro."""
+    flash("Gli adesivi si preparano solo da un telefono Android con Chrome: Scrivi adesivi.", "ok")
+    return redirect(url_for("admin.tag"))
 
 
 @bp.route("/adesivi/registra", methods=["POST"])

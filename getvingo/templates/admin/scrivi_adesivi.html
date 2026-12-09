@@ -13,8 +13,6 @@
 <div class="scheda pila" id="sa-senza-nfc" hidden>
   <p><b>Questa pagina funziona da un telefono Android con Chrome.</b></p>
   <p class="tenue piccolo">iPhone e gli altri browser non possono scrivere gli adesivi da un sito. Apri questa pagina con Chrome da un Android con l'NFC: gli adesivi scritti così funzionano poi su tutti i telefoni, iPhone compresi.</p>
-  <p class="tenue piccolo"><b>Hai solo l'iPhone?</b> Genera i link qui e scrivili con un'app NFC.</p>
-  <a class="btn primario" href="{{ url_for('admin.adesivi_iphone') }}">{{ i('nfc', 's') }} Adesivi da iPhone</a>
 </div>
 
 <div class="scheda pila" id="sa-box" hidden>
@@ -24,8 +22,8 @@
     <p class="tenue" id="sa-testo">Tocca “Inizia” e appoggia il retro del telefono sul primo adesivo.</p>
   </div>
   <button type="button" class="btn primario" id="sa-inizia">{{ i('nfc', 's') }} Inizia a scrivere</button>
-  <label class="spunta"><input type="checkbox" id="sa-blocca"> Blocca in sola lettura dopo la scrittura
-    <small class="tenue" style="display:block">Nessuno potrà più cambiarlo, nemmeno Getvingo. Lascialo spento finché fai le prove.</small></label>
+  <label class="spunta"><input type="checkbox" id="sa-blocca" checked> Blocca in sola lettura dopo la scrittura
+    <small class="tenue" style="display:block">Così nessuno può più cambiare o copiare il link dell'adesivo. Spegnilo solo per gli adesivi di prova.</small></label>
 </div>
 
 <section class="scheda" id="sa-fatti-box" hidden style="margin-top:16px">
@@ -46,7 +44,7 @@
 
 <details class="scheda" style="margin-top:16px"><summary class="tenue piccolo">Come funziona</summary>
   <ul class="tenue piccolo">
-    <li>Su ogni adesivo va <code>{{ base }}/t?uid=</code> seguito dal suo numero di serie, letto dal telefono: non serve l'UID mirror né un'app.</li>
+    <li>È l'unico modo di preparare gli adesivi: su ognuno va <code>{{ base }}/t?uid=</code> seguito dal suo numero di serie, letto dal telefono.</li>
     <li>Vanno bene tutti gli adesivi NFC scrivibili (NTAG213/215/216, Ultralight…), anche nuovi e vuoti.</li>
     <li>Un adesivo già scritto con un link <code>/t/CODICE</code> non si riscrive. Uno scritto male (per esempio con TagWriter senza numero di serie) si sistema appoggiandolo qui.</li>
     <li>Appena scritto entra nel registro col prossimo codice (es. SIGLA-0001). Al primo tocco su un'auto si apre “Nuova auto”.</li>
@@ -86,10 +84,13 @@
     return fetch(REGISTRA, { method: 'POST', body: dati, headers: { 'X-CSRF': CSRF }, credentials: 'same-origin' })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.errore || 'Errore'); return j; }); });
   }
-  function fatto(seriale, j, riscritto) {
+  function fatto(seriale, j, riscritto, avvisoBlocco) {
     if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
-    mostra((j.codice || 'Adesivo') + ' pronto ✓', 'Toglilo e appoggia il prossimo.', 'ok');
+    mostra((j.codice || 'Adesivo') + ' pronto ✓', avvisoBlocco
+      ? 'Scritto, ma ' + avvisoBlocco + ' in sola lettura: funziona lo stesso. Appoggia il prossimo.'
+      : 'Toglilo e appoggia il prossimo.', 'ok');
     aggiungi('<b>' + esc(j.codice) + '</b> <small class="tenue">· n. serie ' + esc(seriale) +
+             (avvisoBlocco ? ' · ' + avvisoBlocco : '') +
              (riscritto ? '' : ' · era già scritto') + (j.nuovo ? '' : ' · già nel registro, ' + esc(j.stato)) + '</small>');
   }
 
@@ -116,13 +117,22 @@
           aggiungi('<b>' + esc(codice) + '</b> <small class="tenue">· già pronto, non riscritto</small>'); return;
         }
         occupato = true;
-        var giusto = BASE + seriale, gia = link.toUpperCase() === giusto.toUpperCase();
+        // 09/12/2026: già scritto col suo numero di serie (anche con getvingo.onrender.com) = funziona già
+        var giusto = BASE + seriale, gia = link.toUpperCase() === giusto.toUpperCase(),
+            valido = link.toUpperCase().indexOf('/T?UID=' + seriale) >= 0, avvisoBlocco = '';
         mostra('Sto scrivendo…', 'Tieni il telefono fermo sull’adesivo.');
-        var scrivi = gia ? Promise.resolve() : lettore.write({ records: [{ recordType: 'url', data: giusto }] });
-        scrivi.then(function () { return blocca.checked && lettore.makeReadOnly ? lettore.makeReadOnly() : null; })
+        var scrivi = gia ? Promise.resolve() : lettore.write({ records: [{ recordType: 'url', data: giusto }] })
+          .catch(function (err) { if (valido && err && err.name === 'NotAllowedError') return; throw err; });
+        scrivi.then(function () {
+          if (!blocca.checked || !lettore.makeReadOnly) return null;
+          // un blocco non riuscito non toglie la scrittura: l'adesivo funziona lo stesso
+          return lettore.makeReadOnly().catch(function (err) {
+            avvisoBlocco = err && err.name === 'NotSupportedError' ? 'non bloccabile' : 'non bloccato';
+          });
+        })
           .then(function () {
             ultimo = seriale; ultimoAt = Date.now();
-            return registra(seriale).then(function (j) { fatto(seriale, j, !gia); }, function (err) {
+            return registra(seriale).then(function (j) { fatto(seriale, j, !gia, avvisoBlocco); }, function (err) {
               // l'adesivo è scritto lo stesso: entrerà nel registro al primo tocco
               mostra('Scritto, ma non registrato', (err && err.message) || 'Connessione assente: si registrerà al primo tocco.', 'errore');
               aggiungi('<small class="tenue">n. serie ' + esc(seriale) + ' · scritto, non ancora nel registro</small>');
@@ -132,7 +142,7 @@
             mostra('Non scritto', nome === 'NotAllowedError'
               ? 'L’adesivo è bloccato in sola lettura: non si può riscrivere, usane un altro.'
               : nome === 'NotSupportedError' ? 'Questo tipo di adesivo non si può scrivere: usane un altro.'
-              : 'Il telefono si è staccato troppo presto: riappoggialo e tienilo fermo.', 'errore');
+              : 'Il telefono si è staccato troppo presto: riappoggialo e tienilo fermo.' + (nome ? ' (' + nome + ')' : ''), 'errore');
           })
           .then(function () { occupato = false; });
       };

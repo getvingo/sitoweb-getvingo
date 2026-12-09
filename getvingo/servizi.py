@@ -508,20 +508,12 @@ def nuovi_codici_adesivi(quanti, org_id=None, controlla_limite=True):
 
 
 def primo_adesivo_libero(uid, origine, utente=None):
-    """Adesivo per un numero di serie nuovo (21/11/2026): prima i codici già creati e mai usati (senza auto,
-    numero di serie, abbinamenti passati né trasferimenti), dal più basso; finiti quelli, uno nuovo dopo il più alto.
-    Un codice già stato su un'auto non si riusa mai: quell'adesivo è ancora sull'auto consegnata."""
-    org = db.session.get(Organizzazione, g.org_id)
-    prefisso = (org.sigla or "") + "-"
-    # 29/11/2026: i codici generati per iPhone non si riusano mai: il loro link può essere già scritto su un adesivo
-    liberi = [t for t in Tag.query.filter(Tag.veicolo_id.is_(None), Tag.uid.is_(None), Tag.primo_abbinamento_at.is_(None),
-                                          Tag.ultimo_veicolo_id.is_(None), Tag.trasferito_at.is_(None))
-              if t.origine != "iphone"]
-    liberi.sort(key=lambda t: (not t.codice.startswith(prefisso), len(t.codice), t.codice))
-    if liberi:
-        t = liberi[0]
-    else:
-        t = Tag.query.filter_by(codice=nuovi_codici_adesivi(1)[0]).first()
+    """Adesivo per un numero di serie nuovo: sempre un codice nuovo dopo il più alto (09/12/2026).
+    Un codice già creato non si riusa mai: il suo link può essere scritto su un altro adesivo."""
+    # 09/12/2026, codifica definitiva (scelta dell'utente): ogni adesivo nuovo prende un codice nuovo dopo il più alto.
+    # Un codice già creato senza numero di serie può avere il suo link /t/<codice> scritto su un altro adesivo
+    # (iPhone, "crea a mano"): riusarlo darebbe lo stesso codice a due adesivi diversi.
+    t = Tag.query.filter_by(codice=nuovi_codici_adesivi(1)[0]).first()
     t.uid, t.origine, t.preparato_at = uid, origine, adesso()
     t.preparato_da = utente
     return t

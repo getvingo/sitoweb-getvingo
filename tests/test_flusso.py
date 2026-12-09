@@ -2555,7 +2555,7 @@ class TestConfigurazioneConcessionaria(Base):
 
     def test_adesivi_progressivi_con_sigla(self):
         self.c.post("/admin/azienda", data={"ragione_sociale": "Test S.r.l.", "sigla": "tst", **INDIRIZZO, **FISCALI})
-        for n in range(6):  # 24/11/2026: i codici nascono al primo tocco del link unico (il primo prende ABCD2345, già libero)
+        for n in range(5):  # i codici nascono al primo tocco del link unico; 09/12/2026: sempre nuovi (ABCD2345 resta libero)
             self.c.get(f"/t?uid=04A23B1C5D6E8{n}")
         with self.app.app_context():
             codici = sorted(t.codice for t in Tag.query if t.codice.startswith("TST-"))
@@ -4255,27 +4255,26 @@ class TestPaginaPubblicaAdesivo(Base):
 
 
 class TestAdesiviDaIphone(Base):
-    """29/11/2026: da iPhone Getvingo genera i link /t/<codice> da scrivere con un'app NFC."""
+    """09/12/2026: i link da iPhone non si generano più; gli adesivi già scritti con /t/<codice> restano validi."""
 
-    def test_genera_link_e_primo_tocco(self):
-        r = self.c.post("/admin/adesivi/iphone", data={"quanti": "3"}, follow_redirects=True)
-        html = r.get_data(as_text=True)
-        self.assertIn("Da scrivere · 3", html)
+    def test_pagina_iphone_porta_al_registro(self):
+        r = self.c.post("/admin/adesivi/iphone", data={"quanti": "3"})
+        self.assertIn("/admin/tag", r.headers["Location"])
         with self.app.app_context():
-            codici = [t.codice for t in Tag.query.filter_by(origine="iphone").order_by(Tag.codice)]
-        self.assertEqual(len(codici), 3)
-        for c in codici:
-            self.assertIn(f"/t/{c}", html)
-        # al primo tocco l'adesivo scritto dall'iPhone apre Nuova auto
-        self.assertIn(f"/abbina/{codici[0]}", self.c.post(f"/t/{codici[0]}", data=POS).headers["Location"])
+            self.assertEqual(Tag.query.filter_by(origine="iphone").count(), 0)
+        html = self.c.get("/admin/tag").get_data(as_text=True)
+        self.assertNotIn("Da iPhone", html)
+        self.assertNotIn("TagWriter", html)
+        self.assertNotIn("adesivi/iphone", self.c.get("/profilo").get_data(as_text=True))
 
-    def test_i_codici_iphone_non_si_riusano_col_link_unico(self):
-        self.c.post("/admin/adesivi/iphone", data={"quanti": "2"})
-        self.c.get("/t?uid=04A23B1C5D6E80")  # adesivo nuovo col link unico
+    def test_adesivo_iphone_gia_scritto_funziona_e_non_si_riusa(self):
         with self.app.app_context():
-            t = Tag.query.filter_by(uid="04A23B1C5D6E80").one()
-            self.assertNotEqual(t.origine, "iphone")
-            self.assertEqual(Tag.query.filter_by(origine="iphone", uid=None).count(), 2)
+            db.session.add(Tag(codice="ABCD0100", origine="iphone"))
+            db.session.commit()
+        self.assertIn("/abbina/ABCD0100", self.c.post("/t/ABCD0100", data=POS).headers["Location"])
+        self.c.get("/t?uid=04A23B1C5D6E80")  # adesivo nuovo col link unico: codice nuovo
+        with self.app.app_context():
+            self.assertNotIn(Tag.query.filter_by(uid="04A23B1C5D6E80").one().codice, ("ABCD0100", "ABCD2345"))
 
     def test_solo_amministratore(self):
         self.entra("ufficio")
@@ -4334,8 +4333,9 @@ class TestLinkUnicoAdesivi(Base):
         self.entra("carr")
         self.assertEqual(self.c.get(f"/t?uid={self.UID}").status_code, 403)
 
-    def test_link_unico_in_gestione(self):
-        self.assertIn("/t?uid=", self.c.get("/admin/tag").get_data(as_text=True))
+    def test_link_unico_in_gestione(self):  # 09/12/2026: il link sta in Scrivi adesivi, il registro porta lì
+        self.assertIn("/admin/adesivi/scrivi", self.c.get("/admin/tag").get_data(as_text=True))
+        self.assertIn("/t?uid=", self.c.get("/admin/adesivi/scrivi").get_data(as_text=True))
 
 
 class TestUnSoloModoPerGliAdesivi(Base):
@@ -4360,15 +4360,15 @@ class TestUnSoloModoPerGliAdesivi(Base):
         with self.app.test_request_context(base_url="http://127.0.0.1:5050"):
             self.assertEqual(admin._base_adesivi(), ("http://127.0.0.1:5050", True))
 
-    def test_usa_prima_i_codici_gia_creati(self):
+    def test_codici_gia_creati_non_si_riusano(self):
+        """09/12/2026: un codice già creato può avere il suo link scritto su un altro adesivo: sempre codici nuovi."""
         with self.app.app_context():
             org = db.session.get(Organizzazione, 1)
             org.sigla = "TEST"
             db.session.add_all([Tag(codice="TEST-0002"), Tag(codice="TEST-0001"), Tag(codice="TEST-0010")])
             db.session.commit()
-        codici = [self.tocca(f"04A23B1C5D6E8{n}").headers["Location"].rsplit("/", 1)[1] for n in range(5)]
-        # prima i liberi con la sigla dal più basso, poi gli altri liberi, poi i nuovi dopo il più alto
-        self.assertEqual(codici, ["TEST-0001", "TEST-0002", "TEST-0010", "ABCD2345", "TEST-0011"])
+        codici = [self.tocca(f"04A23B1C5D6E8{n}").headers["Location"].rsplit("/", 1)[1] for n in range(3)]
+        self.assertEqual(codici, ["TEST-0011", "TEST-0012", "TEST-0013"])
 
 
 class TestRegistroAdesivi(Base):
@@ -5079,10 +5079,12 @@ class TestConsoleVendite(TestConsoleGetvingo):
             o.limite_adesivi = 2
             db.session.commit()
         self.entra("admin")
-        self.c.post("/admin/adesivi/iphone", data={"quanti": "5"})
+        self.c.post("/admin/adesivi/registra", data={"uid": "04A23B1C5D6E80"})
+        r = self.c.post("/admin/adesivi/registra", data={"uid": "04A23B1C5D6E81"})
+        self.assertEqual(r.status_code, 409)
         with self.app.app_context():
             from getvingo.models import Tag
-            self.assertEqual(Tag.query.filter_by(org_id=1).count(), 1)  # c'era già ABCD2345: nessuno nuovo oltre il limite
+            self.assertEqual(Tag.query.filter_by(org_id=1).count(), 2)  # c'era già ABCD2345: uno solo nuovo, poi il limite
 
     def test_fatture(self):
         import io as _io

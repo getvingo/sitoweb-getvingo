@@ -44,10 +44,7 @@
   <div class="corpo"><h3>Utenti e partner</h3><div class="tenue piccolo">Crea e modifica gli account, ruoli, inviti e password, come dal computer</div></div>{{ i('freccia', 's') }}</a>
 {% if funzione('adesivi_telefono') %}<a class="voce profilo-voce" href="{{ url_for('admin.scrivi_adesivi') }}">
   {{ i('nfc') }}
-  <div class="corpo"><h3>Scrivi adesivi NFC</h3><div class="tenue piccolo">Da Android con Chrome: appoggi l'adesivo e Getvingo ci scrive il link</div></div>{{ i('freccia', 's') }}</a>
-<a class="voce profilo-voce" href="{{ url_for('admin.adesivi_iphone') }}">
-  {{ i('nfc') }}
-  <div class="corpo"><h3>Adesivi NFC da iPhone</h3><div class="tenue piccolo">Getvingo genera i link, li scrivi sull'adesivo con un'app NFC</div></div>{{ i('freccia', 's') }}</a>{% endif %}
+  <div class="corpo"><h3>Scrivi adesivi NFC</h3><div class="tenue piccolo">Da Android con Chrome: appoggi l'adesivo e Getvingo ci scrive il link</div></div>{{ i('freccia', 's') }}</a>{% endif %}
 {% endif %}
 
 {# 02/12/2026: tema dell'interfaccia, ricordato su questo dispositivo (script in testa a base.html) #}

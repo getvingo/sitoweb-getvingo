@@ -2,30 +2,20 @@
 {% from "_macro.html" import i, indietro, pillole, csrf_input %}
 {% block larghezza %}colonna colonna-larga{% endblock %}
 {% block contenuto %}
-{# Adesivi NFC (21/11/2026): registro di ogni adesivo della concessionaria. 24/11/2026: un solo modo di
-   prepararli, il link unico /t?uid= con UID mirror; il codice nasce al primo tocco #}
+{# Adesivi NFC (21/11/2026): registro di ogni adesivo della concessionaria #}
 <div class="titolo-pagina"><div>{{ indietro(url_for('admin.indice')) }}<div class="sopratitolo">Gestione · Operatività</div><h1>Adesivi NFC</h1>
   <p class="descrizione">Ogni adesivo della concessionaria ({{ sigla or 'SIGLA' }}-0001…): come è nato, chi l'ha registrato, il primo abbinamento e dove si trova.</p></div></div>
 {% if link_locale %}
 <div class="avviso errore">{{ i('attenzione') }}<span>Stai aprendo il portale da questo computer ({{ base }}): i link creati qui funzionano solo qui, non dal telefono.</span></div>
 {% endif %}
 
-{# 25/11/2026, richiesta dell'utente: senza UID mirror. Il modo principale è scrivere gli adesivi dal telefono
-   (Android con Chrome): il link con il numero di serie lo compone Getvingo. TagWriter resta come alternativa #}
+{# 09/12/2026, codifica definitiva (scelta dell'utente): un solo modo, Android con Chrome che scrive il link col
+   numero di serie del chip e blocca l'adesivo. Tolti i link da iPhone e TagWriter: quelli già scritti restano validi #}
 <section class="scheda adesivi-come" style="margin-bottom:16px">
   <h3>{{ i('nfc', 's') }} Come preparare gli adesivi</h3>
-  <p class="tenue piccolo" style="margin:6px 0 12px">Da un <b>telefono Android con Chrome</b> apri <b>Scrivi adesivi</b> e appoggia gli adesivi uno dopo l'altro: Getvingo legge il numero di serie di ognuno e ci scrive il link. Niente app, niente UID mirror, niente link da copiare. Scritti così funzionano su tutti i telefoni, iPhone compresi.</p>
-  {% if funzione('adesivi_telefono') %}<p class="ai-due" style="margin:0 0 12px"><a class="btn primario" href="{{ url_for('admin.scrivi_adesivi') }}">{{ i('nfc', 's') }} Scrivi adesivi da Android</a>
-    <a class="btn" href="{{ url_for('admin.adesivi_iphone') }}">{{ i('nfc', 's') }} Da iPhone: genera i link</a></p>{% endif %}
-  <p class="tenue piccolo" style="margin:0 0 12px">Da <b>iPhone</b> un sito non può scrivere l'adesivo: Getvingo genera un link per ogni adesivo e lo scrivi con un'app NFC (es. NFC Tools).</p>
-  <p class="tenue piccolo" style="margin:0">La pagina si apre anche da Il mio profilo → Account sul telefono. Gli adesivi già scritti con un link <code>/t/{{ sigla or 'SIGLA' }}-000N</code> continuano a funzionare.</p>
-  <details style="margin-top:12px"><summary class="tenue piccolo">Altro modo: NXP TagWriter con UID mirror</summary>
-    <div class="adesivi-link" style="margin-top:8px"><code id="link-unico">{{ base }}/t?uid=</code>
-      <button type="button" class="btn piccolo" data-copia="link-unico">Copia</button></div>
-    <ol class="adesivi-passi">
-      <li>Solo adesivi <b>NTAG213, 215 o 216</b>. In TagWriter: <b>Write tags → New dataset → Link</b> e incolla il link.</li>
-      <li>Attiva <b>Add UID mirror</b>, salva, premi <b>Write</b> e appoggia gli adesivi.</li>
-    </ol></details>
+  <p class="tenue piccolo" style="margin:6px 0 12px">Da un <b>telefono Android con Chrome</b> apri <b>Scrivi adesivi</b> e appoggia gli adesivi uno dopo l'altro: Getvingo legge il numero di serie di ognuno, ci scrive il link e lo blocca in sola lettura. Scritti così funzionano su tutti i telefoni, iPhone compresi.</p>
+  {% if funzione('adesivi_telefono') %}<p style="margin:0 0 12px"><a class="btn primario" href="{{ url_for('admin.scrivi_adesivi') }}">{{ i('nfc', 's') }} Scrivi adesivi da Android</a></p>{% endif %}
+  <p class="tenue piccolo" style="margin:0">La pagina si apre anche da Il mio profilo → Account sul telefono. Gli adesivi già scritti in altri modi (link <code>/t/{{ sigla or 'SIGLA' }}-000N</code>, UID mirror) continuano a funzionare.</p>
 </section>
 
 {{ pillole([
