@@ -1925,6 +1925,9 @@ def abbina(codice):
         if not vin_mod.valido(vin):
             flash("VIN non valido: servono 17 caratteri (lettere I, O, Q non ammesse).", "errore")
             return render_template("abbina.html", tag=tag, sedi=sedi, form=request.form)
+        if servizi.blocco_telaio(tag, vin):
+            flash(servizi.blocco_telaio(tag, vin), "errore")
+            return render_template("abbina.html", tag=tag, sedi=sedi, form=request.form)
         veicolo = Veicolo.query.filter_by(vin=vin).first()
         if veicolo and veicolo.tag:
             flash(f"Questo VIN è già abbinato all'adesivo {veicolo.tag.codice}.", "errore")
@@ -1969,6 +1972,9 @@ def abbina(codice):
         return redirect(url_for("main.tocco_scelta", veicolo_id=veicolo.id))
 
     form = {}
+    if tag.primo_vin:  # abbinamento definitivo: l'adesivo torna solo sul suo telaio
+        form["vin"] = tag.primo_vin
+        flash(f"Questo adesivo è legato per sempre al telaio {tag.primo_vin}: si può riabbinare solo a quello.", "errore")
     lat, lon = _posizione_tocco()
     vicine = [s for s in sedi if s.lat is not None]
     if lat is not None and vicine:  # il piazzale si propone dalla posizione del tocco
@@ -2033,7 +2039,9 @@ def _targa_insolita():
 def nuova_auto():
     """Auto nuova in stock: entra solo abbinata al suo adesivo NFC (scelto tra quelli liberi)."""
     sedi = Sede.query.filter_by(attiva=True, tipo="propria").order_by(Sede.nome).all()
-    liberi = Tag.query.filter(Tag.veicolo_id.is_(None)).order_by(Tag.codice).all()
+    # 10/12/2026: abbinamento definitivo, si scelgono solo adesivi mai stati su un telaio
+    liberi = Tag.query.filter(Tag.veicolo_id.is_(None), or_(Tag.primo_vin.is_(None), Tag.primo_vin == ""),
+                              Tag.trasferito_at.is_(None)).order_by(Tag.codice).all()
     if request.method == "POST":
         vin = vin_mod.normalizza(request.form.get("vin"))
         sede = db.session.get(Sede, request.form.get("sede_id", type=int) or 0)
@@ -2047,6 +2055,8 @@ def nuova_auto():
             flash("Scegli l'adesivo NFC da attaccare all'auto: senza adesivo l'auto non entra in stock.", "errore")
         elif not vin_mod.valido(vin):
             flash("VIN non valido: servono 17 caratteri (lettere I, O, Q non ammesse).", "errore")
+        elif servizi.blocco_telaio(tag, vin):
+            flash(servizi.blocco_telaio(tag, vin), "errore")
         elif Veicolo.query.filter_by(vin=vin).filter(Veicolo.sede_id.isnot(None)).first():
             flash("Questo VIN è già in Getvingo.", "errore")
         elif sede is None or sede.tipo != "propria":

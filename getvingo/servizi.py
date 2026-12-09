@@ -527,8 +527,22 @@ def primo_adesivo_libero(uid, origine, utente=None):
     return t
 
 
+def blocco_telaio(tag, vin):
+    """10/12/2026, scelta dell'utente: l'abbinamento è definitivo. Un adesivo già abbinato a un telaio non si
+    abbina mai a un altro (nemmeno dopo consegna o eliminazione dell'auto): solo di nuovo a quello stesso telaio.
+    Ritorna il messaggio d'errore, o None se si può abbinare."""
+    if tag is not None and tag.primo_vin and vin and tag.primo_vin != vin:
+        return (f"L'adesivo {tag.codice} è già stato abbinato al telaio {tag.primo_vin}: l'abbinamento è definitivo, "
+                "non si può usare per un altro telaio. Usa un adesivo nuovo.")
+    return None
+
+
 def abbina_tag(tag, v, utente):
-    """Adesivo sull'auto; il primo abbinamento resta nel registro degli adesivi (chi, quando, telaio)."""
+    """Adesivo sull'auto; il primo abbinamento resta nel registro degli adesivi (chi, quando, telaio).
+    Un adesivo resta legato per sempre al suo primo telaio (vedi blocco_telaio)."""
+    errore = blocco_telaio(tag, v.vin)
+    if errore:
+        raise Vietato(errore)
     tag.veicolo, tag.abbinato_at = v, adesso()
     tag.ultimo_veicolo_id = v.id
     if tag.primo_abbinamento_at is None:

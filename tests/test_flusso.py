@@ -291,6 +291,15 @@ class TestPartenzaEArrivo(Base):
         with self.app.app_context():
             self.assertEqual(db.session.get(Veicolo, vid).stato, "consegnato")
             self.assertIsNone(Tag.query.filter_by(codice="ABCD2345").one().veicolo_id)
+        # 10/12/2026: abbinamento definitivo, l'adesivo liberato non va su un altro telaio
+        r = self.c.post("/abbina/ABCD2345", data={
+            "vin": "WVWZZZ1KZAW000999", "marca": "Volkswagen", "modello": "Golf", "colore": "Bianco",
+            "condizione": "nuovo", "versione": "1.5 eTSI Life", "anno": "2024", "alimentazione": "Benzina",
+            "sede_id": self._id(Sede, nome="Sede A")})
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("definitivo", r.get_data(as_text=True))
+        with self.app.app_context():
+            self.assertIsNone(Veicolo.query.filter_by(vin="WVWZZZ1KZAW000999").first())
 
 
 class TestSpostamentoColTocco(Base):
