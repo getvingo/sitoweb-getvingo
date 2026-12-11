@@ -1665,6 +1665,7 @@ def tocco_scelta(veicolo_id):
                            ritiro=ritiro, distanza_ritiro=distanza_ritiro, raggio=servizi.RAGGIO_ARRIVO_M,
                            fine_lavori=fine_lavori, **(_chi_riporta(v.sede) if fine_lavori else {}),
                            puo_consegnare=servizi.puo_consegnare(v, g.utente),
+                           puo_predisporre=servizi.puo_predisporre(v, g.utente) and not ritiro,
                            dopo_tocco=lat is not None,
                            no_preparazione=servizi.motivo_no_preparazione(v, g.utente))
 
@@ -2424,6 +2425,27 @@ def veicolo(veicolo_id):
     )
 
 
+@bp.route("/veicolo/<int:veicolo_id>/predisponi")
+@login_richiesto
+def predisponi(veicolo_id):
+    """11/12/2026, richiesta dell'utente: il DDT da ritirare si predispone anche dal telefono (pagina sua,
+    stesso modulo della scheda da computer, invio a partenza con azione=predisponi)."""
+    v = _veicolo_visibile(veicolo_id)
+    if servizi.lavorazione_in_corso(v):
+        flash(f"Il DDT da ritirare si predispone quando {v.sede.nome} conferma la fine dei lavori.", "errore")
+        return redirect(url_for("main.veicolo", veicolo_id=v.id))
+    if not servizi.puo_predisporre(v, g.utente):
+        flash("Per quest'auto ora non puoi predisporre un DDT da ritirare.", "errore")
+        return redirect(url_for("main.veicolo", veicolo_id=v.id))
+    valori = {"conducente": "", "vettore_id": servizi.ultimo_vettore_id(g.utente)}
+    if v.sede and v.sede.esterna and v.arrivo_qui:
+        valori.update(a_sede_id=v.arrivo_qui.da_sede_id, causale="Reso lavorazione", lavorazione=Movimento.NESSUNA)
+    torna = request.args.get("torna", "")
+    torna = torna if torna.startswith("/") and not torna.startswith("//") else url_for("main.veicolo", veicolo_id=v.id)
+    return render_template("predisponi.html", v=v, valori=valori, ore_ritiro=ORE_RITIRO, torna=torna,
+                           assegnabili=servizi.assegnabili(v), **_contesto_modulo(escludi_sede_id=v.sede_id))
+
+
 @bp.route("/veicolo/<int:veicolo_id>/partenza", methods=["POST"])
 @login_richiesto
 def partenza(veicolo_id):
@@ -2432,7 +2454,7 @@ def partenza(veicolo_id):
     dati, errore = _dati_movimento(conducente_obbligatorio=not predisponi)
     if errore:
         flash(errore, "errore")
-        return redirect(url_for("main.veicolo", veicolo_id=v.id))
+        return _torna(url_for("main.veicolo", veicolo_id=v.id))
     try:
         assegnato = db.session.get(Utente, request.form.get("assegnato_id", type=int) or 0) if predisponi else None
         documento = servizi.crea_movimento(
@@ -2442,7 +2464,7 @@ def partenza(veicolo_id):
     except Vietato as e:
         db.session.rollback()
         flash(str(e), "errore")
-        return redirect(url_for("main.veicolo", veicolo_id=v.id))
+        return _torna(url_for("main.veicolo", veicolo_id=v.id))
     db.session.commit()
     if predisponi:
         flash(f"DDT n. {documento.sigla} predisposto: va ritirato entro le "

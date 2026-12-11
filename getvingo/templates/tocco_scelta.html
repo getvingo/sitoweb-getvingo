@@ -195,6 +195,7 @@
   </dialog>
   {% endif %}
 </section>
+{% if puo_predisporre %}<a class="btn pieno btn-predisponi" href="{{ url_for('main.predisponi', veicolo_id=v.id, torna=request.path) }}">{{ i('orologio') }} Non parte adesso? Predisponi DDT da ritirare</a>{% endif %}
 {% elif not lav %}
 <p class="tenue piccolo">{% if v.movimento_predisposto %}C'è già un DDT da ritirare: lo trovi nella scheda completa.{% elif v.fase == 'pronta' %}Auto pronta: si sposta solo con l'ultimo DDT verso la sede di consegna, da indicare nella scheda completa.{% else %}Da qui non puoi spostare quest'auto: la bolla la emette chi la ha in carico.{% endif %}</p>
 {% endif %}

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{# 11/12/2026, richiesta dell'utente: il DDT da ritirare si predispone anche dal telefono.
+   Stesso modulo della scheda da computer; il DDT nasce subito, l'incaricato lo prende in carico sul posto. #}
+{% from "_macro.html" import i, csrf_input, gps, indietro, campi_movimento %}
+{% block titolo %}Predisponi DDT da ritirare · Getvingo{% endblock %}
+{% block contenuto %}
+{{ indietro(torna) }}
+<div class="titolo-pagina"><div><div class="sopratitolo">{{ v.descrizione }} · …{{ v.vin[-8:] }}</div><h1>Predisponi DDT da ritirare</h1></div></div>
+<section class="partenza-fissa">
+  <span class="tondo-piccolo">{{ i('sede', 's') }}</span>
+  <div><small>Partenza · non modificabile</small><b>{{ v.sede.nome if v.sede else '—' }}</b></div>
+</section>
+<form method="post" action="{{ url_for('main.partenza', veicolo_id=v.id) }}" class="scheda" data-una-volta {{ 'data-partenza-propria=1' if v.sede and v.sede.tipo == 'propria' }}>
+  {{ csrf_input() }}{{ gps() }}<input type="hidden" name="torna" value="{{ request.full_path.rstrip('?') }}">
+  <p class="tenue piccolo" style="margin-top:0">Il DDT nasce subito con il suo numero. La persona incaricata, vicino all'auto, tocca l'adesivo, lo prende in carico, firma e parte.</p>
+  {{ campi_movimento(valori, gruppi_sedi, causali, lavorazioni, vettori, nomi_utenti, assegnabili=assegnabili) }}
+  <label class="campo"><span>Da ritirare entro</span>
+    <select name="ore_ritiro">{% for o in ore_ritiro %}<option value="{{ o }}" {{ 'selected' if o == 24 }}>{{ o }} ore</option>{% endfor %}</select></label>
+  <button type="submit" name="azione" value="predisponi" formnovalidate class="btn primario pieno">{{ i('orologio') }} Predisponi DDT</button>
+</form>
+{% endblock %}

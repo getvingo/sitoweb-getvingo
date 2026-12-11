@@ -48,6 +48,8 @@
   {% endif %}
   {% if v.stato != 'consegnato' %}
   <p class="istruzione">{{ i('nfc', 's') }} Per spostarla, prepararla o consegnarla: tocca l'adesivo sul parabrezza.</p>
+  {# 11/12/2026: il DDT da ritirare si predispone da ovunque, anche dal telefono #}
+  {% if puo_predisporre %}<a class="btn pieno btn-predisponi" href="{{ url_for('main.predisponi', veicolo_id=v.id, torna=request.path) }}">{{ i('orologio') }} Predisponi DDT da ritirare</a>{% endif %}
   {% if funzione('danni') %}<a class="btn pieno btn-danno-larga" href="{{ url_for('main.nuovo_danno', veicolo_id=v.id) }}">{{ i('attenzione') }} Segnala un danno</a>{% endif %}
   {% endif %}
   {{ storico_solleciti(v) }}

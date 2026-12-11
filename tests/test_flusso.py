@@ -6181,3 +6181,34 @@ class TestCopieInArchivioDalPortale(Base):
         self.entra("carr")
         self.assertNotIn("Copie in archivio", self.c.get(f"/ddt/{d}").get_data(as_text=True))
         self.assertIn(self.c.get(f"/ddt/{d}/archivio/{rid}").status_code, (403, 404))
+
+
+class TestPredisponiDalTelefono(Base):
+    """11/12/2026, richiesta dell'utente: l'amministratore predispone il DDT da ritirare verso un fornitore
+    anche dal telefono (pagina /veicolo/<id>/predisponi, pulsante nella scheda e nel tocco)."""
+    def test_admin_predispone_verso_il_fornitore_dal_telefono(self):
+        vid = self.abbina()
+        self.entra("admin")
+        url = f"/veicolo/{vid}/predisponi"
+        self.assertIn(url, self.c.get(f"/veicolo/{vid}").get_data(as_text=True))  # scheda da telefono
+        self.assertIn(url, self.c.get(f"/veicolo/{vid}/tocco").get_data(as_text=True))  # schermata del tocco
+        pagina = self.c.get(url).get_data(as_text=True)
+        self.assertIn("Assegna il ritiro a", pagina)
+        self.assertNotIn("Questa pagina si usa dal computer", pagina)
+        # un errore torna alla stessa pagina, non alla scheda da computer
+        r = self.c.post(f"/veicolo/{vid}/partenza", data=self.dati("Carrozzeria B", azione="predisponi", conducente="",
+                        firma="", ore_ritiro="8", assegnato_id="", torna=url))
+        self.assertTrue(r.headers["Location"].endswith(url))
+        self.c.post(f"/veicolo/{vid}/partenza", data=self.dati("Carrozzeria B", azione="predisponi", conducente="",
+                    firma="", ore_ritiro="8", torna=url))
+        with self.app.app_context():
+            m = self.mov(self.ddt())
+            self.assertEqual((m.stato, m.a_sede.nome, m.assegnato_a.email), ("predisposto", "Carrozzeria B", "autista@t.it"))
+        # c'è già il DDT da ritirare: niente più pulsante, la pagina rimanda alla scheda
+        self.assertNotIn(url, self.c.get(f"/veicolo/{vid}").get_data(as_text=True))
+        self.assertEqual(self.c.get(url).status_code, 302)
+
+    def test_chi_non_puo_predisporre_non_lo_vede(self):
+        vid = self.abbina()
+        self.entra("carr")
+        self.assertNotEqual(self.c.get(f"/veicolo/{vid}/predisponi").status_code, 200)
