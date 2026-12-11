@@ -61,6 +61,16 @@
       <span><b>{{ m.veicolo.descrizione }}</b><small>DDT {{ m.ddt.sigla }} · {{ m.lavorazione or 'lavorazione da indicare' }} · partita {{ m.partenza_at|da_quanto }}</small></span>{{ i('chevron', 's') }}</a>
     {% else %}<p class="vuoto-telefono">Nessuna auto in viaggio verso di voi.</p>{% endfor %}
   </div>
+  {% if da_prendere %}
+  {# 11/12/2026: auto che il partner viene a prendersi dalla concessionaria (DDT da ritirare assegnato a una sua persona) #}
+  <h2 class="sezione-t">Da venire a prendere · {{ da_prendere|length }}</h2>
+  <div class="per-te">
+    {% for m in da_prendere %}
+    <a class="per-te-voce da_ritirare" href="{{ url_for('main.ddt_dettaglio', ddt_id=m.ddt_id) }}"><span class="per-te-barra" aria-hidden="true"></span>
+      <span><b>{{ m.veicolo.descrizione }}</b><small>DDT {{ m.ddt.sigla }} · da {{ m.da_sede.nome if m.da_sede else '—' }} · {{ m.assegnato_a.nome }} entro {{ m.ritiro_entro_at|data('%d/%m %H:%M') }}{{ ' · in ritardo' if m.oltre_orario }} · sul posto tocca l'adesivo</small></span>{{ i('chevron', 's') }}</a>
+    {% endfor %}
+  </div>
+  {% endif %}
   <h2 class="sezione-t">In lavorazione · {{ in_corso_tel|length }}</h2>
   <div class="per-te">
     {% for v, m in in_corso_tel %}
@@ -102,6 +112,12 @@
     <span class="badge in_viaggio">Conferma l'arrivo</span></a>
   {% else %}
   <p class="tenue piccolo" style="margin:0">Nessuna auto in viaggio verso di voi.</p>
+  {% endfor %}
+  {% for m in da_prendere %}{% set v = m.veicolo %}
+  <a class="voce" href="{{ url_for('main.ddt_dettaglio', ddt_id=m.ddt_id) }}">{{ marchio(v) }}
+    <div class="corpo"><h3>{{ v.descrizione }}</h3>
+      <div class="tenue piccolo">{{ v.vin|vin }} · da prendere a {{ m.da_sede.nome if m.da_sede else '—' }} · {{ m.assegnato_a.nome }} entro {{ m.ritiro_entro_at|data('%d/%m %H:%M') }}</div></div>
+    <span class="badge da_ritirare">Da venire a prendere</span></a>
   {% endfor %}
 </section>
 {{ calendario_partner() }}

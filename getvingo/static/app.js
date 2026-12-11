@@ -55,6 +55,22 @@
   }
   if (dest) { dest.addEventListener('change', function () { aggiorna(true); interno(); }); aggiorna(false); }
 
+  // 11/12/2026: DDT da ritirare, "Assegna il ritiro a": oltre ai dipendenti solo le persone del fornitore da cui
+  // parte l'auto e di quello di destinazione (che può venire a prendersela)
+  function soloPersoneDeiLuoghi() {
+    if (!dest) return;
+    var form = dest.closest('form'), sel = form && form.querySelector('select[name=assegnato_id]');
+    if (!sel) return;
+    var ok = [form.dataset.partenzaSede || '', dest.value];
+    sel.querySelectorAll('optgroup[data-sede]').forEach(function (g) {
+      var si = ok.indexOf(g.dataset.sede) >= 0;
+      g.hidden = !si; g.disabled = !si;
+    });
+    var scelta = sel.options[sel.selectedIndex];
+    if (scelta && scelta.parentNode.disabled) sel.value = '';
+  }
+  if (dest) { dest.addEventListener('change', soloPersoneDeiLuoghi); soloPersoneDeiLuoghi(); }
+
   // 23/11/2026: tra sedi e piazzali della concessionaria è un trasferimento interno: la lavorazione non si chiede
   // (il server mette comunque causale "Trasferimento interno" e lavorazione "Nessuna")
   function interno() {

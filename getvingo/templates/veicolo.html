@@ -39,7 +39,7 @@
   </div>
   {% if con_emissione and puo_predisporre %}
   <div class="pannello-azione" id="predisponi" hidden>
-    <form method="post" action="{{ url_for('main.partenza', veicolo_id=v.id) }}" class="scheda" data-una-volta {{ 'data-partenza-propria=1' if v.sede and v.sede.tipo == 'propria' }}>
+    <form method="post" action="{{ url_for('main.partenza', veicolo_id=v.id) }}" class="scheda" data-una-volta data-partenza-sede="{{ v.sede_id or '' }}" {{ 'data-partenza-propria=1' if v.sede and v.sede.tipo == 'propria' }}>
       {{ csrf_input() }}{{ gps() }}
       <p class="tenue piccolo" style="margin-top:0">Si predispone da ovunque: il DDT nasce subito con il suo numero. La persona incaricata, vicino all'auto, tocca l'adesivo, lo prende in carico, firma e parte.</p>
       {{ campi_movimento(valori, gruppi_sedi, causali, lavorazioni, vettori, nomi_utenti, assegnabili=assegnabili) }}

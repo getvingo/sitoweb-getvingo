@@ -894,6 +894,9 @@ def _home_fornitore():
     stato = request.args.get("stato", "") if request.args.get("stato") in STATI_FORNITORE else ""
     in_arrivo = _movimenti("aperto").filter(Movimento.a_sede_id == sede.id).order_by(Movimento.partenza_at).all()
     da_ritirare = {m.veicolo_id: m for m in _movimenti("predisposto").filter(Movimento.da_sede_id == sede.id)}
+    # 11/12/2026: ritiri che il partner viene a fare da sé (DDT predisposto verso di lui, assegnato a una sua persona)
+    da_prendere = [m for m in _movimenti("predisposto").filter(Movimento.a_sede_id == sede.id).order_by(Movimento.ritiro_entro_at)
+                   if m.assegnato_a is not None and m.assegnato_a.sede_id == sede.id]
     presenti = servizi.presso_fornitori(solo_sede_id=sede.id)
     presenti = presenti[0][1] if presenti else []
     lavori = [(v, m) for v, m in presenti if m and m.con_lavorazione]
@@ -921,10 +924,10 @@ def _home_fornitore():
         cal_dal = date.fromisoformat(request.args.get("dal", ""))
     except ValueError:
         cal_dal = oggi  # il partner vede da oggi in avanti: i ritardi stanno su oggi
-    calendario = _calendario_partner(sede, in_arrivo, lavori, list(da_ritirare.values()), cal_dal)
+    calendario = _calendario_partner(sede, in_arrivo, lavori, list(da_ritirare.values()) + da_prendere, cal_dal)
     return render_template("home_fornitore.html", sede=sede, stato=stato, conteggi=conteggi, in_arrivo=in_arrivo, in_corso_tel=in_corso_tel,
                            calendario=calendario, cal_dal=cal_dal, ora=adesso(), timedelta=timedelta,
-                           pronte_tel=pronte_tel,
+                           pronte_tel=pronte_tel, da_prendere=da_prendere,
                            lavori=visibili, da_ritirare=da_ritirare, senza_lavoro=senza_lavoro,
                            solleciti=solleciti, rientrate=rientrate, dipendenti=dipendenti, noi=noi)
 
@@ -2409,7 +2412,7 @@ def veicolo(veicolo_id):
         slot_prep=_scelta_prep(), slot_auto=servizi.slot_automatico(),
         preparazione=v.preparazione_attiva, ultima_prep=v.ultima_preparazione, simili=simili,
         puo_emettere=servizi.puo_emettere(v, g.utente),
-        assegnabili=servizi.assegnabili(v), lavorazione_in_corso=servizi.lavorazione_in_corso(v),
+        assegnabili=servizi.assegnabili(v, tutti=True), lavorazione_in_corso=servizi.lavorazione_in_corso(v),
         puo_ultimo_ddt=servizi.puo_emettere_ultimo_ddt(v, g.utente),
         sedi_consegna=Sede.query.filter_by(attiva=True, tipo="propria").order_by(Sede.nome).all(),
         puo_predisporre=servizi.puo_predisporre(v, g.utente),
@@ -2443,7 +2446,7 @@ def predisponi(veicolo_id):
     torna = request.args.get("torna", "")
     torna = torna if torna.startswith("/") and not torna.startswith("//") else url_for("main.veicolo", veicolo_id=v.id)
     return render_template("predisponi.html", v=v, valori=valori, ore_ritiro=ORE_RITIRO, torna=torna,
-                           assegnabili=servizi.assegnabili(v), **_contesto_modulo(escludi_sede_id=v.sede_id))
+                           assegnabili=servizi.assegnabili(v, tutti=True), **_contesto_modulo(escludi_sede_id=v.sede_id))
 
 
 @bp.route("/veicolo/<int:veicolo_id>/partenza", methods=["POST"])

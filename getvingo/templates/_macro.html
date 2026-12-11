@@ -67,9 +67,11 @@
       <option value="">Chi va a prenderla…</option>
       {% set interni = assegnabili|selectattr('interno')|list %}{% set esterni = assegnabili|rejectattr('interno')|list %}
       {% if interni %}<optgroup label="Concessionaria">{% for u in interni %}<option value="{{ u.id }}">{{ u.nome }}</option>{% endfor %}</optgroup>{% endif %}
-      {% if esterni %}<optgroup label="{{ esterni[0].sede.nome if esterni[0].sede else 'Partner lavorazioni' }}">{% for u in esterni %}<option value="{{ u.id }}">{{ u.nome }}</option>{% endfor %}</optgroup>{% endif %}
+      {# 11/12/2026: anche le persone del fornitore di destinazione (viene a prendersi l'auto); app.js mostra
+         solo quelle del luogo di partenza e della destinazione scelta #}
+      {% for nome, persone in esterni|groupby('sede.nome') %}<optgroup label="{{ nome }}" data-sede="{{ persone[0].sede_id }}">{% for u in persone %}<option value="{{ u.id }}">{{ u.nome }}</option>{% endfor %}</optgroup>{% endfor %}
     </select>
-    <small>Solo questa persona potrà prenderlo in carico, sul posto (entro 200 m dalla partenza)</small>
+    <small>Solo questa persona potrà prenderlo in carico, sul posto (entro 200 m dalla partenza). Anche il fornitore di destinazione, se viene lui a prenderla</small>
   </label>
   {% else %}
   <label class="campo"><span>{{ etichetta_conducente }}</span>

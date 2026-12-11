@@ -267,7 +267,7 @@ def crea_movimento(veicolo, dati, utente, firma_conducente=None, lat=None, lon=N
         raise Vietato("Solo l'ufficio può predisporre un DDT.")
     if predisponi_ore:
         # assegnato a una persona: solo lei lo prenderà in carico; conducente e vettore seguono lei
-        if assegnato is None or assegnato.id not in {u.id for u in assegnabili(veicolo)}:
+        if assegnato is None or assegnato.id not in {u.id for u in assegnabili(veicolo, dati.get("a_sede_id"))}:
             raise Vietato("Scegli a chi assegnare il ritiro: solo quella persona potrà prenderlo in carico.")
         dati = dict(dati, conducente=assegnato.nome)
         if not assegnato.interno:
@@ -832,13 +832,21 @@ def parti_col_tocco(veicolo, a_sede, utente, lat=None, lon=None, causale=None, p
     return crea_movimento(veicolo, dati, utente, firma_conducente=firma, lat=lat, lon=lon, posizione=posizione)
 
 
-def assegnabili(veicolo):
-    """Chi può essere incaricato di ritirare un DDT predisposto: i dipendenti della concessionaria e,
-    se l'auto è da un fornitore, le persone di quel fornitore."""
+def assegnabili(veicolo, a_sede_id=None, tutti=False):
+    """Chi può essere incaricato di ritirare un DDT predisposto: i dipendenti della concessionaria, le persone
+    del fornitore da cui parte l'auto e (11/12/2026, richiesta dell'utente: i fornitori vengono a prendersi
+    i mezzi) quelle del fornitore di destinazione. tutti=True: le persone di ogni luogo esterno attivo, per il
+    modulo (la destinazione non è ancora scelta: la pagina mostra solo quelle di partenza e destinazione)."""
     persone = [u for u in Utente.query.filter_by(attivo=True, supporto=False) if u.interno and not u.eliminato]
+    sedi = set()
     if veicolo.sede is not None and veicolo.sede.esterna:
-        persone += [u for u in Utente.query.filter_by(attivo=True, sede_id=veicolo.sede_id) if not u.eliminato]
-    return sorted(persone, key=lambda u: (not u.interno, u.nome))
+        sedi.add(veicolo.sede_id)
+    if a_sede_id:
+        sedi.add(a_sede_id)
+    esterni = [u for u in Utente.query.filter(Utente.attivo.is_(True), Utente.sede_id.isnot(None))
+               if not u.eliminato and u.sede is not None and u.sede.esterna and u.sede.attiva
+               and (tutti or u.sede_id in sedi)]
+    return sorted(persone, key=lambda u: u.nome) + sorted(esterni, key=lambda u: (u.sede.nome, u.nome))
 
 
 def puo_prendere_in_carico(mov, utente):

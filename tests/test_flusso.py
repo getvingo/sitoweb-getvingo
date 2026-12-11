@@ -6212,3 +6212,35 @@ class TestPredisponiDalTelefono(Base):
         vid = self.abbina()
         self.entra("carr")
         self.assertNotEqual(self.c.get(f"/veicolo/{vid}/predisponi").status_code, 200)
+
+
+class TestFornitoreVieneAPrendere(Base):
+    """11/12/2026, richiesta dell'utente: il DDT da ritirare si assegna anche a una persona del fornitore di
+    destinazione, che viene a prendersi l'auto in concessionaria."""
+    def test_carrozzeria_viene_a_prendere_l_auto(self):
+        vid = self.abbina()
+        self.entra("admin")
+        carr = str(self._id(Utente, email="carr@t.it"))
+        pagina = self.c.get(f"/veicolo/{vid}/predisponi").get_data(as_text=True)
+        self.assertIn(f'<option value="{carr}">', pagina)
+        # verso l'officina la persona della carrozzeria non si può incaricare
+        self.c.post(f"/veicolo/{vid}/partenza", data=self.dati("Officina D", azione="predisponi", conducente="",
+                    firma="", ore_ritiro="8", assegnato_id=carr))
+        with self.app.app_context():
+            self.assertIsNone(Ddt.query.first())
+        self.c.post(f"/veicolo/{vid}/partenza", data=self.dati("Carrozzeria B", azione="predisponi", conducente="",
+                    firma="", ore_ritiro="8", assegnato_id=carr))
+        d = self.ddt()
+        with self.app.app_context():
+            m = self.mov(d)
+            self.assertEqual((m.stato, m.assegnato_a.email, m.conducente), ("predisposto", "carr@t.it", "Carr"))
+            self.assertEqual(m.vettore.sede_id, self._id(Sede, nome="Carrozzeria B"))  # il vettore è il suo
+        # la carrozzeria lo trova in home, tocca l'adesivo in concessionaria, firma e parte
+        self.entra("carr")
+        home = self.c.get("/").get_data(as_text=True)
+        self.assertIn("Da venire a prendere", home)
+        self.assertEqual(self.c.get(f"/veicolo/{vid}/tocco").status_code, 200)
+        self.presa(d, data={"conducente": "Carr", "firma": FIRMA})
+        with self.app.app_context():
+            m = self.mov(d)
+            self.assertEqual((m.stato, m.veicolo.stato, m.partenza_utente.email), ("aperto", "in_viaggio", "carr@t.it"))
