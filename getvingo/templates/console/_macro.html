@@ -129,8 +129,10 @@
 {% macro voci_mansione(org, mansione, nome_m, gruppi) %}
   <form method="post" action="{{ url_for('piattaforma.mansione_voce', org_id=org.id, ruolo=mansione) }}" data-voci>
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <p class="ios-nota cs-pac-dealer">Pacchetto di {{ org.nome }}: <b>{{ org.piano or 'nessun pacchetto applicato' }}</b>. Le voci dei pacchetti superiori sono segnate "oltre il pacchetto": si possono accendere lo stesso.</p>
+    <p class="ios-nota spiega">Ogni interruttore salva subito e vale solo per la tipologia {{ nome_m }} di {{ org.nome }}. Le funzioni spente per tutto il dealer si riaccendono nella scheda Funzioni → Tutto il dealer.</p>
     {% for titolo, voci, oltre in gruppi %}
-    <h3 class="ios-sezione">{{ titolo }}{% if oltre %} <span class="ios-badge arancio">oltre il pacchetto</span>{% endif %}</h3>
+    <h3 class="ios-sezione">{{ titolo }}{% if oltre %} <span class="ios-badge arancio">oltre il pacchetto</span>{% elif org.piano %} <span class="ios-badge verde">nel suo pacchetto</span>{% endif %}</h3>
     <div class="ios-gruppo">
       {% for v in voci %}
       <label class="ios-riga {{ 'spento' if v.bloccata }}">
@@ -146,6 +148,5 @@
       {% endfor %}
     </div>
     {% endfor %}
-    <p class="ios-nota spiega">Ogni interruttore salva subito e vale solo per la mansione {{ nome_m }} di {{ org.nome }}. Le funzioni spente per tutto il dealer si riaccendono in "Tutto il dealer".</p>
   </form>
 {% endmacro %}

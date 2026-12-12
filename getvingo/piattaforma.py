@@ -24,7 +24,7 @@ from flask import (Blueprint, Response, abort, current_app, flash, g, redirect, 
 from . import accessi, anagrafica, console, funzioni, posta, servizi, totp, vendite
 from .auth import gestore, login_richiesto
 from .models import (AccessoSupporto, AzioneGestore, Azienda, Comunicazione, Fattura, NotaCliente, Organizzazione, Pagamento,
-                     Piano, Prospect, RichiestaAccesso, Sede, Utente, adesso, assistenza_aperta, db)
+                     Movimento, Piano, Prospect, RichiestaAccesso, Sede, Utente, adesso, assistenza_aperta, db)
 
 bp = Blueprint("piattaforma", __name__, url_prefix="/piattaforma")
 
@@ -525,9 +525,10 @@ def clienti():
                            nome_fase=console.NOMI_FASE.get(fase, "Tutti i dealer"))
 
 
-SCHEDE = [("riepilogo", "Riepilogo", "home"), ("rete", "Rete", "pin"), ("analisi", "Analisi", "cronometro"),
-          ("account", "Account", "utente"), ("funzioni", "Funzioni e mansioni", "gestione"),
-          ("prezzo", "Prezzo e fatture", "doc"), ("assistenza", "Assistenza", "chiave"), ("note", "Note", "chat")]
+# 12/12/2026, richiesta dell'utente: schede in ordine di priorità e di uso, nomi corti e barra larga quanto serve
+SCHEDE = [("riepilogo", "Riepilogo", "home"), ("account", "Account", "utente"), ("funzioni", "Funzioni", "gestione"),
+          ("prezzo", "Prezzo", "doc"), ("analisi", "Analisi", "cronometro"), ("assistenza", "Assistenza", "chiave"),
+          ("rete", "Rete", "pin"), ("note", "Note", "chat")]
 
 
 @bp.route("/cliente/<int:org_id>")
@@ -567,6 +568,7 @@ def cliente(org_id):
                             for r in Utente.RUOLI]
         ctx["fuori"] = [t for t in ctx["tipologie"] if not t[1] and not t[2]]
         ctx["nuovo_ruolo"] = request.args.get("nuovo", "")
+        ctx.update(descr_ruoli=funzioni.DESCR_RUOLI, mezzi=Movimento.MEZZI, posta_attiva=posta.configurata())
         ctx.update(scelta=_mansioni_scelta(org), partner=_partner_del_dealer(org),
                    fornitore_ok=attivi is None or "fornitore" in attivi,
                    conta_ruoli={r: funzioni.posti_mansione(org, r)[0] for r in Utente.RUOLI})
@@ -872,10 +874,10 @@ def _posti_console(org, ruolo, escluso_id=None):
     attivi = funzioni.ruoli_attivi(org)
     nome = funzioni.nome_ruolo(ruolo, org)
     if attivi is not None and ruolo not in attivi:
-        return f"La mansione {nome} non è compresa nel pacchetto di {org.nome}: accendila in Funzioni e mansioni."
+        return f"La mansione {nome} non è compresa nel pacchetto di {org.nome}: accendila nella scheda Funzioni."
     massimo = funzioni.mansioni(org).get(ruolo, {}).get("max")
     return (f"{org.nome} ha già {massimo} account con la mansione {nome}, il massimo previsto: "
-            "alzalo in Funzioni e mansioni o disattivane uno.")
+            "alzalo nella scheda Funzioni o disattivane uno.")
 
 
 def _admin_attivi(org_id, escluso_id=None):
@@ -885,40 +887,60 @@ def _admin_attivi(org_id, escluso_id=None):
     return console._tutte(q).count()
 
 
+def _telefono(testo):
+    """Telefono pulito ("+39 333 123 4567"); errore se ci sono lettere."""
+    import re as _re
+    t = _re.sub(r"[\s./-]+", " ", (testo or "").strip())[:30].strip()
+    if t and not _re.fullmatch(r"\+?[\d ]{6,}", t):
+        raise servizi.Vietato("Il telefono può avere solo cifre, spazi e il + iniziale.")
+    return t
+
+
 @bp.route("/<int:org_id>/utente/nuovo", methods=["POST"])
 @solo_gestore
 def utente_nuovo(org_id):
+    """12/12/2026: un solo "Aggiungi account" per tutte le tipologie, con più campi: nome e cognome, email, telefono,
+    tipologia, partner, modo abituale di trasporto, messaggio personale nell'invito, invito per email o solo link."""
     org = _organizzazione(org_id)
     torna = url_for("piattaforma.cliente", org_id=org.id, scheda="account")
-    nome = (request.form.get("nome") or "").strip()[:120]
-    email = (request.form.get("email") or "").strip().lower()[:200]
-    ruolo = request.form.get("ruolo")
+    f = request.form
+    nome = " ".join(x for x in ((f.get("nome") or "").strip(), (f.get("cognome") or "").strip()) if x)[:120]
+    email = (f.get("email") or "").strip().lower()[:200]
+    ruolo = f.get("ruolo")
     sede_id = None
+    try:
+        telefono = _telefono(f.get("telefono"))
+    except servizi.Vietato as e:
+        flash(str(e), "errore")
+        return redirect(torna)
     if not nome or "@" not in email:
         flash("Nome ed email sono obbligatori.", "errore")
-        return redirect(torna + "#nuovo")
+        return redirect(torna)
     if ruolo == "fornitore":
-        sede = next((s for s in _partner_del_dealer(org) if s.id == request.form.get("sede_id", type=int)), None)
+        sede = next((s for s in _partner_del_dealer(org) if s.id == f.get("sede_id", type=int)), None)
         if sede is None:
             flash("Scegli il partner lavorazioni per cui lavora.", "errore")
-            return redirect(torna + "#nuovo")
+            return redirect(torna)
         sede_id = sede.id
     elif ruolo not in Utente.RUOLI_INTERNI:
-        flash("Scegli la mansione.", "errore")
-        return redirect(torna + "#nuovo")
+        flash("Scegli la tipologia.", "errore")
+        return redirect(torna)
     if console._tutte(Utente.query.filter_by(email=email)).first():
         flash("Email già registrata su Getvingo.", "errore")
-        return redirect(torna + "#nuovo")
-    pieno = funzioni.controlla_posti(org, ruolo)
-    if pieno:
+        return redirect(torna)
+    if funzioni.controlla_posti(org, ruolo):
         flash(_posti_console(org, ruolo), "errore")
-        return redirect(torna + "#nuovo")
+        return redirect(torna)
     u = accessi.nuovo_utente_invitato(nome, email, ruolo, sede_id)
     u.org_id = org.id
     u.invito_in_attesa = True
+    u.telefono = telefono
+    if f.get("mezzo") in Movimento.MEZZI:
+        u.mezzo = f["mezzo"]
     console.registra(f"Nuovo account {email} ({funzioni.nome_ruolo(ruolo, org)})", org.id)
     db.session.commit()
-    link, inviata, errore = accessi.invia_invito(u, invitato_da="Getvingo")
+    link, inviata, errore = accessi.invia_invito(u, invitato_da="Getvingo", messaggio=(f.get("messaggio") or "").strip()[:400],
+                                                 solo_link=f.get("invio") == "link")
     return render_template("admin/invito.html", u=u, scopo="invito", link=link, inviata=inviata, errore=errore,
                            torna=torna, durata_ore=accessi.DURATA["invito"] // 3600)
 
@@ -964,6 +986,16 @@ def utente_modifica(org_id, utente_id):
                 u.sede_id = sede.id
         if attivo != bool(u.attivo):
             cambi.append("riattivato" if attivo else "disattivato")
+        try:
+            telefono = _telefono(request.form.get("telefono"))
+        except servizi.Vietato as e:
+            flash(str(e), "errore")
+            return redirect(url_for("piattaforma.utente_modifica", org_id=org.id, utente_id=u.id))
+        mezzo = request.form.get("mezzo", u.mezzo or "")
+        mezzo = mezzo if mezzo in Movimento.MEZZI else ""
+        if (telefono, mezzo) != (u.telefono or "", u.mezzo or ""):
+            cambi.append("telefono e trasporto")
+        u.telefono, u.mezzo = telefono, mezzo
         u.nome, u.email, u.ruolo, u.attivo = nome, email, ruolo, attivo
         g.pop("_permessi", None)
         if cambi:
@@ -972,7 +1004,7 @@ def utente_modifica(org_id, utente_id):
         flash(f"{u.nome}: account salvato." if cambi else "Nessun cambiamento.", "ok")
         return redirect(torna)
     gruppi, _ = funzioni.attivita_per_mansione(org, u.ruolo)
-    return render_template("console/account.html", org=org, u=u, scelta=scelta, partner=partner,
+    return render_template("console/account.html", org=org, u=u, scelta=scelta, partner=partner, mezzi=Movimento.MEZZI,
                            schede=SCHEDE, scheda="account", gruppi=gruppi, m=funzioni.mansioni(org)[u.ruolo],
                            colleghi=funzioni.posti_mansione(org, u.ruolo)[0])
 
@@ -1696,6 +1728,24 @@ def incassi():
                            mrr=sum(o.canone_mese_cent for o in console.clienti(tutti=False)), fs=fs)
 
 
+@bp.route("/<int:org_id>/autorizzazioni.<formato>")
+@solo_gestore
+def autorizzazioni_file(org_id, formato):
+    """12/12/2026, richiesta dell'utente: per ogni dealer un file con il riepilogo delle autorizzazioni, account per
+    account: cosa può fare e cosa non può fare (PDF da stampare o file per Excel)."""
+    from . import riepilogo_aut
+    if formato not in ("pdf", "csv"):
+        abort(404)
+    org = _organizzazione(org_id)
+    utenti = console._tutte(Utente.query.filter_by(org_id=org.id, supporto=False, eliminato=False)).all()
+    nome = f"getvingo-autorizzazioni-{(org.sigla or org.id)}-{adesso():%Y%m%d}".lower()
+    if formato == "csv":
+        return Response(riepilogo_aut.csv_riepilogo(org, utenti), mimetype="text/csv",
+                        headers={"Content-Disposition": f"attachment; filename={nome}.csv"})
+    return Response(riepilogo_aut.pdf_riepilogo(org, utenti, org.piano), mimetype="application/pdf",
+                    headers={"Content-Disposition": f'inline; filename="{nome}.pdf"'})
+
+
 @bp.route("/stock-fee.csv")
 @solo_gestore
 def stock_fee_csv():
@@ -1869,7 +1919,7 @@ def piani():
             db.session.add(p)
         console.registra(f"Pacchetto {'aggiornato' if pid else 'creato'}: {p.nome}")
         db.session.commit()
-        flash(f"Pacchetto {p.nome} salvato. Ai dealer si applica dalla loro scheda Prezzo e fatture.", "ok")
+        flash(f"Pacchetto {p.nome} salvato. Ai dealer si applica dalla loro scheda Prezzo.", "ok")
         return redirect(url_for("piattaforma.piano", pid=p.id))
     if vendite.aggiorna_pacchetti():
         console.registra("Pacchetti aggiornati: Start, Pro, Max (08/12/2026)")

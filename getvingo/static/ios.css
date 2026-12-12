@@ -1374,9 +1374,10 @@ h1 .info-btn { width: 24px; height: 24px; font-size: 13px; vertical-align: 6px; 
 .cs-riga-interr { padding-left: 0; padding-right: 0; background: none; }
 /* 12/12/2026: il "?" resta attaccato all'ultima parola del titolo (va a capo con lei) */
 .info-unito { white-space: nowrap; }
+.info-testo { min-width: 0; }
 /* 12/12/2026: scheda Account divisa per tipologia; riga intera cliccabile */
 .cs-tipo { margin: var(--sp-6) 0; scroll-margin-top: 80px; }
-.cs-tipo-testa { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--sp-3); margin: 0 0 var(--sp-2); padding: 0 var(--sp-1); }
+.cs-tipo-testa { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin: 0 0 var(--sp-2); padding: 0 var(--sp-1); }
 .cs-tipo-testa h3 { margin: 0; display: flex; align-items: baseline; gap: 8px; }
 .cs-tipo-n { font-size: var(--ios-t-sotto); font-weight: 600; color: var(--ios-testo-2); }
 .cs-tipo-azioni { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
@@ -1392,3 +1393,130 @@ a.cs-riga-link:hover { background: var(--ios-riempimento-3); }
 }
 .cs-account > div > :first-child { margin-top: 0; }
 .cs-account > div > .scheda + .scheda { margin-top: var(--sp-4); }
+/* 12/12/2026: barra delle schede del dealer larga quanto serve; partner nella Rete */
+.cs-schede-dealer { width: fit-content; max-width: 100%; }
+.cs-icona-partner { background: #E8830C !important; color: #fff; }
+.cs-rosso { color: var(--ios-rosso); font-weight: 600; }
+/* 12/12/2026: Account del dealer — un solo "Aggiungi account" in alto a destra e foglio Nuovo account
+   (regola spaziature: solo token su griglia di 8 px, gruppi a 24, campi a 16, etichette a 8) */
+.cs-account-testa { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); margin: 0 0 var(--sp-6); }
+.cs-account-conta { margin: 0; color: var(--ios-testo-2); }
+.cs-account-conta b { color: var(--ios-testo); }
+.cs-account-azioni { display: flex; align-items: center; gap: var(--sp-2); }
+.cs-menu-file { position: relative; }
+.cs-menu-file > summary { list-style: none; }
+.cs-menu-file > summary::-webkit-details-marker { display: none; }
+.cs-menu-file-voci { position: absolute; right: 0; top: calc(100% + var(--sp-2)); z-index: 20; display: grid; min-width: 220px;
+  padding: var(--sp-2); border-radius: var(--ios-r-comando); background: var(--ios-superficie);
+  box-shadow: 0 8px 24px rgba(17, 23, 29, .12), 0 0 0 .5px var(--ios-separatore); }
+.cs-menu-file-voci a { display: flex; align-items: center; gap: var(--sp-2); min-height: 40px; padding: 0 var(--sp-3);
+  border-radius: var(--ios-r-s); color: var(--ios-testo); text-decoration: none; font-weight: 500; }
+.cs-menu-file-voci a:hover { background: var(--ios-riempimento); text-decoration: none; }
+dialog.cs-foglio-account { max-width: 640px; }
+dialog.cs-foglio-account form { display: grid; gap: var(--sp-6); padding: var(--sp-6) var(--sp-6) calc(var(--sp-6) + env(safe-area-inset-bottom)); }
+dialog.cs-foglio-account .foglio-testa { margin: 0; align-items: flex-start; }
+dialog.cs-foglio-account .foglio-testa p { margin: var(--sp-1) 0 0; }
+.cs-gruppo-campi { display: grid; gap: var(--sp-4); margin: 0; padding: 0; border: 0; min-width: 0; }
+.cs-gruppo-campi > legend { padding: 0; margin: 0 0 var(--sp-2); font-size: var(--ios-t-sotto); font-weight: 600; color: var(--ios-testo-2); }
+.cs-gruppo-campi .campo { margin: 0; }
+.cs-campi-2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4); }
+.cs-tipi-scelta { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
+.cs-tipo-opz { position: relative; display: block; cursor: pointer; }
+.cs-tipo-opz input { position: absolute; opacity: 0; pointer-events: none; }
+.cs-tipo-opz > span { display: grid; gap: var(--sp-1); height: 100%; padding: var(--sp-3) var(--sp-4); border-radius: var(--ios-r-comando);
+  background: var(--ios-riempimento); box-shadow: inset 0 0 0 1.5px transparent; transition: box-shadow .15s, background .15s; }
+.cs-tipo-opz small { color: var(--ios-testo-2); font-size: 12.5px; line-height: 1.35; }
+.cs-tipo-opz .cs-posti { color: var(--ios-testo-3, var(--ios-testo-2)); }
+.cs-tipo-opz:hover > span { background: var(--ios-riempimento-2); }
+.cs-tipo-opz input:checked + span { background: var(--ios-tinta-tenue); box-shadow: inset 0 0 0 1.5px var(--ios-tinta); }
+.cs-tipo-opz input:focus-visible + span { outline: 2px solid var(--ios-tinta); outline-offset: 2px; }
+.cs-tipo-opz.pieno { opacity: .5; cursor: not-allowed; }
+.cs-invio { display: flex; width: 100%; }
+.cs-invio label { flex: 1; }
+.cs-foglio-piede { display: flex; justify-content: flex-end; gap: var(--sp-2); }
+@media (max-width: 640px) {
+  .cs-campi-2, .cs-tipi-scelta { grid-template-columns: 1fr; }
+  dialog.cs-foglio-account form { padding: var(--sp-5) var(--sp-5) calc(var(--sp-5) + env(safe-area-inset-bottom)); }
+  .cs-account-testa { flex-direction: column; align-items: stretch; }
+  .cs-account-azioni { flex-direction: column-reverse; align-items: stretch; }
+  .cs-account-azioni .btn, .cs-menu-file > summary { width: 100%; justify-content: center; }
+  .cs-menu-file-voci { left: 0; right: 0; }
+  .cs-foglio-piede .btn { flex: 1; }
+}
+
+/* =====================================================================================================
+   12/12/2026, richiesta dell'utente: barra laterale anche dal telefono (sotto 1024 px), come cassetto che si apre
+   dal pulsante ☰ della testata (base.html, app.js "Barra laterale dal telefono"). Stesse voci del computer, senza
+   quelle delle pagine che si usano solo dal computer (.bl-solo-pc). Spazi solo con i token su base 8.
+   ===================================================================================================== */
+.apri-barra, .bl-chiudi, .velo-barra { display: none; }
+.bl-testa { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+@media (max-width: 1023px) {
+  .apri-barra { display: inline-grid; place-items: center; width: 44px; height: 44px; margin: 0 var(--sp-1) 0 calc(-1 * var(--sp-2));
+    padding: 0; border: 0; border-radius: var(--ios-r-comando); background: none; color: var(--ios-testo); cursor: pointer; }
+  .apri-barra .icona { width: 24px; height: 24px; }
+  .apri-barra:active { background: var(--ios-riempimento); }
+  .testata-dentro { align-items: center; }
+  .apri-barra + .marchio { margin-right: auto; }
+  .barra-laterale { display: flex; flex-direction: column; gap: var(--sp-5); position: fixed; z-index: 300; top: 0; bottom: 0; left: 0;
+    width: min(320px, 86vw); overflow-y: auto; overscroll-behavior: contain;
+    padding: calc(var(--sp-4) + env(safe-area-inset-top)) var(--sp-4) calc(var(--sp-4) + env(safe-area-inset-bottom)) max(var(--sp-4), env(safe-area-inset-left));
+    background: var(--ios-superficie); color: var(--ios-testo); box-shadow: 0 0 48px rgba(0, 0, 0, .22);
+    transform: translateX(-105%); visibility: hidden;
+    transition: transform var(--ios-medio, .3s) cubic-bezier(.2, .8, .2, 1), visibility 0s linear var(--ios-medio, .3s); }
+  html.barra-aperta .barra-laterale { transform: none; visibility: visible; transition: transform var(--ios-medio, .3s) cubic-bezier(.2, .8, .2, 1); }
+  .velo-barra { display: block; position: fixed; inset: 0; z-index: 299; background: rgba(0, 0, 0, .38); opacity: 0; pointer-events: none;
+    transition: opacity var(--ios-medio, .3s); }
+  html.barra-aperta .velo-barra { opacity: 1; pointer-events: auto; }
+  html.barra-aperta, html.barra-aperta body { overflow: hidden; }
+  .bl-chiudi { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
+    background: var(--ios-riempimento); color: var(--ios-testo-2); cursor: pointer; }
+  .bl-chiudi .icona { width: 20px; height: 20px; }
+  .bl-marchio { display: flex; align-items: center; padding: 0 var(--sp-2); }
+  .bl-marchio img { width: 112px; height: auto; display: block; }
+  .bl-menu { display: flex; flex-direction: column; gap: var(--sp-1); }
+  .bl-menu a, .bl-voce-btn { display: flex; align-items: center; gap: var(--sp-3); min-height: 48px; padding: 0 var(--sp-3);
+    border-radius: var(--ios-r-comando); color: var(--ios-testo); font-size: 16px; font-weight: 500; text-decoration: none; }
+  .bl-voce-btn { width: 100%; border: 0; background: none; font: inherit; cursor: pointer; }
+  .bl-form { margin: 0; }
+  .bl-menu a .icona, .bl-voce-btn .icona { width: 22px; height: 22px; color: var(--ios-testo-2); flex: none; }
+  .bl-menu a:active { background: var(--ios-riempimento); }
+  .bl-menu a.attivo { background: var(--ios-tinta-tenue); color: var(--ios-tinta); font-weight: 600; }
+  .bl-menu a.attivo .icona { color: var(--ios-tinta); }
+  .bl-menu .nav-conta, .bl-conta { margin-left: auto; }
+  .bl-conta { min-width: 24px; padding: 0 var(--sp-2); border-radius: 999px; background: var(--ios-riempimento); font-size: 13px;
+    font-weight: 600; text-align: center; line-height: 24px; }
+  .bl-conta.rosso { background: var(--ios-rosso); color: #fff; }
+  .bl-linea { display: block; height: .5px; background: var(--ios-separatore); margin: var(--sp-2) var(--sp-3); }
+  .bl-titolo { display: block; padding: var(--sp-2) var(--sp-3) var(--sp-1); font-size: 13px; font-weight: 600; color: var(--ios-testo-2); }
+  .barra-laterale .bl-solo-pc, .barra-laterale > .bl-linea, .barra-laterale .bl-stati { display: none !important; }
+  .bl-utente { margin-top: auto; position: relative; }
+  .bl-utente summary { list-style: none; display: flex; align-items: center; gap: var(--sp-3); min-height: 56px; padding: var(--sp-2) var(--sp-3);
+    border-radius: var(--ios-r-comando); background: var(--ios-riempimento); cursor: pointer; }
+  .bl-utente summary::-webkit-details-marker { display: none; }
+  .bl-utente .avatar { width: 36px; height: 36px; flex: none; }
+  .bl-chi { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+  .bl-chi b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bl-chi small { font-size: 13px; color: var(--ios-testo-2); }
+  .bl-utente summary > .icona { transform: rotate(-90deg); color: var(--ios-testo-2); }
+  .bl-utente[open] summary > .icona { transform: rotate(90deg); }
+  .bl-tendina { display: flex; flex-direction: column; gap: var(--sp-1); margin-top: var(--sp-2); }
+  .bl-tendina a, .bl-tendina button { display: flex; align-items: center; gap: var(--sp-3); min-height: 48px; padding: 0 var(--sp-3);
+    border: 0; border-radius: var(--ios-r-comando); background: none; color: var(--ios-testo); font: 500 16px var(--font-testo, inherit);
+    width: 100%; text-decoration: none; cursor: pointer; }
+  .bl-tendina form { margin: 0; }
+  /* il menu dell'avatar in alto non ripete più le pagine: stanno nella barra */
+  .menu-tendina .menu-nav-console { display: none; }
+}
+@media (max-width: 1023px) and (prefers-reduced-motion: reduce) {
+  .barra-laterale, .velo-barra { transition: none !important; }
+}
+
+/* 12/12/2026 notte, controllo della regola di design: niente scorrimento orizzontale dal telefono */
+.tabella-scorre { position: relative; }  /* i testi nascosti (.cs-vh) restano dentro la tabella che scorre */
+.cs-testa-sez { flex-wrap: wrap; }
+.cs-testa-sez h2 { min-width: 0; }
+@media (max-width: 1023px) {
+  .btn-icona { width: 40px; height: 40px; }
+  .altre-sedi { min-height: 40px; }
+}

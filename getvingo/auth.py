@@ -136,7 +136,10 @@ def init_app(app):
         risposta.headers.setdefault("Referrer-Policy", "same-origin")
         # le pagine non restano in memoria: tornando indietro si ricaricano con i dati aggiornati
         # (es. "Nuova auto" non deve riproporre un adesivo appena abbinato)
-        if risposta.mimetype == "text/html":
+        # 12/12/2026: anche i PDF e i dati (prima solo le pagine): cambiando chi ritira, l'anteprima mostrava
+        # ancora il PDF di prima, rimasto nella memoria del browser
+        if risposta.mimetype == "text/html" or (request.endpoint != "static" and risposta.mimetype in (
+                "application/pdf", "application/json", "text/csv")):
             risposta.headers.setdefault("Cache-Control", "no-store")
         # Google indicizza solo la pagina d'ingresso e la privacy, mai le pagine interne o i link personali
         pubblica = request.endpoint in PAGINE_PUBBLICHE and g.get("utente") is None and request.method in ("GET", "HEAD")

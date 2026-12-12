@@ -727,12 +727,24 @@
         .then(function () { sw.disabled = false; });
     });
   });
-  // Nuovo account dalla dashboard amministratore: il partner si sceglie solo per la mansione Partner lavorazioni
-  document.querySelectorAll('[data-account-ruolo]').forEach(function (sel) {
-    var campo = sel.form && sel.form.querySelector('[data-account-partner]');
-    if (!campo) return;
-    function aggiorna() { campo.hidden = sel.value !== 'fornitore'; }
-    sel.addEventListener('change', aggiorna);
+  // 12/12/2026: fogli a comparsa generici (dashboard amministratore): [data-apri-dialogo="id"] apre, [data-chiudi-foglio] chiude
+  document.querySelectorAll('[data-apri-dialogo]').forEach(function (b) {
+    var d = document.getElementById(b.getAttribute('data-apri-dialogo'));
+    if (!d) return;
+    b.addEventListener('click', function () { d.showModal ? d.showModal() : d.setAttribute('open', ''); });
+  });
+  document.querySelectorAll('dialog.foglio').forEach(function (d) {
+    d.querySelectorAll('[data-chiudi-foglio]').forEach(function (c) {
+      c.addEventListener('click', function () { d.close ? d.close() : d.removeAttribute('open'); });
+    });
+    d.addEventListener('click', function (e) { if (e.target === d && d.close) d.close(); });  // tocco sul velo
+    if (d.hasAttribute('data-apri-subito') && d.showModal) d.showModal();
+  });
+  // Nuovo account: il partner si sceglie solo per la tipologia Partner lavorazioni
+  document.querySelectorAll('[data-account-partner]').forEach(function (campo) {
+    var form = campo.closest('form');
+    function aggiorna() { var r = form.querySelector('[name=ruolo]:checked'); campo.hidden = !r || r.value !== 'fornitore'; }
+    form.addEventListener('change', function (e) { if (e.target.name === 'ruolo') aggiorna(); });
     aggiorna();
   });
 
@@ -910,9 +922,14 @@
           && getComputedStyle(n).display.indexOf('inline') === 0 && !n.children.length) { testo = n.firstChild; break; }
     }
     if (!testo || testo.nodeType !== 3) { t.appendChild(b); return; }
-    var v = testo.textContent, fine = v.replace(/\s+$/, '').length, inizio = v.lastIndexOf(' ', fine - 1) + 1;
-    if (getComputedStyle(testo.parentNode).display.indexOf('flex') >= 0) inizio = 0;  // nei titoli flex tutto il testo
-    var dopo = testo.splitText(fine), parola = testo.splitText(inizio);
+    var v = testo.textContent, fine = v.replace(/\s+$/, '').length;
+    var dopo = testo.splitText(fine);
+    if (getComputedStyle(testo.parentNode).display.indexOf('flex') >= 0) {
+      // nei titoli flex il testo sta in un solo pezzo che può andare a capo (mai oltre il bordo dal telefono)
+      var blocco = document.createElement('span'); blocco.className = 'info-testo';
+      testo.parentNode.insertBefore(blocco, testo); blocco.appendChild(testo);
+    }
+    var inizio = v.lastIndexOf(' ', fine - 1) + 1, parola = testo.splitText(inizio);
     var unito = document.createElement('span'); unito.className = 'info-unito';
     parola.parentNode.insertBefore(unito, parola); unito.appendChild(parola); unito.appendChild(b);
     if (!dopo.textContent) dopo.remove();
@@ -945,4 +962,42 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') chiudi(); });
   window.addEventListener('scroll', function () { if (aperto && !fumetto.hidden) posiziona(aperto); }, { passive: true });
   window.addEventListener('resize', chiudi);
+})();
+
+/* ---------------------------------------------------------------- Barra laterale dal telefono (12/12/2026)
+   Richiesta dell'utente: la barra laterale anche dal telefono. Sotto 1024 px si apre come cassetto dal pulsante ☰
+   della testata; si chiude con la ✕, toccando il velo, con Esc, scorrendo verso sinistra o scegliendo una voce. */
+(function () {
+  var html = document.documentElement;
+  var btn = document.querySelector('[data-apri-barra]');
+  var barra = document.getElementById('barra-laterale');
+  if (!btn || !barra) return;
+  var computer = window.matchMedia('(min-width: 1024px)');
+  function apri(si) {
+    html.classList.toggle('barra-aperta', si);
+    btn.setAttribute('aria-expanded', si ? 'true' : 'false');
+    if (si) {
+      var primo = barra.querySelector('.bl-menu a.attivo') || barra.querySelector('[data-chiudi-barra]');
+      if (primo) setTimeout(function () { primo.focus({ preventScroll: true }); }, 50);
+    }
+  }
+  btn.addEventListener('click', function () { apri(!html.classList.contains('barra-aperta')); });
+  document.querySelectorAll('[data-chiudi-barra]').forEach(function (el) {
+    el.addEventListener('click', function () { apri(false); btn.focus(); });
+  });
+  barra.querySelectorAll('.bl-menu a').forEach(function (a) { a.addEventListener('click', function () { apri(false); }); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && html.classList.contains('barra-aperta')) { apri(false); btn.focus(); }
+  });
+  var x0 = null, y0 = null;
+  barra.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  barra.addEventListener('touchend', function (e) {
+    if (x0 === null) return;
+    var dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+    if (dx < -60 && Math.abs(dx) > Math.abs(dy)) apri(false);
+    x0 = y0 = null;
+  }, { passive: true });
+  var cambia = function (m) { if (m.matches) apri(false); };
+  if (computer.addEventListener) computer.addEventListener('change', cambia);
+  window.addEventListener('pageshow', function () { apri(false); });
 })();

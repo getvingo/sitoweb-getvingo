@@ -7,7 +7,7 @@ from datetime import datetime, time, timedelta
 
 from flask import g, url_for
 
-from . import servizi
+from . import funzioni, servizi
 from .models import Azione, Ddt, Movimento, Preparazione, Sede, Veicolo, adesso, db
 
 GIORNI = ("lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica")
@@ -40,6 +40,11 @@ def attive(sede_id=None):
             or (v.movimento_aperto and sede_id in (v.movimento_aperto.da_sede_id, v.movimento_aperto.a_sede_id))]
 
 
+def _stati():
+    """12/12/2026: senza la preparazione (funzione spenta) niente riga "In preparazione"."""
+    return [s for s in STATI if s[0] != "preparazione" or funzioni.accesa("preparazione")]
+
+
 def stati_vetture():
     """Barra laterale (ogni pagina da computer): vetture per stato + consegnate oggi e nel mese.
     Conteggi veloci: niente calcolo della fase auto per auto su tutto lo stock."""
@@ -68,8 +73,9 @@ def stati_vetture():
     # 22/11/2026: in viaggio e da ritirare hanno la loro pagina; dai fornitori → Lavorazioni; in preparazione → Preparazioni
     dove = {"in_viaggio": url_for("main.stato_vetture", chiave="in-viaggio"), "lavorazione": url_for("main.lavorazioni"),
             "da_ritirare": url_for("main.stato_vetture", chiave="da-ritirare"), "preparazione": url_for("main.preparazione")}
-    righe = [{"chiave": k, "nome": n, "nota": nota, "n": conta[k], "url": dove[k]} for k, n, nota, f in STATI]
-    righe.append({"chiave": "consegnato", "nome": "Consegnate", "nota": "calendario delle consegne", "n": None,
+    righe = [{"chiave": k, "nome": n, "nota": nota, "n": conta[k], "url": dove[k]} for k, n, nota, f in _stati()]
+    righe.append({"chiave": "consegnato", "nome": "Consegnate",
+                  "nota": "calendario delle consegne" if funzioni.accesa("consegne") else "archivio delle consegne", "n": None,
                   "url": url_for("main.stato_vetture", chiave="consegnate")})
     return righe
 
@@ -80,7 +86,7 @@ def _stati_venditore():
     mie = Veicolo.query.filter(Veicolo.venditore_id == io, Veicolo.stato != "consegnato").all()
     fasi = [v.fase for v in mie]
     torna = url_for("main.home")
-    righe = [{"chiave": k, "nome": n, "nota": nota, "n": fasi.count(f), "url": torna} for k, n, nota, f in STATI]
+    righe = [{"chiave": k, "nome": n, "nota": nota, "n": fasi.count(f), "url": torna} for k, n, nota, f in _stati()]
     righe.append({"chiave": "pronta", "nome": "Pronte", "nota": "pronte per la consegna",
                   "n": sum(1 for v in mie if v.da_consegnare), "url": torna})
     inizio_mese = datetime(adesso().year, adesso().month, 1)
@@ -183,7 +189,8 @@ def agenda(dal, al, sede_id=None, solo_mie=False):
                      "da": v.sede.nome if v.sede else "", "a": "", "chi": "—", "stato": "fatto", "tipo": "consegna", "quando": "consegnata",
                      "url": url_for("main.veicolo", veicolo_id=v.id)})
     # preparazioni: l'orario fissato per essere pronta
-    for p in Preparazione.query.filter(Preparazione.pronta_entro_at >= inizio, Preparazione.pronta_entro_at < fine).all():
+    for p in (Preparazione.query.filter(Preparazione.pronta_entro_at >= inizio, Preparazione.pronta_entro_at < fine).all()
+              if funzioni.del_dealer("preparazione") else []):  # 12/12/2026: niente preparazioni se il dealer non le ha
         v = p.veicolo
         if sede_id and v.sede_id != sede_id:
             continue
@@ -355,7 +362,7 @@ def compiti_telefono():
         out.append({"tipo": "viaggio", "v": m.veicolo, "azione": f"Arriva a {m.a_sede.nome}",
                     "dove": f"Partita alle {m.partenza_at:%H:%M} da {m.da_sede.nome if m.da_sede else '—'} · all'arrivo tocca l'adesivo",
                     "url": url_for("main.arrivo_da_tap", ddt_id=m.ddt_id)})
-    if ruolo in ("preparatore", "consegne", "admin"):
+    if ruolo in ("preparatore", "consegne", "admin") and funzioni.del_dealer("preparazione"):
         # 24/11/2026, richiesta dell'utente: il preparatore vede tutte le auto da preparare (niente limite)
         prep = (Preparazione.query.filter_by(completata_at=None)
                 .order_by(Preparazione.pronta_entro_at.is_(None), Preparazione.pronta_entro_at))

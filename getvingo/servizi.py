@@ -1070,6 +1070,10 @@ def modifica_ddt(ddt, nuovi, utente, assegnato=None):
         nuovi = dict(nuovi, conducente=chi.nome)
         if not chi.interno:
             nuovi["vettore_id"] = vettore_predefinito(chi).id
+        else:  # 12/12/2026: da un partner a un dipendente, il vettore del partner non vale più
+            vt = db.session.get(Vettore, nuovi.get("vettore_id")) if nuovi.get("vettore_id") else None
+            if vt is None or vt.sede_id is not None:
+                nuovi["vettore_id"] = vettore_predefinito(chi).id
         if chi.id != mov.assegnato_a_id:
             cambi.append({"campo": "Ritiro assegnato a", "prima": mov.assegnato_a.nome if mov.assegnato_a else "—",
                           "dopo": chi.nome})
@@ -1142,8 +1146,10 @@ def registra_arrivo(mov, utente, lat=None, lon=None, altrove_id=None, note="", f
     registra_evento(v, "arrivo", utente, lat, lon, mov.ddt)
 
     # rientro da un fornitore esterno in una sede propria -> subito in preparazione per la consegna
+    # (12/12/2026: solo se il dealer ha la preparazione; senza resta in sede, pronta da consegnare)
     prep = None
-    if destinatario_interno and mov.da_sede and mov.da_sede.esterna and v.stato == "in_sede":
+    if (destinatario_interno and mov.da_sede and mov.da_sede.esterna and v.stato == "in_sede"
+            and preparazione_attiva(v)):
         prep = avvia_preparazione(v, mov)
     db.session.flush()
     registra_azione("arrivo", utente, v, mov.ddt, tag_id=tag_id, prep_id=prep.id if prep else None)
@@ -1162,10 +1168,17 @@ def _segna_consegnato(v, sede=None):
         v.tag.veicolo = None
 
 
+def consegna_diretta(v):
+    """12/12/2026 (dealer senza preparazione nel pacchetto, es. Autosile): un'auto ferma in una sede della
+    concessionaria si consegna da lì, senza preparazione né sede di consegna da indicare."""
+    return (v.stato == "in_sede" and v.sede is not None and v.sede.tipo == "propria" and v.fase == "in_sede"
+            and v.movimento_predisposto is None and not preparazione_attiva(v))
+
+
 def puo_consegnare(v, utente):
     """Si consegna un'auto pronta, già arrivata nella sede di consegna indicata, senza danni aperti."""
     return (utente.interno and utente.puo("consegnare") and v.stato == "in_sede" and v.fase in ("pronta", "in_sede") and not v.danni_aperti
-            and v.consegna_sede_id is not None and v.sede_id == v.consegna_sede_id)
+            and (consegna_diretta(v) or (v.consegna_sede_id is not None and v.sede_id == v.consegna_sede_id)))
 
 
 def imposta_consegna(v, utente, sede):
@@ -1173,7 +1186,7 @@ def imposta_consegna(v, utente, sede):
     fissa con il cliente in un altro portale: Getvingo calendarizza solo le preparazioni."""
     if not utente.interno:
         raise Vietato("La consegna la organizza la concessionaria.")
-    if v.fase != "pronta":
+    if v.fase != "pronta" and not (v.fase == "in_sede" and not preparazione_attiva(v)):
         raise Vietato("La sede di consegna si indica quando l'auto è pronta per la consegna.")
     if sede is None or sede.tipo != "propria" or not sede.attiva:
         raise Vietato("Scegli una sede della concessionaria.")
@@ -1203,6 +1216,8 @@ def consegna_al_cliente(v, utente, lat=None, lon=None):
     controlla_targa_consegna(v)
     if v.danni_aperti:
         raise Vietato("L'auto ha un danno da verificare: risolvilo prima della consegna.")
+    if consegna_diretta(v):  # senza preparazione: si consegna dalla sede in cui si trova
+        v.consegna_sede, v.consegna_sede_id = v.sede, v.sede_id
     if v.consegna_sede_id is None:
         raise Vietato("Indica prima in quale sede verrà consegnata.")
     if v.sede_id != v.consegna_sede_id:
@@ -1586,6 +1601,12 @@ def calendarizza(prep, da=None):
     erano 10 giorni di calendario)."""
     prep.pronta_entro_at = slot_automatico(da, escludi=prep)
     return prep.pronta_entro_at
+
+
+def preparazione_attiva(v):
+    """Il dealer dell'auto usa la preparazione (12/12/2026: senza, l'auto in sede si consegna direttamente)."""
+    from . import funzioni
+    return funzioni.del_dealer("preparazione", v.org_id)
 
 
 def avvia_preparazione(veicolo, movimento=None):
@@ -2078,6 +2099,8 @@ def azione_annullabile(utente, veicolo_id, tipo, ddt_id=None, **dati):
 
 def motivo_no_preparazione(v, utente):
     """Perché l'auto non può entrare in preparazione (None = può)."""
+    if not preparazione_attiva(v):
+        return "La preparazione non è compresa nel pacchetto Getvingo della concessionaria."
     if not utente.interno:
         return "Solo la concessionaria può mettere un'auto in preparazione."
     if utente.ruolo == "venditore":

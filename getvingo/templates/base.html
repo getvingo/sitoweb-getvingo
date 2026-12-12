@@ -67,6 +67,7 @@
   <symbol id="i-invia" viewBox="0 0 24 24"><path d="M4 12 20 4l-6 16-3-7z"/></symbol>
   <symbol id="i-voce" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
 <symbol id="i-piu" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
 <symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5M11 8v6M8 11h6"/></symbol>
 <symbol id="i-mondo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></symbol>
@@ -87,8 +88,14 @@
 {% if g.utente %}
 {# 22/11/2026, design B1: da computer la barra laterale fissa (menu, vetture per stato, chi sei);
    dal telefono resta la testata in alto e il menu in basso #}
-<aside class="barra-laterale" aria-label="Menu principale">
+{# 12/12/2026, richiesta dell'utente: la stessa barra anche dal telefono, come cassetto dal pulsante ☰ della testata.
+   Dal telefono si nascondono le voci delle pagine che si usano dal computer (classe bl-solo-pc) #}
+{% set pc = 'bl-solo-pc' if not console and not g.utente.venditore else '' %}
+<aside class="barra-laterale" id="barra-laterale" aria-label="Menu principale">
+  <div class="bl-testa">
   <a class="bl-marchio" href="{{ url_for('main.home') }}"><span class="logo-tema"><img class="logo-chiaro" src="{{ url_for('static', filename='logo.svg') }}" alt="getvingo"><img class="logo-scuro" src="{{ url_for('static', filename='logo-negativo.svg') }}" alt="" aria-hidden="true"></span></a>
+  <button type="button" class="bl-chiudi" data-chiudi-barra aria-label="Chiudi il menu">{{ i('x') }}</button>
+  </div>
   <nav class="bl-menu">
     {% if console %}
     {# 08/12/2026, richiesta dell'utente: la console segue il ciclo del dealer (Proposte, Onboarding, In prova, Attivi e
@@ -116,17 +123,19 @@
     <a href="{{ url_for('main.archivio_ddt') }}" class="{{ 'attivo' if ep.startswith('main.ddt') or ep == 'main.archivio_ddt' }}">{{ i('doc') }}<span>DDT</span></a>
     {% elif g.utente.interno %}
     <a href="{{ url_for('main.home') }}" class="{{ 'attivo' if ep in ('main.home', 'main.calendario_completo') }}">{{ i('home') }}<span>Home</span></a>
-    <a href="{{ url_for('main.piazzale') }}" class="{{ 'attivo' if ep in ('main.piazzale', 'main.cerca', 'main.veicolo', 'main.nuova_auto', 'main.modifica_auto') }}">{{ i('auto') }}<span>Veicoli in stock</span></a>
-    {% if funzione('lavorazioni') %}<a href="{{ url_for('main.lavorazioni') }}" class="{{ 'attivo' if ep == 'main.lavorazioni' }}">{{ i('chiave') }}<span>Lavorazioni</span></a>{% endif %}
-    {% if funzione('preparazione') %}<a href="{{ url_for('main.preparazione') }}" class="{{ 'attivo' if ep == 'main.preparazione' }}">{{ i('brilla') }}<span>Preparazioni</span></a>{% endif %}
-    <a href="{{ url_for('main.archivio_ddt') }}" class="{{ 'attivo' if ep.startswith('main.ddt') or ep == 'main.archivio_ddt' }}">{{ i('doc') }}<span>DDT</span></a>
-    {% if funzione('danni') %}<a href="{{ url_for('main.danni') }}" class="{{ 'attivo' if ep in ('main.danni', 'main.nuovo_danno', 'main.danno') }}">{{ i('attenzione') }}<span>Danni</span>{% if danni_aperti_n %}<span class="nav-conta" aria-label="{{ danni_aperti_n }} da verificare">{{ danni_aperti_n }}</span>{% endif %}</a>{% endif %}
+    <a href="{{ url_for('main.cerca') }}" class="solo-telefono {{ 'attivo' if ep in ('main.cerca', 'main.trova') }}">{{ i('cerca') }}<span>Cerca un'auto</span></a>
+    <a href="{{ url_for('main.miei_ddt') }}" class="solo-telefono {{ 'attivo' if ep in ('main.miei_ddt', 'main.miei_ddt_chiusi') }}">{{ i('doc') }}<span>I tuoi DDT</span></a>
+    <a href="{{ url_for('main.piazzale') }}" class="{{ pc }} {{ 'attivo' if ep in ('main.piazzale', 'main.cerca', 'main.veicolo', 'main.nuova_auto', 'main.modifica_auto') }}">{{ i('auto') }}<span>Veicoli in stock</span></a>
+    {% if funzione('lavorazioni') %}<a href="{{ url_for('main.lavorazioni') }}" class="{{ pc }} {{ 'attivo' if ep == 'main.lavorazioni' }}">{{ i('chiave') }}<span>Lavorazioni</span></a>{% endif %}
+    {% if funzione('preparazione') %}<a href="{{ url_for('main.preparazione') }}" class="{{ pc }} {{ 'attivo' if ep == 'main.preparazione' }}">{{ i('brilla') }}<span>Preparazioni</span></a>{% endif %}
+    <a href="{{ url_for('main.archivio_ddt') }}" class="{{ pc }} {{ 'attivo' if ep.startswith('main.ddt') or ep == 'main.archivio_ddt' }}">{{ i('doc') }}<span>DDT</span></a>
+    {% if funzione('danni') %}<a href="{{ url_for('main.danni') }}" class="{{ pc }} {{ 'attivo' if ep in ('main.danni', 'main.nuovo_danno', 'main.danno') }}">{{ i('attenzione') }}<span>Danni</span>{% if danni_aperti_n %}<span class="nav-conta" aria-label="{{ danni_aperti_n }} da verificare">{{ danni_aperti_n }}</span>{% endif %}</a>{% endif %}
     {% if g.utente.puo('fissare_consegne') and funzione('consegne') %}<a href="{{ url_for('main.consegne') }}" class="{{ 'attivo' if ep == 'main.consegne' }}">{{ i('bandiera') }}<span>Consegne</span></a>{% endif %}
-    {% if g.utente.puo('statistiche') and funzione('statistiche') %}<span class="bl-linea" role="separator"></span>
-    <a href="{{ url_for('main.analisi') }}" class="{{ 'attivo' if ep == 'main.analisi' }}">{{ i('cronometro') }}<span>Statistiche</span></a>{% endif %}
+    {% if g.utente.puo('statistiche') and funzione('statistiche') %}<span class="bl-linea {{ pc }}" role="separator"></span>
+    <a href="{{ url_for('main.analisi') }}" class="{{ pc }} {{ 'attivo' if ep == 'main.analisi' }}">{{ i('cronometro') }}<span>Statistiche</span></a>{% endif %}
     {% else %}
     <a href="{{ url_for('main.home') }}" class="{{ 'attivo' if ep == 'main.home' }}">{{ i('chiave') }}<span>Lavorazioni</span></a>
-    <a href="{{ url_for('main.archivio_ddt') }}" class="{{ 'attivo' if ep.startswith('main.ddt') or ep == 'main.archivio_ddt' }}">{{ i('doc') }}<span>DDT</span></a>
+    <a href="{{ url_for('main.archivio_ddt') }}" class="{{ pc }} {{ 'attivo' if ep.startswith('main.ddt') or ep == 'main.archivio_ddt' }}">{{ i('doc') }}<span>DDT</span></a>
     {% endif %}
   </nav>
   {% if g.utente.interno and not console %}
@@ -147,7 +156,8 @@
       {% if console %}<a href="{{ url_for('piattaforma.profilo') }}">{{ i('utente', 's') }} Il mio profilo</a>{% endif %}
       {% if not g.utente.organizzazione.piattaforma %}
       {% if not console %}<a href="{{ url_for('main.profilo') }}">{{ i('utente', 's') }} Il mio profilo</a>{% endif %}
-      {% if g.utente.ruolo == 'admin' and not console %}<a href="{{ url_for('admin.indice') }}">{{ i('gestione', 's') }} Gestione</a>{% endif %}
+      {% if g.utente.ruolo == 'admin' and not console %}<a class="bl-solo-pc" href="{{ url_for('admin.indice') }}">{{ i('gestione', 's') }} Gestione</a>
+      <a class="solo-telefono" href="{{ url_for('admin.aziende') }}">{{ i('gestione', 's') }} Utenti e partner</a>{% endif %}
       {% if gestore() and not console and not vista_concessionaria() %}<a href="{{ url_for('piattaforma.vista_esci') }}">{{ i('sede', 's') }} Console Getvingo</a>{% endif %}
       {% endif %}
       <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
@@ -155,8 +165,10 @@
     </div>
   </details>
 </aside>
+<div class="velo-barra" data-chiudi-barra aria-hidden="true"></div>
 <header class="testata">
   <div class="testata-dentro">
+    <button type="button" class="apri-barra" data-apri-barra aria-label="Apri il menu" aria-controls="barra-laterale" aria-expanded="false">{{ i('menu') }}</button>
     <a class="marchio" href="{{ url_for('main.home') }}"><span class="logo-tema"><img class="logo-chiaro" src="{{ url_for('static', filename='logo.svg') }}" alt="getvingo"><img class="logo-scuro" src="{{ url_for('static', filename='logo-negativo.svg') }}" alt="" aria-hidden="true"></span></a>
     <nav class="nav-alto">
       {% if console %}
@@ -181,10 +193,13 @@
         <div class="menu-chi"><b>{{ g.utente.nome }}</b><span>{{ mansione_console() if console else nome_ruolo(g.utente.ruolo) }} · {{ 'Getvingo' if console else '' }}{% if not console %}{{ g.utente.sede.nome if g.utente.ruolo == 'fornitore' and g.utente.sede else g.utente.organizzazione.nome }}{% endif %}</span><span class="menu-email">{{ g.utente.email }}</span></div>
         {% if console %}
         {# 03/12/2026 sera: sotto i 1024 px questo menu è la navigazione della console: tutte le pagine permesse #}
+        <div class="menu-nav-console">
         {% for titolo, voci in menu_console() %}
         {% if titolo %}<span class="menu-gruppo">{{ titolo }}</span>{% endif %}
         {% for v in voci %}<a href="{{ v.url }}">{{ i(v.icona, 's') }} {{ v.nome }}{% if v.conta %} · {{ v.conta }}{% endif %}</a>{% endfor %}
         {% endfor %}
+        </div>
+        <a href="{{ url_for('piattaforma.profilo') }}">{{ i('utente', 's') }} Il mio profilo</a>
         {% else %}
         <a href="{{ url_for('main.profilo') }}">{{ i('utente', 's') }} Il mio profilo</a>
         {% endif %}

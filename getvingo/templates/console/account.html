@@ -30,12 +30,17 @@
     <h3>Dati dell'account</h3>
     <label class="campo"><span>Nome e cognome</span><input name="nome" value="{{ u.nome }}" required maxlength="120" autocomplete="off"></label>
     <label class="campo"><span>Email</span><input type="email" name="email" value="{{ u.email }}" required maxlength="200" autocomplete="off"></label>
+    <label class="campo"><span>Telefono</span><input type="tel" name="telefono" value="{{ u.telefono or '' }}" inputmode="tel" maxlength="30" placeholder="+39 333 123 4567"></label>
     {% if u.ruolo == 'fornitore' %}
     <label class="campo"><span>Lavora per il partner</span>
       <select name="sede_id">{% for s in partner %}<option value="{{ s.id }}" {{ 'selected' if s.id == u.sede_id }}>{{ s.nome }}{% if s.comune %} · {{ s.comune }}{% endif %}</option>{% endfor %}</select></label>
     {% else %}
     <label class="campo"><span>Tipologia</span>
       <select name="ruolo">{% for k, nome in scelta.items() %}<option value="{{ k }}" {{ 'selected' if k == u.ruolo }}>{{ nome }}</option>{% endfor %}</select></label>
+    {% endif %}
+    {% if u.ruolo != 'fornitore' %}
+    <label class="campo"><span>Come sposta di solito le auto</span>
+      <select name="mezzo"><option value="">Lo sceglie lui</option>{% for x in mezzi %}<option {{ 'selected' if x == u.mezzo }}>{{ x }}</option>{% endfor %}</select></label>
     {% endif %}
     <label class="ios-riga cs-riga-interr">
       <span class="ios-testo"><b>Account attivo</b><small>Spento, la persona non può più entrare; lo storico resta.</small></span>

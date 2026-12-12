@@ -57,14 +57,15 @@ def leggi_link(token):
     return u, scopo
 
 
-def invia_invito(utente, invitato_da=None):
-    """Email di benvenuto con il link per scegliere la password. Ritorna (link, inviata, errore)."""
+def invia_invito(utente, invitato_da=None, messaggio="", solo_link=False):
+    """Email di benvenuto con il link per scegliere la password. Ritorna (link, inviata, errore).
+    12/12/2026: messaggio personale facoltativo; solo_link = niente email, il link si copia (es. su WhatsApp)."""
     link = crea_link(utente, "invito")
-    if not posta.configurata():
+    if solo_link or not posta.configurata():
         return link, False, None
     try:
         posta.invia(utente.email, "Benvenuto in Getvingo: scegli la tua password", "invito",
-                    utente=utente, link=link, invitato_da=invitato_da,
+                    utente=utente, link=link, invitato_da=invitato_da, messaggio=messaggio,
                     azienda=utente.organizzazione.nome, giorni=DURATA["invito"] // 86400)
         return link, True, None
     except posta.ErrorePosta as e:

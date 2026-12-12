@@ -49,7 +49,7 @@
     </form>
   </div>
   {% endif %}
-  {% if con_emissione and puo_preparare %}
+  {% if con_emissione and puo_preparare and funzione('preparazione') %}
   <div class="pannello-azione" id="prepara" hidden>
     <form method="post" action="{{ url_for('main.avvia_preparazione', veicolo_id=v.id) }}" data-una-volta class="scheda">
       {{ csrf_input() }}
@@ -179,10 +179,19 @@
 
 {# ---- Auto pronta: 1) dove e quando  2) ultimo DDT se è altrove  3) targa  4) consegnata.
    Resta qui anche durante l'ultimo viaggio: esce solo con la conferma della consegna ---- #}
-{% if v.da_consegnare and g.utente.interno %}
-{% set nella_sede = v.consegna_sede and v.sede_id == v.consegna_sede_id %}
+{% if (v.da_consegnare or consegna_diretta) and g.utente.interno %}
+{% set nella_sede = consegna_diretta or (v.consegna_sede and v.sede_id == v.consegna_sede_id) %}
 <section class="scheda consegna" id="consegna">
   <h3>{{ i('bandiera', 's') }} Consegna al cliente</h3>
+  {% if consegna_diretta %}
+  {# 12/12/2026: dealer senza preparazione: si consegna dalla sede in cui si trova l'auto #}
+  <ol class="passi-consegna">
+    <li class="fatto"><b>In sede</b><span>{{ v.sede.nome }}</span></li>
+    <li class="{{ 'fatto' if v.targa }}"><b>Targa</b>
+      <span>{{ v.targa if v.targa else 'da inserire prima della consegna' }}</span></li>
+    <li><b>Consegnata</b></li>
+  </ol>
+  {% else %}
   <ol class="passi-consegna">
     <li class="{{ 'fatto' if v.consegna_sede }}"><b>Sede di consegna</b>
       {% if v.consegna_sede %}<span>{{ v.consegna_sede.nome }}</span>{% else %}<span>da indicare</span>{% endif %}</li>
@@ -193,6 +202,7 @@
       <span>{{ v.targa if v.targa else 'da inserire prima della consegna' }}</span></li>
     <li><b>Consegnata</b></li>
   </ol>
+  {% endif %}
 
   {% if v.fase == 'pronta' and g.utente.puo('consegnare') %}
   <details class="ripiega" {{ 'open' if not v.consegna_sede }} style="margin:12px 0 0">

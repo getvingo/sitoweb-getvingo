@@ -954,6 +954,10 @@ def rete(org):
               "tipo": "sede", "auto": r["auto"], "legale": bool(r["s"].sede_legale),
               "piazzali": len(r["piazzali"])}
              for r in proprie if r["s"].lat is not None and r["s"].lon is not None]
+    # 12/12/2026, richiesta dell'utente: anche i partner lavorazioni sulla mappa del dealer, con un altro colore
+    punti += [{"lat": r["s"].lat, "lon": r["s"].lon, "nome": r["s"].nome, "dove": r["s"].dove or "",
+               "tipo": "partner", "auto": r["auto"], "condiviso": bool(r["altri"])}
+              for r in partner if r["s"].lat is not None and r["s"].lon is not None]
     return {"sedi": proprie, "partner": partner, "altri": altri_luoghi, "punti": punti}
 
 

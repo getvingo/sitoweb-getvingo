@@ -2,7 +2,9 @@ Ciao {{ utente.nome }},
 
 {% if invitato_da %}{{ invitato_da }} ti ha aggiunto{% else %}sei stato aggiunto{% endif %} a Getvingo per {{ azienda }}.
 
-Per entrare scegli la tua password da questo link:
+{% if messaggio %}{{ messaggio }}
+
+{% endif %}Per entrare scegli la tua password da questo link:
 {{ link }}
 
 Il link vale {{ giorni }} giorni e si usa una volta sola.

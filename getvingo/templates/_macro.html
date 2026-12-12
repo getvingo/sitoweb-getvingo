@@ -223,10 +223,11 @@
 {% macro interruttore_modo(modo, url_elenco, url_calendario, conteggio, url_azzera=none, sinistra=none) %}
 <div class="barra-modo">
   <span class="barra-modo-sx">{% if sinistra %}{{ sinistra }}{% endif %}<span class="tenue piccolo">{{ conteggio }}{% if url_azzera %}{{ ' · ' if conteggio }}<a href="{{ url_azzera }}">azzera filtri</a>{% endif %}</span></span>
-  <div class="interruttore" role="group" aria-label="Come vedere">
+  {# 12/12/2026: senza i calendari (funzione "calendario" spenta) resta solo l'elenco #}
+  {% if funzione('calendario') %}<div class="interruttore" role="group" aria-label="Come vedere">
     <a href="{{ url_elenco }}" class="{{ 'attivo' if modo == 'elenco' }}">{{ i('doc', 's') }} Elenco</a>
     <a href="{{ url_calendario }}" class="{{ 'attivo' if modo == 'calendario' }}">{{ i('orologio', 's') }} Calendario</a>
-  </div>
+  </div>{% endif %}
 </div>
 {% endmacro %}
 

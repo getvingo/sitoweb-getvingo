@@ -31,7 +31,9 @@
   {% else %}
   <p class="y-tel-vuoto">Niente da fare per te adesso. Tocca l'adesivo di un'auto per vedere cosa c'è da fare.</p>
   {% endfor %}
-  {# 23/11/2026: calendario dal telefono, da oggi ai 6 giorni dopo (scorre di lato) #}
+  {# 23/11/2026: calendario dal telefono, da oggi ai 6 giorni dopo (scorre di lato)
+     12/12/2026: solo se il dealer ha i calendari (funzione "calendario") #}
+  {% if funzione('calendario') %}
   <section class="y-box cal-partner cal-tel">
     <div class="y-box-testa"><div><h2>Calendario</h2><span class="dato">{{ {('preparazione',): 'Preparazioni', ('preparazione', 'lavorazione'): 'Lavorazioni e preparazioni'}.get(tipi_tel, 'Lavorazioni, preparazioni e consegne') }} · da oggi ai prossimi 6 giorni</span></div></div>
     <div class="y-box-dentro">
@@ -46,9 +48,10 @@
         </div>
         {% endfor %}
       </div></div>
-      <div class="y-legenda">{% if 'lavorazione' in tipi_tel %}<span><i class="forn"></i>Fine lavorazione</span>{% endif %}<span><i class="prep"></i>Pronta alla consegna</span>{% if 'consegna' in tipi_tel %}<span><i class="p-consegna"></i>Consegna al cliente</span>{% endif %}</div>
+      <div class="y-legenda">{% if 'lavorazione' in tipi_tel %}<span><i class="forn"></i>Fine lavorazione</span>{% endif %}{% if funzione('preparazione') %}<span><i class="prep"></i>Pronta alla consegna</span>{% endif %}{% if 'consegna' in tipi_tel %}<span><i class="p-consegna"></i>Consegna al cliente</span>{% endif %}</div>
     </div>
   </section>
+  {% endif %}
 </section>
 
 {% endif %}
@@ -116,10 +119,11 @@
     </section>
   </div>
 
-  {# 5.4 Calendario · prossimi 7 giorni #}
+  {# 5.4 Calendario · prossimi 7 giorni (12/12/2026: solo con la funzione "calendario") #}
+  {% if funzione('calendario') %}
   {% set primo, ultimo = calendario[0][0], calendario[-1][0] %}
   <section class="y-box">
-    <div class="y-box-testa"><div><h2>Calendario della settimana</h2><span>Quando le vetture saranno pronte: fine lavori dai fornitori e preparazioni in sede · sabato e domenica scorrendo di lato</span></div>
+    <div class="y-box-testa"><div><h2>Calendario della settimana</h2><span>Quando le vetture saranno pronte: fine lavori dai fornitori{{ ' e preparazioni in sede' if funzione('preparazione') }} · sabato e domenica scorrendo di lato</span></div>
       <div class="y-frecce">{% if funzione('calendario') %}<a class="btn piccolo" href="{{ url_for('main.calendario_completo') }}">{{ i('orologio', 's') }} Calendario completo</a>{% endif %}<a href="{{ url_for('main.home', dal=(primo - timedelta(days=7)).isoformat(), periodo=periodo, sede=sede_id) }}" aria-label="Settimana precedente">‹</a>
         <b>{{ primo.day }}{{ ' ' ~ mesi[primo.month - 1] if primo.month != ultimo.month }}–{{ ultimo.day }} {{ mesi[ultimo.month - 1] }}</b>
         <a href="{{ url_for('main.home', dal=(primo + timedelta(days=7)).isoformat(), periodo=periodo, sede=sede_id) }}" aria-label="Settimana successiva">›</a></div></div>
@@ -135,18 +139,19 @@
         </div>
         {% endfor %}
       </div></div>
-      <div class="y-legenda"><span><i class="forn"></i>Fine lavorazione</span><span><i class="prep"></i>Vettura pronta alla consegna</span>{% if g.utente.puo('fissare_consegne') %}<span><i class="p-consegna"></i>Consegna al cliente</span>{% endif %}</div>
-      <p class="spiega"><b>Fine lavorazione</b> = la vettura sarà pronta dal fornitore. <b>Vettura pronta alla consegna</b> = finita la preparazione in sede.{% if g.utente.puo('fissare_consegne') %} <b>Consegna al cliente</b> = appuntamento fissato in Consegne.{% endif %}</p>
+      <div class="y-legenda"><span><i class="forn"></i>Fine lavorazione</span>{% if funzione('preparazione') %}<span><i class="prep"></i>Vettura pronta alla consegna</span>{% endif %}{% if g.utente.puo('fissare_consegne') and funzione('consegne') %}<span><i class="p-consegna"></i>Consegna al cliente</span>{% endif %}</div>
+      <p class="spiega"><b>Fine lavorazione</b> = la vettura sarà pronta dal fornitore. {% if funzione('preparazione') %}<b>Vettura pronta alla consegna</b> = finita la preparazione in sede.{% endif %}{% if g.utente.puo('fissare_consegne') and funzione('consegne') %} <b>Consegna al cliente</b> = appuntamento fissato in Consegne.{% endif %}</p>
     </div>
   </section>
+  {% endif %}
 
   {# sotto: i dati della dashboard #}
   {# 5.1 La giornata in tre numeri #}
   <div class="y-tre">
     <div class="y-num"><span class="y-num-t">Movimentazioni di oggi</span>
       <span class="y-num-n">{{ giornata.mov.totale }} <small>tra trasporti, spostamenti, arrivi e consegne</small></span>{{ barra3(giornata.mov) }}</div>
-    <div class="y-num"><span class="y-num-t">Preparazioni di oggi</span>
-      <span class="y-num-n">{{ giornata.prep.totale }} <small>preparazioni da finire oggi</small></span>{{ barra3(giornata.prep) }}</div>
+    {% if funzione('preparazione') %}<div class="y-num"><span class="y-num-t">Preparazioni di oggi</span>
+      <span class="y-num-n">{{ giornata.prep.totale }} <small>preparazioni da finire oggi</small></span>{{ barra3(giornata.prep) }}</div>{% endif %}
     <div class="y-num"><span class="y-num-t">Lavorazioni che finiscono nei prossimi 3 giorni</span>
       <span class="y-num-n">{{ giornata.lav.totale }} <small>vetture da ritirare dai fornitori</small></span>
       <div class="y-legenda">{% for g_, n in giornata.lav.giorni %}<span><b>{{ n }}</b> {{ g_ }}</span>{% endfor %}
@@ -155,7 +160,7 @@
 
   {# 5.3 Movimentazioni e preparazioni (agenda) #}
   <section class="y-box">
-    <div class="y-box-testa"><div><h2>Movimentazioni e preparazioni</h2><span>Chi fa cosa, dove e a che punto è{{ ' · solo le tue' if solo_mie }}</span></div>
+    <div class="y-box-testa"><div><h2>{{ 'Movimentazioni e preparazioni' if funzione('preparazione') else 'Movimentazioni' }}</h2><span>Chi fa cosa, dove e a che punto è{{ ' · solo le tue' if solo_mie }}</span></div>
       <div class="y-filtri">
         <div class="y-segmenti" role="group" aria-label="Periodo">
           {% for k, nome in (('oggi', 'Oggi'), ('domani', 'Domani'), ('7', 'Prossimi 7 giorni')) %}
@@ -180,7 +185,7 @@
         <td>{{ stato_att(x.stato) }}</td>
       </tr>
       {% else %}
-      <tr><td colspan="6" class="y-vuoto">Nessuna movimentazione o preparazione {{ {'oggi': 'oggi', 'domani': 'domani', '7': 'nei prossimi 7 giorni'}[periodo] }}{{ ' per te' if solo_mie }}.</td></tr>
+      <tr><td colspan="6" class="y-vuoto">Nessuna movimentazione{{ ' o preparazione' if funzione('preparazione') }} {{ {'oggi': 'oggi', 'domani': 'domani', '7': 'nei prossimi 7 giorni'}[periodo] }}{{ ' per te' if solo_mie }}.</td></tr>
       {% endfor %}
       </tbody></table></div>
   </section>

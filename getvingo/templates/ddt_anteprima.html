@@ -17,7 +17,8 @@
 
 {# 16/11/2026 (richiesta dell'utente): l'anteprima è il PDF vero, pagina per pagina (PDF.js), non un foglio rifatto
    in HTML. La barra in alto resta: ✕ per uscire anche dall'app installata, Scarica PDF, Condividi #}
-{% set url_pdf = url_for('main.ddt_pdf', ddt_id=d.id) %}
+{# 12/12/2026: indirizzo sempre nuovo, così il PDF è sempre quello di adesso (anche dopo una modifica senza revisione) #}
+{% set url_pdf = url_for('main.ddt_pdf', ddt_id=d.id, v=adesso().strftime('%Y%m%d%H%M%S%f')) %}
 <div class="anteprima-pdf" data-pdf="{{ url_pdf }}" aria-label="Documento di trasporto {{ d.sigla }}">
   <p class="anteprima-pdf-attesa" data-pdf-attesa>Apro il PDF…</p>
   <p class="anteprima-pdf-errore" data-pdf-errore hidden>Non riesco a mostrare il PDF qui. <a href="{{ url_pdf }}" target="_blank" rel="noopener">Apri il PDF</a></p>

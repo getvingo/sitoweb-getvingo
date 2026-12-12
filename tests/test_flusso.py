@@ -572,7 +572,8 @@ class TestPredisposto(Base):
         self.parti(vid, "Carrozzeria B", azione="predisponi")
         d = self.ddt()
         with self.app.app_context():
-            self.mov(d).ritiro_entro_at -= timedelta(days=2)
+            # 10 giorni: il ritiro scade in orario d'ufficio, di sabato anche a inizio della settimana dopo
+            self.mov(d).ritiro_entro_at -= timedelta(days=10)
             db.session.commit()
             self.assertTrue(self.mov(d).oltre_orario)
             self.assertFalse(self.mov(d).scaduto)
@@ -1673,7 +1674,9 @@ class TestLavorazioniStimaESolleciti(Base):
         with self.app.app_context():
             self.assertEqual(Sollecito.query.count(), 0)
         with self.app.app_context():
-            db.session.get(Movimento, mid).arrivo_at = adesso() - timedelta(days=8)
+            # 20 giorni fa: oltre la stima di 5 giorni lavorativi anche con weekend e feste (con 8 giorni, a dicembre
+            # con l'Immacolata la fine prevista cadeva ancora nel futuro)
+            db.session.get(Movimento, mid).arrivo_at = adesso() - timedelta(days=20)
             db.session.commit()
         pagina = self.c.get("/lavorazioni").get_data(as_text=True)
         with self.app.app_context():
@@ -5706,13 +5709,13 @@ class TestControlloDealer6Dicembre(TestConsoleGetvingo):
     def test_stock_per_la_fee_in_pagina_e_in_excel(self):
         from getvingo import console
         self.c.post(f"/piattaforma/{self.org2}/prezzo", data={"per_auto": "1,50", "auto_minime": "3"})
-        self._veicoli(4)
+        self._veicoli(4, giorni_fa=70)  # 70 giorni: sempre prima dell'inizio del mese scorso (con 40, a dicembre no)
         with self.app.app_context():
             o = db.session.get(Organizzazione, self.org2)
             fee, dal, prima = console.stock_per_fee([o])
             f = fee[self.org2]
             self.assertEqual((f["oggi"], f["minimo"]), (4, 3))
-            self.assertEqual(f["media_scorso"], 4.0)   # entrati 40 giorni fa: in stock per tutto il mese scorso
+            self.assertEqual(f["media_scorso"], 4.0)   # entrati 70 giorni fa: in stock per tutto il mese scorso
             self.assertEqual(f["importo_scorso"], console.costo(o, f["media_scorso"], f["ingressi_scorso"]))
         pan = self.c.get("/piattaforma/").get_data(as_text=True)
         self.assertIn("Stock per la fee", pan)
@@ -6273,6 +6276,121 @@ class TestFornitoreVieneAPrendere(Base):
             self.assertEqual(self.mov(d).stato, "aperto")
 
 
+    def test_cambio_del_ritiro_aggiorna_pagina_anteprima_e_pdf(self):
+        # 12/12/2026, segnalazione dell'utente: cambiando chi ritira, l'anteprima restava alla prima persona
+        import re, zlib
+        vid = self.abbina()
+        self.entra("admin")
+        carr = str(self._id(Utente, email="carr@t.it"))
+        self.c.post(f"/veicolo/{vid}/partenza", data=self.dati("Carrozzeria B", azione="predisponi", conducente="",
+                    firma="", ore_ritiro="8", assegnato_id=carr))
+        d = self.ddt()
+        autista = self._id(Utente, email="autista@t.it")
+        with self.app.app_context():
+            nome = db.session.get(Utente, autista).nome
+        self.entra("ufficio")  # con la revisione (non amministratore)
+        with self.app.app_context():
+            vt_carr = self.mov(d).vettore_id  # il modulo ripropone il vettore della carrozzeria
+        self.c.post(f"/ddt/{d}/modifica", data=self.dati("Carrozzeria B", conducente="", assegnato_id=str(autista),
+                                                         vettore_id=str(vt_carr)))
+        with self.app.app_context():
+            m = self.mov(d)
+            self.assertEqual((m.assegnato_a_id, m.conducente), (autista, nome))
+            self.assertIsNone(m.vettore.sede_id)  # torna il vettore della concessionaria
+        pdf = self.c.get(f"/ddt/{d}.pdf").data
+        import base64
+        testo = b"".join(zlib.decompress(base64.a85decode(x.strip(), adobe=False))
+                         for x in re.findall(rb"/Length \d+\s*>>\s*stream\r?\n(.*?)~>endstream", pdf, re.S))
+        self.assertIn(nome.encode(), testo)
+        self.assertNotIn(b"Carr", testo.replace(b"Carrozzeria", b""))
+        self.assertEqual(self.c.get(f"/ddt/{d}.pdf").headers.get("Cache-Control"), "no-store")
+        self.assertIn(f"/ddt/{d}.pdf?v=", self.c.get(f"/ddt/{d}/anteprima").get_data(as_text=True))
+        html = self.c.get(f"/ddt/{d}/anteprima").get_data(as_text=True)
+        self.assertNotRegex(html.replace("Carrozzeria", ""), r"\bCarr\b")
+
+
+class TestDealerSenzaPreparazione(Base):
+    arriva_in_carrozzeria = TestLavorazioniEPreparazione.arriva_in_carrozzeria
+
+    """12/12/2026, segnalazione dell'utente (Autosile): con preparazione, calendari e consegne fuori pacchetto il
+    portale non li mostra, il rientro dal partner non mette l'auto in preparazione e l'auto in sede si consegna da lì."""
+    def setUp(self):
+        super().setUp()
+        from getvingo import funzioni
+        with self.app.app_context():
+            funzioni.imposta(db.session.get(Organizzazione, 1),
+                             {"preparazione": False, "calendario": False, "consegne": False}, "test")
+            db.session.commit()
+
+    def test_niente_preparazione_calendari_e_consegne_a_video(self):
+        vid = self.abbina()
+        home = self.c.get("/").get_data(as_text=True)
+        for testo in ("Calendario della settimana", "Preparazioni di oggi", "Movimentazioni e preparazioni",
+                      'href="/preparazione"', 'href="/consegne"', "In preparazione</b>", "Calendario completo"):
+            self.assertNotIn(testo, home)
+        self.assertEqual(self.c.get("/preparazione").status_code, 403)
+        self.assertNotIn("modo=calendario", self.c.get("/lavorazioni").get_data(as_text=True))
+        pagina = self.c.get(f"/veicolo/{vid}").get_data(as_text=True)
+        self.assertNotIn("Metti in preparazione", pagina)
+        self.assertIn("Consegna al cliente", pagina)
+        # si consegna dalla sede in cui si trova, con la targa
+        self.c.post(f"/veicolo/{vid}/consegna", data={"lat": "45.0", "lon": "12.0"})  # senza targa no
+        with self.app.app_context():
+            self.assertEqual(db.session.get(Veicolo, vid).fase, "in_sede")
+        self.c.post(f"/veicolo/{vid}/dati", data={"targa": "GH123AB"})
+        self.c.post(f"/veicolo/{vid}/consegna", data={"lat": "45.0", "lon": "12.0"})
+        with self.app.app_context():
+            v = db.session.get(Veicolo, vid)
+            self.assertEqual((v.fase, v.consegna_sede.nome), ("consegnato", "Sede A"))
+
+    def test_rientro_dal_partner_resta_in_sede(self):
+        vid, andata = self.arriva_in_carrozzeria()
+        self.fine_lavori(andata, data={"note": "fatto", "rientro": "1"})
+        with self.app.app_context():
+            rientro_id = db.session.get(Veicolo, vid).movimento_predisposto.ddt.id
+        self.entra("autista")
+        self.presa(rientro_id, data={"conducente": "Mario", "firma": FIRMA, "mezzo": "Carro attrezzi"})
+        self.c.post("/t/ABCD2345", data=POS)
+        self.arrivo(rientro_id)
+        with self.app.app_context():
+            self.assertEqual(Preparazione.query.count(), 0)
+            self.assertEqual(db.session.get(Veicolo, vid).fase, "in_sede")
+        # le preparazioni partite prima (pacchetto cambiato) non contano più
+        from getvingo import funzioni
+        with self.app.app_context():
+            funzioni.imposta(db.session.get(Organizzazione, 1), {"preparazione": True}, "test")
+            db.session.commit()
+        self.entra("admin")
+        self.c.post(f"/veicolo/{vid}/preparazione", data={"modo_orario": "auto"})
+        with self.app.app_context():
+            self.assertEqual(db.session.get(Veicolo, vid).fase, "preparazione")
+            funzioni.imposta(db.session.get(Organizzazione, 1), {"preparazione": False}, "test")
+            db.session.commit()
+        with self.app.app_context():
+            self.assertEqual(db.session.get(Veicolo, vid).fase, "in_sede")
+
+
+class TestRiepilogoAutorizzazioniEBarraDalTelefono(TestConsoleGetvingo):
+    """12/12/2026: file con cosa può e non può fare ogni account del dealer; barra laterale anche dal telefono."""
+    def test_riepilogo_in_pdf_e_per_excel(self):
+        self.assertIn("Riepilogo autorizzazioni", self.c.get("/piattaforma/cliente/1?scheda=account").get_data(as_text=True))
+        r = self.c.get("/piattaforma/1/autorizzazioni.pdf")
+        self.assertEqual((r.status_code, r.mimetype), (200, "application/pdf"))
+        self.assertTrue(r.data.startswith(b"%PDF"))
+        testo = self.c.get("/piattaforma/1/autorizzazioni.csv").get_data(as_text=True)
+        righe = [x.split(";") for x in testo.strip().splitlines()[1:]]
+        self.assertTrue(any(r[1] == "admin@t.it" and r[5].startswith("Gestione del portale") and r[6] == "Sì" for r in righe))
+        self.assertTrue(any(r[1] == "autista@t.it" and r[5].startswith("Gestione del portale") and r[6] == "No" for r in righe))
+        self.assertTrue(any(r[1] == "carr@t.it" and r[5] == "Segnare la fine dei lavori" for r in righe))
+        self.assertEqual(self.c.get("/piattaforma/1/autorizzazioni.doc").status_code, 404)
+
+    def test_barra_laterale_dal_telefono(self):
+        pagina = self.c.get("/piattaforma/").get_data(as_text=True)
+        self.assertIn("data-apri-barra", pagina)
+        self.assertIn('id="barra-laterale"', pagina)
+        self.assertIn('class="velo-barra"', pagina)
+
+
 class TestAccountEMansioniDallaConsole(TestConsoleGetvingo):
     """12/12/2026: dalla dashboard amministratore si aggiungono e modificano gli account del dealer; funzioni e
     autorizzazioni si decidono mansione per mansione, divise per pacchetto."""
@@ -6305,8 +6423,8 @@ class TestAccountEMansioniDallaConsole(TestConsoleGetvingo):
         with self.app.app_context():
             self.assertIsNone(Utente.query.filter_by(email="altro@t.it").execution_options(tutte_le_organizzazioni=True).first())
         pag = self.c.get("/piattaforma/cliente/1?scheda=account").get_data(as_text=True)
-        self.assertIn("Aggiungi un account", pag)
-        self.assertNotIn('<option value="venditore"', pag)
+        self.assertIn("Aggiungi account", pag)
+        self.assertNotIn('name="ruolo" value="venditore"', pag)
 
     def test_autorizzazioni_per_mansione(self):
         self.entra("autista")
@@ -6314,7 +6432,7 @@ class TestAccountEMansioniDallaConsole(TestConsoleGetvingo):
         self.entra("console")
         pag = self.c.get("/piattaforma/cliente/1?scheda=funzioni&mansione=consegne").get_data(as_text=True)
         self.assertIn("Modificare i dati dell&#39;auto", pag)
-        self.assertIn("Comprese in tutti i pacchetti", pag)
+        self.assertIn("In tutti i pacchetti", pag)
         r = self.c.post("/piattaforma/1/mansione/consegne/voce", data={"tipo": "autorizzazione", "chiave": "modificare_auto",
                                                                        "attiva": "1"}, headers={"X-Richiesta": "fetch"})
         self.assertTrue(r.get_json()["cambiato"])
@@ -6372,5 +6490,31 @@ class TestAccountEMansioniDallaConsole(TestConsoleGetvingo):
         with self.app.app_context():
             uid = Utente.query.filter_by(email="autista@t.it").execution_options(tutte_le_organizzazioni=True).one().id
         pag = self.c.get(f"/piattaforma/1/utente/{uid}").get_data(as_text=True)
-        for testo in ("Dati dell'account", "Accesso", "Cosa può fare · Piazzalista", "Comprese in tutti i pacchetti"):
+        for testo in ("Dati dell'account", "Accesso", "Cosa può fare · Piazzalista", "In tutti i pacchetti"):
             self.assertIn(testo, pag)
+
+    def test_nuovo_account_con_piu_campi_rete_e_schede(self):
+        # 12/12/2026 sera: un solo "Aggiungi account" con nome, cognome, telefono, trasporto, messaggio e solo link
+        r = self.c.post("/piattaforma/1/utente/nuovo", data={"nome": "Marco", "cognome": "Bianchi", "email": "marco@t.it",
+                                                             "telefono": "+39 333 123 4567", "ruolo": "consegne",
+                                                             "mezzo": "Bisarca", "invio": "link", "messaggio": "Ciao"})
+        self.assertIn("/imposta-password/", r.get_data(as_text=True))  # il link da copiare
+        with self.app.app_context():
+            u = Utente.query.filter_by(email="marco@t.it").execution_options(tutte_le_organizzazioni=True).one()
+            self.assertEqual((u.nome, u.telefono, u.mezzo, u.ruolo), ("Marco Bianchi", "+39 333 123 4567", "Bisarca", "consegne"))
+        self.c.post("/piattaforma/1/utente/nuovo", data={"nome": "X", "email": "x@t.it", "telefono": "abc", "ruolo": "consegne"})
+        with self.app.app_context():
+            self.assertIsNone(Utente.query.filter_by(email="x@t.it").execution_options(tutte_le_organizzazioni=True).first())
+        pag = self.c.get("/piattaforma/cliente/1?scheda=account").get_data(as_text=True)
+        self.assertEqual(pag.count("Aggiungi account</button>"), 1)
+        # schede in ordine di uso e nomi corti
+        self.assertLess(pag.index(">Account</a>"), pag.index(">Funzioni</a>"))
+        self.assertNotIn("Prezzo e fatture</a>", pag)
+        # rete: partner sulla mappa, niente altri luoghi
+        rete = self.c.get("/piattaforma/cliente/1?scheda=rete").get_data(as_text=True)
+        self.assertNotIn("Altri luoghi", rete)
+        self.assertIn("Partner lavorazioni · ", rete)
+        with self.app.app_context():
+            from getvingo import console
+            punti = console.rete(db.session.get(Organizzazione, 1))["punti"]
+            self.assertTrue(any(p["tipo"] == "partner" for p in punti))

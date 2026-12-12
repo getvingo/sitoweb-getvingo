@@ -18,6 +18,7 @@ from . import ddt as ddt_pdf_mod
 from . import ia
 from . import marchi
 from . import uniforma
+from . import funzioni
 from . import servizi
 from . import vin as vin_mod
 from .auth import login_richiesto, ruolo_richiesto
@@ -286,7 +287,7 @@ def _eventi_calendario(dal, al, tipi=("preparazione", "lavorazione")):
         if dal <= giorno <= al:
             out.append({"data": giorno, "at": at, "tipo": tipo, "stato": stato, "v": v, "cosa": cosa, "ora": orario, "url": url})
 
-    if "preparazione" in tipi:
+    if "preparazione" in tipi and funzioni.del_dealer("preparazione"):
         for p in Preparazione.query.filter(Preparazione.pronta_entro_at.isnot(None)):
             url = url_for("main.veicolo", veicolo_id=p.veicolo_id)
             if p.completata_at is None:
@@ -359,7 +360,7 @@ def _da_fare_per_te(quante=5):
         voci.append({"tipo": "in_viaggio", "titolo": "In viaggio con te", "v": m.veicolo,
                      "testo": f"verso {m.a_sede.nome} · all'arrivo tocca l'adesivo",
                      "url": url_for("main.arrivo_da_tap", ddt_id=m.ddt_id)})
-    if g.utente.ruolo == "preparatore":
+    if g.utente.ruolo == "preparatore" and funzioni.del_dealer("preparazione"):
         for prep in (Preparazione.query.filter_by(completata_at=None)
                      .order_by(Preparazione.pronta_entro_at.is_(None), Preparazione.pronta_entro_at).limit(quante)):
             voci.append({"tipo": "preparazione", "titolo": prep.prossima_fase, "v": prep.veicolo,
@@ -454,7 +455,8 @@ def _da_fare_home(gruppi, attivi, per_veicolo=False):
                      url, ("Vedi il sollecito" if in_attesa else f"Sollecita {v.sede.nome}", url), permesso="fornitori",
                      ruoli=("backoffice", "resp_commerciale"))
     # preparazioni che chiedono qualcosa: bloccate, in ritardo, senza orario
-    for prep in Preparazione.query.filter_by(completata_at=None).order_by(Preparazione.creata_at):
+    for prep in (Preparazione.query.filter_by(completata_at=None).order_by(Preparazione.creata_at)
+                 if funzioni.del_dealer("preparazione") else []):
         v, url = prep.veicolo, url_for("main.veicolo", veicolo_id=prep.veicolo_id)
         ruoli = ("preparatore",)
         if servizi.bloccata_da_danni(prep):
@@ -471,7 +473,7 @@ def _da_fare_home(gruppi, attivi, per_veicolo=False):
     # 24/11/2026, richiesta dell'utente: le consegne da fissare e quelle fissate che chiedono qualcosa
     da_fissare = url_for("main.consegne") + "#da-fissare"
     ruoli_cons = ("consegne", "backoffice", "resp_commerciale")
-    for v in attivi:
+    for v in (attivi if funzioni.accesa("consegne") else []):  # 12/12/2026: solo con il calendario consegne
         q = v.consegna_prevista_at
         url = url_for("main.veicolo", veicolo_id=v.id) + "#consegna"
         if q and q < ora:
@@ -577,7 +579,7 @@ def _spiega(x):
                      ["Nessuno è incaricato: apri il DDT e assegna il ritiro a una persona."]) + [
                      "Se l'orario non si può rispettare, avvisa chi aspetta l'auto.",
                      "Se il ritiro non serve più, l'amministratore annulla il DDT dalla sua pagina."]
-        perche = "L'auto è pronta per essere spostata: ogni ora di attesa ritarda la preparazione e la consegna."
+        perche = "L'auto è pronta per essere spostata: ogni ora di attesa ritarda " + ("la preparazione e la consegna." if funzioni.del_dealer("preparazione") else "la consegna.")
     elif rep == "lavorazioni":
         m = v.arrivo_qui
         fatti = [("Fornitore", v.sede.nome if v.sede else "—"), ("Lavorazione", m.lavorazione if m else "—"),
@@ -586,7 +588,8 @@ def _spiega(x):
                  ("Note di fine lavori", (m.lavorazione_note_fine or "—") if m else "—")]
         passi = ["Predisponi il DDT di rientro: destinazione, entro quando e chi la riporta.",
                  "La persona incaricata va dal fornitore, tocca l'adesivo, firma e parte.",
-                 "All'arrivo in sede l'auto entra da sola in preparazione."]
+                 "All'arrivo in sede l'auto entra da sola in preparazione." if funzioni.del_dealer("preparazione")
+                 else "All'arrivo in sede tocca l'adesivo: l'auto torna in stock."]
         perche = "Il lavoro è finito: finché non c'è il rientro l'auto resta ferma dal fornitore."
     elif rep == "preparazione":
         prep = v.preparazione_attiva
@@ -960,7 +963,7 @@ def lavorazioni():
     if stato:
         fornitori = [(sede, [(v, m) for v, m in voci if stato_lavorazione(m) == stato]) for sede, voci in fornitori]
         fornitori = [(sede, voci) for sede, voci in fornitori if voci]
-    modo = "calendario" if request.args.get("modo") == "calendario" else "elenco"
+    modo = "calendario" if request.args.get("modo") == "calendario" and funzioni.accesa("calendario") else "elenco"
     calendario = None
     if modo == "calendario":  # il giorno in cui ogni lavorazione deve finire (o è finita)
         calendario = _calendario([_evento_lavorazione(v, m) for _, voci in fornitori for v, m in voci],
@@ -1131,7 +1134,7 @@ def preparazione():
     solo_ritardo = stato_prep == "ritardo"
     da_preparare = [v for v in Veicolo.query.filter_by(stato="in_sede").order_by(Veicolo.marca, Veicolo.modello)
                     if v.fase == "in_sede" and v.sede and v.sede.tipo == "propria" and v.movimento_predisposto is None]
-    modo = "calendario" if request.args.get("modo") == "calendario" else "elenco"
+    modo = "calendario" if request.args.get("modo") == "calendario" and funzioni.accesa("calendario") else "elenco"
     if modo != "calendario":
         calendario = None
     elif vista == "consegnate":
@@ -2416,7 +2419,7 @@ def veicolo(veicolo_id):
         puo_ultimo_ddt=servizi.puo_emettere_ultimo_ddt(v, g.utente),
         sedi_consegna=Sede.query.filter_by(attiva=True, tipo="propria").order_by(Sede.nome).all(),
         puo_predisporre=servizi.puo_predisporre(v, g.utente),
-        puo_consegnare=servizi.puo_consegnare(v, g.utente),
+        puo_consegnare=servizi.puo_consegnare(v, g.utente), consegna_diretta=servizi.consegna_diretta(v),
         puo_lavorazione=ultimo is not None and servizi.puo_completare_lavorazione(ultimo, g.utente),
         puo_presa=v.movimento_predisposto is not None
         and servizi.puo_prendere_in_carico(v.movimento_predisposto, g.utente),

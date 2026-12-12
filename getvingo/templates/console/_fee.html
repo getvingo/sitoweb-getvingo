@@ -40,7 +40,7 @@
 {% macro fee_dealer(org, f, mese_dal, mese_prec, link=None) %}
 <section class="scheda" id="fee">
   <div class="cs-testa-sez"><h2>Stock per la fee</h2>
-    {% if link %}<a class="btn piccolo" href="{{ link }}">Prezzo e fatture</a>{% endif %}</div>
+    {% if link %}<a class="btn piccolo" href="{{ link }}">Prezzo</a>{% endif %}</div>
   <dl class="cs-fee-dealer">
     <div><dt>In stock oggi</dt><dd>{{ f.oggi }}<small>minimo del contratto {{ f.minimo or '—' }}</small></dd></div>
     <div><dt>Ingressi {{ mese_dal|mese_anno }} finora</dt><dd>{{ f.ingressi }}<small>compresi {{ f.compresi or '—' }}{{ (' · ' ~ f.oltre ~ ' in più') if f.oltre }}{{ (' · stima ' ~ f.suggeriti) if f.suggeriti and f.suggeriti != f.compresi }}</small></dd></div>

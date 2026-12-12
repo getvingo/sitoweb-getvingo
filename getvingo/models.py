@@ -217,6 +217,8 @@ class Utente(PerOrganizzazione, db.Model):
     # 03/12/2026 sera, richiesta dell'utente: collaboratori di Getvingo con accesso alla console per il loro lavoro
     # (console.MANSIONI_CONSOLE). Solo per gli account dell'organizzazione interna di Getvingo.
     mansione_console = db.Column(db.String(20))
+    # 12/12/2026: telefono dell'account (dalla dashboard amministratore), per contattarlo e mandargli il link
+    telefono = db.Column(db.String(30), default="")
     # eliminato dall'admin ma presente nello storico (DDT, movimenti): non entra e non compare negli elenchi
     eliminato = db.Column(db.Boolean, default=False)
 
@@ -475,7 +477,15 @@ class Veicolo(PerOrganizzazione, db.Model):
         return m if m is not None and self.sede_id is not None and m.sede_arrivo_effettiva.id == self.sede_id else None
 
     @property
+    def usa_preparazione(self):
+        """12/12/2026: il dealer ha la preparazione nel pacchetto (senza, le preparazioni non si vedono né contano)."""
+        from . import funzioni
+        return funzioni.del_dealer("preparazione", self.org_id)
+
+    @property
     def preparazione_attiva(self):
+        if not self.usa_preparazione:
+            return None
         return Preparazione.query.filter_by(veicolo_id=self.id, completata_at=None).first()
 
     @property
@@ -490,6 +500,8 @@ class Veicolo(PerOrganizzazione, db.Model):
 
     @property
     def ultima_preparazione(self):
+        if not self.usa_preparazione:
+            return None
         return (Preparazione.query.filter_by(veicolo_id=self.id)
                 .order_by(Preparazione.id.desc()).first())
 
@@ -502,6 +514,7 @@ class Veicolo(PerOrganizzazione, db.Model):
         if self.sede and self.sede.esterna:
             m = self.arrivo_qui
             return "da_ritirare" if m and m.lavorazione_completata_at else "lavorazione"
+        # 12/12/2026: dealer senza preparazione (es. Autosile): le preparazioni partite prima non contano
         if self.preparazione_attiva:
             return "preparazione"
         prep = self.ultima_preparazione

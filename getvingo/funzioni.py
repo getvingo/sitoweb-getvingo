@@ -85,6 +85,21 @@ def stato(org):
     return {k: bool(salvato.get(k, True)) for k in CHIAVI}
 
 
+def del_dealer(chiave, org_id=None):
+    """La funzione è accesa per il dealer (non per la persona): per le regole automatiche, es. la preparazione
+    che parte da sola al rientro da un partner (12/12/2026: Autosile senza preparazione)."""
+    from flask import has_app_context
+    if not has_app_context():
+        return True
+    org_id = org_id or g.get("org_id")
+    cache = g.setdefault("_funzioni_dealer", {})
+    if org_id not in cache:
+        org = db.session.get(Organizzazione, org_id) if org_id else None
+        cache[org_id] = None if org is None else stato(org)
+    st = cache[org_id]
+    return True if st is None else st.get(chiave, True)
+
+
 def storia(org):
     return list(reversed(_leggi(org)["storia"]))
 
@@ -105,6 +120,7 @@ def imposta(org, nuovo, chi):
             dati["storia"].append({"quando": adesso().strftime("%d/%m/%Y %H:%M"), "chi": chi,
                                    "funzione": k, "accesa": bool(acceso)})
     dati["storia"] = dati["storia"][-STORIA_MAX:]
+    g.pop("_funzioni_dealer", None)
     if cambi:
         org.funzioni = json.dumps(dati, ensure_ascii=False)
     return cambi
@@ -295,6 +311,18 @@ AUTORIZZAZIONI = [
 NOMI_AUT = {a[0]: a[1] for a in AUTORIZZAZIONI}
 
 
+# 12/12/2026: cosa fa ogni tipologia, in una riga (modulo "Aggiungi account" della dashboard amministratore)
+DESCR_RUOLI = {
+    "admin": "Tutto, compresa la Gestione del portale del dealer.",
+    "backoffice": "Ufficio: DDT, ritiri, lavorazioni dei partner, dati delle auto.",
+    "venditore": "Le sue vetture e quelle libere da vendere, note e consegne.",
+    "consegne": "Sposta le auto con il DDT, ritiri e consegne al cliente.",
+    "preparatore": "Prepara le auto per la consegna e verifica i danni.",
+    "resp_commerciale": "Coordina vendite e consegne, vede le statistiche.",
+    "fornitore": "Persona di un partner: vede solo le auto che ha da lui.",
+}
+
+
 def permessi_di_base(ruolo):
     from .models import Utente
     return {a[0]: ruolo == "admin" or ruolo in Utente.PERMESSI.get(a[0], ()) for a in AUTORIZZAZIONI}
@@ -416,7 +444,7 @@ def attivita_per_mansione(org, ruolo):
     in_tutti = [k for k in CHIAVI if piani and all(k in acc for _, acc in piani)]
 
     def gruppo_di(funzione):
-        if funzione is None or funzione in in_tutti:
+        if funzione is None or funzione in in_tutti or not piani:  # senza pacchetti creati: niente gruppi
             return "tutti"
         return primo.get(funzione) or "fuori"
 
@@ -431,14 +459,21 @@ def attivita_per_mansione(org, ruolo):
             righe.append(dict(tipo="autorizzazione", chiave=chiave, nome=nome, descrizione=descr, icona="chiave",
                               attiva=perm.get(chiave, False) and not spenta, bloccata=spenta, fissa=ruolo == "admin",
                               funzione=NOMI.get(funzione), gruppo=gruppo_di(funzione)))
-    titoli = [("tutti", "Comprese in tutti i pacchetti")] + \
-             [(p.nome, f"Dal pacchetto {p.nome}") for p, _ in piani] + [("fuori", "Fuori dai pacchetti")]
+    # 12/12/2026, richiesta dell'utente ("attenzione ai nomi dei pacchetti"): il gruppo dice in quali pacchetti c'è,
+    # con i nomi veri (es. "Pro e Max", "Solo Max"), non "Dal pacchetto Pro" che sembrava solo Pro
+    nomi = [p.nome for p, _ in piani]
+
+    def in_quali(i):
+        resto = nomi[i:]
+        return "Solo " + resto[0] if len(resto) == 1 else ", ".join(resto[:-1]) + " e " + resto[-1]
+    titoli = [("tutti", "In tutti i pacchetti" + (f" ({', '.join(nomi[:-1])} e {nomi[-1]})" if len(nomi) > 1 else ""))] + \
+             [(n, in_quali(i)) for i, n in enumerate(nomi)] + [("fuori", "In nessun pacchetto")]
     out = []
     for g_chiave, titolo in titoli:
         voci = [r for r in righe if r["gruppo"] == g_chiave]
         if not voci:
             continue
-        oltre = livello_suo is not None and g_chiave in ordine and ordine[g_chiave] > livello_suo
+        oltre = (livello_suo is not None and g_chiave in ordine and ordine[g_chiave] > livello_suo) or g_chiave == "fuori"
         for r in voci:
             r["oltre"] = oltre or (g_chiave == "fuori")
         out.append((titolo, voci, oltre))
