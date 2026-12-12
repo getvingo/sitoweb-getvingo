@@ -143,7 +143,7 @@ def imposta_mansioni(org, nuove, chi):
         spente = sorted(k for k in v.get("spente", []) if k in CHIAVI)
         vecchio = prima[ruolo]
         if (nome or vecchio["nome_base"]) != vecchio["nome"] or massimo != vecchio["max"] or spente != sorted(vecchio["spente"]):
-            ruoli[ruolo] = {"nome": nome, "max": massimo, "spente": spente}
+            ruoli[ruolo] = {**ruoli.get(ruolo, {}), "nome": nome, "max": massimo, "spente": spente}  # tiene i permessi
             cambi += 1
             dati["storia"].append({"quando": adesso().strftime("%d/%m/%Y %H:%M"), "chi": chi,
                                    "funzione": "mansione:" + ruolo, "accesa": True,
@@ -272,3 +272,174 @@ def org_o_404(org_id):
         from flask import abort
         abort(404)
     return org
+
+
+# ---------------------------------------------------------------- autorizzazioni per mansione (12/12/2026)
+# Richiesta dell'utente: dalla dashboard amministratore, per ogni dealer, le autorizzazioni di ogni singola attività
+# divise per mansione e per pacchetto. Di base valgono quelle di Utente.PERMESSI; il gestore le cambia dealer per
+# dealer (salvate in "ruoli"[ruolo]["permessi"] = {azione: bool}, solo le diverse da quelle di base).
+# (chiave, nome, descrizione, funzione da cui dipende o None = compresa in tutti i pacchetti)
+AUTORIZZAZIONI = [
+    ("predisporre", "Predisporre DDT da ritirare", "Prepara un DDT che un'altra persona prende in carico.", None),
+    ("modificare_ddt", "Modificare i DDT di altri", "Anche dopo l'arrivo; il proprio, prima dell'arrivo, lo corregge sempre chi l'ha emesso.", None),
+    ("modificare_auto", "Modificare i dati dell'auto", "Anagrafica: telaio, marca, modello, versione, colore, targa.", None),
+    ("note_interne", "Scrivere le note interne", "Cliente, venditore, venduta il. Gli altri le leggono soltanto.", None),
+    ("consegnare", "Consegnare al cliente", "Sede di consegna, targa e \"consegnata\".", None),
+    ("ddt_multiplo", "Creare un DDT multiplo", "Un solo DDT per più auto che partono insieme.", "ddt_multiplo"),
+    ("fornitori", "Sollecitare i partner", "Solleciti e fine prevista delle lavorazioni esterne.", "lavorazioni"),
+    ("risolvere_danni", "Verificare i danni riparati", "Segna il danno come risolto con la foto della riparazione.", "danni"),
+    ("orario_preparazione", "Fissare l'orario della preparazione", "Giorno e ora entro cui l'auto deve essere pronta.", "preparazione"),
+    ("fissare_consegne", "Fissare le consegne", "Appuntamenti nel calendario delle consegne al cliente.", "consegne"),
+    ("statistiche", "Vedere le statistiche", "Senza la sezione Persone, che resta all'amministratore.", "statistiche"),
+]
+NOMI_AUT = {a[0]: a[1] for a in AUTORIZZAZIONI}
+
+
+def permessi_di_base(ruolo):
+    from .models import Utente
+    return {a[0]: ruolo == "admin" or ruolo in Utente.PERMESSI.get(a[0], ()) for a in AUTORIZZAZIONI}
+
+
+def permessi(org, ruolo):
+    """{azione: può?} della mansione per questo dealer (base + modifiche del gestore)."""
+    if ruolo == "admin":
+        return {a[0]: True for a in AUTORIZZAZIONI}
+    salvati = _leggi(org).get("ruoli", {}).get(ruolo, {}).get("permessi", {})
+    out = permessi_di_base(ruolo)
+    out.update({k: bool(v) for k, v in salvati.items() if k in out})
+    return out
+
+
+def puo(utente, azione):
+    """Usata da Utente.puo: l'amministratore può tutto, le altre mansioni come deciso per il loro dealer."""
+    if utente.ruolo == "admin":
+        return True
+    from flask import has_app_context
+    from .models import Utente
+    org = utente.organizzazione
+    if org is None or not has_app_context():
+        return utente.ruolo in Utente.PERMESSI.get(azione, ())
+    chiave = (org.id, utente.ruolo)
+    cache = g.setdefault("_permessi", {})
+    if chiave not in cache:
+        perm = permessi(org, utente.ruolo)
+        st = stato(org)
+        spente = set(mansioni(org).get(utente.ruolo, {}).get("spente", []))
+        for k, _, _, funzione in AUTORIZZAZIONI:  # funzione spenta = autorizzazione che non vale
+            if funzione is not None and (not st.get(funzione, True) or funzione in spente):
+                perm[k] = False
+        cache[chiave] = perm
+    return cache[chiave].get(azione, False)
+
+
+def imposta_permessi(org, ruolo, nuovi, chi):
+    """nuovi = {azione: bool} per una mansione; salva solo ciò che è diverso dalla base. Ritorna i cambi."""
+    if ruolo == "admin" or ruolo not in _ruoli_noti():
+        return []
+    dati = _leggi(org)
+    prima = permessi(org, ruolo)
+    base = permessi_di_base(ruolo)
+    r = dati.setdefault("ruoli", {}).setdefault(ruolo, {})
+    salvati = {k: v for k, v in r.get("permessi", {}).items() if k in base}
+    cambi = []
+    for k, v in nuovi.items():
+        if k in prima and prima[k] != bool(v):
+            cambi.append((k, bool(v)))
+            if bool(v) == base[k]:
+                salvati.pop(k, None)
+            else:
+                salvati[k] = bool(v)
+    if cambi:
+        r["permessi"] = salvati
+        dati["storia"].append({"quando": adesso().strftime("%d/%m/%Y %H:%M"), "chi": chi,
+                               "funzione": "permessi:" + ruolo, "accesa": all(v for _, v in cambi),
+                               "testo": f"{nome_ruolo(ruolo, org)}: " + ", ".join(
+                                   f"{NOMI_AUT[k].lower()} {'sì' if v else 'no'}" for k, v in cambi)})
+        dati["storia"] = dati["storia"][-STORIA_MAX:]
+        org.funzioni = json.dumps(dati, ensure_ascii=False)
+        g.pop("_permessi", None)
+    return cambi
+
+
+def imposta_funzione_mansione(org, ruolo, chiave, accesa_per_lei, chi):
+    """Accende o spegne una funzione per una sola mansione del dealer. Ritorna True se è cambiato qualcosa."""
+    m = mansioni(org).get(ruolo)
+    if m is None or chiave not in CHIAVI:
+        return False
+    spente = set(m["spente"])
+    if accesa_per_lei:
+        spente.discard(chiave)
+    else:
+        spente.add(chiave)
+    return imposta_mansioni(org, {ruolo: {"nome": m["nome"], "max": m["max"], "spente": sorted(spente)}}, chi) > 0
+
+
+def _ruoli_noti():
+    from .models import Utente
+    return Utente.RUOLI
+
+
+def pacchetti_delle_funzioni():
+    """[(Piano, {funzioni accese})] in ordine e {funzione: nome del primo pacchetto che la comprende}."""
+    from .models import Piano
+    piani = []
+    for p in Piano.query.order_by(Piano.ordine, Piano.id):
+        try:
+            st = json.loads(p.funzioni or "{}")
+        except ValueError:
+            st = {}
+        piani.append((p, {k for k in CHIAVI if st.get(k, True)}))
+    primo = {}
+    for k in CHIAVI:
+        primo[k] = next((p.nome for p, accese in piani if k in accese), None)
+    return piani, primo
+
+
+def pacchetto_del_dealer(org, piani):
+    """Il pacchetto del dealer ("Pro (su misura)" → Pro), o None."""
+    nome = (org.piano or "").replace("(su misura)", "").strip()
+    return next((p for p, _ in piani if p.nome == nome), None)
+
+
+def attivita_per_mansione(org, ruolo):
+    """Attività della mansione divise per pacchetto: [(titolo, [righe])]. Ogni riga: tipo (funzione/autorizzazione),
+    chiave, nome, descrizione, attiva per la mansione, bloccata (spenta per tutto il dealer), oltre (non nel pacchetto
+    del dealer), pacchetto."""
+    from .models import Utente
+    piani, primo = pacchetti_delle_funzioni()
+    suo = pacchetto_del_dealer(org, piani)
+    ordine = {p.nome: i for i, (p, _) in enumerate(piani)}
+    livello_suo = ordine.get(suo.nome) if suo else None
+    st = stato(org)
+    m = mansioni(org).get(ruolo, {"spente": []})
+    perm = permessi(org, ruolo) if ruolo in Utente.RUOLI_INTERNI else {}
+    in_tutti = [k for k in CHIAVI if piani and all(k in acc for _, acc in piani)]
+
+    def gruppo_di(funzione):
+        if funzione is None or funzione in in_tutti:
+            return "tutti"
+        return primo.get(funzione) or "fuori"
+
+    righe = []
+    for chiave, area, nome, descr, icona, _ in CATALOGO:
+        righe.append(dict(tipo="funzione", chiave=chiave, nome=nome, descrizione=descr, icona=icona,
+                          attiva=st[chiave] and chiave not in m["spente"], bloccata=not st[chiave],
+                          gruppo=gruppo_di(chiave)))
+    if ruolo in Utente.RUOLI_INTERNI:
+        for chiave, nome, descr, funzione in AUTORIZZAZIONI:
+            spenta = funzione is not None and (not st[funzione] or funzione in m["spente"])
+            righe.append(dict(tipo="autorizzazione", chiave=chiave, nome=nome, descrizione=descr, icona="chiave",
+                              attiva=perm.get(chiave, False) and not spenta, bloccata=spenta, fissa=ruolo == "admin",
+                              funzione=NOMI.get(funzione), gruppo=gruppo_di(funzione)))
+    titoli = [("tutti", "Comprese in tutti i pacchetti")] + \
+             [(p.nome, f"Dal pacchetto {p.nome}") for p, _ in piani] + [("fuori", "Fuori dai pacchetti")]
+    out = []
+    for g_chiave, titolo in titoli:
+        voci = [r for r in righe if r["gruppo"] == g_chiave]
+        if not voci:
+            continue
+        oltre = livello_suo is not None and g_chiave in ordine and ordine[g_chiave] > livello_suo
+        for r in voci:
+            r["oltre"] = oltre or (g_chiave == "fuori")
+        out.append((titolo, voci, oltre))
+    return out, suo

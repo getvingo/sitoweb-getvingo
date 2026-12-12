@@ -6222,7 +6222,7 @@ class TestFornitoreVieneAPrendere(Base):
         self.entra("admin")
         carr = str(self._id(Utente, email="carr@t.it"))
         pagina = self.c.get(f"/veicolo/{vid}/predisponi").get_data(as_text=True)
-        self.assertIn(f'<option value="{carr}">', pagina)
+        self.assertIn(f'<option value="{carr}" ', pagina)
         # verso l'officina la persona della carrozzeria non si può incaricare
         self.c.post(f"/veicolo/{vid}/partenza", data=self.dati("Officina D", azione="predisponi", conducente="",
                     firma="", ore_ritiro="8", assegnato_id=carr))
@@ -6244,3 +6244,102 @@ class TestFornitoreVieneAPrendere(Base):
         with self.app.app_context():
             m = self.mov(d)
             self.assertEqual((m.stato, m.veicolo.stato, m.partenza_utente.email), ("aperto", "in_viaggio", "carr@t.it"))
+
+    def test_modifica_del_ddt_assegna_il_ritiro_al_fornitore(self):
+        # 11/12/2026: nel DDT da ritirare già creato si cambia chi lo ritira, anche con il fornitore di destinazione
+        vid = self.abbina()
+        self.entra("admin")
+        self.c.post(f"/veicolo/{vid}/partenza", data=self.dati("Carrozzeria B", azione="predisponi", conducente="",
+                    firma="", ore_ritiro="8"))
+        d = self.ddt()
+        carr = str(self._id(Utente, email="carr@t.it"))
+        pagina = self.c.get(f"/ddt/{d}/modifica").get_data(as_text=True)
+        self.assertIn("Assegna il ritiro a", pagina)
+        self.assertIn(f'<option value="{carr}" ', pagina)
+        self.c.post(f"/ddt/{d}/modifica", data=self.dati("Carrozzeria B", conducente="", assegnato_id=carr))
+        with self.app.app_context():
+            m = self.mov(d)
+            self.assertEqual((m.assegnato_a.email, m.conducente), ("carr@t.it", "Carr"))
+            self.assertEqual(m.vettore.sede_id, self._id(Sede, nome="Carrozzeria B"))
+        # cambiando la destinazione la persona della carrozzeria non va più bene
+        self.c.post(f"/ddt/{d}/modifica", data=self.dati("Officina D", conducente="", assegnato_id=carr))
+        with self.app.app_context():
+            self.assertEqual(self.mov(d).a_sede.nome, "Carrozzeria B")
+        self.entra("carr")
+        self.presa(d, data={"conducente": "Carr", "firma": FIRMA})
+        with self.app.app_context():
+            self.assertEqual(self.mov(d).stato, "aperto")
+
+
+class TestAccountEMansioniDallaConsole(TestConsoleGetvingo):
+    """12/12/2026: dalla dashboard amministratore si aggiungono e modificano gli account del dealer; funzioni e
+    autorizzazioni si decidono mansione per mansione, divise per pacchetto."""
+    def test_aggiungi_e_modifica_account(self):
+        r = self.c.post("/piattaforma/1/utente/nuovo", data={"nome": "Luca Nuovo", "email": "Luca@T.it", "ruolo": "venditore"})
+        self.assertEqual(r.status_code, 200)
+        with self.app.app_context():
+            u = Utente.query.filter_by(email="luca@t.it").execution_options(tutte_le_organizzazioni=True).one()
+            self.assertEqual((u.org_id, u.ruolo, u.invito_in_attesa), (1, "venditore", True))
+            uid = u.id
+        # email già usata: non si crea
+        self.c.post("/piattaforma/1/utente/nuovo", data={"nome": "Doppio", "email": "ufficio@t.it", "ruolo": "backoffice"})
+        with self.app.app_context():
+            self.assertEqual(Utente.query.filter_by(email="ufficio@t.it").execution_options(tutte_le_organizzazioni=True).count(), 1)
+        self.assertIn("Luca Nuovo", self.c.get(f"/piattaforma/1/utente/{uid}").get_data(as_text=True))
+        self.c.post(f"/piattaforma/1/utente/{uid}", data={"nome": "Luca Rossi", "email": "luca@t.it", "ruolo": "preparatore",
+                                                          "attivo": "1"})
+        with self.app.app_context():
+            u = db.session.get(Utente, uid)
+            self.assertEqual((u.nome, u.ruolo, u.attivo), ("Luca Rossi", "preparatore", True))
+        # l'unico amministratore non perde la mansione
+        with self.app.app_context():
+            aid = Utente.query.filter_by(email="admin@t.it").execution_options(tutte_le_organizzazioni=True).one().id
+        self.c.post(f"/piattaforma/1/utente/{aid}", data={"nome": "Admin", "email": "admin@t.it", "ruolo": "backoffice", "attivo": "1"})
+        with self.app.app_context():
+            self.assertEqual(db.session.get(Utente, aid).ruolo, "admin")
+        # mansione non compresa nel pacchetto: non si sceglie
+        self.c.post("/piattaforma/1/mansione/venditore", data={"nome": "", "max": ""})
+        self.c.post("/piattaforma/1/utente/nuovo", data={"nome": "Altro", "email": "altro@t.it", "ruolo": "venditore"})
+        with self.app.app_context():
+            self.assertIsNone(Utente.query.filter_by(email="altro@t.it").execution_options(tutte_le_organizzazioni=True).first())
+        pag = self.c.get("/piattaforma/cliente/1?scheda=account").get_data(as_text=True)
+        self.assertIn("Aggiungi un account", pag)
+        self.assertNotIn('<option value="venditore"', pag)
+
+    def test_autorizzazioni_per_mansione(self):
+        self.entra("autista")
+        self.assertEqual(self.c.get("/veicolo/999/modifica").status_code, 403)  # consegne: di base no
+        self.entra("console")
+        pag = self.c.get("/piattaforma/cliente/1?scheda=funzioni&mansione=consegne").get_data(as_text=True)
+        self.assertIn("Modificare i dati dell&#39;auto", pag)
+        self.assertIn("Comprese in tutti i pacchetti", pag)
+        r = self.c.post("/piattaforma/1/mansione/consegne/voce", data={"tipo": "autorizzazione", "chiave": "modificare_auto",
+                                                                       "attiva": "1"}, headers={"X-Richiesta": "fetch"})
+        self.assertTrue(r.get_json()["cambiato"])
+        self.entra("autista")
+        self.assertEqual(self.c.get("/veicolo/999/modifica").status_code, 404)  # ora può: l'auto non c'è
+        # tolta al backoffice
+        self.entra("console")
+        self.c.post("/piattaforma/1/mansione/backoffice/voce", data={"tipo": "autorizzazione", "chiave": "modificare_auto", "attiva": "0"})
+        # una funzione spenta solo per una mansione, e nome e massimo non cancellano le autorizzazioni
+        self.c.post("/piattaforma/1/mansione/consegne/voce", data={"tipo": "funzione", "chiave": "danni", "attiva": "0"})
+        self.c.post("/piattaforma/1/mansione/consegne", data={"nome": "Piazzalista", "max": "5", "compresa": "1"})
+        with self.app.app_context():
+            from getvingo import funzioni
+            o = db.session.get(Organizzazione, 1)
+            self.assertTrue(funzioni.permessi(o, "consegne")["modificare_auto"])
+            self.assertFalse(funzioni.permessi(o, "backoffice")["modificare_auto"])
+            m = funzioni.mansioni(o)["consegne"]
+            self.assertEqual((m["nome"], m["max"], m["spente"]), ("Piazzalista", 5, ["danni"]))
+        self.entra("ufficio")
+        self.assertEqual(self.c.get("/veicolo/999/modifica").status_code, 403)
+        self.assertEqual(self.c.get("/danni").status_code, 200)
+        self.entra("autista")
+        self.assertEqual(self.c.get("/danni").status_code, 403)
+        # le altre concessionarie non cambiano
+        with self.app.app_context():
+            o2 = db.session.get(Organizzazione, self.org2)
+            self.assertFalse(funzioni.permessi(o2, "consegne")["modificare_auto"])
+        self.entra("console")
+        for ruolo in ("", "admin", "backoffice", "venditore", "fornitore"):
+            self.assertEqual(self.c.get(f"/piattaforma/cliente/1?scheda=funzioni&mansione={ruolo}").status_code, 200, ruolo)

@@ -148,7 +148,29 @@
 
 {# ------------------------------------------------------------------ ACCOUNT #}
 {% if scheda == 'account' %}
-<p class="descrizione-pagina">Tutte le persone che usano il portale di {{ org.nome }}: dealer e partner lavorazioni. Puoi rimandare l'invito, mandare un link per una nuova password o disattivare un account. Utenti nuovi e mansioni li crea il loro amministratore (o tu, entrando per assistenza).</p>
+<p class="descrizione-pagina">Tutte le persone che usano il portale di {{ org.nome }}: dealer e partner lavorazioni. Da qui aggiungi un account, cambi nome, email e mansione, rimandi l'invito, mandi un link per una nuova password o disattivi un account.</p>
+<details class="scheda cs-foglio" id="nuovo" {{ 'open' if not utenti }}>
+  <summary><h2>{{ i('piu', 's') }} Aggiungi un account</h2></summary>
+  <form method="post" action="{{ url_for('piattaforma.utente_nuovo', org_id=org.id) }}" class="cs-foglio-corpo" data-una-volta>
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label class="campo"><span>Nome e cognome</span><input name="nome" required autocomplete="off" maxlength="120"></label>
+    <label class="campo"><span>Email</span><input type="email" name="email" required autocomplete="off" maxlength="200"></label>
+    <label class="campo"><span>Mansione</span>
+      <select name="ruolo" required data-account-ruolo>
+        {% for k, nome in scelta.items() %}
+        {% set posti = mansioni[k].max %}
+        <option value="{{ k }}" {{ 'selected' if k == 'backoffice' }} {{ 'disabled' if posti and conta_ruoli.get(k, 0) >= posti }}>{{ nome }}{% if posti %} · {{ conta_ruoli.get(k, 0) }} di {{ posti }}{% endif %}</option>
+        {% endfor %}
+        {% if partner and fornitore_ok %}<option value="fornitore" {{ 'disabled' if mansioni['fornitore'].max and conta_ruoli.get('fornitore', 0) >= mansioni['fornitore'].max }}>{{ mansioni['fornitore'].nome }}{% if mansioni['fornitore'].max %} · {{ conta_ruoli.get('fornitore', 0) }} di {{ mansioni['fornitore'].max }}{% endif %}</option>{% endif %}
+      </select></label>
+    {% if partner %}
+    <label class="campo" data-account-partner hidden><span>Lavora per il partner</span>
+      <select name="sede_id">{% for s in partner %}<option value="{{ s.id }}">{{ s.nome }}{% if s.comune %} · {{ s.comune }}{% endif %}</option>{% endfor %}</select></label>
+    {% endif %}
+    <button class="btn primario">{{ i('invia', 's') }} Crea e manda l'invito</button>
+    <p class="ios-nota spiega">Riceve un'email con il link per scegliere la password (valido 7 giorni); senza posta configurata il link compare qui da copiare. Si possono scegliere solo le mansioni comprese nel pacchetto e con posti liberi (Funzioni e mansioni). Per un partner lavorazioni nuovo, il partner va prima creato dal dealer in Gestione.</p>
+  </form>
+</details>
 {% for gruppo, titolo in [('interni', 'Dealer'), ('partner', 'Partner lavorazioni')] %}
 {% set elenco = utenti|selectattr('ruolo', 'ne', 'fornitore')|list if gruppo == 'interni' else utenti|selectattr('ruolo', 'equalto', 'fornitore')|list %}
 <h3 class="ios-sezione">{{ titolo }} · {{ elenco|length }}</h3>
@@ -161,12 +183,13 @@
       <small>{{ mansioni[u.ruolo].nome if u.ruolo in mansioni else u.ruolo }}{% if u.ruolo == 'fornitore' and u.sede %} · {{ u.sede.nome }}{% endif %} · {{ u.email }}</small></span>
     <span class="cs-stato-acc">{% if not u.attivo %}<span class="ios-badge grigio">Disattivato</span>{% elif u.invito_in_attesa %}<span class="ios-badge arancio">Invito in attesa</span>{% else %}<small class="tenue">{{ u.ultimo_accesso_at|da_quanto if u.ultimo_accesso_at else 'mai entrato' }}</small>{% endif %}</span>
     <span class="cs-azioni-riga">
+      <a class="btn piccolo" href="{{ url_for('piattaforma.utente_modifica', org_id=org.id, utente_id=u.id) }}">Modifica</a>
       {% if u.attivo %}
       <form method="post" action="{{ url_for('piattaforma.rimanda_invito', org_id=org.id, utente_id=u.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
         <button class="btn piccolo">{{ 'Rimanda invito' if u.invito_in_attesa else 'Link password' }}</button></form>
       {% endif %}
       <form method="post" action="{{ url_for('piattaforma.utente_attivo', org_id=org.id, utente_id=u.id) }}"
-            onsubmit="return confirm('{{ ('Disattivare ' ~ u.nome ~ '? Non potrà più entrare.') if u.attivo else ('Riattivare ' ~ u.nome ~ '?') }}')">
+            onsubmit="return confirm({{ (('Disattivare ' ~ u.nome ~ '? Non potrà più entrare.') if u.attivo else ('Riattivare ' ~ u.nome ~ '?'))|tojson }})">
         <input type="hidden" name="csrf" value="{{ csrf_token() }}">
         <button class="btn piccolo">{{ 'Disattiva' if u.attivo else 'Riattiva' }}</button></form>
     </span>
@@ -179,8 +202,19 @@
 
 {# ------------------------------------------------------------------ FUNZIONI E MANSIONI #}
 {% if scheda == 'funzioni' %}
+{# 12/12/2026, richiesta dell'utente: divisa per mansione; in ogni mansione funzioni e autorizzazioni per pacchetto #}
+<nav class="cs-schede cs-sottomenu cs-mansioni-nav" aria-label="Mansioni">
+  <a href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='funzioni') }}" class="{{ 'attivo' if not mansione }}" {{ 'aria-current=page' if not mansione }}>Tutto il dealer</a>
+  {% for ruolo, mm in mansioni.items() %}
+  {% set dentro = attivi is none or ruolo in attivi %}
+  <a href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='funzioni', mansione=ruolo) }}" class="{{ 'attivo' if mansione == ruolo }} {{ 'cs-fuori' if not dentro }}" {{ 'aria-current=page' if mansione == ruolo }} title="{{ 'Compresa nel pacchetto' if dentro else 'Non compresa nel pacchetto' }}">{{ mm.nome }}<span class="cs-sottomenu-n">{{ conta_ruoli.get(ruolo, 0) }}</span></a>
+  {% endfor %}
+</nav>
+<p class="ios-nota">Pacchetto di {{ org.nome }}: <b>{{ org.piano or 'nessuno' }}</b>. Le voci dei pacchetti superiori sono segnate <span class="ios-badge arancio">oltre il pacchetto</span>: si possono accendere lo stesso.</p>
+
+{% if not mansione %}
 <div class="ff-testa">
-  <div><h2>Funzioni di {{ org.nome }}</h2>
+  <div><h2>Funzioni di tutto il dealer</h2>
     <p><span data-conta="{{ org.id }}"><b>{{ stato_f.values()|select|list|length }}</b> di {{ totale }} funzioni accese</span></p></div>
   <div class="ff-tutte">
     <form method="post" action="{{ url_for('piattaforma.funzioni_salva', org_id=org.id) }}" onsubmit="return confirm('Accendere tutte le funzioni per {{ org.nome }}?')">
@@ -196,16 +230,18 @@
   <h3 class="ios-sezione">{{ area }}</h3>
   <div class="ios-gruppo">
     {% for f in voci %}
+    {% set pac = pacchetto_di.get(f.chiave) %}
     <label class="ios-riga">
       <span class="ios-icona">{{ i(f.icona, 's') }}</span>
-      <span class="ios-testo"><b>{{ f.nome }}</b><small>{{ f.descrizione }}</small></span>
+      <span class="ios-testo"><b>{{ f.nome }}</b><small>{{ f.descrizione }}</small>
+        <small class="cs-pac">{% if pac %}Dal pacchetto {{ pac }}{% else %}Fuori dai pacchetti{% endif %}</small></span>
       <input type="checkbox" class="ios-switch" role="switch" name="f_{{ f.chiave }}" value="1"
              data-funzione="{{ f.chiave }}" data-nome="{{ f.nome }}" {{ 'checked' if stato_f[f.chiave] }}>
     </label>
     {% endfor %}
   </div>
   {% endfor %}
-  <p class="ios-nota spiega">Sempre attive per tutti: veicoli in stock, tocco NFC, nuova auto, DDT e arrivi, Gestione, profilo.</p>
+  <p class="ios-nota spiega">Spenta qui, una funzione sparisce per tutte le mansioni del dealer. Sempre attive per tutti: veicoli in stock, tocco NFC, nuova auto, DDT e arrivi, Gestione, profilo.</p>
   <div class="ff-salva"><button class="btn primario">Salva le funzioni</button></div>
 </form>
 <div>
@@ -221,37 +257,64 @@
 </div>
 </div>
 
-<h2 id="mansioni">Mansioni</h2>
-<p class="descrizione-pagina">Per ogni mansione: il nome che usa questo dealer, quanti account può avere e quali funzioni non vede. Le funzioni spente sopra valgono per tutti.</p>
-<form method="post" action="{{ url_for('piattaforma.mansioni_salva', org_id=org.id) }}" class="scheda cs-mansioni">
-  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-  <div class="tabella-scorre">
-  <table class="cs-tabella cs-tab-mansioni">
-    <thead><tr><th>Mansione</th><th class="cs-centro">Compresa</th><th>Nome per {{ org.nome }}</th><th class="num">Account</th><th class="num">Massimo</th>
-      {% for c in catalogo %}<th class="cs-verticale" title="{{ c[3] }}"><span>{{ c[2] }}</span></th>{% endfor %}</tr></thead>
-    <tbody>
-    {% for ruolo, m in mansioni.items() %}
-    <tr>
-      <td><b>{{ m.nome_base }}</b></td>
-      <td class="cs-spunta cs-compresa">{% if ruolo == 'admin' %}<span class="ios-badge verde">Sempre</span>
-        {% else %}<input type="checkbox" class="ios-switch" role="switch" name="compresa_{{ ruolo }}" value="1" {{ 'checked' if attivi is none or ruolo in attivi }}
-          aria-label="{{ m.nome }} compresa nel pacchetto">{% endif %}</td>
-      <td><input name="nome_{{ ruolo }}" value="{{ m.nome if m.nome != m.nome_base else '' }}" placeholder="{{ m.nome_base }}" maxlength="40"></td>
-      <td class="num">{{ conta_ruoli.get(ruolo, 0) }}</td>
-      <td class="num"><input name="max_{{ ruolo }}" value="{{ m.max or '' }}" inputmode="numeric" placeholder="∞" class="cs-corto"></td>
-      {% for c in catalogo %}
-      <td class="cs-spunta" title="{{ c[2] }} per {{ m.nome }}">
-        <input type="checkbox" name="spenta_{{ ruolo }}_{{ c[0] }}" value="1" {{ 'checked' if c[0] in m.spente }}
-               {{ 'disabled' if not stato_f[c[0]] }} aria-label="Spegni {{ c[2] }} per {{ m.nome }}"></td>
+{% else %}
+<div class="ff-testa">
+  <div><h2>{{ m.nome }}</h2>
+    <p>{{ conta_ruoli.get(mansione, 0) }} account attivi{% if m.max %} su {{ m.max }}{% endif %}{% if not compresa %} · <span class="ios-badge arancio">non compresa nel pacchetto</span>{% endif %}</p></div>
+</div>
+<div class="cs-due cs-due-larga">
+<div>
+  {% if mansione == 'admin' %}<p class="ios-nota">L'amministratore ha sempre tutte le autorizzazioni; qui puoi solo spegnergli delle funzioni.</p>{% endif %}
+  {% if mansione == 'fornitore' %}<p class="ios-nota">I partner lavorazioni vedono solo le auto che hanno da loro: le autorizzazioni del dealer non li riguardano.</p>{% endif %}
+  <form method="post" action="{{ url_for('piattaforma.mansione_voce', org_id=org.id, ruolo=mansione) }}" data-voci>
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    {% for titolo, voci, oltre in gruppi %}
+    <h3 class="ios-sezione">{{ titolo }}{% if oltre %} <span class="ios-badge arancio">oltre il pacchetto</span>{% endif %}</h3>
+    <div class="ios-gruppo">
+      {% for v in voci %}
+      <label class="ios-riga {{ 'spento' if v.bloccata }}">
+        <span class="ios-icona">{{ i(v.icona, 's') }}</span>
+        <span class="ios-testo"><b>{{ v.nome }}</b><small>{{ v.descrizione }}</small>
+          <small class="cs-pac">{{ 'Funzione' if v.tipo == 'funzione' else 'Autorizzazione' }}{% if v.bloccata %} · {% if v.tipo == 'funzione' %}spenta per tutto il dealer{% else %}serve la funzione {{ v.funzione }}{% endif %}{% endif %}</small></span>
+        {% if v.fissa %}<span class="ios-badge verde">Sempre</span>
+        {% else %}
+        <input type="checkbox" class="ios-switch" role="switch" data-tipo="{{ v.tipo }}" data-chiave="{{ v.chiave }}" data-nome="{{ v.nome }}"
+               {{ 'checked' if v.attiva }} {{ 'disabled' if v.bloccata }} aria-label="{{ v.nome }} per {{ m.nome }}">
+        {% endif %}
+      </label>
       {% endfor %}
-    </tr>
+    </div>
     {% endfor %}
-    </tbody>
-  </table>
-  </div>
-  <p class="ios-nota spiega"><b>Compresa</b> = la mansione fa parte del pacchetto (se no, il dealer non può creare account con quella mansione). Spunta nelle colonne = funzione <b>spenta</b> per quella mansione. Nomi vuoti = nome del portale (Glossario). Massimo vuoto = account illimitati.</p>
-  <button class="btn primario">Salva le mansioni</button>
-</form>
+    <p class="ios-nota spiega">Ogni interruttore salva subito e vale solo per la mansione {{ m.nome }} di {{ org.nome }}. Le funzioni spente per tutto il dealer si riaccendono in "Tutto il dealer".</p>
+  </form>
+</div>
+<div>
+  <form method="post" action="{{ url_for('piattaforma.mansione_salva', org_id=org.id, ruolo=mansione) }}" class="scheda cs-foglio-corpo">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <h3>La mansione</h3>
+    {% if mansione != 'admin' %}
+    <label class="ios-riga cs-riga-interr">
+      <span class="ios-testo"><b>Compresa nel pacchetto</b><small>Spenta, il dealer non può creare account con questa mansione.</small></span>
+      <input type="checkbox" class="ios-switch" role="switch" name="compresa" value="1" {{ 'checked' if compresa }}>
+    </label>
+    {% endif %}
+    <label class="campo"><span>Nome per {{ org.nome }}</span><input name="nome" value="{{ m.nome if m.nome != m.nome_base else '' }}" placeholder="{{ m.nome_base }}" maxlength="40"></label>
+    <label class="campo"><span>Account massimi</span><input name="max" value="{{ m.max or '' }}" inputmode="numeric" placeholder="illimitati"></label>
+    <div><button class="btn primario">Salva la mansione</button></div>
+  </form>
+  <h3 class="ios-sezione">Ultime modifiche</h3>
+  {% set mie = storia|selectattr('funzione', 'in', ['mansione:' ~ mansione, 'permessi:' ~ mansione])|list %}
+  {% if mie %}
+  <ul class="ios-gruppo ff-storia">
+    {% for s in mie[:10] %}
+    <li class="ios-riga"><span class="ios-punto {{ 'verde' if s.accesa else 'grigio' }}" aria-hidden="true"></span>
+      <span class="ios-testo"><b>{{ s.testo }}</b><small>{{ s.quando }} · {{ s.chi }}</small></span></li>
+    {% endfor %}
+  </ul>
+  {% else %}<div class="ios-vuoto">{{ i('orologio') }}<b>Nessuna modifica</b><span>Vale quanto previsto di base per la mansione.</span></div>{% endif %}
+</div>
+</div>
+{% endif %}
 {% endif %}
 
 {# ------------------------------------------------------------------ PREZZO E PAGAMENTI #}

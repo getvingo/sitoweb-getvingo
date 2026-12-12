@@ -705,6 +705,37 @@
     });
   });
 
+  // 12/12/2026: funzioni e autorizzazioni di una mansione del dealer (dashboard amministratore), salvate subito
+  document.querySelectorAll('form[data-voci]').forEach(function (form) {
+    form.addEventListener('change', function (e) {
+      var sw = e.target;
+      if (!sw.matches('[data-chiave]')) return;
+      var dati = new FormData();
+      dati.append('csrf', window.DOVIN_CSRF || '');
+      dati.append('tipo', sw.getAttribute('data-tipo'));
+      dati.append('chiave', sw.getAttribute('data-chiave'));
+      dati.append('attiva', sw.checked ? '1' : '0');
+      sw.disabled = true;
+      fetch(form.action, { method: 'POST', body: dati, credentials: 'same-origin',
+                           headers: { 'X-Richiesta': 'fetch', 'X-CSRF': window.DOVIN_CSRF || '' } })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function () { window.getvingoAvviso(sw.getAttribute('data-nome') + (sw.checked ? ' · sì' : ' · no'), 'ok'); })
+        .catch(function () {
+          sw.checked = !sw.checked;
+          window.getvingoAvviso('Non salvato: controlla la connessione e riprova.', 'errore');
+        })
+        .then(function () { sw.disabled = false; });
+    });
+  });
+  // Nuovo account dalla dashboard amministratore: il partner si sceglie solo per la mansione Partner lavorazioni
+  document.querySelectorAll('[data-account-ruolo]').forEach(function (sel) {
+    var campo = sel.form && sel.form.querySelector('[data-account-partner]');
+    if (!campo) return;
+    function aggiorna() { campo.hidden = sel.value !== 'fornitore'; }
+    sel.addEventListener('change', aggiorna);
+    aggiorna();
+  });
+
   // Barra di caricamento sottile in cima quando si cambia pagina (solo se l'attesa supera 200 ms)
   var barra = document.createElement('div');
   barra.className = 'ios-progresso';

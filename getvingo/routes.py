@@ -2808,12 +2808,22 @@ def ddt_modifica(ddt_id):
         if errore:
             flash(errore, "errore")
         else:
-            rev = servizi.modifica_ddt(documento, dati, g.utente)
+            assegnato = (db.session.get(Utente, request.form.get("assegnato_id", type=int) or 0)
+                         if m.stato == "predisposto" else None)
+            try:
+                rev = servizi.modifica_ddt(documento, dati, g.utente, assegnato=assegnato)
+            except Vietato as e:
+                db.session.rollback()
+                flash(str(e), "errore")
+                return redirect(url_for("main.ddt_modifica", ddt_id=documento.id))
             db.session.commit()
             flash(f"DDT aggiornato (revisione {rev.numero})." if rev else "Nessuna modifica.", "ok")
             return _torna_al_ddt(documento)
     valori = {k: getattr(m, k) for k in servizi.CAMPI_MODIFICABILI}
-    return render_template("ddt_modifica.html", d=documento, m=m, valori=valori,
+    valori["assegnato_id"] = m.assegnato_a_id
+    # 11/12/2026: nel DDT da ritirare si cambia anche chi lo ritira (anche il fornitore di destinazione)
+    assegnabili = servizi.assegnabili(m.veicolo, tutti=True) if m.stato == "predisposto" else None
+    return render_template("ddt_modifica.html", d=documento, m=m, valori=valori, assegnabili=assegnabili,
                            **_contesto_modulo(escludi_sede_id=m.da_sede_id))
 
 

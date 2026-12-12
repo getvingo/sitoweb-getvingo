@@ -1066,11 +1066,24 @@ CAMPI_MODIFICABILI = {
 }
 
 
-def modifica_ddt(ddt, nuovi, utente):
+def modifica_ddt(ddt, nuovi, utente, assegnato=None):
     """Applica le modifiche e salva una revisione con i soli campi cambiati.
-    Restituisce la revisione, o None se non è cambiato nulla."""
+    Restituisce la revisione, o None se non è cambiato nulla.
+    11/12/2026: in un DDT da ritirare si cambia anche a chi è assegnato il ritiro (assegnato = Utente;
+    anche una persona del fornitore di destinazione): conducente e vettore seguono la persona, come alla creazione."""
     mov = ddt.movimento
     cambi = []
+    if mov.stato == "predisposto" and (assegnato is not None or mov.assegnato_a is not None):
+        chi = assegnato or mov.assegnato_a
+        if chi.id not in {u.id for u in assegnabili(mov.veicolo, nuovi.get("a_sede_id"))}:
+            raise Vietato(f"{chi.nome} non può ritirare l'auto verso questa destinazione: scegli un'altra persona.")
+        nuovi = dict(nuovi, conducente=chi.nome)
+        if not chi.interno:
+            nuovi["vettore_id"] = vettore_predefinito(chi).id
+        if chi.id != mov.assegnato_a_id:
+            cambi.append({"campo": "Ritiro assegnato a", "prima": mov.assegnato_a.nome if mov.assegnato_a else "—",
+                          "dopo": chi.nome})
+            mov.assegnato_a = chi
     for campo, (etichetta, mostra) in CAMPI_MODIFICABILI.items():
         prima, dopo = getattr(mov, campo), nuovi[campo]
         if prima != dopo:

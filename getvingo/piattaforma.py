@@ -560,6 +560,11 @@ def cliente(org_id):
         ctx["utenti"] = console._tutte(Utente.query.filter_by(org_id=org.id, supporto=False, eliminato=False)
                                        .order_by(Utente.ruolo != "admin", Utente.ruolo, Utente.nome)).all()
         ctx["mansioni"] = funzioni.mansioni(org)
+    if scheda == "account":
+        attivi = funzioni.ruoli_attivi(org)
+        ctx.update(scelta=_mansioni_scelta(org), partner=_partner_del_dealer(org),
+                   fornitore_ok=attivi is None or "fornitore" in attivi,
+                   conta_ruoli={r: funzioni.posti_mansione(org, r)[0] for r in Utente.RUOLI})
     if scheda == "funzioni":
         aree = []
         for chiave, area, nome, descrizione, icona, _ in funzioni.CATALOGO:
@@ -573,6 +578,17 @@ def cliente(org_id):
                    mansioni=funzioni.mansioni(org), conta_ruoli=conta, catalogo=funzioni.CATALOGO,
                    totale=len(funzioni.CHIAVI), piani=Piano.query.order_by(Piano.ordine, Piano.id).all(),
                    attivi=funzioni.ruoli_attivi(org))
+        # 12/12/2026, richiesta dell'utente: la scheda è divisa per mansione ("" = tutto il dealer)
+        mansione = request.args.get("mansione", "")
+        mansione = mansione if mansione in Utente.RUOLI else ""
+        ctx["mansione"] = mansione
+        piani_f, primo = funzioni.pacchetti_delle_funzioni()
+        ctx["suo_pacchetto"] = funzioni.pacchetto_del_dealer(org, piani_f)
+        ctx["pacchetto_di"] = primo
+        if mansione:
+            ctx["gruppi"], _ = funzioni.attivita_per_mansione(org, mansione)
+            ctx["m"] = ctx["mansioni"][mansione]
+            ctx["compresa"] = ctx["attivi"] is None or mansione in ctx["attivi"]
     if scheda == "prezzo":
         sedi_n = max(1, console.con_org(org.id, lambda: Sede.query.filter(Sede.tipo == "propria", Sede.attiva.is_(True),
                                                                           Sede.sede_legale.isnot(True)).count()))
@@ -833,6 +849,127 @@ def utente_attivo(org_id, utente_id):
     return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="account"))
 
 
+# 12/12/2026, richiesta dell'utente: dalla dashboard amministratore si aggiungono e si modificano gli account del dealer
+
+def _partner_del_dealer(org):
+    return [s for s in console._tutte(Sede.query.filter_by(org_id=org.id).order_by(Sede.nome))
+            if s.esterna and not s.eliminata]
+
+
+def _mansioni_scelta(org):
+    """Mansioni interne che il dealer può avere (quelle comprese nel pacchetto) con il loro nome."""
+    attivi = funzioni.ruoli_attivi(org)
+    return {r: funzioni.nome_ruolo(r, org) for r in Utente.RUOLI_INTERNI if attivi is None or r in attivi}
+
+
+def _posti_console(org, ruolo, escluso_id=None):
+    """Il messaggio di funzioni.controlla_posti, scritto per chi usa la dashboard amministratore."""
+    attivi = funzioni.ruoli_attivi(org)
+    nome = funzioni.nome_ruolo(ruolo, org)
+    if attivi is not None and ruolo not in attivi:
+        return f"La mansione {nome} non è compresa nel pacchetto di {org.nome}: accendila in Funzioni e mansioni."
+    massimo = funzioni.mansioni(org).get(ruolo, {}).get("max")
+    return (f"{org.nome} ha già {massimo} account con la mansione {nome}, il massimo previsto: "
+            "alzalo in Funzioni e mansioni o disattivane uno.")
+
+
+def _admin_attivi(org_id, escluso_id=None):
+    q = Utente.query.filter_by(org_id=org_id, ruolo="admin", attivo=True, supporto=False, eliminato=False)
+    if escluso_id:
+        q = q.filter(Utente.id != escluso_id)
+    return console._tutte(q).count()
+
+
+@bp.route("/<int:org_id>/utente/nuovo", methods=["POST"])
+@solo_gestore
+def utente_nuovo(org_id):
+    org = _organizzazione(org_id)
+    torna = url_for("piattaforma.cliente", org_id=org.id, scheda="account")
+    nome = (request.form.get("nome") or "").strip()[:120]
+    email = (request.form.get("email") or "").strip().lower()[:200]
+    ruolo = request.form.get("ruolo")
+    sede_id = None
+    if not nome or "@" not in email:
+        flash("Nome ed email sono obbligatori.", "errore")
+        return redirect(torna + "#nuovo")
+    if ruolo == "fornitore":
+        sede = next((s for s in _partner_del_dealer(org) if s.id == request.form.get("sede_id", type=int)), None)
+        if sede is None:
+            flash("Scegli il partner lavorazioni per cui lavora.", "errore")
+            return redirect(torna + "#nuovo")
+        sede_id = sede.id
+    elif ruolo not in Utente.RUOLI_INTERNI:
+        flash("Scegli la mansione.", "errore")
+        return redirect(torna + "#nuovo")
+    if console._tutte(Utente.query.filter_by(email=email)).first():
+        flash("Email già registrata su Getvingo.", "errore")
+        return redirect(torna + "#nuovo")
+    pieno = funzioni.controlla_posti(org, ruolo)
+    if pieno:
+        flash(_posti_console(org, ruolo), "errore")
+        return redirect(torna + "#nuovo")
+    u = accessi.nuovo_utente_invitato(nome, email, ruolo, sede_id)
+    u.org_id = org.id
+    u.invito_in_attesa = True
+    console.registra(f"Nuovo account {email} ({funzioni.nome_ruolo(ruolo, org)})", org.id)
+    db.session.commit()
+    link, inviata, errore = accessi.invia_invito(u, invitato_da="Getvingo")
+    return render_template("admin/invito.html", u=u, scopo="invito", link=link, inviata=inviata, errore=errore,
+                           torna=torna, durata_ore=accessi.DURATA["invito"] // 3600)
+
+
+@bp.route("/<int:org_id>/utente/<int:utente_id>", methods=["GET", "POST"])
+@solo_gestore
+def utente_modifica(org_id, utente_id):
+    org = _organizzazione(org_id)
+    u = console._tutte(Utente.query.filter_by(id=utente_id, org_id=org_id, supporto=False, eliminato=False)).first_or_404()
+    torna = url_for("piattaforma.cliente", org_id=org.id, scheda="account")
+    scelta = _mansioni_scelta(org)
+    if u.ruolo in Utente.RUOLI_INTERNI and u.ruolo not in scelta:  # la sua mansione resta tra le scelte
+        scelta[u.ruolo] = funzioni.nome_ruolo(u.ruolo, org)
+    partner = _partner_del_dealer(org)
+    if request.method == "POST":
+        nome = (request.form.get("nome") or "").strip()[:120]
+        email = (request.form.get("email") or "").strip().lower()[:200]
+        ruolo = request.form.get("ruolo") if u.ruolo != "fornitore" else "fornitore"
+        attivo = request.form.get("attivo") == "1"
+        errore = None
+        if not nome or "@" not in email:
+            errore = "Nome ed email sono obbligatori."
+        elif console._tutte(Utente.query.filter(Utente.email == email, Utente.id != u.id)).first():
+            errore = "Email già usata da un altro account."
+        elif ruolo != "fornitore" and ruolo not in scelta:
+            errore = "Scegli una mansione compresa nel pacchetto del dealer."
+        elif u.ruolo == "admin" and (ruolo != "admin" or not attivo) and _admin_attivi(org.id, u.id) == 0:
+            errore = "È l'unico amministratore attivo del dealer: prima nominane un altro."
+        elif ruolo != u.ruolo:
+            errore = _posti_console(org, ruolo, u.id) if funzioni.controlla_posti(org, ruolo, escluso_id=u.id) else None
+        if errore:
+            flash(errore, "errore")
+            return redirect(url_for("piattaforma.utente_modifica", org_id=org.id, utente_id=u.id))
+        cambi = []
+        if (nome, email) != (u.nome, u.email):
+            cambi.append(f"dati {u.email} → {email}" if email != u.email else f"nome {nome}")
+        if ruolo != u.ruolo:
+            cambi.append(f"mansione {funzioni.nome_ruolo(u.ruolo, org)} → {funzioni.nome_ruolo(ruolo, org)}")
+        if u.ruolo == "fornitore":
+            sede = next((s for s in partner if s.id == request.form.get("sede_id", type=int)), None)
+            if sede is not None and sede.id != u.sede_id:
+                cambi.append(f"partner {sede.nome}")
+                u.sede_id = sede.id
+        if attivo != bool(u.attivo):
+            cambi.append("riattivato" if attivo else "disattivato")
+        u.nome, u.email, u.ruolo, u.attivo = nome, email, ruolo, attivo
+        g.pop("_permessi", None)
+        if cambi:
+            console.registra(f"Account {u.email}: " + ", ".join(cambi), org.id)
+        db.session.commit()
+        flash(f"{u.nome}: account salvato." if cambi else "Nessun cambiamento.", "ok")
+        return redirect(torna)
+    return render_template("console/account.html", org=org, u=u, scelta=scelta, partner=partner,
+                           schede=SCHEDE, scheda="account")
+
+
 # ---------------------------------------------------------------- funzioni e mansioni
 
 @bp.route("/funzioni")
@@ -902,6 +1039,65 @@ def mansioni_salva(org_id):
     db.session.commit()
     flash(f"Mansioni di {org.nome} salvate." if cambi else "Nessun cambiamento.", "ok")
     return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="funzioni") + "#mansioni")
+
+
+@bp.route("/<int:org_id>/mansione/<ruolo>/voce", methods=["POST"])
+@solo_gestore
+def mansione_voce(org_id, ruolo):
+    """12/12/2026: un interruttore della mansione (funzione o autorizzazione), salvato subito."""
+    org = _organizzazione(org_id)
+    if ruolo not in Utente.RUOLI:
+        abort(404)
+    tipo, chiave, attiva = request.form.get("tipo"), request.form.get("chiave"), request.form.get("attiva") == "1"
+    nome_m = funzioni.nome_ruolo(ruolo, org)
+    if tipo == "funzione" and chiave in funzioni.CHIAVI:
+        cambiato = funzioni.imposta_funzione_mansione(org, ruolo, chiave, attiva, _chi())
+        voce = funzioni.NOMI[chiave]
+    elif tipo == "autorizzazione" and chiave in funzioni.NOMI_AUT and ruolo in Utente.RUOLI_INTERNI and ruolo != "admin":
+        cambiato = bool(funzioni.imposta_permessi(org, ruolo, {chiave: attiva}, _chi()))
+        voce = funzioni.NOMI_AUT[chiave]
+    else:
+        abort(400)
+    if cambiato:
+        console.registra(f"{nome_m}: {voce} {'sì' if attiva else 'no'}", org.id)
+    db.session.commit()
+    if request.headers.get("X-Richiesta") == "fetch":
+        return {"ok": True, "cambiato": cambiato}
+    flash(f"{nome_m} · {voce}: {'sì' if attiva else 'no'}.", "ok")
+    return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="funzioni", mansione=ruolo))
+
+
+@bp.route("/<int:org_id>/mansione/<ruolo>", methods=["POST"])
+@solo_gestore
+def mansione_salva(org_id, ruolo):
+    """12/12/2026: nome, account massimi e "compresa nel pacchetto" di una mansione del dealer."""
+    org = _organizzazione(org_id)
+    if ruolo not in Utente.RUOLI:
+        abort(404)
+    torna = url_for("piattaforma.cliente", org_id=org.id, scheda="funzioni", mansione=ruolo)
+    try:
+        massimo = _intero(request.form.get("max")) or None
+    except servizi.Vietato as e:
+        flash(str(e), "errore")
+        return redirect(torna)
+    m = funzioni.mansioni(org)[ruolo]
+    cambi = funzioni.imposta_mansioni(org, {ruolo: {"nome": request.form.get("nome", ""), "max": massimo,
+                                                    "spente": m["spente"]}}, _chi())
+    if ruolo != "admin":
+        attivi = funzioni.ruoli_attivi(org)
+        comprese = set(Utente.RUOLI) if attivi is None else set(attivi)
+        if request.form.get("compresa") == "1":
+            comprese.add(ruolo)
+        else:
+            comprese.discard(ruolo)
+        tutte = comprese >= set(Utente.RUOLI)
+        if funzioni.imposta_ruoli_attivi(org, None if tutte else sorted(comprese), _chi()):
+            cambi += 1
+    if cambi:
+        console.registra(f"Mansione {funzioni.nome_ruolo(ruolo, org)} aggiornata", org.id)
+    db.session.commit()
+    flash(f"Mansione {funzioni.nome_ruolo(ruolo, org)} salvata." if cambi else "Nessun cambiamento.", "ok")
+    return redirect(torna)
 
 
 # ---------------------------------------------------------------- prezzo, piani, pagamenti

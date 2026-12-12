@@ -248,7 +248,9 @@ class Utente(PerOrganizzazione, db.Model):
     }
 
     def puo(self, azione):
-        return self.ruolo == "admin" or self.ruolo in self.PERMESSI.get(azione, ())
+        # 12/12/2026: di base PERMESSI; il gestore può cambiarli dealer per dealer (funzioni.AUTORIZZAZIONI)
+        from .funzioni import puo
+        return puo(self, azione)
 
     @property
     def venditore(self):

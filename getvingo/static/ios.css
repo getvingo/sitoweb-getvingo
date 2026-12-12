@@ -1365,3 +1365,10 @@ h1 > .info-btn { width: 24px; height: 24px; font-size: 13px; vertical-align: 6px
 @media (min-width: 1600px) { .stock-layout:has(.tabella-stock) { grid-template-columns: minmax(340px, 420px) minmax(0, 1fr); } }
 .y-ora { display: block; font: 650 15px/1.3 var(--font-testo, system-ui); font-variant-numeric: tabular-nums; color: var(--ios-testo); letter-spacing: 0; }
 .stock-elenco .tabella-stock .c-auto { width: 44%; } .stock-elenco .tabella-stock .c-stato { width: auto; }
+
+/* 12/12/2026: Funzioni e mansioni divisa per mansione, account dalla dashboard amministratore */
+.cs-mansioni-nav { flex-wrap: wrap; }
+.cs-mansioni-nav a.cs-fuori:not(.attivo) { color: var(--ios-testo-3, var(--ios-testo-2)); }
+.ios-testo small.cs-pac { color: var(--ios-testo-2); font-size: 12px; }
+.ios-riga.spento .ios-testo b { color: var(--ios-testo-2); }
+.cs-riga-interr { padding-left: 0; padding-right: 0; background: none; }
