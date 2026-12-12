@@ -415,6 +415,11 @@ def _ruoli_interni():
             if v["base"] in Utente.RUOLI_INTERNI and (attivi is None or v["base"] in attivi)}
 
 
+def _nome_intero():
+    """Nome e cognome dei moduli divisi (12/12/2026) uniti nel nome intero."""
+    return " ".join(x for x in (_testo("nome"), _testo("cognome")) if x)
+
+
 def _crea_utente(ruolo, sede_id=None):
     """Nuovo utente del gruppo. Senza password riceve l'invito per sceglierla da sé (consigliato):
     ritorna la pagina con l'esito dell'invito; altrimenti None (si torna al gruppo)."""
@@ -435,14 +440,16 @@ def _crea_utente(ruolo, sede_id=None):
         return None
     chiave, ruolo = ruolo, funzioni.base_di(ruolo, g.utente.organizzazione) or ruolo
     if password:
-        u = Utente(nome=_testo("nome"), email=email, ruolo=ruolo, sede_id=sede_id)
+        u = Utente(email=email, ruolo=ruolo, sede_id=sede_id)
+        u.imposta_nome(_testo("nome"), request.form.get("cognome"))
         funzioni.applica_tipologia(u, chiave, g.utente.organizzazione)
         u.imposta_password(password)
         db.session.add(u)
         db.session.commit()
         flash(f"{u.nome} aggiunto: comunicagli tu la password, potrà cambiarla dal suo menu.", "ok")
         return None
-    u = accessi.nuovo_utente_invitato(_testo("nome"), email, ruolo, sede_id)
+    u = accessi.nuovo_utente_invitato(_nome_intero(), email, ruolo, sede_id)
+    u.imposta_nome(_testo("nome"), request.form.get("cognome"))
     funzioni.applica_tipologia(u, chiave, g.utente.organizzazione)
     u.invito_in_attesa = True
     db.session.commit()
@@ -584,6 +591,23 @@ def utente(utente_id):
         flash(f"Account di {nome} eliminato." + ("" if del_tutto else
               " Il nome resta sui DDT e nella cronologia già registrati; l'email torna libera."), "ok")
         return redirect(torna)
+    if request.method == "POST" and request.form.get("azione") == "sposta":
+        org = g.utente.organizzazione
+        gruppo = request.form.get("gruppo", "")
+        sede = next((s for s in Sede.query.order_by(Sede.nome) if s.esterna and f"p{s.id}" == gruppo), None)
+        try:
+            if u.id == g.utente.id:
+                raise servizi.Vietato("Il tuo account non lo sposti da qui.")
+            if gruppo != "dealer" and sede is None:
+                raise servizi.Vietato("Scegli dove spostare l'account.")
+            testo = servizi.sposta_account(u, org, sede, request.form.get("tipologia", ""))
+            db.session.commit()
+        except servizi.Vietato as e:
+            db.session.rollback()
+            flash(str(e), "errore")
+            return redirect(url_for("admin.utente", utente_id=u.id) + "#sposta")
+        flash(f"{u.nome}: {testo}.", "ok")
+        return redirect(url_for("admin.utente", utente_id=u.id))
     if request.method == "POST" and request.form.get("azione") == "link":
         if not u.attivo:
             flash("L'account è disattivato: riattivalo prima di mandare il link.", "errore")
@@ -599,7 +623,8 @@ def utente(utente_id):
         elif request.form.get("password") and len(request.form["password"]) < 8:
             flash("La password deve avere almeno 8 caratteri.", "errore")
         else:
-            u.nome, u.email = _testo("nome"), email
+            u.email = email
+            u.imposta_nome(_testo("nome"), request.form.get("cognome"))
             nuovo_ruolo = request.form.get("ruolo")
             scelte = _ruoli_interni()
             pieno = (funzioni.controlla_posti(g.utente.organizzazione, nuovo_ruolo, escluso_id=u.id)
@@ -620,8 +645,10 @@ def utente(utente_id):
             db.session.commit()
             flash("Utente aggiornato.", "ok")
             return redirect(torna)
+    mm = funzioni.mansioni(g.utente.organizzazione)
     return render_template("admin/utente.html", u=u, ruoli=_ruoli_interni(), torna=torna, posta_attiva=posta.configurata(),
-                           fornitori=[s for s in Sede.query.order_by(Sede.nome) if s.esterna])
+                           fornitori=[s for s in Sede.query.order_by(Sede.nome) if s.esterna],
+                           tipi_partner={k: v["nome"] for k, v in mm.items() if v["base"] == "fornitore"})
 
 
 @bp.route("/vettori/<int:vettore_id>", methods=["GET", "POST"])

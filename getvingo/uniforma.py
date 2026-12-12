@@ -301,3 +301,92 @@ def leggi_file_catalogo(nome, dati):
         viste.add(k)
         voci.append((marca, modello, versione))
     return voci, scartate
+
+
+# 12/12/2026: elenco di base dei modelli più diffusi in Italia (auto e commerciali), così un dealer nuovo con il
+# catalogo vuoto non resta bloccato; il catalogo di Gestione e le auto già caricate su Getvingo lo allargano.
+MODELLI_BASE = {
+    "Abarth": "500, 595, 695, 500e, 600e",
+    "Alfa Romeo": "Giulia, Stelvio, Tonale, Junior, Giulietta, MiTo, 4C, 33 Stradale",
+    "Audi": "A1, A3, A4, A5, A6, A7, A8, Q2, Q3, Q4 e-tron, Q5, Q6 e-tron, Q7, Q8, e-tron GT, TT, R8, RS3, RS4, RS6, S3",
+    "BMW": "Serie 1, Serie 2, Serie 3, Serie 4, Serie 5, Serie 7, Serie 8, X1, X2, X3, X4, X5, X6, X7, iX, iX1, iX3, i4, i5, i7, Z4, M2, M3, M4",
+    "BYD": "Dolphin, Dolphin Surf, Atto 2, Atto 3, Seal, Seal U, Sealion 7, Han, Tang",
+    "Citroën": "C1, C3, C3 Aircross, C4, C4 X, C5 Aircross, C5 X, Berlingo, Jumpy, Jumper, SpaceTourer, Ami",
+    "Cupra": "Born, Formentor, Leon, Ateca, Tavascan, Terramar",
+    "Dacia": "Sandero, Duster, Jogger, Spring, Bigster, Logan",
+    "DS": "DS 3, DS 4, DS 7, DS 9",
+    "Fiat": "500, 500X, 500L, 500e, 600, 600e, Panda, Grande Panda, Tipo, Punto, Doblò, Fiorino, Ducato, Scudo, Qubo, Talento",
+    "Ford": "Fiesta, Focus, Puma, Kuga, Mustang, Mustang Mach-E, Explorer, Capri, Ranger, Transit, Transit Custom, Transit Connect, Transit Courier, Tourneo Custom, Tourneo Connect",
+    "Honda": "Jazz, Civic, HR-V, CR-V, ZR-V, e:Ny1",
+    "Hyundai": "i10, i20, i30, Bayon, Kona, Tucson, Santa Fe, Ioniq 5, Ioniq 6, Inster",
+    "Jeep": "Avenger, Renegade, Compass, Wrangler, Grand Cherokee",
+    "Kia": "Picanto, Rio, Stonic, Ceed, XCeed, Niro, Sportage, Sorento, EV3, EV6, EV9",
+    "Lancia": "Ypsilon",
+    "Land Rover": "Defender, Discovery, Discovery Sport, Range Rover, Range Rover Sport, Range Rover Evoque, Range Rover Velar",
+    "Lexus": "UX, NX, RX, LBX, ES, RZ",
+    "Lynk & Co": "01, 02, 08",
+    "Mazda": "Mazda2, Mazda3, CX-3, CX-30, CX-5, CX-60, CX-80, MX-5, MX-30",
+    "Mercedes-Benz": "Classe A, Classe B, Classe C, Classe E, Classe S, CLA, GLA, GLB, GLC, GLE, GLS, Classe G, EQA, EQB, EQE, EQS, Vito, Sprinter, Citan, Classe V",
+    "MG": "MG3, MG4, MG5, ZS, HS, Marvel R, Cyberster",
+    "Mini": "Cooper, Countryman, Clubman, Aceman, Cabrio",
+    "Mitsubishi": "Space Star, ASX, Colt, Eclipse Cross, Outlander, L200",
+    "Nissan": "Micra, Juke, Qashqai, X-Trail, Ariya, Leaf, Townstar, Primastar, Interstar, Navara",
+    "Opel": "Corsa, Astra, Mokka, Crossland, Grandland, Frontera, Zafira, Combo, Vivaro, Movano",
+    "Peugeot": "108, 208, 2008, 308, 3008, 408, 508, 5008, Rifter, Partner, Expert, Boxer, Traveller",
+    "Porsche": "911, 718, Taycan, Macan, Cayenne, Panamera",
+    "Renault": "Twingo, Clio, Captur, Megane, Austral, Arkana, Espace, Rafale, Scenic, Symbioz, 5, 4, Kangoo, Trafic, Master",
+    "Seat": "Ibiza, Arona, Leon, Ateca, Tarraco",
+    "Škoda": "Fabia, Scala, Kamiq, Octavia, Karoq, Kodiaq, Superb, Enyaq, Elroq",
+    "smart": "fortwo, forfour, #1, #3",
+    "Suzuki": "Ignis, Swift, Vitara, S-Cross, Jimny, Across, Swace",
+    "Tesla": "Model 3, Model Y, Model S, Model X",
+    "Toyota": "Aygo X, Yaris, Yaris Cross, Corolla, Corolla Cross, C-HR, RAV4, bZ4X, Land Cruiser, Hilux, Proace, Proace City",
+    "Volkswagen": "up!, Polo, Golf, T-Cross, T-Roc, Taigo, Tiguan, Touareg, Passat, Arteon, ID.3, ID.4, ID.5, ID.7, ID. Buzz, Caddy, Transporter, Multivan, Crafter, Amarok",
+    "Volvo": "EX30, EX40, EC40, XC40, XC60, XC90, EX90, V60, V90, S60, S90",
+    "Iveco": "Daily, Eurocargo, S-Way",
+}
+
+
+def marche_e_modelli_noti(escluso_id=None):
+    """12/12/2026, richiesta dell'utente: marche e modelli che Getvingo conosce per la concessionaria attiva.
+    Catalogo caricato in Gestione + modelli già usati per le sue auto + marche dei costruttori (WMI).
+    Ritorna ({chiave_marca}, {chiave_marca: {chiave_modello}})."""
+    from .models import Veicolo, db
+    c = catalogo()
+    marche = set(MARCHE) | {chiave(m) for m in MARCHE.values()} | set(c["marche"])
+    modelli = {k: set(v) for k, v in c["modelli"].items()}
+    for ma, elenco in MODELLI_BASE.items():
+        marche.add(chiave(ma))
+        modelli.setdefault(chiave(ma), set()).update(chiave(x) for x in elenco.split(", "))
+    with db.session.no_autoflush:  # le auto già caricate da tutti i dealer di Getvingo
+        q = db.session.query(Veicolo.marca, Veicolo.modello).filter(Veicolo.marca != "", Veicolo.modello != "") \
+            .execution_options(tutte_le_organizzazioni=True)
+        if escluso_id:
+            q = q.filter(Veicolo.id != escluso_id)
+        for ma, mo in q.distinct():
+            km = chiave(ma)
+            marche.add(km)
+            modelli.setdefault(km, set()).add(chiave(mo))
+    return marche, modelli
+
+
+def controlla_marca_modello(marca, modello, vin=None, escluso_id=None):
+    """Messaggio d'errore se marca o modello non esistono (né nel catalogo, né tra le auto già caricate, né letti dal
+    VIN), altrimenti None. Vale per l'ingresso di un'auto nuova in stock."""
+    from . import vin as vin_mod
+    km, kmod = chiave(marca), chiave(modello)
+    if not km:
+        return "Scrivi la marca."
+    if not kmod:
+        return "Scrivi il modello."
+    marche, modelli = marche_e_modelli_noti(escluso_id)
+    if km not in marche:
+        return f"La marca «{marca}» non esiste: controlla come è scritta."
+    if vin:
+        d = vin_mod.decodifica(vin)
+        if d.get("modello") and chiave(d["modello"]) == kmod and chiave(d.get("marca")) == km:
+            return None
+    if kmod not in modelli.get(km, set()):
+        return (f"Il modello «{modello}» di {marca} non è nel catalogo né tra le auto già caricate: controlla come è "
+                "scritto. Se è giusto, l'amministratore lo aggiunge al catalogo con un tocco.")
+    return None

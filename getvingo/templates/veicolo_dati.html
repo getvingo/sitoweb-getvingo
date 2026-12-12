@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macro.html" import i, marchio, badge_condizione, indietro %}
+{% from "_macro.html" import i, marchio, badge_condizione, indietro, dove_scritto, avviso_fuori_posto %}
 {% block titolo %}{{ v.descrizione }} · dati · Getvingo{% endblock %}
 {% block contenuto %}
 {# Anagrafica dell'auto (13/11/2026 notte): tutti i dati del mezzo, a righe "etichetta · valore" #}
@@ -31,7 +31,7 @@
 
   <h2 class="sezione-t">Dove e da quando</h2>
   <dl class="dati-righe">
-    <div><dt>Dove si trova</dt><dd>{% if v.stato == 'in_viaggio' and v.movimento_aperto %}in viaggio verso {{ v.movimento_aperto.a_sede.nome }}{% else %}{{ v.sede.nome if v.sede else '—' }}{% if v.sede and v.sede.dove %} · {{ v.sede.dove }}{% endif %}{% endif %}</dd></div>
+    <div><dt>Dove si trova</dt><dd>{% if v.stato == 'in_viaggio' and v.movimento_aperto %}in viaggio verso {{ v.movimento_aperto.a_sede.nome }}{% else %}{{ v.sede.nome if v.sede else '—' }}{% set ds = dove_scritto(v)|trim %}{% if ds %} · {{ ds }}{% endif %}{% endif %}{{ avviso_fuori_posto(v) }}</dd></div>
     <div><dt>In questo stato</dt><dd>{{ v.stato_dal|da_tempo if v.stato_dal else '—' }}</dd></div>
     <div><dt>In stock dal</dt><dd>{{ v.creato_at|data('%d/%m/%Y') }}</dd></div>
     {% if arrivo and arrivo.arrivo_at %}<div><dt>Ultimo arrivo</dt><dd>{{ arrivo.arrivo_at|data('%d/%m/%Y %H:%M') }}{% if arrivo.ddt %} · DDT {{ arrivo.ddt.sigla }}{% endif %}</dd></div>{% endif %}

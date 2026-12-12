@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macro.html" import i, firma_pad, campo_timbro, indietro, campi_indirizzo, campi_fiscali %}
+{% from "_macro.html" import i, campi_nome, firma_pad, campo_timbro, indietro, campi_indirizzo, campi_fiscali %}
 {% block contenuto %}
 <div class="titolo-pagina"><div>{{ indietro(url_for('admin.aziende')) }}<h1>{{ nome }}</h1></div></div>
 
@@ -30,8 +30,8 @@
   <fieldset class="gruppo-campi">
     <legend>Chi è</legend>
     <div class="campi-2">
-      <label class="campo"><span>Nome e cognome</span><input name="nome" required></label>
-      <label class="campo"><span>Email</span><input type="email" name="email" required></label>
+      {{ campi_nome() }}
+      <label class="campo largo"><span>Email</span><input type="email" name="email" required></label>
     </div>
   </fieldset>
   <fieldset class="gruppo-campi">

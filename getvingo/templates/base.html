@@ -83,7 +83,7 @@
                   'main.analisi', 'main.nuova_auto', 'main.modifica_auto', 'main.cerca_avanzata', 'main.trasferisci_veicolo')
                   or (ep.startswith('admin.') and ep not in ('admin.utenti', 'admin.aziende', 'admin.scrivi_adesivi', 'admin.adesivi_iphone', 'admin.gruppo_concessionaria',
                                                             'admin.gruppo_fornitore', 'admin.utente'))
-                  ) and not ep.startswith('piattaforma.') %}
+                  ) and not ep.startswith('piattaforma.') or console_solo_pc(ep) %}
 {# 02/12/2026: console Getvingo (account del gestore): menu suo, niente menu da concessionaria #}
 {% set console = console_attiva() %}
 {% if g.utente %}
@@ -106,11 +106,11 @@
     {% for titolo, voci in menu_console() %}
     {% if titolo %}{% if not loop.first %}<span class="bl-linea" role="separator"></span>{% endif %}<span class="bl-titolo">{{ titolo }}</span>{% endif %}
     {% for v in voci %}
-    <a href="{{ v.url }}" class="{{ 'attivo' if v.attiva }}" {{ 'aria-current=page' if v.attiva }}>{{ i(v.icona) }}<span>{{ v.nome }}</span>{% if v.conta %}<span class="bl-conta{{ ' rosso' if v.rischio }}" title="{{ v.conta }}{{ (' · ' ~ v.rischio ~ ' a rischio') if v.rischio }}">{{ v.conta }}{% if v.rischio %} · {{ v.rischio }}{% endif %}</span>{% endif %}</a>
+    <a href="{{ v.url }}" class="{{ 'attivo' if v.attiva }} {{ 'bl-solo-pc' if v.pc }}" {{ 'aria-current=page' if v.attiva }}>{{ i(v.icona) }}<span>{{ v.nome }}</span>{% if v.conta %}<span class="bl-conta{{ ' rosso' if v.rischio }}" title="{{ v.conta }}{{ (' · ' ~ v.rischio ~ ' a rischio') if v.rischio }}">{{ v.conta }}{% if v.rischio %} · {{ v.rischio }}{% endif %}</span>{% endif %}</a>
     {% endfor %}
     {% if titolo == 'Demo' and puo_console('demo') %}
     {% for o in concessionarie_prova() %}
-    <form method="post" action="{{ url_for('piattaforma.entra', org_id=o.id) }}" class="bl-form"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <form method="post" action="{{ url_for('piattaforma.entra', org_id=o.id) }}" class="bl-form bl-solo-pc"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
       <button class="bl-voce-btn" title="Apri {{ o.nome }} come la vede un dealer">{{ i('freccia') }}<span>Apri la demo</span></button></form>
     {% endfor %}
     {% endif %}
@@ -280,9 +280,14 @@
     <section class="solo-telefono pagina-computer">
       {{ i('doc') }}
       <h1>Questa pagina si usa dal computer</h1>
+      {% if ep.startswith('piattaforma.') %}
+      <p>Dal telefono trovi i dealer, i loro account, le proposte e le rate.</p>
+      <a class="btn primario" href="{{ url_for('piattaforma.indice') }}">{{ i('home', 's') }} Panoramica</a>
+      {% else %}
       <p>Dal telefono tocca l'adesivo di un'auto oppure cercala.</p>
       <a class="btn primario" href="{{ url_for('main.home') }}">{{ i('nfc', 's') }} Tocca un'auto</a>
       {% if g.utente.interno %}<a class="btn" href="{{ url_for('main.cerca') }}">{{ i('cerca', 's') }} Cerca un'auto</a>{% endif %}
+      {% endif %}
     </section>
     <div class="solo-computer">{% block contenuto %}{% endblock %}</div>
     {% else %}

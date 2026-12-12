@@ -223,6 +223,9 @@ class Utente(PerOrganizzazione, db.Model):
     # Getvingo in "ruolo"), mansione scritta a parole (es. "Addetto al lavaggio") e sede dove lavora di solito
     tipologia = db.Column(db.String(20), default="")
     qualifica = db.Column(db.String(80), default="")
+    # 12/12/2026, richiesta dell'utente: nome e cognome divisi. `nome` resta il nome intero (lo usano tutte le pagine);
+    # `cognome` = la sua parte finale. Per gli account di prima si divide da solo (migrazioni.dividi_cognomi).
+    cognome = db.Column(db.String(80), default="")
     sede_lavoro_id = db.Column(db.Integer)
     # eliminato dall'admin ma presente nello storico (DDT, movimenti): non entra e non compare negli elenchi
     eliminato = db.Column(db.Boolean, default=False)
@@ -234,6 +237,32 @@ class Utente(PerOrganizzazione, db.Model):
     @property
     def interno(self):
         return self.ruolo in self.RUOLI_INTERNI
+
+    @property
+    def nome_proprio(self):
+        """Il nome senza il cognome (per i moduli con Nome e Cognome divisi)."""
+        n, c = (self.nome or "").strip(), (self.cognome or "").strip()
+        if c and n.endswith(c) and len(n) > len(c):
+            return n[: -len(c)].strip()
+        return n if c else (n.split(" ", 1)[0] if " " in n else n)
+
+    @property
+    def cognome_vero(self):
+        n, c = (self.nome or "").strip(), (self.cognome or "").strip()
+        if c and n.endswith(c):
+            return c
+        return n.split(" ", 1)[1].strip() if " " in n else ""
+
+    def imposta_nome(self, nome, cognome=None):
+        """Salva nome e cognome dai moduli. Senza cognome (modulo vecchio con un campo solo) si divide da solo."""
+        nome = " ".join((nome or "").split())
+        if cognome is None:
+            self.nome = nome[:120]
+            self.cognome = nome.split(" ", 1)[1][:80] if " " in nome else ""
+            return
+        cognome = " ".join((cognome or "").split())
+        self.nome = " ".join(x for x in (nome, cognome) if x)[:120]
+        self.cognome = cognome[:80]
 
     @property
     def tipo(self):
@@ -436,6 +465,9 @@ class Veicolo(PerOrganizzazione, db.Model):
     lat = db.Column(db.Float)
     lon = db.Column(db.Float)
     posizione_at = db.Column(db.DateTime)
+    # 12/12/2026, richiesta dell'utente: indirizzo scritto dell'ultima posizione rilevata (dalla mappa, letto dal
+    # browser la prima volta che serve: /api/veicolo/<id>/indirizzo-posizione). Si svuota quando la posizione cambia.
+    posizione_indirizzo = db.Column(db.String(300), default="")
     creato_at = db.Column(db.DateTime, default=adesso)
     consegnato_at = db.Column(db.DateTime)
     venduta_il = db.Column(db.Date)  # data di vendita al cliente (analisi: dalla vendita alla consegna)
@@ -502,6 +534,20 @@ class Veicolo(PerOrganizzazione, db.Model):
         if not self.usa_preparazione:
             return None
         return Preparazione.query.filter_by(veicolo_id=self.id, completata_at=None).first()
+
+    # oltre questa distanza dal suo luogo l'auto risulta spostata senza DDT (come il raggio dell'arrivo)
+    FUORI_POSTO_M = 200
+
+    @property
+    def fuori_posto(self):
+        """12/12/2026, richiesta dell'utente: metri tra l'ultima posizione rilevata (GPS) e il luogo indicato, se l'auto
+        è ferma e oltre FUORI_POSTO_M: è stata spostata senza DDT. None se è dove deve essere (o non si sa)."""
+        s = self.sede
+        if self.stato != "in_sede" or s is None or None in (self.lat, self.lon, s.lat, s.lon):
+            return None
+        from .servizi import distanza_m
+        d = distanza_m(self.lat, self.lon, s.lat, s.lon)
+        return round(d) if d > self.FUORI_POSTO_M else None
 
     @property
     def ultima_posizione(self):
@@ -1336,3 +1382,11 @@ def assistenza_aperta(org):
         return True
     return RichiestaAccesso.query.filter(RichiestaAccesso.cliente_id == org.id, RichiestaAccesso.stato == "approvata",
                                          RichiestaAccesso.scade_at > adesso()).first() is not None
+
+
+@event.listens_for(Veicolo.lat, "set")
+@event.listens_for(Veicolo.lon, "set")
+def _posizione_nuova(v, nuovo, vecchio, _):
+    """Posizione cambiata: l'indirizzo scritto di prima non vale più (si rilegge alla prossima pagina)."""
+    if nuovo != vecchio:
+        v.posizione_indirizzo = ""

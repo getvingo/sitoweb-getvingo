@@ -1611,3 +1611,95 @@ dialog.cs-foglio-account .foglio-testa p { margin: var(--sp-1) 0 0; }
   .cs-azioni-campi .btn { flex: 1; }
 }
 .cs-modulo-team { margin-top: var(--sp-4); max-width: 720px; }
+
+/* 12/12/2026, richiesta dell'utente: auto spostata senza DDT (ultima posizione lontana dal suo luogo) */
+.avviso-fuori-posto, .auto-breve-fuori { display: flex; align-items: flex-start; gap: var(--sp-2); color: var(--arancio-testo, #A8560A); }
+.avviso-fuori-posto { margin-block: var(--sp-2); padding: var(--sp-3) var(--sp-4); border-radius: 12px;
+  background: color-mix(in srgb, var(--ios-arancio, #FF9500) 12%, transparent); font-size: 14px; line-height: 1.4; }
+.auto-breve-fuori { margin-top: var(--sp-1); font-size: 13px; line-height: 1.35; }
+.avviso-fuori-posto .icona, .auto-breve-fuori .icona { flex: none; margin-top: 2px; }
+.avviso-fuori-posto span, .auto-breve-fuori span { min-width: 0; overflow-wrap: anywhere; }
+.indirizzo-posizione { color: var(--testo); font-weight: 600; }
+.testo-fuori-posto { display: inline-flex; align-items: center; gap: 4px; color: var(--arancio-testo, #A8560A); font-weight: 600; }
+/* menu dell'utente fuori dalla barra ridotta: mantiene la sua larghezza */
+.bl-tendina.bl-tendina-fuori { position: fixed !important; right: auto !important; top: auto !important; width: 260px !important;
+  z-index: 400; display: flex; flex-direction: column; padding: 6px; }
+
+/* 12/12/2026, richiesta dell'utente: intestazione di Veicoli in stock sistemata in modo definitivo. Fissa in alto
+   scorrendo, ogni colonna con il suo titolo, testo staccato dai bordi e allineato al contenuto delle righe. */
+.stock-elenco .tabella-stock thead th {
+  position: sticky; top: 0; z-index: 3;
+  padding: var(--sp-3) var(--sp-4) !important;
+  background: var(--ios-superficie, var(--carta)) !important;
+  border-bottom: .5px solid var(--ios-separatore) !important;
+  line-height: 1.3; vertical-align: middle; white-space: nowrap;
+}
+.stock-elenco .tabella-stock thead th:first-child { padding-left: calc(var(--sp-4) + 4px) !important; border-top-left-radius: 12px; }
+.stock-elenco .tabella-stock thead th:last-child { text-align: center; padding-right: var(--sp-4) !important; border-top-right-radius: 12px; }
+.stock-elenco .tabella-stock .riga-stock > td { padding-left: var(--sp-4) !important; padding-right: var(--sp-4) !important; }
+.stock-elenco .tabella-stock .riga-stock > td.cella-mappa { padding-right: var(--sp-4) !important; text-align: center; }
+.stock-elenco .tabella-stock .riga-gruppo th { padding: var(--sp-5) var(--sp-4) var(--sp-2) !important; }
+.stock-elenco .tabella-stock .c-da { width: 104px; }
+.stock-elenco .tabella-stock .c-mappa { width: 72px; }
+.stock-elenco, .stock-elenco > * { overflow: visible; }
+
+/* 12/12/2026, richiesta dell'utente: Nuova auto con VIN e targa scritti come in tutto il portale (.vin e .targa-chip:
+   monospaziato, spaziatura .04em), Nuova · Usata · Importata sempre su una riga */
+.na-vin-input, .na-vin-gruppi { font-family: var(--mono) !important; letter-spacing: .04em !important; font-variant-numeric: tabular-nums; }
+.na-vin-input { font-weight: 600 !important; }
+.na-targa-input { width: 100%; min-height: 48px; padding: 0 var(--sp-3); border-radius: var(--raggio, 12px); border: 2px solid var(--bordo-forte);
+  background: var(--carta); color: var(--testo); font: 700 17px/1 var(--mono); letter-spacing: .04em; text-transform: uppercase; }
+.na-targa-input::placeholder { font-weight: 500; color: var(--testo-2); opacity: .6; }
+.na-targa-input:focus { border-color: var(--marchio-verde); outline: 0; }
+.na-nu { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: var(--sp-2) !important; }
+.na-nu button { min-width: 0; white-space: nowrap; }
+@media (max-width: 420px) {
+  .na-nu button { flex-direction: column; gap: 4px; min-height: 68px; font-size: 15px !important; padding: 0 4px; }
+}
+.na-marca-modello > span { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+
+/* 12/12/2026, richiesta dell'utente: elenchi della Home e di Vetture per stato con lo stesso aspetto delle Preparazioni
+   (intestazione su fondo chiaro staccata dai bordi, righe alte con il bordo nel colore della fase, auto con logo,
+   Nuovo/Usato, targa e telaio). Dal telefono le righe diventano carte: niente scorrimento di lato. */
+.y-elenco { --fase: var(--st-sede); }
+.y-elenco.fase-in-viaggio { --fase: var(--st-viaggio); }
+.y-elenco.fase-da-ritirare { --fase: var(--st-ritiro); }
+.y-elenco.fase-consegnate { --fase: var(--st-consegnata); }
+.y-elenco tr.y-fare-adesso { --fase: var(--in-ritardo, #E5532D); }
+.y-elenco tr.y-fare-oggi { --fase: var(--arancio, #E8830C); }
+.auto-in-riga { gap: var(--sp-3); }
+.auto-in-riga .logo-marca { flex: none; }
+.auto-in-riga b { font-size: 15px; font-weight: 600; color: var(--testo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.auto-in-riga small.etichette-auto { display: flex !important; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+.auto-in-riga .vin { color: var(--testo-2); font-size: 12.5px; }
+@media (min-width: 1024px) {
+  .y-scorre:has(> .y-elenco) { overflow-x: visible; }
+  .y-elenco { min-width: 0 !important; table-layout: auto; border-collapse: separate; border-spacing: 0; }
+  .y-elenco thead tr { background: var(--ios-superficie, var(--carta)); }
+  .y-elenco thead th { padding: var(--sp-3) var(--sp-4) !important; border-bottom: .5px solid var(--ios-separatore) !important; white-space: nowrap; vertical-align: middle; }
+  .y-elenco thead th:first-child { padding-left: calc(var(--sp-4) + 3px) !important; }
+  .y-elenco tbody td { padding: var(--sp-4) !important; vertical-align: middle; border-top: .5px solid var(--ios-separatore); }
+  .y-elenco tbody tr:not(.y-fascia) > td:first-child { box-shadow: inset 3px 0 0 var(--fase); }
+  .y-elenco tbody tr[data-href]:hover > td { background: var(--ios-riempimento, rgba(127,127,127,.08)); }
+  .y-elenco td.y-azione { text-align: right; white-space: nowrap; width: 1%; }
+}
+@media (max-width: 1023px) {
+  .y-scorre:has(> .y-elenco) { overflow: visible; }
+  .y-elenco { min-width: 0 !important; display: block; width: 100%; }
+  .y-elenco thead { display: none; }
+  .y-elenco tbody { display: block; }
+  .y-elenco tbody tr { display: flex; flex-direction: column; gap: 6px; padding: var(--sp-3) var(--sp-4); border-top: .5px solid var(--ios-separatore);
+    box-shadow: inset 3px 0 0 var(--fase); }
+  .y-elenco tbody tr.y-fascia { box-shadow: none; padding-bottom: 0; }
+  .y-elenco tbody tr > td { display: block; padding: 0 !important; border: 0 !important; width: auto !important; min-width: 0; }
+  .y-elenco tbody tr > td:empty { display: none; }
+  .y-elenco td.y-azione { margin-top: 4px; }
+  .y-elenco td.y-azione .btn { width: 100%; justify-content: center; }
+  .y-elenco .y-fascia > th { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; padding: 4px 0 !important; background: none; }
+}
+
+/* 12/12/2026: filtri dello stock dal telefono (venditore) dentro lo schermo: pannello ancorato a sinistra */
+@media (max-width: 1023px) {
+  .stock-cerca .filtri-stock[open] > :not(summary) { left: 0; right: auto; max-width: calc(100vw - 2 * var(--sp-3)); }
+  .stock-cerca .filtri-stock .barra-filtri .campo { min-width: 0; max-width: 100%; }
+}

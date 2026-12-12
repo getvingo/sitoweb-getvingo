@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macro.html" import i %}
+{% from "_macro.html" import i, campi_nome %}
 {% from "console/_macro.html" import testa, sottomenu %}
 {% block titolo %}Team Getvingo · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
@@ -62,8 +62,8 @@
     <fieldset class="gruppo-campi">
       <legend>Chi è</legend>
       <div class="campi-2">
-        <label class="campo"><span>Nome e cognome</span><input name="nome" required autocomplete="off"></label>
-        <label class="campo"><span>Email</span><input type="email" name="email" required autocomplete="off"></label>
+        {{ campi_nome() }}
+        <label class="campo largo"><span>Email</span><input type="email" name="email" required autocomplete="off"></label>
       </div>
     </fieldset>
     <fieldset class="gruppo-campi cs-mansioni-scelta"><legend>Mansione</legend>

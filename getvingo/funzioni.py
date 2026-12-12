@@ -207,7 +207,7 @@ def crea_tipologia(org, base, nome, chi):
         raise ValueError("base o nome")
     dati = _leggi(org)
     piu = dati.setdefault("extra", {})
-    n = 1 + max([int(k[1:]) for k in piu if k[1:].isdigit()] or [0])
+    n = 1 + max([int(k[1:]) for k in piu if k.startswith("t") and k[1:].isdigit()] or [0])
     chiave = f"t{n}"
     piu[chiave] = {"nome": nome, "base": base}
     dati["storia"].append({"quando": adesso().strftime("%d/%m/%Y %H:%M"), "chi": chi, "funzione": "tipologia:" + chiave,
@@ -216,6 +216,60 @@ def crea_tipologia(org, base, nome, chi):
     org.funzioni = json.dumps(dati, ensure_ascii=False)
     g.pop("_mansioni", None)
     return chiave
+
+
+def tipologie_globali():
+    """12/12/2026, richiesta dell'utente: tipologie di account create dalla console per tutti i dealer; ogni dealer
+    le ha solo se il gestore le accende (scheda Utenze). {"g1": {"nome", "base"}} nelle impostazioni della console."""
+    from . import console
+    from .models import Utente
+    _, dati = console.impostazioni()
+    voci = dati.get("tipologie_globali", {})
+    return {k: v for k, v in voci.items() if isinstance(v, dict) and v.get("base") in Utente.RUOLI
+            and v.get("base") != "admin" and (v.get("nome") or "").strip()}
+
+
+def crea_globale(base, nome):
+    from . import console
+    from .models import Utente
+    nome = (nome or "").strip()[:40]
+    if base not in Utente.RUOLI or base == "admin" or not nome:
+        raise ValueError("base o nome")
+    org, dati = console.impostazioni()
+    voci = dati.setdefault("tipologie_globali", {})
+    n = 1 + max([int(k[1:]) for k in voci if k[1:].isdigit()] or [0])
+    chiave = f"g{n}"
+    voci[chiave] = {"nome": nome, "base": base}
+    org.impostazioni = json.dumps(dati, ensure_ascii=False)
+    return chiave
+
+
+def togli_globale(chiave):
+    """Toglie la tipologia dall'elenco di Getvingo: i dealer che l'hanno già accesa la tengono."""
+    from . import console
+    org, dati = console.impostazioni()
+    if dati.get("tipologie_globali", {}).pop(chiave, None) is None:
+        return False
+    org.impostazioni = json.dumps(dati, ensure_ascii=False)
+    return True
+
+
+def attiva_globale(org, chiave, chi):
+    """Accende per il dealer una tipologia di Getvingo: la copia tra le sue tipologie in più con la stessa chiave."""
+    voce = tipologie_globali().get(chiave)
+    if voce is None:
+        raise ValueError(chiave)
+    dati = _leggi(org)
+    piu = dati.setdefault("extra", {})
+    if chiave in piu:
+        return False
+    piu[chiave] = {"nome": voce["nome"], "base": voce["base"], "globale": True}
+    dati["storia"].append({"quando": adesso().strftime("%d/%m/%Y %H:%M"), "chi": chi, "funzione": "tipologia:" + chiave,
+                           "accesa": True, "testo": f"Tipologia di Getvingo {voce['nome']} accesa"})
+    dati["storia"] = dati["storia"][-STORIA_MAX:]
+    org.funzioni = json.dumps(dati, ensure_ascii=False)
+    g.pop("_mansioni", None)
+    return True
 
 
 def rinomina_tipologia(org, chiave, nome, chi):

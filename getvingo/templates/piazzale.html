@@ -61,7 +61,7 @@
 {% if gruppi %}
 <table class="tabella-stock">
   <colgroup><col class="c-auto"><col class="c-telaio"><col class="c-stato"><col class="c-da"><col class="c-mappa"></colgroup>
-  <thead><tr><th>Auto</th><th>Targa · telaio</th><th>Stato</th><th>Da</th><th><span class="nascosto">Mappa</span></th></tr></thead>
+  <thead><tr><th>Veicolo</th><th>Targa · telaio</th><th>Stato</th><th>Da quando</th><th>Mappa</th></tr></thead>
   {% for gr in gruppi %}
   <tbody class="gruppo-stock" data-zona="{{ gr.chiave }}">
     <tr class="riga-gruppo"><th colspan="5">{{ i(gr.icona, 's') }} {{ gr.titolo }} <span class="numero-gruppo">· {{ gr.voci|length }}</span></th></tr>
@@ -75,8 +75,9 @@
       <td class="cella-telaio">{% if v.targa %}<span class="targa-chip">{{ v.targa }}</span>{% endif %}<span class="vin">…{{ v.vin[-8:] }}</span></td>
       <td class="cella-stato"><div class="stato-in-linea"><span class="pillola-stato"><i aria-hidden="true"></i>{{ etichetta }}</span>
         {% if v.danni_aperti %}<a class="badge danno con-icona lampeggia" href="{{ url_for('main.danno', danno_id=v.danni_aperti[0].id, torna=url_for('main.piazzale')) }}">{{ i('attenzione', 's') }}Danno</a>{% endif %}
-        {% if dett %}<small class="{{ 'testo-ritardo' if 'ritardo' in dett }}">{{ dett }}</small>{% endif %}</div></td>
-      <td class="cella-da">{% if k != 'in_sede' %}{{ (v.stato_dal|da_tempo)|replace('da ', '') }}{% endif %}</td>
+        {% if dett %}<small class="{{ 'testo-ritardo' if 'ritardo' in dett }}">{{ dett }}</small>{% endif %}
+        {% if v.fuori_posto %}<small class="testo-fuori-posto" title="Ultima posizione rilevata lontana da {{ v.sede.nome }}">{{ i('attenzione', 's') }} Spostata senza DDT</small>{% endif %}</div></td>
+      <td class="cella-da">{{ (v.stato_dal|da_tempo)|replace('da ', '') if v.stato_dal else '—' }}</td>
       <td class="cella-mappa">{% if v.lat is not none %}<button type="button" class="btn-icona" data-sulla-mappa="{{ v.id }}" title="Mostra sulla mappa" aria-label="Mostra {{ v.descrizione }} sulla mappa">{{ i('pin', 's') }}</button>{% endif %}</td>
     </tr>
     {% endfor %}

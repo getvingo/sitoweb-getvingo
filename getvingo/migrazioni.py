@@ -232,7 +232,9 @@ def aggiungi_colonne():
              ("prospect", "onboarding", "TEXT"),
              ("utente", "totp_segreto", "VARCHAR(64)"), ("utente", "totp_attivo", "BOOLEAN DEFAULT FALSE"), ("utente", "mansione_console", "VARCHAR(20)"),
              ("utente", "telefono", "VARCHAR(30) DEFAULT ''"), ("utente", "tipologia", "VARCHAR(20) DEFAULT ''"),
-             ("utente", "qualifica", "VARCHAR(80) DEFAULT ''"), ("utente", "sede_lavoro_id", "INTEGER")]
+             ("utente", "qualifica", "VARCHAR(80) DEFAULT ''"), ("utente", "sede_lavoro_id", "INTEGER"),
+             ("utente", "cognome", "VARCHAR(80) DEFAULT ''"),
+             ("veicolo", "posizione_indirizzo", "VARCHAR(300) DEFAULT ''")]
     for tabella, colonna, tipo in nuove:
         if colonna not in [c["name"] for c in inspect(db.engine).get_columns(tabella)]:
             with db.engine.begin() as conn:
@@ -283,3 +285,21 @@ def assicura_vettori_propri():
             creati += 1
     db.session.commit()
     return creati
+
+
+def dividi_cognomi():
+    """12/12/2026, richiesta dell'utente: agli account già creati si divide da solo il nome intero in nome e cognome
+    (cognome = tutto dopo la prima parola). Solo dove il cognome è vuoto; esclusi supporto, account di prova e nomi di
+    una parola sola. Ritorna quanti."""
+    from .models import Utente
+    if "utente" not in inspect(db.engine).get_table_names():
+        return 0
+    n = 0
+    for u in Utente.query.execution_options(tutte_le_organizzazioni=True).filter(
+            (Utente.cognome == "") | Utente.cognome.is_(None)):
+        nome = " ".join((u.nome or "").split())
+        if u.supporto or " " not in nome or "(" in nome:
+            continue
+        u.cognome = nome.split(" ", 1)[1][:80]
+        n += 1
+    return n

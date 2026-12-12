@@ -4,8 +4,8 @@
 {% from "console/_macro.html" import numero, barre, salute as badge_salute, stato as badge_stato, voci_mansione %}
 {% block titolo %}{{ org.nome }} · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
-{% block head %}{% if scheda == 'rete' %}<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">{% endif %}{% endblock %}
-{% block script %}{% if scheda == 'rete' %}<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+{% block head %}{% if scheda == 'account' %}<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">{% endif %}{% endblock %}
+{% block script %}{% if scheda == 'account' %}<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="{{ url_for('static', filename='console-mappa.js', v=versione_statici) }}"></script>{% endif %}{% endblock %}
 {% block contenuto %}
 {# 02/12/2026: una pagina per ogni concessionaria e il suo ecosistema (piattaforma.cliente) #}
@@ -22,14 +22,14 @@
 
 <nav class="cs-schede cs-schede-dealer" aria-label="Sezioni">
   {% for k, nome, icona in schede %}
-  <a href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda=k) }}" class="{{ 'attivo' if scheda == k }}" {{ 'aria-current=page' if scheda == k }}>{{ i(icona, 's') }}{{ nome }}</a>
+  <a href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda=k) }}" class="{{ 'attivo' if scheda == k }} {{ 'solo-computer' if k in SCHEDE_SOLO_PC and scheda != k }}" {{ 'aria-current=page' if scheda == k }}>{{ i(icona, 's') }}{{ nome }}</a>
   {% endfor %}
 </nav>
 
 {# ------------------------------------------------------------------ RIEPILOGO #}
 {% if scheda == 'riepilogo' %}
 {% if manca_fatt and not org.prova %}
-<a class="avviso info cs-avviso-link" href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='prezzo') }}#fatturazione">{{ i('doc') }}<span><b>Dati per identificarlo e fatturare da completare:</b> {{ manca_fatt|join(', ') }}.</span>{{ i('chevron', 's') }}</a>
+<a class="avviso info cs-avviso-link" href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='account') }}#fatturazione">{{ i('doc') }}<span><b>Dati per identificarlo e fatturare da completare:</b> {{ manca_fatt|join(', ') }}.</span>{{ i('chevron', 's') }}</a>
 {% endif %}
 <div class="cs-numeri">
   {{ numero('Veicoli in stock', n.get('auto', 0), (n.get('auto_30', 0) ~ ' entrati in 30 giorni') ~ ((' · limite ' ~ org.limite_auto) if org.limite_auto else ''), 'rosso' if org.limite_auto and n.get('auto', 0) > org.limite_auto else '') }}
@@ -56,6 +56,10 @@
     </ul>
   </section>
 </div>
+{% endif %}
+
+{# ------------------------------------------------------------------ ACCOUNT DEL DEALER #}
+{% if scheda == 'account' %}
 <section class="scheda">
   <h2>Contratto e limiti</h2>
   <form method="post" action="{{ url_for('piattaforma.cliente_dati', org_id=org.id) }}" class="cs-griglia-campi">
@@ -92,10 +96,53 @@
       <button class="btn piccolo {{ 'pericolo' if org.attiva }}">{{ 'Sospendi l\'accesso' if org.attiva else 'Riattiva l\'accesso' }}</button></form>
   </div>
 </section>
+
+{# 12/12/2026 sera, richiesta dell'utente: il pacchetto del dealer si cambia anche da qui #}
+<section class="scheda" id="pacchetto">
+  <div class="cs-testa-sez"><h2>Pacchetto</h2><span class="ios-badge">{{ org.piano or 'nessun pacchetto' }}</span></div>
+  {% if piani %}
+  <form method="post" action="{{ url_for('piattaforma.prezzo_salva', org_id=org.id) }}" class="cs-riga-form"
+        onsubmit="return confirm('Applicare il pacchetto? Prezzo, limiti e funzioni prendono quelli del pacchetto.')">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="piano"><input type="hidden" name="torna" value="account">
+    <label class="campo"><span>Cambia pacchetto</span><select name="piano_id">
+      {% for p in piani %}<option value="{{ p.id }}" {{ 'selected' if (org.piano or '').startswith(p.nome) }}>{{ p.nome }} · {{ (p.per_auto_cent or 0)|euro }}/veicolo in stock{% if p.auto_minime %} (min. {{ p.auto_minime }}){% endif %} + {{ (p.per_nfc_cent or 0)|euro }}/ingresso · attivazione {{ (p.attivazione_cent or 0)|euro }}</option>{% endfor %}</select></label>
+    <button class="btn primario">Applica</button>
+  </form>
+  <p class="tenue piccolo">Prezzo su misura, pagamenti e fatture: scheda <a href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='prezzo') }}">Prezzo</a>.</p>
+  {% else %}<p class="ios-nota">Nessun pacchetto creato: crealo in Pacchetti e prezzi.</p>{% endif %}
+</section>
+<section class="scheda cs-fatturazione" id="fatturazione">
+  <div class="cs-testa-sez"><h2>Azienda e fatturazione</h2>
+    {% if manca_fatt %}<span class="ios-badge arancio">Manca: {{ manca_fatt|join(', ') }}</span>{% else %}<span class="ios-badge verde">Dati completi</span>{% endif %}</div>
+  <form method="post" action="{{ url_for('piattaforma.cliente_fatturazione', org_id=org.id) }}" class="cs-griglia-campi cs-griglia-3">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <h3 class="cs-legenda">Chi è</h3>
+    <label class="campo cs-largo"><span>Ragione sociale</span><input name="ragione_sociale" value="{{ azienda.ragione_sociale if azienda else '' }}" {{ 'disabled' if not azienda }}></label>
+    <label class="campo"><span>Partita IVA</span><input name="piva" value="{{ azienda.piva if azienda else '' }}" inputmode="numeric" maxlength="11" {{ 'disabled' if not azienda }}></label>
+    <label class="campo"><span>Codice fiscale</span><input name="codice_fiscale" value="{{ azienda.codice_fiscale if azienda else '' }}" maxlength="16" {{ 'disabled' if not azienda }}></label>
+    <div class="campo cs-largo"><span>Sede legale</span>
+      <p class="cs-valore">{{ azienda.indirizzo_completo if azienda and azienda.indirizzo_completo else 'Da completare: la indica il dealer in Gestione → Dati aziendali (verificata sulla mappa).' }}</p></div>
+    <h3 class="cs-legenda">Fattura elettronica e contatti</h3>
+    <label class="campo"><span>Codice destinatario SDI</span><input name="fatt_sdi" value="{{ org.fatt_sdi or '' }}" maxlength="7" placeholder="Es. M5UXCR1" autocapitalize="characters"></label>
+    <label class="campo"><span>PEC</span><input name="fatt_pec" type="email" value="{{ org.fatt_pec or '' }}" placeholder="amministrazione@pec.it"></label>
+    <label class="campo"><span>Email dell'amministrazione</span><input name="fatt_email" type="email" value="{{ org.fatt_email or '' }}"></label>
+    <label class="campo"><span>Referente</span><input name="fatt_referente" value="{{ org.fatt_referente or '' }}" placeholder="Nome e cognome"></label>
+    <label class="campo"><span>Telefono</span><input name="fatt_telefono" type="tel" value="{{ org.fatt_telefono or '' }}"></label>
+    <h3 class="cs-legenda">Pagamento</h3>
+    <label class="campo"><span>Metodo</span><select name="fatt_metodo"><option value="">Da scegliere</option>{% for m in metodi_pagamento %}<option {{ 'selected' if org.fatt_metodo == m }}>{{ m }}</option>{% endfor %}</select></label>
+    <label class="campo"><span>Giorni per pagare</span><input name="fatt_giorni" inputmode="numeric" value="{{ org.fatt_giorni or '' }}" placeholder="30"></label>
+    <label class="campo"><span>IBAN (per RID/SEPA)</span><input name="fatt_iban" value="{{ org.fatt_iban or '' }}" maxlength="40" placeholder="IT60X0542811101000000123456" autocapitalize="characters"></label>
+    <label class="campo"><span>Intestatario del conto</span><input name="fatt_intestatario" value="{{ org.fatt_intestatario or '' }}"></label>
+    <label class="campo cs-largo"><span>Note per l'amministrazione</span><input name="fatt_note" value="{{ org.fatt_note or '' }}" placeholder="Es. ordine d'acquisto da citare in fattura"></label>
+    <div class="cs-azioni-campi"><button class="btn primario">Salva i dati</button></div>
+  </form>
+  <p class="tenue piccolo spiega">Ragione sociale, P. IVA e codice fiscale sono gli stessi dei Dati aziendali del dealer (mittente dei DDT). Le rate scadono dopo i giorni per pagare indicati (30 se vuoto).</p>
+</section>
 {% endif %}
 
 {# ------------------------------------------------------------------ RETE: dealer, sedi, partner #}
-{% if scheda == 'rete' %}
+{% if scheda == 'account' %}
+<h2 class="cs-titolo-gruppo" id="rete">Rete</h2>
 {# 12/12/2026, richiesta dell'utente: partner sulla mappa con un altro colore, via gli altri luoghi, partner accanto alle sedi #}
 <p class="descrizione-pagina">La rete di {{ org.nome }}: sulla mappa le sedi (i piazzali stanno con la loro sede) e i partner lavorazioni. I partner segnati "anche per" lavorano per più dealer Getvingo.</p>
 <div class="cs-rete">
@@ -130,7 +177,7 @@
 {% endif %}
 
 {# ------------------------------------------------------------------ ACCOUNT #}
-{% if scheda == 'account' %}
+{% if scheda == 'utenze' %}
 {# 12/12/2026, richiesta dell'utente: account divisi per tipologia; la riga intera apre la pagina dell'account con
    tutte le sue impostazioni; tipologie da aggiungere, togliere e rinominare (solo il nome che vede il dealer).
    12/12/2026 notte: dipendenti della concessionaria e partner lavorazioni separati, tipologie in più create dal gestore #}
@@ -163,12 +210,12 @@
       <label><input type="radio" name="tipo_account" value="dipendente" {{ 'checked' if not nuovo_partner }}><span>Dipendente della concessionaria</span></label>
       <label><input type="radio" name="tipo_account" value="partner" {{ 'checked' if nuovo_partner }} {{ 'disabled' if not (partner and scelta_partner) }}><span>Partner lavorazioni</span></label>
     </div>
-    {% if not (partner and scelta_partner) %}<p class="ios-nota cs-nota-stretta">{% if not scelta_partner %}I partner lavorazioni non sono compresi nel pacchetto di {{ org.nome }}.{% else %}{{ org.nome }} non ha ancora partner lavorazioni: li crea il dealer in Gestione → Destinazioni esterne.{% endif %}</p>{% endif %}
+    {% if not (partner and scelta_partner) %}<p class="ios-nota cs-nota-stretta">{% if not scelta_partner %}I partner lavorazioni non sono compresi nel pacchetto di {{ org.nome }}.{% else %}{{ org.nome }} non ha ancora partner lavorazioni: <a href="{{ url_for('piattaforma.partner', org_id=org.id) }}">crea il primo</a>.{% endif %}</p>{% endif %}
 
     <fieldset class="cs-gruppo-campi" data-per="partner">
       <legend>Partner</legend>
       <label class="campo"><span>Lavora per</span>
-        <select name="sede_id" required>{% for s in partner %}<option value="{{ s.id }}">{{ s.nome }}{% if s.comune %} · {{ s.comune }}{% endif %}</option>{% endfor %}</select></label>
+        <select name="sede_id" required>{% for s in partner %}<option value="{{ s.id }}" {{ 'selected' if s.id == partner_scelto }}>{{ s.nome }}{% if s.comune %} · {{ s.comune }}{% endif %}</option>{% endfor %}</select></label>
     </fieldset>
 
     <fieldset class="cs-gruppo-campi">
@@ -229,7 +276,7 @@
   </form>
 </dialog>
 
-{% for titolo_g, nota_g, elenco_g in [('Dipendenti di ' ~ org.nome, 'Account della concessionaria, per tipologia.', tipologie), ('Ecosistema · Partner lavorazioni', 'Persone delle carrozzerie, officine e altri partner: vedono solo le auto che hanno da loro.', tipologie_partner)] %}
+{% for titolo_g, nota_g, elenco_g in [('Dipendenti di ' ~ org.nome, 'Account della concessionaria, per tipologia.', tipologie)] %}
 {% if elenco_g|selectattr(1)|list or elenco_g|selectattr(2)|list %}
 <h2 class="cs-account-gruppo">{{ titolo_g }}</h2>
 <p class="ios-nota cs-account-gruppo-nota">{{ nota_g }}</p>
@@ -285,7 +332,71 @@
 {% endif %}
 {% endfor %}
 
+{# 12/12/2026, richiesta dell'utente: l'ecosistema diviso per partner, con le impostazioni di ognuno e i suoi account #}
+<div class="cs-testa-sez cs-account-gruppo" id="ecosistema"><h2>Ecosistema · Partner lavorazioni</h2>
+  <a class="btn piccolo" href="{{ url_for('piattaforma.partner', org_id=org.id) }}">{{ i('piu', 's') }} Nuovo partner lavorazioni</a></div>
+<p class="ios-nota cs-account-gruppo-nota">Carrozzerie, officine, allestitori e altri partner di {{ org.nome }}, ognuno con i suoi account: vedono solo le auto che hanno da loro.{% if not fornitore_ok %} I partner lavorazioni non sono compresi nel pacchetto: si possono creare, ma non i loro account.{% endif %}</p>
+{% for s, elenco in partner_account %}
+<section class="cs-tipo cs-partner" id="partner-{{ s.id }}">
+  <div class="cs-tipo-testa">
+    <div>
+      <h3>{{ s.nome }} <span class="cs-tipo-n">{{ elenco|selectattr('attivo')|list|length }} account</span></h3>
+      <small class="tenue">{{ s.TIPI.get(s.tipo, s.tipo).split(' (')[0] }}{{ ' · ' ~ s.dove if s.dove }}{{ ' · posizione mancante' if s.lat is none }}{% if not s.attiva %} · <span class="ios-badge grigio">Disattivato</span>{% endif %}</small>
+    </div>
+    <div class="cs-tipo-azioni">
+      <a class="btn piccolo" href="{{ url_for('piattaforma.partner', org_id=org.id, sede_id=s.id) }}">{{ i('gestione', 's') }} Impostazioni</a>
+      {% if fornitore_ok and s.attiva %}<a class="btn piccolo" href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='utenze', nuovo='fornitore', partner=s.id) }}">{{ i('piu', 's') }} Account</a>{% endif %}
+    </div>
+  </div>
+  {% if elenco %}
+  <div class="ios-gruppo">
+    {% for u in elenco %}
+    <a class="ios-riga cs-riga-link {{ 'spento' if not u.attivo }}" href="{{ url_for('piattaforma.utente_modifica', org_id=org.id, utente_id=u.id) }}">
+      <span class="ios-avatar">{{ u.nome|iniziali }}</span>
+      <span class="ios-testo"><b>{{ u.nome }}</b>
+        <small>{% for x in [mansioni[u.tipo].nome if u.tipo in mansioni and u.tipo != 'fornitore', u.qualifica, u.email] if x %}{{ ' · ' if not loop.first }}{{ x }}{% endfor %}</small></span>
+      <span class="cs-stato-acc">{% if not u.attivo %}<span class="ios-badge grigio">Disattivato</span>{% elif u.invito_in_attesa %}<span class="ios-badge arancio">Invito in attesa</span>{% else %}<small class="tenue">{{ u.ultimo_accesso_at|da_quanto if u.ultimo_accesso_at else 'mai entrato' }}</small>{% endif %}</span>
+      <span class="ios-chevron" aria-hidden="true">{{ i('chevron', 's') }}</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}<p class="ios-nota">Nessun account.</p>{% endif %}
+</section>
+{% else %}
+<div class="ios-vuoto">{{ i('chiave') }}<b>Nessun partner lavorazioni</b><span>Crea il primo con «Nuovo partner lavorazioni».</span></div>
+{% endfor %}
+
 <h2 class="cs-account-gruppo">Tipologie</h2>
+{% for ruolo, compresa, elenco in tipologie_partner if compresa or elenco %}
+{% set mm = mansioni[ruolo] %}
+<section class="cs-tipo" id="tipo-{{ ruolo }}">
+  <div class="cs-tipo-testa">
+    <div>
+      <h3>{{ mm.nome }} <span class="cs-tipo-n">{{ conta_ruoli.get(ruolo, 0) }}{% if mm.max %} di {{ mm.max }}{% endif %}</span></h3>
+      <small class="tenue">Tipologia dei partner{% if mm.extra or mm.nome != mm.nome_base %} · per Getvingo: {{ mm.nome_base }}{% endif %}{% if not compresa %} · <span class="ios-badge arancio">tolta: non si creano account nuovi</span>{% endif %}</small>
+    </div>
+    <div class="cs-tipo-azioni">
+      <a class="btn piccolo" href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='funzioni', mansione=ruolo) }}">Cosa può fare</a>
+      <details class="cs-menu-riga">
+        <summary aria-label="Altro per {{ mm.nome }}">•••</summary>
+        <div class="cs-menu-riga-voci cs-tipo-menu">
+          <form method="post" action="{{ url_for('piattaforma.tipologia', org_id=org.id, ruolo=ruolo) }}" class="cs-rinomina">
+            <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="rinomina">
+            <label class="campo"><span>Nome per {{ org.nome }}</span><input name="nome" value="{{ mm.nome if mm.extra or mm.nome != mm.nome_base else '' }}" placeholder="{{ mm.nome_base }}" maxlength="40" {{ 'required' if mm.extra }}></label>
+            <button class="btn piccolo primario">Rinomina</button>
+          </form>
+          {% if compresa %}
+          <form method="post" action="{{ url_for('piattaforma.tipologia', org_id=org.id, ruolo=ruolo) }}"
+                onsubmit="return confirm({{ ('Togliere la tipologia ' ~ mm.nome ~ ' a ' ~ org.nome ~ '?')|tojson }})">
+            <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="togli">
+            <button class="rosso">{{ i('x', 's') }} Togli la tipologia</button></form>
+          {% endif %}
+        </div>
+      </details>
+    </div>
+  </div>
+</section>
+{% endfor %}
 <section class="cs-tipo" id="nuova-tipologia">
   <div class="cs-tipo-testa"><div><h3>Crea una tipologia in più</h3>
     <small class="tenue">Parte con le autorizzazioni della tipologia di base; poi le cambi da «Cosa può fare».</small></div></div>
@@ -296,6 +407,24 @@
       <select name="base">{% for k, nome in basi_nuove.items() %}<option value="{{ k }}" {{ 'selected' if k == 'preparatore' }}>{{ nome }}</option>{% endfor %}</select></label>
     <button class="btn primario">{{ i('piu', 's') }} Crea la tipologia</button>
   </form>
+</section>
+
+<section class="cs-tipo" id="tipologie-getvingo">
+  <div class="cs-tipo-testa"><div><h3>Tipologie di Getvingo</h3>
+    <small class="tenue">Valgono per tutti i dealer, ma {{ org.nome }} le ha solo se le accendi. Si creano in Impostazioni → <a href="{{ url_for('piattaforma.tipologie') }}">Tipologie di account</a>.</small></div></div>
+  {% if globali_spente %}
+  <div class="ios-gruppo">
+    {% for k, v in globali_spente.items() %}
+    <form method="post" action="{{ url_for('piattaforma.tipologia_globale', org_id=org.id) }}" class="ios-riga">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="chiave" value="{{ k }}">
+      <span class="ios-testo"><b>{{ v.nome }}</b><small>Per Getvingo: {{ basi_nuove[v.base] }}</small></span>
+      <button class="btn piccolo">{{ i('piu', 's') }} Accendi</button>
+    </form>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="tenue piccolo">Nessuna da accendere: {{ 'sono già tutte accese.' if tipologie_globali_n else 'non ne hai ancora create.' }}</p>
+  {% endif %}
 </section>
 
 {% if fuori %}
@@ -481,33 +610,7 @@
     </form>
   </section>
 </div>
-<section class="scheda cs-fatturazione" id="fatturazione">
-  <div class="cs-testa-sez"><h2>Azienda e fatturazione</h2>
-    {% if manca_fatt %}<span class="ios-badge arancio">Manca: {{ manca_fatt|join(', ') }}</span>{% else %}<span class="ios-badge verde">Dati completi</span>{% endif %}</div>
-  <form method="post" action="{{ url_for('piattaforma.cliente_fatturazione', org_id=org.id) }}" class="cs-griglia-campi cs-griglia-3">
-    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <h3 class="cs-legenda">Chi è</h3>
-    <label class="campo cs-largo"><span>Ragione sociale</span><input name="ragione_sociale" value="{{ azienda.ragione_sociale if azienda else '' }}" {{ 'disabled' if not azienda }}></label>
-    <label class="campo"><span>Partita IVA</span><input name="piva" value="{{ azienda.piva if azienda else '' }}" inputmode="numeric" maxlength="11" {{ 'disabled' if not azienda }}></label>
-    <label class="campo"><span>Codice fiscale</span><input name="codice_fiscale" value="{{ azienda.codice_fiscale if azienda else '' }}" maxlength="16" {{ 'disabled' if not azienda }}></label>
-    <div class="campo cs-largo"><span>Sede legale</span>
-      <p class="cs-valore">{{ azienda.indirizzo_completo if azienda and azienda.indirizzo_completo else 'Da completare: la indica il dealer in Gestione → Dati aziendali (verificata sulla mappa).' }}</p></div>
-    <h3 class="cs-legenda">Fattura elettronica e contatti</h3>
-    <label class="campo"><span>Codice destinatario SDI</span><input name="fatt_sdi" value="{{ org.fatt_sdi or '' }}" maxlength="7" placeholder="Es. M5UXCR1" autocapitalize="characters"></label>
-    <label class="campo"><span>PEC</span><input name="fatt_pec" type="email" value="{{ org.fatt_pec or '' }}" placeholder="amministrazione@pec.it"></label>
-    <label class="campo"><span>Email dell'amministrazione</span><input name="fatt_email" type="email" value="{{ org.fatt_email or '' }}"></label>
-    <label class="campo"><span>Referente</span><input name="fatt_referente" value="{{ org.fatt_referente or '' }}" placeholder="Nome e cognome"></label>
-    <label class="campo"><span>Telefono</span><input name="fatt_telefono" type="tel" value="{{ org.fatt_telefono or '' }}"></label>
-    <h3 class="cs-legenda">Pagamento</h3>
-    <label class="campo"><span>Metodo</span><select name="fatt_metodo"><option value="">Da scegliere</option>{% for m in metodi_pagamento %}<option {{ 'selected' if org.fatt_metodo == m }}>{{ m }}</option>{% endfor %}</select></label>
-    <label class="campo"><span>Giorni per pagare</span><input name="fatt_giorni" inputmode="numeric" value="{{ org.fatt_giorni or '' }}" placeholder="30"></label>
-    <label class="campo"><span>IBAN (per RID/SEPA)</span><input name="fatt_iban" value="{{ org.fatt_iban or '' }}" maxlength="40" placeholder="IT60X0542811101000000123456" autocapitalize="characters"></label>
-    <label class="campo"><span>Intestatario del conto</span><input name="fatt_intestatario" value="{{ org.fatt_intestatario or '' }}"></label>
-    <label class="campo cs-largo"><span>Note per l'amministrazione</span><input name="fatt_note" value="{{ org.fatt_note or '' }}" placeholder="Es. ordine d'acquisto da citare in fattura"></label>
-    <div class="cs-azioni-campi"><button class="btn primario">Salva i dati</button></div>
-  </form>
-  <p class="tenue piccolo spiega">Ragione sociale, P. IVA e codice fiscale sono gli stessi dei Dati aziendali del dealer (mittente dei DDT). Le rate scadono dopo i giorni per pagare indicati (30 se vuoto).</p>
-</section>
+
 
 <h3 class="ios-sezione">Pagamenti</h3>
 {% include "console/_pagamenti.html" %}

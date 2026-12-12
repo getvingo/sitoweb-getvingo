@@ -192,6 +192,8 @@ def init_app(app):
 
     app.jinja_env.globals["menu_console"] = menu_console
     app.jinja_env.globals["sottomenu_voci"] = sottomenu_voci
+    app.jinja_env.globals["console_solo_pc"] = console_solo_pc
+    app.jinja_env.globals["SCHEDE_SOLO_PC"] = SCHEDE_SOLO_PC
     from . import periodo as periodo_mod
     app.jinja_env.globals["periodi_scelte"] = periodo_mod.SCELTE
     app.jinja_env.globals["console_attiva"] = console_attiva
@@ -214,16 +216,28 @@ SEZIONE_DI = {
     "analisi": "analisi", "mappa": "analisi",
     "prova_demo": "demo", "demo_clienti": "demo",
     "profilo": "impostazioni", "sicurezza": "impostazioni", "team": "impostazioni", "glossario": "impostazioni",
-    "sistema": "impostazioni", "registro": "impostazioni",
+    "tipologie": "impostazioni", "sistema": "impostazioni", "registro": "impostazioni",
 }
+
+# 12/12/2026, richiesta dell'utente: dal telefono la dashboard amministratore ha solo il necessario (dealer, account,
+# proposte, rate, profilo). Queste pagine dal telefono dicono "si usa dal computer" e spariscono dai menu.
+CONSOLE_SOLO_PC = {"nuova", "analisi", "mappa", "analisi_proposta", "report_dealer", "piani", "piano", "piano_nuovo",
+                   "prova_demo", "demo_clienti", "comunicazioni", "sistema", "registro", "glossario", "team", "tipologie",
+                   "stock_fee_csv", "incassi_csv"}
+SCHEDE_SOLO_PC = {"prezzo", "analisi", "rete", "funzioni"}  # schede del dealer che dal telefono non compaiono
+
+
+def console_solo_pc(endpoint, scheda=None):
+    ep = (endpoint or "").split(".")[-1]
+    if not (endpoint or "").startswith("piattaforma."):
+        return False
+    if ep == "incassi" and request.args.get("scheda") == "fee":
+        return True
+    return ep in CONSOLE_SOLO_PC
+
 
 # sezione → [(chiave, nome, endpoint, parametri)]: i sottomenu in alto nelle pagine
 SOTTOMENU = {
-    "dealer": [("onboarding", "Onboarding", "clienti", {"fase": "onboarding"}),
-               ("prova", "In prova", "clienti", {"fase": "prova"}),
-               ("attivi", "Attivi e a rischio", "clienti", {"fase": "attivi"}),
-               ("sospesi", "Sospesi", "clienti", {"fase": "sospesi"}),
-               ("tutti", "Tutti i dealer", "clienti", {"fase": "tutti"})],
     "proposte": [("trattative", "Trattative", "prospect", {}),
                  ("analisi", "Analisi per proposta", "analisi_proposta", {})],
     "incassi": [("rate", "Rate e pagamenti", "incassi", {}),
@@ -234,7 +248,8 @@ SOTTOMENU = {
              ("clienti", "Demo per i clienti", "demo_clienti", {}),
              ("test", "Dealer di test", "prova_demo", {"scheda": "test"})],
     "impostazioni": [("profilo", "Il mio profilo", "profilo", {}), ("sicurezza", "Sicurezza", "sicurezza", {}),
-                     ("team", "Team Getvingo", "team", {}), ("glossario", "Glossario", "glossario", {}),
+                     ("team", "Team Getvingo", "team", {}), ("tipologie", "Tipologie di account", "tipologie", {}),
+                     ("glossario", "Glossario", "glossario", {}),
                      ("sistema", "Stato del sistema", "sistema", {}), ("registro", "Registro", "registro", {})],
 }
 
@@ -250,7 +265,8 @@ def sottomenu_voci(sezione):
     for chiave, nome, ep, par in SOTTOMENU.get(sezione, []):
         if not console.puo_pagina(u, "piattaforma." + ep)[0]:
             continue
-        out.append((chiave, nome, url_for("piattaforma." + ep, **par), conta.get(chiave)))
+        pc = ep in CONSOLE_SOLO_PC or (ep == "incassi" and par.get("scheda") == "fee")
+        out.append((chiave, nome, url_for("piattaforma." + ep, **par), conta.get(chiave), pc))
     return out
 
 
@@ -265,7 +281,7 @@ def menu_console():
 
     def voce(nome, endpoint, icona, attiva, numero=None, rischio=None, **par):
         return {"nome": nome, "url": url_for("piattaforma." + endpoint, **par), "icona": icona, "attiva": attiva,
-                "conta": numero or None, "rischio": rischio or None}
+                "conta": numero or None, "rischio": rischio or None, "pc": endpoint in CONSOLE_SOLO_PC}
 
     gruppi = [(None, [voce("Panoramica", "indice", "home", sezione == "panoramica")])]
     acq = []
@@ -461,7 +477,7 @@ def _da_fare_altro(elenco, oggi):
                       "titolo": ("Dati per fatturare da completare: " + mancanti[0].nome) if len(mancanti) == 1
                                 else f"{len(mancanti)} dealer senza i dati per fatturare",
                       "sotto": ", ".join(o.nome for o in mancanti[:3]) + (" e altri" if len(mancanti) > 3 else ""),
-                      "link": url_for("piattaforma.cliente", org_id=mancanti[0].id, scheda="prezzo") + "#fatturazione"})
+                      "link": url_for("piattaforma.cliente", org_id=mancanti[0].id, scheda="account") + "#fatturazione"})
     # 3) demo dei possibili clienti che scadono oggi o domani
     if console.puo(g.utente, "acquisizione"):
         for o in console.demo_temporanee()[0]:
@@ -495,7 +511,7 @@ def clienti():
     fase = request.args.get("fase") or vecchio.get(filtro) or "attivi"
     if fase not in console.NOMI_FASE and fase != "tutti":
         fase = "attivi"
-    solo_rischio = fase == "attivi" and (request.args.get("rischio") == "1" or filtro == "rischio")
+    solo_rischio = False  # 12/12/2026: attivi e a rischio sempre insieme, in due sezioni
     tipo = request.args.get("tipo") or (filtro if filtro in ("concessionaria", "rivenditore") else "")
     if console.sposta_dealer_getvingo():
         db.session.commit()
@@ -505,8 +521,6 @@ def clienti():
     for r in console.righe_dealer():
         o = r["o"]
         if fase != "tutti" and r["fase"] != fase:
-            continue
-        if solo_rischio and not r["rischio"]:
             continue
         if tipo and (o.tipo_cliente or "concessionaria") != tipo:
             continue
@@ -526,9 +540,12 @@ def clienti():
 
 
 # 12/12/2026, richiesta dell'utente: schede in ordine di priorità e di uso, nomi corti e barra larga quanto serve
-SCHEDE = [("riepilogo", "Riepilogo", "home"), ("account", "Account", "utente"), ("funzioni", "Funzioni", "gestione"),
+# 12/12/2026 sera, richiesta dell'utente: "Account" riguarda la concessionaria (dati, contratto e limiti, pacchetto,
+# azienda e fatturazione, rete); le persone stanno a parte in "Utenze". La vecchia scheda Rete è dentro Account.
+SCHEDE = [("riepilogo", "Riepilogo", "home"), ("account", "Account", "sede"), ("utenze", "Utenze", "utente"),
+          ("funzioni", "Funzioni", "gestione"),
           ("prezzo", "Prezzo", "doc"), ("analisi", "Analisi", "cronometro"), ("assistenza", "Assistenza", "chiave"),
-          ("rete", "Rete", "pin"), ("note", "Note", "chat")]
+          ("note", "Note", "chat")]  # 12/12/2026: la Rete sta dentro Account
 
 
 @bp.route("/cliente/<int:org_id>")
@@ -537,6 +554,9 @@ def cliente(org_id):
     org = _organizzazione(org_id)
     scheda = request.args.get("scheda", "riepilogo")
     scheda = "analisi" if scheda == "utilizzo" else scheda
+    scheda = "account" if scheda == "rete" else scheda  # 12/12/2026: la rete sta in Account
+    if scheda == "account" and request.args.get("nuovo"):  # indirizzi di prima per "Nuovo account"
+        scheda = "utenze"
     if scheda not in dict((s[0], s) for s in SCHEDE):
         scheda = "riepilogo"
     n = console.numeri().get(org.id, {})
@@ -557,11 +577,11 @@ def cliente(org_id):
     if scheda in ("riepilogo", "prezzo") and not org.prova and console.puo(g.utente, "incassi"):
         fee, ctx["mese_dal"], ctx["mese_prec"] = console.stock_per_fee([org])
         ctx["fee"] = fee[org.id]
-    if scheda in ("riepilogo", "account"):
+    if scheda in ("riepilogo", "utenze"):
         ctx["utenti"] = console._tutte(Utente.query.filter_by(org_id=org.id, supporto=False, eliminato=False)
                                        .order_by(Utente.ruolo != "admin", Utente.ruolo, Utente.nome)).all()
         ctx["mansioni"] = funzioni.mansioni(org)
-    if scheda == "account":
+    if scheda == "utenze":
         attivi = funzioni.ruoli_attivi(org)
         mm = ctx["mansioni"]
         # 12/12/2026: account divisi per tipologia (mansione); comprese = quelle del pacchetto o con account.
@@ -571,12 +591,20 @@ def cliente(org_id):
         ctx["tipologie_partner"] = [t for t in tutte if mm[t[0]]["base"] == "fornitore"]
         ctx["fuori"] = [t for t in tutte if not t[1] and not t[2] and not mm[t[0]]["extra"]]
         ctx["nuovo_ruolo"] = request.args.get("nuovo", "")
+        ctx["partner_scelto"] = request.args.get("partner", type=int)
+        per_partner = {}
+        for u in ctx["utenti"]:
+            if u.ruolo == "fornitore" and u.sede_id:
+                per_partner.setdefault(u.sede_id, []).append(u)
+        ctx["partner_account"] = [(s, per_partner.get(s.id, [])) for s in _partner_lavorazioni(org)]
         ctx.update(descr_ruoli=funzioni.DESCR_RUOLI, mezzi=Movimento.MEZZI, posta_attiva=posta.configurata())
         fornitore_ok = attivi is None or "fornitore" in attivi
         ctx.update(scelta=_mansioni_scelta(org), partner=_partner_del_dealer(org), fornitore_ok=fornitore_ok,
                    scelta_partner={k: v["nome"] for k, v in mm.items() if v["base"] == "fornitore"} if fornitore_ok else {},
                    sedi_proprie=_sedi_proprie(org),
                    basi_nuove={r: funzioni.nome_ruolo(r, org) for r in Utente.RUOLI if r != "admin"},
+                   globali_spente={k: v for k, v in funzioni.tipologie_globali().items() if k not in mm},
+                   tipologie_globali_n=len(funzioni.tipologie_globali()),
                    conta_ruoli={k: funzioni.posti_mansione(org, k)[0] for k in mm})
     if scheda == "funzioni":
         aree = []
@@ -609,8 +637,9 @@ def cliente(org_id):
                    piani=Piano.query.order_by(Piano.ordine, Piano.canone_cent).all(), metodi=Pagamento.METODI, oggi=adesso().date(),
                    fatture=Fattura.query.filter_by(cliente_id=org.id).order_by(Fattura.data.desc(), Fattura.id.desc()).all(),
                    sedi_n=sedi_n, mese=console.mese_corrente(org), metodi_pagamento=METODI_PAGAMENTO)
-    if scheda == "rete":
-        ctx.update(rete=console.rete(org))
+    if scheda == "account":
+        ctx.update(rete=console.rete(org), piani=Piano.query.order_by(Piano.ordine, Piano.canone_cent).all(),
+                   metodi_pagamento=METODI_PAGAMENTO)
     if scheda == "analisi":
         from . import analisi as analisi_mod, dashboard, periodo as periodo_mod, statistiche
         per = periodo_mod.leggi(request.args)
@@ -659,11 +688,11 @@ def cliente_dati(org_id):
         org.marchi_mandato = (request.form.get("marchi_mandato") or "").strip()[:300] if org.tipo_cliente == "concessionaria" else ""
     except servizi.Vietato as e:
         flash(str(e), "errore")
-        return redirect(url_for("piattaforma.cliente", org_id=org.id))
+        return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="account"))
     console.registra("Dati del contratto e limiti aggiornati", org.id)
     db.session.commit()
     flash("Dati salvati.", "ok")
-    return redirect(url_for("piattaforma.cliente", org_id=org.id))
+    return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="account"))
 
 
 def _iban_valido(iban):
@@ -723,11 +752,11 @@ def cliente_fatturazione(org_id):
     except servizi.Vietato as e:
         db.session.rollback()
         flash(str(e), "errore")
-        return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="prezzo") + "#fatturazione")
+        return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="account") + "#fatturazione")
     console.registra("Dati per identificazione e fatturazione aggiornati", org.id)
     db.session.commit()
     flash("Dati per la fatturazione salvati.", "ok")
-    return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="prezzo") + "#fatturazione")
+    return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="account") + "#fatturazione")
 
 
 def dati_mancanti(org, az):
@@ -842,7 +871,7 @@ def rimanda_invito(org_id, utente_id):
     console.registra(f"{'Invito' if scopo == 'invito' else 'Link nuova password'} per {u.email}", org_id)
     db.session.commit()
     return render_template("admin/invito.html", u=u, scopo=scopo, link=link, inviata=inviata, errore=errore,
-                           torna=url_for("piattaforma.cliente", org_id=org_id, scheda="account"),
+                           torna=url_for("piattaforma.cliente", org_id=org_id, scheda="utenze"),
                            durata_ore=accessi.DURATA[scopo] // 3600)
 
 
@@ -859,7 +888,7 @@ def utente_attivo(org_id, utente_id):
         console.registra(f"Account {u.email} {'riattivato' if u.attivo else 'disattivato'}", org.id)
         db.session.commit()
         flash(f"{u.nome}: account {'riattivato' if u.attivo else 'disattivato'}.", "ok")
-    return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="account"))
+    return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="utenze"))
 
 
 # 12/12/2026, richiesta dell'utente: dalla dashboard amministratore si aggiungono e si modificano gli account del dealer
@@ -908,7 +937,7 @@ def utente_nuovo(org_id):
     tipologia, modo abituale di trasporto) e **partner lavorazioni** (partner, nome, cognome, email, mansione);
     niente più telefono. Invito per email o solo link, con messaggio personale."""
     org = _organizzazione(org_id)
-    torna = url_for("piattaforma.cliente", org_id=org.id, scheda="account")
+    torna = url_for("piattaforma.cliente", org_id=org.id, scheda="utenze")
     f = request.form
     nome = " ".join(x for x in ((f.get("nome") or "").strip(), (f.get("cognome") or "").strip()) if x)[:120]
     email = (f.get("email") or "").strip().lower()[:200]
@@ -941,6 +970,7 @@ def utente_nuovo(org_id):
         flash(_posti_console(org, chiave), "errore")
         return redirect(torna)
     u = accessi.nuovo_utente_invitato(nome, email, funzioni.base_di(chiave, org), sede_id)
+    u.imposta_nome((f.get("nome") or "").strip(), (f.get("cognome") or "").strip())
     u.org_id = org.id
     u.invito_in_attesa = True
     funzioni.applica_tipologia(u, chiave, org)
@@ -960,7 +990,7 @@ def utente_nuovo(org_id):
 def utente_modifica(org_id, utente_id):
     org = _organizzazione(org_id)
     u = console._tutte(Utente.query.filter_by(id=utente_id, org_id=org_id, supporto=False, eliminato=False)).first_or_404()
-    torna = url_for("piattaforma.cliente", org_id=org.id, scheda="account")
+    torna = url_for("piattaforma.cliente", org_id=org.id, scheda="utenze")
     tipo_u = u.tipo
     mm = funzioni.mansioni(org)
     if u.ruolo == "fornitore":
@@ -970,8 +1000,24 @@ def utente_modifica(org_id, utente_id):
         if tipo_u not in scelta:  # la sua tipologia resta tra le scelte
             scelta[tipo_u] = funzioni.nome_ruolo(tipo_u, org)
     partner = _partner_del_dealer(org)
+    if request.method == "POST" and request.form.get("azione") == "sposta":
+        gruppo = request.form.get("gruppo", "")
+        sede = next((s for s in partner if f"p{s.id}" == gruppo), None)
+        try:
+            if gruppo != "dealer" and sede is None:
+                raise servizi.Vietato("Scegli dove spostare l'account.")
+            testo = servizi.sposta_account(u, org, sede, request.form.get("tipologia", ""))
+        except servizi.Vietato as e:
+            db.session.rollback()
+            flash(str(e), "errore")
+            return redirect(url_for("piattaforma.utente_modifica", org_id=org.id, utente_id=u.id) + "#sposta")
+        console.registra(f"Account {u.email}: {testo}", org.id)
+        db.session.commit()
+        flash(f"{u.nome}: {testo}.", "ok")
+        return redirect(url_for("piattaforma.utente_modifica", org_id=org.id, utente_id=u.id))
     if request.method == "POST":
-        nome = (request.form.get("nome") or "").strip()[:120]
+        cognome = request.form.get("cognome")
+        nome = " ".join(x for x in ((request.form.get("nome") or "").strip(), (cognome or "").strip()) if x)[:120]
         email = (request.form.get("email") or "").strip().lower()[:200]
         ruolo = request.form.get("ruolo") or tipo_u
         attivo = request.form.get("attivo") == "1"
@@ -1009,7 +1055,10 @@ def utente_modifica(org_id, utente_id):
         if (qualifica, mezzo, sede_lavoro_id) != (u.qualifica or "", u.mezzo or "", u.sede_lavoro_id):
             cambi.append("mansione, sede e trasporto")
         u.qualifica, u.mezzo, u.sede_lavoro_id = qualifica, mezzo, sede_lavoro_id
-        u.nome, u.email, u.attivo = nome, email, attivo
+        if cognome is not None and (cognome or "").strip() != (u.cognome or "") and nome == u.nome:
+            cambi.append("cognome")
+        u.imposta_nome((request.form.get("nome") or "").strip(), cognome)
+        u.email, u.attivo = email, attivo
         funzioni.applica_tipologia(u, ruolo, org)
         g.pop("_permessi", None)
         if cambi:
@@ -1020,8 +1069,10 @@ def utente_modifica(org_id, utente_id):
     gruppi, _ = funzioni.attivita_per_mansione(org, tipo_u)
     return render_template("console/account.html", org=org, u=u, tipo_u=tipo_u, scelta=scelta, partner=partner,
                            mezzi=Movimento.MEZZI, sedi_proprie=_sedi_proprie(org),
-                           schede=SCHEDE, scheda="account", gruppi=gruppi, m=mm[tipo_u],
-                           colleghi=funzioni.posti_mansione(org, tipo_u)[0])
+                           schede=SCHEDE, scheda="utenze", gruppi=gruppi, m=mm[tipo_u],
+                           colleghi=funzioni.posti_mansione(org, tipo_u)[0],
+                           sposta_dip=_mansioni_scelta(org),
+                           sposta_partner={k: v["nome"] for k, v in mm.items() if v["base"] == "fornitore"})
 
 
 # ---------------------------------------------------------------- funzioni e mansioni
@@ -1105,7 +1156,7 @@ def tipologia(org_id, ruolo):
     tutte = funzioni.mansioni(org)
     if ruolo not in tutte:
         abort(404)
-    torna = url_for("piattaforma.cliente", org_id=org.id, scheda="account")
+    torna = url_for("piattaforma.cliente", org_id=org.id, scheda="utenze")
     azione = request.form.get("azione")
     m = tutte[ruolo]
     vecchio = m["nome"]
@@ -1154,13 +1205,68 @@ def tipologia(org_id, ruolo):
     return redirect(torna + f"#tipo-{ruolo}")
 
 
+# 12/12/2026, richiesta dell'utente: dalla dashboard amministratore si creano i partner lavorazioni del dealer e se ne
+# cambiano tutte le impostazioni (nome, tipo, indirizzo verificato, dati fiscali, email dei DDT, attivo), con i suoi account.
+TIPI_PARTNER = ("carrozzeria", "officina", "allestitore", "altro")
+
+
+def _partner_lavorazioni(org):
+    return [s for s in _partner_del_dealer(org) if s.tipo in TIPI_PARTNER]
+
+
+@bp.route("/<int:org_id>/partner/nuovo", methods=["GET", "POST"])
+@bp.route("/<int:org_id>/partner/<int:sede_id>", methods=["GET", "POST"])
+@solo_gestore
+def partner(org_id, sede_id=None):
+    from .admin import _email_ddt, _luogo_dal_modulo
+    org = _organizzazione(org_id)
+    s = console._tutte(Sede.query.filter_by(id=sede_id, org_id=org.id)).first_or_404() if sede_id else \
+        Sede(org_id=org.id, tipo="carrozzeria")
+    if sede_id and s.tipo not in TIPI_PARTNER:
+        abort(404)
+    if request.method == "POST":
+        if request.form.get("azione") == "attiva" and sede_id:
+            s.attiva = not s.attiva
+            console.registra(f"Partner {s.nome} {'riattivato' if s.attiva else 'disattivato'}", org.id)
+            db.session.commit()
+            flash(f"{s.nome} {'riattivato' if s.attiva else 'disattivato'}.", "ok")
+            return redirect(url_for("piattaforma.partner", org_id=org.id, sede_id=s.id))
+        try:
+            if request.form.get("tipo") not in TIPI_PARTNER:
+                raise servizi.Vietato("Scegli il tipo di partner.")
+            _luogo_dal_modulo(s)
+            s.email_ddt = _email_ddt()
+            doppio = console._tutte(Sede.query.filter(Sede.org_id == org.id, Sede.nome == s.nome,
+                                                      Sede.id != (s.id or 0), Sede.eliminata.isnot(True))).first()
+            if doppio:
+                raise servizi.Vietato(f"{org.nome} ha già un luogo che si chiama {s.nome}.")
+        except servizi.Vietato as e:
+            db.session.rollback()
+            flash(str(e), "errore")
+            if not sede_id:
+                return render_template("console/partner.html", org=org, s=s, nuovo=True, tipi=TIPI_PARTNER,
+                                       account=[], sede_tipi=Sede.TIPI)
+            return redirect(url_for("piattaforma.partner", org_id=org.id, sede_id=s.id))
+        if not sede_id:
+            s.org_id = org.id
+            db.session.add(s)
+        console.registra(f"Partner lavorazioni {'aggiornato' if sede_id else 'creato'}: {s.nome}", org.id)
+        db.session.commit()
+        flash(f"{s.nome} salvato." if sede_id else f"{s.nome} creato. Ora puoi aggiungere i suoi account.", "ok")
+        return redirect(url_for("piattaforma.partner", org_id=org.id, sede_id=s.id))
+    account = console._tutte(Utente.query.filter_by(org_id=org.id, sede_id=s.id, supporto=False, eliminato=False)
+                             .order_by(Utente.nome)).all() if sede_id else []
+    return render_template("console/partner.html", org=org, s=s, nuovo=not sede_id, tipi=TIPI_PARTNER,
+                           account=account, sede_tipi=Sede.TIPI, mansioni=funzioni.mansioni(org))
+
+
 @bp.route("/<int:org_id>/tipologia-nuova", methods=["POST"])
 @solo_gestore
 def tipologia_nuova(org_id):
     """12/12/2026 notte, richiesta dell'utente: una tipologia di account in più per il dealer (es. due Preparatore:
     "Lavaggio" e "Preparazione elettronica"), con le sue autorizzazioni; per Getvingo conta come la sua base."""
     org = _organizzazione(org_id)
-    torna = url_for("piattaforma.cliente", org_id=org.id, scheda="account")
+    torna = url_for("piattaforma.cliente", org_id=org.id, scheda="utenze")
     base, nome = request.form.get("base"), (request.form.get("nome") or "").strip()
     if base not in Utente.RUOLI or base == "admin" or not nome:
         flash("Scrivi il nome e scegli su quale tipologia di Getvingo si basa.", "errore")
@@ -1174,6 +1280,57 @@ def tipologia_nuova(org_id):
     flash(f"Tipologia {nome} creata: parte con le stesse autorizzazioni di {funzioni.nome_ruolo(base, org)}, "
           "cambiale da «Cosa può fare».", "ok")
     return redirect(torna + f"#tipo-{chiave}")
+
+
+@bp.route("/tipologie", methods=["GET", "POST"])
+@solo_gestore
+def tipologie():
+    """12/12/2026, richiesta dell'utente: tipologie di account nuove valide per tutti i dealer; l'attivazione la decide
+    il gestore dealer per dealer (scheda Utenze → Tipologie di Getvingo)."""
+    if request.method == "POST":
+        if request.form.get("azione") == "togli":
+            chiave = request.form.get("chiave", "")
+            voce = funzioni.tipologie_globali().get(chiave)
+            if voce and funzioni.togli_globale(chiave):
+                console.registra(f"Tipologia di Getvingo {voce['nome']} tolta dall'elenco")
+                db.session.commit()
+                flash(f"{voce['nome']} tolta dall'elenco: i dealer che l'hanno accesa la tengono.", "ok")
+            return redirect(url_for("piattaforma.tipologie"))
+        base, nome = request.form.get("base"), (request.form.get("nome") or "").strip()
+        if base not in Utente.RUOLI or base == "admin" or not nome:
+            flash("Scrivi il nome e scegli su quale tipologia di Getvingo si basa.", "errore")
+            return redirect(url_for("piattaforma.tipologie"))
+        nomi = {v["nome"].lower() for v in funzioni.tipologie_globali().values()} | \
+            {n.lower() for n in Utente.RUOLI.values()}
+        if nome.lower() in nomi:
+            flash(f"Esiste già una tipologia «{nome}».", "errore")
+            return redirect(url_for("piattaforma.tipologie"))
+        funzioni.crea_globale(base, nome)
+        console.registra(f"Nuova tipologia di Getvingo {nome} (come {Utente.RUOLI[base]})")
+        db.session.commit()
+        flash(f"Tipologia {nome} creata. Accendila per i dealer che la usano dalla loro scheda Utenze.", "ok")
+        return redirect(url_for("piattaforma.tipologie"))
+    voci = funzioni.tipologie_globali()
+    dealer = console.clienti()
+    accesa = {k: [o for o in dealer if k in funzioni.extra(o)] for k in voci}
+    return render_template("console/tipologie.html", voci=voci, accesa=accesa, base=Utente.RUOLI,
+                           basi={r: n for r, n in Utente.RUOLI.items() if r != "admin"})
+
+
+@bp.route("/<int:org_id>/tipologia-globale", methods=["POST"])
+@solo_gestore
+def tipologia_globale(org_id):
+    """Accende per il dealer una tipologia di Getvingo (per spegnerla: «Togli la tipologia» come le altre)."""
+    org = _organizzazione(org_id)
+    chiave = request.form.get("chiave", "")
+    voce = funzioni.tipologie_globali().get(chiave)
+    if voce is None:
+        abort(404)
+    if funzioni.attiva_globale(org, chiave, _chi()):
+        console.registra(f"Tipologia di Getvingo {voce['nome']} accesa", org.id)
+        db.session.commit()
+        flash(f"{voce['nome']} accesa per {org.nome}.", "ok")
+    return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="utenze") + f"#tipo-{chiave}")
 
 
 @bp.route("/<int:org_id>/mansione/<ruolo>/voce", methods=["POST"])
@@ -1296,7 +1453,8 @@ def prezzo_salva(org_id):
         db.session.add(NotaCliente(cliente_id=org.id, autore=_chi(), tipo="piano", testo=f"Applicato il pacchetto {piano.nome}."))
         db.session.commit()
         flash(f"{org.nome}: pacchetto {piano.nome} applicato (prezzo, limiti e funzioni).", "ok")
-        return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="prezzo"))
+        torna = "account" if request.form.get("torna") == "account" else "prezzo"
+        return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda=torna) + ("#pacchetto" if torna == "account" else ""))
     if request.form.get("azione") == "stima":  # 08/12/2026: ingressi compresi dalla stima degli ultimi mesi
         prima, org.ingressi_compresi = org.ingressi_compresi, _ingressi_stimati(org)
         console.registra(f"Ingressi compresi: {prima or 0} → {org.ingressi_compresi} al mese (stima)", org.id)
@@ -2214,7 +2372,7 @@ _NOMI_AREE = {"dealer": "Dealer", "incassi": "Incassi", "analisi": "Analisi", "a
 @bp.route("/team/nuovo", methods=["POST"])
 @solo_gestore
 def team_nuovo():
-    nome = (request.form.get("nome") or "").strip()
+    nome = " ".join(x for x in ((request.form.get("nome") or "").strip(), (request.form.get("cognome") or "").strip()) if x)
     email = (request.form.get("email") or "").strip().lower()
     mansione = request.form.get("mansione", "")
     if not nome or "@" not in email or mansione not in console.MANSIONI_CONSOLE:
@@ -2227,6 +2385,7 @@ def team_nuovo():
     org = console.piattaforma_org()
     g.org_id = org.id
     u = Utente(org_id=org.id, nome=nome, email=email, ruolo="admin", mansione_console=mansione, invito_in_attesa=True)
+    u.imposta_nome((request.form.get("nome") or "").strip(), request.form.get("cognome"))
     u.imposta_password(accessi.password_provvisoria())
     db.session.add(u)
     console.registra(f"Team Getvingo: aggiunto {nome} ({email}) come {console.MANSIONI_CONSOLE[mansione][0]}")
@@ -2281,7 +2440,7 @@ def profilo():
     if request.method == "POST":
         nome = (request.form.get("nome") or "").strip()
         if nome:
-            u.nome = nome[:120]
+            u.imposta_nome(nome, request.form.get("cognome"))
             db.session.commit()
             flash("Nome salvato.", "ok")
         return redirect(url_for("piattaforma.profilo"))

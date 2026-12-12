@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i %}
-{% from "console/_macro.html" import salute, stato, testa, sottomenu %}
+{% from "console/_macro.html" import salute, stato, testa %}
 {% block titolo %}{{ nome_fase }} · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
@@ -13,9 +13,9 @@
   'tutti': "Tutti i dealer clienti, in qualunque fase.",
 } %}
 {% call testa('Acquisizione' if fase == 'onboarding' else 'Dealer', nome_fase, descrizioni[fase]) %}
-<div class="azioni-titolo"><a class="btn primario" href="{{ url_for('piattaforma.nuova') }}">{{ i('piu', 's') }} Nuovo dealer</a></div>
+<div class="azioni-titolo solo-computer"><a class="btn primario" href="{{ url_for('piattaforma.nuova') }}">{{ i('piu', 's') }} Nuovo dealer</a></div>
 {% endcall %}
-{{ sottomenu('dealer', fase) }}
+{# 12/12/2026, richiesta dell'utente: ogni fase è una pagina sua, si raggiunge solo dalla barra laterale #}
 
 <form class="cs-filtri" method="get">
   <input type="hidden" name="fase" value="{{ fase }}">
@@ -25,12 +25,6 @@
     <button name="tipo" value="{{ '' if tipo == k else k }}" class="{{ 'attivo' if tipo == k }}" {{ 'aria-pressed=true' if tipo == k }}>{{ n }}</button>
     {% endfor %}
   </div>
-  {% if fase == 'attivi' %}
-  <div class="ios-segmenti" role="group" aria-label="Salute">
-    <button name="rischio" value="" class="{{ 'attivo' if not solo_rischio }}" data-no-deseleziona>Tutti</button>
-    <button name="rischio" value="1" class="{{ 'attivo' if solo_rischio }}" data-no-deseleziona>Solo a rischio · {{ conta.rischio }}</button>
-  </div>
-  {% endif %}
 </form>
 
 {% if da_creare %}
@@ -47,8 +41,7 @@
 <h3 class="ios-sezione">Dealer in avvio</h3>
 {% endif %}
 
-<div class="cs-carte">
-  {% for r in righe %}
+{% macro carta_dealer(r) %}
   <a class="cs-carta" href="{{ url_for('piattaforma.cliente', org_id=r.o.id) }}">
     <div class="cs-carta-testa">
       <span class="ios-avatar">{{ r.o.nome|iniziali }}</span>
@@ -78,8 +71,29 @@
       {% if r.insoluti %}<span class="ios-badge rosso">{{ r.insoluti[0] }} scadut{{ 'o' if r.insoluti[0] == 1 else 'i' }}</span>{% endif %}
     </div>
   </a>
-  {% else %}
+{% endmacro %}
+
+{% if fase == 'attivi' %}
+{# 12/12/2026, richiesta dell'utente: attivi e a rischio nella stessa pagina ma divisi #}
+{% set a_rischio = righe|selectattr('rischio')|list %}
+{% set sani = righe|rejectattr('rischio')|list %}
+<h3 class="ios-sezione">A rischio · {{ a_rischio|length }}</h3>
+<div class="cs-carte">
+  {% for r in a_rischio %}{{ carta_dealer(r) }}{% else %}
+  <div class="ios-vuoto">{{ i('check') }}<b>Nessun dealer a rischio</b><span>{{ 'Nessun risultato con questi filtri.' if q or tipo else 'Tutti i dealer attivi stanno bene.' }}</span></div>
+  {% endfor %}
+</div>
+<h3 class="ios-sezione">Attivi · {{ sani|length }}</h3>
+<div class="cs-carte">
+  {% for r in sani %}{{ carta_dealer(r) }}{% else %}
+  <div class="ios-vuoto">{{ i('sede') }}<b>Nessun dealer attivo senza rischi</b><span>{{ 'Nessun risultato con questi filtri.' if q or tipo else 'Qui compariranno quando ce ne saranno.' }}</span></div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="cs-carte">
+  {% for r in righe %}{{ carta_dealer(r) }}{% else %}
   <div class="ios-vuoto">{{ i('sede') }}<b>Nessun dealer {{ {'onboarding': 'in onboarding', 'prova': 'in prova', 'attivi': ('a rischio' if solo_rischio else 'attivo'), 'sospesi': 'sospeso', 'tutti': ''}[fase] }}</b><span>{{ 'Nessun risultato con questi filtri.' if q or tipo else ('Crea il primo con "Nuovo dealer".' if fase in ('onboarding', 'tutti') else 'Qui compariranno quando ce ne saranno.') }}</span></div>
   {% endfor %}
 </div>
+{% endif %}
 {% endblock %}

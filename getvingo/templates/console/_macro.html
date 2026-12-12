@@ -83,8 +83,8 @@
 {% set voci = sottomenu_voci(sezione) %}
 {% if voci|length > 1 %}
 <nav class="cs-schede cs-sottomenu" aria-label="Sottomenu">
-  {% for k, nome, url, n in voci %}
-  <a href="{{ url }}" class="{{ 'attivo' if k == attiva }}" {{ 'aria-current=page' if k == attiva }}>{{ nome }}{% if n %}<span class="cs-sottomenu-n">{{ n }}</span>{% endif %}</a>
+  {% for k, nome, url, n, pc in voci %}
+  <a href="{{ url }}" class="{{ 'attivo' if k == attiva }} {{ 'solo-computer' if pc }}" {{ 'aria-current=page' if k == attiva }}>{{ nome }}{% if n %}<span class="cs-sottomenu-n">{{ n }}</span>{% endif %}</a>
   {% endfor %}
 </nav>
 {% endif %}

@@ -176,7 +176,9 @@
     var ancora = $('[data-manca-ancora]');
     ancora.hidden = !m.length;
     ancora.querySelector('span').textContent = 'Manca: ' + m.map(function (c) { return blocco(c).dataset.nome.toLowerCase(); }).join(', ');
-    $$('.na-nu button').forEach(function (b) { b.classList.toggle('spento', !!m.length); b.setAttribute('aria-disabled', String(!!m.length)); });
+    var blocca = !!m.length || !!mmErrore;
+    $$('.na-nu button').forEach(function (b) { b.classList.toggle('spento', blocca); b.setAttribute('aria-disabled', String(blocca)); });
+    controllaMarcaModello();
     if (form.dataset.passo === 'dati') $$('.na-passi span').forEach(function (s) { var k = +s.dataset.p; s.className = k < (m.length ? 1 : 2) ? 'fatto' : (k === (m.length ? 1 : 2) ? 'ora' : ''); });
     // carta dell'auto in alto
     var v = campoVin.value.toUpperCase();
@@ -233,6 +235,37 @@
     if (altro) { var a = document.createElement('button'); a.type = 'button'; a.className = 'altro'; a.dataset.altro = '1';
       a.innerHTML = '<svg class="icona s" aria-hidden="true"><use href="#i-piu"/></svg> ' + altro; box.appendChild(a); }
   }
+  // 12/12/2026, richiesta dell'utente: marca e modello devono esistere (catalogo, auto già caricate, VIN)
+  var mmErrore = '', mmChiave = '';
+  function controllaMarcaModello() {
+    var marca = valore('marca'), modello = valore('modello'), k = marca + '|' + modello;
+    if (k === mmChiave) return;
+    mmChiave = k;
+    var box = $('[data-marca-modello]');
+    if (!marca || !modello) { mmErrore = ''; box.hidden = true; return; }
+    fetch('/api/marca-modello?' + new URLSearchParams({ marca: marca, modello: modello, vin: campoVin.value }))
+      .then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (d) {
+        if (k !== mmChiave) return;
+        mmErrore = d.ok === false ? (d.messaggio || 'Marca o modello non riconosciuti.') : '';
+        box.hidden = !mmErrore;
+        box.querySelector('[data-mm-testo]').textContent = mmErrore;
+        var agg = box.querySelector('[data-mm-aggiungi]');
+        agg.hidden = !d.aggiungi;
+        agg.dataset.marca = d.marca || marca; agg.dataset.modello = d.modello || modello;
+        agg.querySelector('span').textContent = 'Aggiungi ' + (d.modello || modello) + ' al catalogo';
+        aggiorna();
+      }).catch(function () {});
+  }
+  $('[data-mm-aggiungi]').addEventListener('click', function () {
+    var b = this;
+    fetch('/api/catalogo/aggiungi', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF': window.DOVIN_CSRF || '' },
+                                      body: JSON.stringify({ marca: b.dataset.marca, modello: b.dataset.modello }) })
+      .then(function (r) { return r.json(); }).then(function (d) {
+        if (d.ok) { mmChiave = ''; if (window.getvingoAvviso) window.getvingoAvviso(d.modello + ' aggiunto al catalogo', 'ok'); aggiorna(); }
+        else if (window.getvingoAvviso) window.getvingoAvviso(d.messaggio || 'Non aggiunto', 'errore');
+      });
+  });
   function caricaVersioni() {
     var marca = valore('marca'), modello = valore('modello'), anno = valore('anno');
     var chiave = marca + '|' + modello + '|' + anno;
@@ -279,6 +312,24 @@
       b.querySelector('span').innerHTML = 'Scrivi i km dell\'auto ' + (chi.value === 'usato' ? 'usata' : 'importata') + ', poi premi di nuovo';
       b.scrollIntoView({ behavior: 'smooth', block: 'center' }); km.focus();
       b.classList.remove('lampeggia'); void b.offsetWidth; b.classList.add('lampeggia');
+      return;
+    }
+    // 12/12/2026: usata senza targa → si chiede la targa; marca o modello inesistenti → non si prosegue
+    var targa = $('[name=targa]');
+    if (chi && chi.value === 'usato' && targa && !targa.value.trim() && !mancanti().length) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      setTimeout(function () { delete form.dataset.inviato; });
+      targaApri.hidden = true; var bt = $('[data-targa]'); bt.hidden = false;
+      bt.querySelector('span').textContent = 'Scrivi la targa dell\'auto usata, poi premi di nuovo';
+      bt.classList.add('da-scrivere'); bt.scrollIntoView({ behavior: 'smooth', block: 'center' }); targa.focus();
+      bt.classList.remove('lampeggia'); void bt.offsetWidth; bt.classList.add('lampeggia');
+      return;
+    }
+    if (mmErrore && !mancanti().length) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      setTimeout(function () { delete form.dataset.inviato; });
+      var bm = $('[data-marca-modello]'); bm.hidden = false; bm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      bm.classList.remove('lampeggia'); void bm.offsetWidth; bm.classList.add('lampeggia');
       return;
     }
     if (mancanti().length || !VALIDO.test(campoVin.value.toUpperCase())) {

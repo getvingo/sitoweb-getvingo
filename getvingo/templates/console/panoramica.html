@@ -45,6 +45,9 @@
   {{ numero('Account', totali.utenti, 'persone che usano Getvingo') }}
 </div>
 
+{# 12/12/2026, richiesta dell'utente: dal telefono la Panoramica ha solo Da fare, i dealer di oggi e i soldi;
+   tabelle, grafici e statistiche del periodo restano da computer #}
+<div class="solo-computer">
 <section class="scheda">
   <div class="cs-testa-sez"><h2>Dealer <small>dal più a rischio</small></h2><a class="btn piccolo" href="{{ url_for('piattaforma.clienti', fase='tutti') }}">Vedi tutti</a></div>
   <div class="tabella-scorre">
@@ -148,6 +151,8 @@
 </div></section>
 {% endif %}
 
+</div>
+
 {# Soldi di Getvingo: solo per chi ha gli incassi (team Getvingo, 03/12) #}
 {% if puo_console('incassi') %}
 <h2 class="cs-titolo-gruppo">Quanto entra a Getvingo</h2>
@@ -158,7 +163,7 @@
   {{ numero('Incassato', incassato|euro, (per.testo|lower if per.chiave != 'pers' else per.testo) ~ ((' · su ' ~ fatturato|euro ~ ' in scadenza') if fatturato else '') ~ ' · ' ~ nuovi ~ (' dealer nuovo' if nuovi == 1 else ' dealer nuovi'), link=url_for('piattaforma.incassi')) }}
 </div>
 {% if serie_getvingo %}
-<section class="scheda cs-grafici-gruppo"><div class="cs-grafici">
+<section class="scheda cs-grafici-gruppo solo-computer"><div class="cs-grafici">
   {% for nome, valori in serie_getvingo.items() %}{{ barre(nome, valori, mesi) }}{% endfor %}
 </div></section>
 {% endif %}

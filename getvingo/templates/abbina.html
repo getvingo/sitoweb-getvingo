@@ -188,10 +188,13 @@
       </div>
     </div>
 
+    {# 12/12/2026, richiesta dell'utente: marca e modello devono esistere, altrimenti non si prosegue #}
+    <div class="avviso errore na-marca-modello" data-marca-modello hidden>{{ i('attenzione', 's') }}<span><span data-mm-testo></span>
+      <button type="button" class="btn piccolo" data-mm-aggiungi hidden>{{ i('piu', 's') }} <span></span></button></span></div>
     <div class="na-targa">
-      <button type="button" class="na-link" data-targa-apri {{ 'hidden' if form.get('targa') }}>{{ i('piu', 's') }} Targa, se c'è già</button>
+      <button type="button" class="na-link" data-targa-apri {{ 'hidden' if form.get('targa') }}>{{ i('piu', 's') }} Targa · obbligatoria per le usate</button>
       <label class="campo" data-targa {{ 'hidden' if not form.get('targa') }}><span>Targa</span>
-        <input name="targa" value="{{ form.get('targa', '') }}" maxlength="12" autocapitalize="characters" class="vin" placeholder="Es. GH123AB"></label>
+        <input name="targa" value="{{ form.get('targa', '') }}" maxlength="12" autocapitalize="characters" class="na-targa-input" placeholder="GH123AB"></label>
     </div>
 
     {# 23/11/2026: usate e importate hanno i km (obbligatori, controllati anche dal server) #}

@@ -395,6 +395,7 @@
       function chiudi() { if (ferma) ferma.abort(); f.remove(); document.removeEventListener('keydown', esc); }
       function esc(e) { if (e.key === 'Escape') chiudi(); }
       f.querySelector('.foglio-nfc-chiudi').addEventListener('click', chiudi);
+      f.addEventListener('click', function (e) { if (e.target === f) chiudi(); });  // tocco fuori dalla carta
       document.addEventListener('keydown', esc);
       titolo.textContent = 'Avvicina il telefono all’adesivo';
       if ('NDEFReader' in window) {
@@ -471,6 +472,47 @@
       if (apri) { apri.setAttribute('aria-expanded', 'false'); apri.focus(); }
     });
   });
+  // 12/12/2026, richiesta dell'utente: dopo un salvataggio, "indietro" (pulsante del portale o del browser/telefono)
+  // non riporta nella pagina di modifica appena usata ma alla pagina da cui ci si era arrivati. Una pagina da cui è
+  // partito un modulo e che ha portato altrove si salta quando ci si torna con la cronologia.
+  (function () {
+    var qui = location.pathname + location.search;
+    var leggi = function (k) { try { return JSON.parse(sessionStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+    var salta = leggi('getvingo-salta') || [];
+    var inviato = leggi('getvingo-invio');
+    sessionStorage.removeItem('getvingo-invio');
+    var nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0] || {}).type;
+    var ultima = sessionStorage.getItem('getvingo-ultima');
+    var anche = sessionStorage.getItem('getvingo-salta-anche');
+    sessionStorage.removeItem('getvingo-salta-anche');
+    sessionStorage.setItem('getvingo-ultima', qui);
+    // es. scheda auto → Modifica → scheda auto: tornando indietro si salta la modifica e anche la stessa scheda di prima
+    if (nav === 'back_forward' && anche === qui && history.length > 2) {
+      document.documentElement.style.visibility = 'hidden';
+      setTimeout(function () { document.documentElement.style.visibility = ''; }, 1500);
+      history.back();
+      return;
+    }
+    if (inviato && inviato.da && inviato.da !== qui && Date.now() - inviato.t < 60000) {
+      if (salta.indexOf(inviato.da) < 0) salta.push(inviato.da);
+    } else if (nav === 'back_forward' && salta.indexOf(qui) >= 0 && history.length > 1) {
+      document.documentElement.style.visibility = 'hidden';
+      setTimeout(function () { document.documentElement.style.visibility = ''; }, 1500);
+      if (ultima) sessionStorage.setItem('getvingo-salta-anche', ultima);
+      history.back();
+      return;
+    } else if (nav === 'navigate' || nav === 'reload') {
+      salta = salta.filter(function (u) { return u !== qui; });
+    }
+    sessionStorage.setItem('getvingo-salta', JSON.stringify(salta.slice(-30)));
+    document.addEventListener('submit', function (e) {
+      var f = e.target;
+      if ((f.method || '').toLowerCase() !== 'post') return;
+      setTimeout(function () {
+        if (!e.defaultPrevented) sessionStorage.setItem('getvingo-invio', JSON.stringify({ da: qui, t: Date.now() }));
+      }, 0);
+    });
+  })();
   // "Indietro": se si arriva da un'altra pagina del portale si torna lì, altrimenti si segue il link
   document.querySelectorAll('[data-indietro]').forEach(function (a) {
     a.addEventListener('click', function (e) {
@@ -737,8 +779,29 @@
     d.querySelectorAll('[data-chiudi-foglio]').forEach(function (c) {
       c.addEventListener('click', function () { d.close ? d.close() : d.removeAttribute('open'); });
     });
-    d.addEventListener('click', function (e) { if (e.target === d && d.close) d.close(); });  // tocco sul velo
     if (d.hasAttribute('data-apri-subito') && d.showModal) d.showModal();
+  });
+  // 12/12/2026, richiesta dell'utente: ogni finestra aperta si chiude toccando fuori dal suo contorno.
+  // Finestre (dialog), menu a comparsa (details con il contenuto sopra la pagina) e pannelli aperti da un pulsante.
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    document.querySelectorAll('dialog[open]').forEach(function (d) {
+      if (t !== d || !d.close) return;
+      var r = d.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close();
+    });
+    document.querySelectorAll('details[open]').forEach(function (d) {
+      if (d.contains(t)) return;
+      var dentro = Array.prototype.find.call(d.children, function (c) { return c.tagName !== 'SUMMARY' && !c.classList.contains('chiudi-pannello'); });
+      if (!dentro) return;
+      var pos = getComputedStyle(dentro).position;
+      if (pos === 'absolute' || pos === 'fixed') d.open = false;
+    });
+    document.querySelectorAll('[data-apri]').forEach(function (b) {
+      var p = document.getElementById(b.dataset.apri);
+      if (!p || p.hidden || p.contains(t) || b.contains(t) || !document.body.contains(t)) return;
+      p.hidden = true; b.setAttribute('aria-expanded', 'false');
+    });
   });
   // Nuovo account: il partner si sceglie solo per la tipologia Partner lavorazioni
   document.querySelectorAll('[data-account-partner]').forEach(function (campo) {
@@ -1046,4 +1109,57 @@
     window.dispatchEvent(new Event('resize'));  // mappe e grafici si ridisegnano sulla larghezza nuova
   });
   segna();
+})();
+
+/* 12/12/2026, richiesta dell'utente: auto spostata senza DDT. Al posto dell'indirizzo del luogo si scrive quello
+   dell'ultima posizione rilevata: si legge una volta dalla mappa (OpenStreetMap) e si salva sull'auto. */
+(function () {
+  var campi = Array.prototype.slice.call(document.querySelectorAll('[data-indirizzo-posizione]'));
+  if (!campi.length) return;
+  var perUrl = {};
+  campi.forEach(function (c) { (perUrl[c.dataset.indirizzoPosizione] = perUrl[c.dataset.indirizzoPosizione] || []).push(c); });
+  var urls = Object.keys(perUrl).slice(0, 8);  // al massimo 8 per pagina, uno al secondo (regole di OpenStreetMap)
+  function testo(a) {
+    var via = [a.road || a.pedestrian || a.square || a.hamlet, a.house_number].filter(Boolean).join(' ');
+    var comune = a.municipality || a.city || a.town || a.village || '';
+    var prov = (a['ISO3166-2-lvl6'] || '').replace(/^IT-/, '');
+    return [via, (comune + (prov ? ' (' + prov + ')' : '')).trim()].filter(Boolean).join(', ');
+  }
+  function prossimo(i) {
+    if (i >= urls.length) return;
+    var u = urls[i], c0 = perUrl[u][0], lat = c0.dataset.lat, lon = c0.dataset.lon;
+    fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=it&lat=' + lat + '&lon=' + lon)
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        var t = d && d.address ? testo(d.address) : '';
+        if (!t) throw 0;
+        perUrl[u].forEach(function (c) { c.textContent = t; c.removeAttribute('data-indirizzo-posizione'); });
+        return fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF': window.DOVIN_CSRF || '' },
+                          body: JSON.stringify({ indirizzo: t, lat: Number(lat), lon: Number(lon) }) });
+      })
+      .catch(function () { perUrl[u].forEach(function (c) { c.textContent = 'indirizzo non letto: vedi la mappa'; }); })
+      .then(function () { setTimeout(function () { prossimo(i + 1); }, 1100); });
+  }
+  prossimo(0);
+})();
+
+/* 12/12/2026, richiesta dell'utente: con la barra ridotta il menu dell'utente (Impostazioni, profilo, esci) non resta
+   chiuso nella colonna stretta: si apre fuori dalla barra, con la sua larghezza piena. */
+(function () {
+  var d = document.querySelector('details.bl-utente'); if (!d) return;
+  var t = d.querySelector('.bl-tendina'); if (!t) return;
+  function rimetti() { if (t.parentNode !== d) { d.appendChild(t); t.classList.remove('bl-tendina-fuori'); t.removeAttribute('style'); } }
+  d.addEventListener('toggle', function () {
+    if (!d.open) { rimetti(); return; }
+    if (!document.documentElement.classList.contains('barra-ridotta') || window.innerWidth < 1024) return;
+    var r = d.querySelector('summary').getBoundingClientRect();
+    document.body.appendChild(t);
+    t.classList.add('bl-tendina-fuori');
+    t.style.left = (r.right + 8) + 'px';
+    t.style.bottom = Math.max(8, window.innerHeight - r.bottom) + 'px';
+  });
+  document.addEventListener('click', function (e) {  // il menu portato fuori: si chiude toccando fuori
+    if (d.open && t.parentNode !== d && !t.contains(e.target) && !d.contains(e.target)) d.open = false;
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && d.open) d.open = false; });
 })();

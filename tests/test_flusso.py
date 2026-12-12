@@ -1266,7 +1266,7 @@ class TestPiuClienti(Base):
         self.assertNotIn("Golf", html)
         self.assertNotIn("<b>Sede A</b>", self.c.get("/admin/sedi").get_data(as_text=True))
         # stesso VIN ammesso in un'altra concessionaria, e il suo primo DDT è il n. 1
-        r = self.c.post("/abbina/ZZZZ9999", data={"vin": VIN, "marca": "Volkswagen", "modello": "Polo", "colore": "Blu", "condizione": "usato", "km": "30000", "versione": "1.5 eTSI Life", "anno": "2024", "alimentazione": "Benzina",
+        r = self.c.post("/abbina/ZZZZ9999", data={"vin": VIN, "marca": "Volkswagen", "modello": "Polo", "colore": "Blu", "condizione": "usato", "km": "30000", "targa": "GH123AB", "versione": "1.5 eTSI Life", "anno": "2024", "alimentazione": "Benzina",
                                                  "sede_id": self._id2(Sede, nome="Sede Altra")})
         self.assertEqual(r.status_code, 302)
         with self.app.app_context():
@@ -2051,7 +2051,7 @@ class TestNuovoUsato(Base):
         self.c.post("/piazzale/nuova", data=dati)  # senza nuova/usata non entra
         with self.app.app_context():
             self.assertEqual(Veicolo.query.count(), 0)
-        self.c.post("/piazzale/nuova", data=dict(dati, condizione="usato", km="30000"))
+        self.c.post("/piazzale/nuova", data=dict(dati, condizione="usato", km="30000", targa="GH124AB"))
         with self.app.app_context():
             vid = Veicolo.query.one().id
         self.assertIn("badge usato", self.c.get("/stock").get_data(as_text=True))          # al posto di "In sede"
@@ -4516,7 +4516,7 @@ class TestNuovaAutoAPassi(Base):
     def test_pagina_a_passi(self):
         html = self.c.get("/abbina/ABCD2345").get_data(as_text=True)
         for testo in ("Leggi il VIN", "Inquadra l'etichetta del VIN", "Scrivi il VIN a mano", "È giusto?",
-                      "Non riesco a leggerlo", "Targa, se c'è già", "nuova-auto.js"):
+                      "Non riesco a leggerlo", "Targa", "nuova-auto.js"):
             self.assertIn(testo, html)
         self.assertNotIn("tesseract.min.js", html)  # l'OCR si scarica solo quando si scatta la foto
 
@@ -5543,7 +5543,7 @@ class TestConsoleRichieste3Dicembre(TestConsoleGetvingo):
         self.c.post("/piattaforma/cliente/1/fatturazione", data={"fatt_iban": "IT00X0542811101000000123456"})
         with self.app.app_context():
             self.assertEqual(db.session.get(Organizzazione, 1).fatt_iban, "IT60X0542811101000000123456")  # IBAN sbagliato: niente salvato
-        self.assertIn("Azienda e fatturazione", self.c.get("/piattaforma/cliente/1?scheda=prezzo").get_data(as_text=True))
+        self.assertIn("Azienda e fatturazione", self.c.get("/piattaforma/cliente/1?scheda=account").get_data(as_text=True))
 
     def test_piazzale_della_sede_e_mappa_con_sole_sedi(self):
         from getvingo import console
@@ -6373,7 +6373,7 @@ class TestDealerSenzaPreparazione(Base):
 class TestRiepilogoAutorizzazioniEBarraDalTelefono(TestConsoleGetvingo):
     """12/12/2026: file con cosa può e non può fare ogni account del dealer; barra laterale anche dal telefono."""
     def test_riepilogo_in_pdf_e_per_excel(self):
-        self.assertIn("Riepilogo autorizzazioni", self.c.get("/piattaforma/cliente/1?scheda=account").get_data(as_text=True))
+        self.assertIn("Riepilogo autorizzazioni", self.c.get("/piattaforma/cliente/1?scheda=utenze").get_data(as_text=True))
         r = self.c.get("/piattaforma/1/autorizzazioni.pdf")
         self.assertEqual((r.status_code, r.mimetype), (200, "application/pdf"))
         self.assertTrue(r.data.startswith(b"%PDF"))
@@ -6422,7 +6422,7 @@ class TestAccountEMansioniDallaConsole(TestConsoleGetvingo):
         self.c.post("/piattaforma/1/utente/nuovo", data={"nome": "Altro", "email": "altro@t.it", "ruolo": "venditore"})
         with self.app.app_context():
             self.assertIsNone(Utente.query.filter_by(email="altro@t.it").execution_options(tutte_le_organizzazioni=True).first())
-        pag = self.c.get("/piattaforma/cliente/1?scheda=account").get_data(as_text=True)
+        pag = self.c.get("/piattaforma/cliente/1?scheda=utenze").get_data(as_text=True)
         self.assertIn("Aggiungi account", pag)
         self.assertNotIn('name="ruolo" value="venditore"', pag)
 
@@ -6467,7 +6467,7 @@ class TestAccountEMansioniDallaConsole(TestConsoleGetvingo):
     def test_tipologie_rinomina_togli_aggiungi(self):
         # 12/12/2026: rinominare cambia solo il nome per il dealer; per Getvingo resta la stessa mansione
         self.c.post("/piattaforma/1/tipologia/consegne", data={"azione": "rinomina", "nome": "Piazzalista"})
-        pag = self.c.get("/piattaforma/cliente/1?scheda=account").get_data(as_text=True)
+        pag = self.c.get("/piattaforma/cliente/1?scheda=utenze").get_data(as_text=True)
         self.assertIn("Piazzalista", pag)
         self.assertIn("Per Getvingo: Consegne", pag)
         with self.app.app_context():
@@ -6482,7 +6482,7 @@ class TestAccountEMansioniDallaConsole(TestConsoleGetvingo):
         self.c.post("/piattaforma/1/tipologia/venditore", data={"azione": "togli"})
         with self.app.app_context():
             self.assertNotIn("venditore", funzioni.ruoli_attivi(db.session.get(Organizzazione, 1)))
-        self.assertIn("Rimetti una tipologia di Getvingo", self.c.get("/piattaforma/cliente/1?scheda=account").get_data(as_text=True))
+        self.assertIn("Rimetti una tipologia di Getvingo", self.c.get("/piattaforma/cliente/1?scheda=utenze").get_data(as_text=True))
         self.c.post("/piattaforma/1/tipologia/venditore", data={"azione": "aggiungi"})
         with self.app.app_context():
             self.assertIsNone(funzioni.ruoli_attivi(db.session.get(Organizzazione, 1)))
@@ -6506,7 +6506,7 @@ class TestAccountEMansioniDallaConsole(TestConsoleGetvingo):
         self.c.post("/piattaforma/1/utente/nuovo", data={"nome": "X", "email": "x@t.it", "ruolo": "nessuna"})
         with self.app.app_context():
             self.assertIsNone(Utente.query.filter_by(email="x@t.it").execution_options(tutte_le_organizzazioni=True).first())
-        pag = self.c.get("/piattaforma/cliente/1?scheda=account").get_data(as_text=True)
+        pag = self.c.get("/piattaforma/cliente/1?scheda=utenze").get_data(as_text=True)
         self.assertEqual(pag.count("Aggiungi account</button>"), 1)
         # schede in ordine di uso e nomi corti
         self.assertLess(pag.index(">Account</a>"), pag.index(">Funzioni</a>"))
@@ -6577,7 +6577,7 @@ class TestTipologieInPiuEAccount(Base):
             self.assertEqual(funzioni.posti_mansione(o, "t1")[0], 1)
             self.assertEqual(funzioni.posti_mansione(o, "preparatore")[0], 0)
             uid = u.id
-        pag = self.c.get("/piattaforma/cliente/1?scheda=account").get_data(as_text=True)
+        pag = self.c.get("/piattaforma/cliente/1?scheda=utenze").get_data(as_text=True)
         for testo in ("Dipendenti di", "Ecosistema · Partner lavorazioni", "Lavaggio", "Addetto al lavaggio",
                       "Crea una tipologia in più", 'name="tipo_account"', 'name="qualifica"', 'name="sede_lavoro_id"'):
             self.assertIn(testo, pag)
@@ -6632,3 +6632,44 @@ class TestTipologieInPiuEAccount(Base):
         pag = self.c.get("/piattaforma/").get_data(as_text=True)
         self.assertIn("data-riduci-barra", pag)
         self.assertIn("getvingo-barra", pag)
+
+
+class TestTipologieDiGetvingoESpostaAccount(TestTipologieInPiuEAccount):
+    """12/12/2026: tipologie di account create dalla console per tutti i dealer (accese dealer per dealer) e account
+    spostati da un gruppo all'altro (dipendente ↔ partner lavorazioni)."""
+    def test_tipologia_di_getvingo_si_accende_per_il_dealer(self):
+        from getvingo import funzioni
+        self.assertEqual(self.c.get("/piattaforma/tipologie").status_code, 200)
+        self.c.post("/piattaforma/tipologie", data={"nome": "Lavaggio esterno", "base": "preparatore"})
+        with self.app.app_context():
+            self.assertEqual(list(funzioni.tipologie_globali()), ["g1"])
+            self.assertNotIn("g1", funzioni.mansioni(db.session.get(Organizzazione, 1)))
+        self.assertIn("Lavaggio esterno", self.c.get("/piattaforma/cliente/1?scheda=utenze").get_data(as_text=True))
+        self.c.post("/piattaforma/1/tipologia-globale", data={"chiave": "g1"})
+        with self.app.app_context():
+            m = funzioni.mansioni(db.session.get(Organizzazione, 1))
+            self.assertEqual((m["g1"]["nome"], m["g1"]["base"]), ("Lavaggio esterno", "preparatore"))
+        # tolta dall'elenco, il dealer che l'ha accesa la tiene
+        self.c.post("/piattaforma/tipologie", data={"azione": "togli", "chiave": "g1"})
+        with self.app.app_context():
+            self.assertEqual(funzioni.tipologie_globali(), {})
+            self.assertIn("g1", funzioni.mansioni(db.session.get(Organizzazione, 1)))
+
+    def test_sposta_account_tra_dipendenti_e_partner(self):
+        with self.app.app_context():
+            uid, carr = self._utente("ufficio@t.it").id, Sede.query.filter_by(nome="Carrozzeria B").execution_options(
+                tutte_le_organizzazioni=True).one().id
+            aid = self._utente("admin@t.it").id
+        self.assertIn("Sposta in un altro gruppo", self.c.get(f"/piattaforma/1/utente/{uid}").get_data(as_text=True))
+        self.c.post(f"/piattaforma/1/utente/{uid}", data={"azione": "sposta", "gruppo": f"p{carr}", "tipologia": "fornitore"})
+        with self.app.app_context():
+            u = self._utente("ufficio@t.it")
+            self.assertEqual((u.ruolo, u.sede_id), ("fornitore", carr))
+        self.c.post(f"/piattaforma/1/utente/{uid}", data={"azione": "sposta", "gruppo": "dealer", "tipologia": "backoffice"})
+        with self.app.app_context():
+            u = self._utente("ufficio@t.it")
+            self.assertEqual((u.ruolo, u.sede_id), ("backoffice", None))
+        # l'unico amministratore non si sposta
+        self.c.post(f"/piattaforma/1/utente/{aid}", data={"azione": "sposta", "gruppo": f"p{carr}", "tipologia": "fornitore"})
+        with self.app.app_context():
+            self.assertEqual(self._utente("admin@t.it").ruolo, "admin")

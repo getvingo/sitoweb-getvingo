@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% from "_macro.html" import i, indietro %}
+{% from "_macro.html" import i, indietro, campi_nome %}
 {% from "console/_macro.html" import voci_mansione %}
 {% block titolo %}{{ u.nome }} · {{ org.nome }} · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
 {# 12/12/2026, richieste dell'utente: dalla dashboard amministratore si modifica ogni account del dealer e tutte le sue
    impostazioni stanno in questa pagina, che si apre toccando la riga (piattaforma.utente_modifica) #}
-{{ indietro(url_for('piattaforma.cliente', org_id=org.id, scheda='account') ~ '#tipo-' ~ tipo_u) }}
+{{ indietro(url_for('piattaforma.cliente', org_id=org.id, scheda='utenze') ~ '#tipo-' ~ tipo_u) }}
 <header class="cs-cliente-testa">
   <span class="ios-avatar grande">{{ u.nome|iniziali }}</span>
   <div class="cs-cliente-titolo">
@@ -31,9 +31,9 @@
     <fieldset class="gruppo-campi">
       <legend>Chi è</legend>
       <div class="campi-2">
-        <label class="campo"><span>Nome e cognome</span><input name="nome" value="{{ u.nome }}" required maxlength="120" autocomplete="off"></label>
+        {{ campi_nome(u) }}
         <label class="campo"><span>Email</span><input type="email" name="email" value="{{ u.email }}" required maxlength="200" autocomplete="off"></label>
-        <label class="campo largo"><span>Mansione</span><input name="qualifica" value="{{ u.qualifica or '' }}" maxlength="80" autocomplete="off" placeholder="{{ 'Es. Carrozziere' if u.ruolo == 'fornitore' else 'Es. Addetto al lavaggio' }}"></label>
+        <label class="campo"><span>Mansione</span><input name="qualifica" value="{{ u.qualifica or '' }}" maxlength="80" autocomplete="off" placeholder="{{ 'Es. Carrozziere' if u.ruolo == 'fornitore' else 'Es. Addetto al lavaggio' }}"></label>
       </div>
     </fieldset>
     <fieldset class="gruppo-campi">
@@ -61,7 +61,7 @@
         <input type="checkbox" class="ios-switch" role="switch" name="attivo" value="1" {{ 'checked' if u.attivo }}>
       </label>
     </fieldset>
-    <div class="modulo-piede"><a class="btn" href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='account') }}#tipo-{{ tipo_u }}">Annulla</a><button class="btn primario">Salva</button></div>
+    <div class="modulo-piede"><a class="btn" href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='utenze') }}#tipo-{{ tipo_u }}">Annulla</a><button class="btn primario">Salva</button></div>
   </form>
 
   <section class="scheda cs-foglio-corpo">
@@ -71,6 +71,30 @@
     <form method="post" action="{{ url_for('piattaforma.rimanda_invito', org_id=org.id, utente_id=u.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
       <button class="btn piccolo">{{ i('invia', 's') }} {{ "Rimanda l'invito" if u.invito_in_attesa else 'Manda il link per una nuova password' }}</button></form>
     {% else %}<p class="ios-nota">Account disattivato: riattivalo per mandargli un link.</p>{% endif %}
+  </section>
+
+  <section class="scheda cs-foglio-corpo" id="sposta">
+    <h3>Sposta in un altro gruppo</h3>
+    <p class="ios-nota">Oggi: {% if u.ruolo == 'fornitore' %}partner lavorazioni{% if u.sede %} · {{ u.sede.nome }}{% endif %}{% else %}dipendente di {{ org.nome }}{% endif %}. Storico e DDT restano a suo nome.</p>
+    <form method="post" class="modulo" onsubmit="return confirm('Spostare {{ u.nome }} nel gruppo scelto?')">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="sposta">
+      <div class="campi-2">
+        <label class="campo largo"><span>Gruppo</span>
+          <select name="gruppo" required>
+            <option value="" disabled selected>Scegli…</option>
+            {% if u.ruolo == 'fornitore' %}<option value="dealer">Dipendenti di {{ org.nome }}</option>{% endif %}
+            {% if sposta_partner %}<optgroup label="Partner lavorazioni">
+              {% for s in partner if not (u.ruolo == 'fornitore' and s.id == u.sede_id) %}<option value="p{{ s.id }}">{{ s.nome }}</option>{% endfor %}
+            </optgroup>{% endif %}
+          </select></label>
+        <label class="campo largo"><span>Tipologia nel gruppo nuovo</span>
+          <select name="tipologia" required>
+            <optgroup label="Dipendenti">{% for k, n in sposta_dip.items() %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</optgroup>
+            {% if sposta_partner %}<optgroup label="Partner lavorazioni">{% for k, n in sposta_partner.items() %}<option value="{{ k }}" {{ 'selected' if u.ruolo != 'fornitore' and loop.first }}>{{ n }}</option>{% endfor %}</optgroup>{% endif %}
+          </select></label>
+      </div>
+      <div class="modulo-piede"><button class="btn">{{ i('freccia', 's') }} Sposta</button></div>
+    </form>
   </section>
 </div>
 </div>

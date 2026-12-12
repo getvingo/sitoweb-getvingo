@@ -1954,6 +1954,12 @@ def abbina(codice):
         if _manca_dato_auto(veicolo):
             flash(_manca_dato_auto(veicolo), "errore")
             return render_template("abbina.html", tag=tag, sedi=sedi, form=request.form)
+        # 12/12/2026, richiesta dell'utente: marca e modello devono esistere, altrimenti non si prosegue
+        sconosciuto = uniforma.controlla_marca_modello(veicolo.marca, veicolo.modello, vin, veicolo.id)
+        if sconosciuto:
+            db.session.rollback()
+            flash(sconosciuto, "errore")
+            return render_template("abbina.html", tag=tag, sedi=sedi, form=request.form)
         if request.form.get("tipologia") in Veicolo.TIPOLOGIE:
             veicolo.tipologia = request.form["tipologia"]
         if request.form.get("condizione") not in Veicolo.CONDIZIONI:
@@ -1961,6 +1967,10 @@ def abbina(codice):
             return render_template("abbina.html", tag=tag, sedi=sedi, form=request.form)
         if _manca_km(request.form["condizione"]):
             flash(_manca_km(request.form["condizione"]), "errore")
+            return render_template("abbina.html", tag=tag, sedi=sedi, form=request.form)
+        if _manca_targa(request.form["condizione"]):
+            db.session.rollback()
+            flash(_manca_targa(request.form["condizione"]), "errore")
             return render_template("abbina.html", tag=tag, sedi=sedi, form=request.form)
         veicolo.condizione = request.form["condizione"]
         veicolo.km = _km() if veicolo.condizione in Veicolo.CON_KM else None
@@ -2023,6 +2033,13 @@ def _manca_km(condizione):
     return None
 
 
+def _manca_targa(condizione):
+    """12/12/2026, scelta dell'utente: all'ingresso in stock la targa è obbligatoria per le usate."""
+    if condizione == "usato" and not _targa():
+        return "Scrivi la targa dell'auto usata."
+    return None
+
+
 def _targa():
     return "".join(ch for ch in request.form.get("targa", "").upper() if ch.isalnum())[:12]
 
@@ -2058,6 +2075,8 @@ def nuova_auto():
             flash("Indica se l'auto è nuova, usata o importata.", "errore")
         elif _manca_km(condizione):
             flash(_manca_km(condizione), "errore")
+        elif _manca_targa(condizione):
+            flash(_manca_targa(condizione), "errore")
         elif tag is None:
             flash("Scegli l'adesivo NFC da attaccare all'auto: senza adesivo l'auto non entra in stock.", "errore")
         elif not vin_mod.valido(vin):
@@ -2087,9 +2106,10 @@ def nuova_auto():
             v.alimentazione = _alimentazione() or v.alimentazione
             vin_mod.completa(v)  # marca, modello e anno non scritti: quelli che il VIN dice con certezza
             uniforma.auto(v)
-            if _manca_dato_auto(v):
+            errore = _manca_dato_auto(v) or uniforma.controlla_marca_modello(v.marca, v.modello, vin, v.id)
+            if errore:
                 db.session.rollback()
-                flash(_manca_dato_auto(v), "errore")
+                flash(errore, "errore")
                 return render_template("abbina.html", tag=None, sedi=sedi, tag_liberi=liberi, form=request.form)
             servizi.abbina_tag(tag, v, g.utente)
             servizi.registra_evento(v, "inserimento", g.utente, *_coord())
@@ -2214,6 +2234,58 @@ def modifica_dati_auto(veicolo_id):
         db.session.commit()
         flash(f"Targa {v.targa} aggiunta.", "ok")
     return _torna(url_for("main.veicolo", veicolo_id=v.id))
+
+
+@bp.route("/api/veicolo/<int:veicolo_id>/indirizzo-posizione", methods=["POST"])
+@login_richiesto
+def api_indirizzo_posizione(veicolo_id):
+    """12/12/2026: il browser ha letto dalla mappa l'indirizzo dell'ultima posizione rilevata e lo salva, così si
+    scrive al posto di quello del luogo. Vale solo se la posizione è ancora quella (lat/lon uguali)."""
+    v = db.get_or_404(Veicolo, veicolo_id)
+    if not g.utente.interno and v.sede_id != g.utente.sede_id:
+        abort(403)
+    dati = request.get_json(silent=True) or {}
+    testo = " ".join(str(dati.get("indirizzo") or "").split())[:300]
+    try:
+        lat, lon = float(dati.get("lat")), float(dati.get("lon"))
+    except (TypeError, ValueError):
+        return jsonify(ok=False), 400
+    if not testo or v.lat is None or abs(v.lat - lat) > 1e-6 or abs(v.lon - lon) > 1e-6:
+        return jsonify(ok=False), 409
+    v.posizione_indirizzo = testo
+    db.session.commit()
+    return jsonify(ok=True)
+
+
+@bp.route("/api/marca-modello")
+@solo_interni
+def api_marca_modello():
+    """12/12/2026: controllo mentre si compila Nuova auto. ok = marca e modello esistono; altrimenti il messaggio e,
+    per l'amministratore, la possibilità di aggiungere il modello al catalogo."""
+    marca, modello = (request.args.get("marca") or "").strip(), (request.args.get("modello") or "").strip()
+    if not marca or not modello:
+        return jsonify(ok=None)
+    marca, modello = uniforma.valore("marca", marca, None), uniforma.valore("modello", modello, None, marca=marca)
+    errore = uniforma.controlla_marca_modello(marca, modello, request.args.get("vin"))
+    marche, _ = uniforma.marche_e_modelli_noti()
+    return jsonify(ok=errore is None, messaggio=errore, marca=marca, modello=modello,
+                   aggiungi=bool(errore) and g.utente.ruolo == "admin" and uniforma.chiave(marca) in marche)
+
+
+@bp.route("/api/catalogo/aggiungi", methods=["POST"])
+@ruolo_richiesto("admin")
+def api_catalogo_aggiungi():
+    """12/12/2026: l'amministratore aggiunge al catalogo un modello che non c'era (da Nuova auto, con un tocco)."""
+    from .models import CatalogoAuto
+    dati = request.get_json(silent=True) or {}
+    marca = uniforma.valore("marca", " ".join(str(dati.get("marca") or "").split())[:60], None)
+    modello = " ".join(str(dati.get("modello") or "").split())[:80]
+    if not marca or not modello or uniforma.chiave(marca) not in uniforma.marche_e_modelli_noti()[0]:
+        return jsonify(ok=False, messaggio="Marca non riconosciuta."), 400
+    db.session.add(CatalogoAuto(marca=marca, modello=modello, versione=""))
+    db.session.commit()
+    uniforma.svuota_cache_catalogo()
+    return jsonify(ok=True, modello=modello)
 
 
 @bp.route("/api/veicolo")

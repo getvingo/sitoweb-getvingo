@@ -1,6 +1,6 @@
 {# Scheda dell'auto dal telefono (12/11/2026 sera): solo dove si trova, come trovarla in piazzale e il danno.
    Spostare, preparare, consegnare: si fa toccando l'adesivo sull'auto. Il resto è sul computer. #}
-{% from "_macro.html" import i %}
+{% from "_macro.html" import i, dove_scritto %}
 {% from "_auto.html" import auto_breve, storico_solleciti %}
 {% set pos = v.ultima_posizione %}{% set mov = v.movimento_aperto %}
 <div class="tocco">
@@ -11,7 +11,7 @@
     <span class="tondo-piccolo">{{ i('pin', 's') }}</span>
     <div>{% if v.stato == 'in_viaggio' and mov %}<b>In viaggio verso {{ mov.a_sede.nome }}</b><small>DDT {{ mov.ddt.sigla }}</small>
       {% elif v.stato == 'consegnato' %}<b>Consegnata</b><small>{{ v.consegnato_at|data('%d/%m/%Y') }}</small>
-      {% else %}<b>{{ v.sede.nome if v.sede else 'Luogo non indicato' }}</b>{% if pos %}<small>posizione aggiornata {{ pos.at|da_quanto }}</small>{% endif %}{% endif %}</div>
+      {% else %}<b>{{ v.sede.nome if v.sede else 'Luogo non indicato' }}</b>{% set ds = dove_scritto(v)|trim %}{% if ds %}<small>{{ ds }}</small>{% endif %}{% if pos %}<small>posizione aggiornata {{ pos.at|da_quanto }}</small>{% endif %}{% endif %}</div>
   </div>
   {# 14/11/2026 sera: dal telefono la fase in breve, con la stessa grafica del computer (linea del tempo, attività) #}
   {% if v.stato == 'in_sede' and v.sede and v.sede.esterna and ultimo and ultimo.con_lavorazione and ultimo.arrivo_at %}

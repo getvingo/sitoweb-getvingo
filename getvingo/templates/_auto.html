@@ -1,4 +1,4 @@
-{% from "_macro.html" import i, badge_ddt, badge_veicolo, badge_condizione, marchio, durata, azioni_ddt %}
+{% from "_macro.html" import i, badge_ddt, badge_veicolo, badge_condizione, marchio, durata, azioni_ddt, dove_scritto, avviso_fuori_posto, metri, indirizzo_posizione %}
 
 {# Carta dell'auto: si riconosce a colpo d'occhio (logo, modello, versione, colore, targa, adesivo, telaio).
    Il bordo luminoso in alto ha il colore della fase in cui si trova l'auto. #}
@@ -34,11 +34,12 @@
 {% macro info_auto(v) %}
 {# 13/11/2026 notte: una sola striscia "dove · da quando · posizione" al posto di tre riquadri #}
 {% set pos = v.ultima_posizione %}{% set arrivo = v.ultimo_arrivo %}{% set mov = v.movimento_aperto %}
+{{ avviso_fuori_posto(v) }}
 <section class="info-striscia">
   <div>{{ i('pin', 's') }}<span>{% if stai_qui(v) %}<b>Qui</b> · {{ 'da voi' if not g.utente.interno else 'vicino a te' }} · {{ v.sede.nome }}
     {% elif v.stato == 'in_viaggio' and mov %}<b>In viaggio verso {{ mov.a_sede.nome }}</b> · da {{ in_viaggio_da(mov) }}
     {% elif v.stato == 'consegnato' %}<b>Consegnata</b> il {{ v.consegnato_at|data('%d/%m/%Y') }}{{ ' · ' ~ v.sede.nome if v.sede }}
-    {% else %}<b>{{ v.sede.nome if v.sede else '—' }}</b>{% if v.sede and v.sede.dove %} · {{ v.sede.dove }}{% endif %}{% endif %}</span></div>
+    {% else %}<b>{{ v.sede.nome if v.sede else '—' }}</b>{% set ds = dove_scritto(v)|trim %}{% if ds %} · {{ ds }}{% endif %}{% endif %}</span></div>
   <div>{{ i('bandiera', 's') }}<span>{% if v.stato == 'in_sede' and arrivo and arrivo.arrivo_at and v.sede and arrivo.sede_arrivo_effettiva.id == v.sede.id %}arrivata il <b>{{ arrivo.arrivo_at|data('%d/%m/%Y') }}</b> {% if arrivo.ddt %}con DDT {{ arrivo.ddt.sigla }}{% else %}senza DDT{% endif %}{% else %}in stock dal <b>{{ v.creato_at|data('%d/%m/%Y') }}</b>{% endif %}</span></div>
   <div>{{ i('orologio', 's') }}<span>posizione {% if pos %}aggiornata il <b>{{ pos.at|data('%d/%m %H:%M') }}</b>{{ ' da ' ~ pos.utente.nome if pos.utente }}{{ ', ' ~ pos.come if pos.come }}{% else %}non ancora rilevata{% endif %}</span></div>
 </section>
@@ -237,7 +238,8 @@
     <b>{{ v.descrizione }}</b>{{ condizione(v) }}
     <div class="auto-breve-vin con-impronta">{{ v.impronta|impronta(20) }}{{ v.vin|vin }}{% if v.targa %} <span class="targa">{{ v.targa }}</span>{% endif %}</div>
     {% if stato %}<div class="auto-breve-stato"><i aria-hidden="true"></i>{{ testo }}{% if v.sede and v.stato == 'in_sede' %} · {{ v.sede.nome }}{% endif %}</div>
-    {{ dettaglio_stato(v, collegato=not dati) }}{% endif %}
+    {{ dettaglio_stato(v, collegato=not dati) }}
+    {% set d = v.fuori_posto %}{% if d %}<div class="auto-breve-fuori">{{ i('attenzione', 's') }}<span><b>Spostata senza DDT</b> · ultima posizione a {{ metri(d) }} da {{ v.sede.nome }}: {{ indirizzo_posizione(v) }}</span></div>{% endif %}{% endif %}
   </div>
 </{{ 'a' if dati else 'section' }}>
 {% endmacro %}

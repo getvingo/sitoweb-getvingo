@@ -5,7 +5,7 @@
 {# 23/11/2026, richiesta dell'utente: il venditore vede solo le sue vetture o quelle libere da vendere; niente
    movimentazioni né gestione dello stock. Per ogni auto: a che punto è e quando sarà pronta, la consegna fissata. #}
 {% macro righe(elenco, libere=False) %}
-<div class="y-scorre"><table class="y-tab vend-tab">
+<div class="y-scorre"><table class="y-tab vend-tab y-elenco">
   <thead><tr><th scope="col">Vettura</th><th scope="col">A che punto è</th><th scope="col">Cliente</th><th scope="col">Consegna</th><th scope="col"></th></tr></thead>
   <tbody>
   {% for v in elenco %}

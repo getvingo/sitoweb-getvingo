@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i, indietro, campi_indirizzo, campi_fiscali %}
+{% block titolo %}{{ 'Nuovo partner' if nuovo else s.nome }} · {{ org.nome }} · Console Getvingo{% endblock %}
+{% block larghezza %}largo{% endblock %}
+{% block contenuto %}
+{# 12/12/2026, richiesta dell'utente: partner lavorazioni del dealer creati e impostati dalla dashboard amministratore
+   (piattaforma.partner), con i loro account #}
+{{ indietro(url_for('piattaforma.cliente', org_id=org.id, scheda='utenze') ~ '#ecosistema') }}
+<header class="cs-cliente-testa">
+  <span class="ios-avatar grande">{{ (s.nome or 'P')|iniziali }}</span>
+  <div class="cs-cliente-titolo">
+    <div class="sopratitolo">{{ org.nome }} · Partner lavorazioni</div>
+    <h1>{{ 'Nuovo partner lavorazioni' if nuovo else s.nome }}</h1>
+    {% if not nuovo %}<p>{{ sede_tipi.get(s.tipo, s.tipo).split(' (')[0] }}{{ ' · ' ~ s.dove if s.dove }} · {{ account|selectattr('attivo')|list|length }} account attivi{% if not s.attiva %} · <span class="ios-badge grigio">Disattivato</span>{% endif %}</p>{% endif %}
+  </div>
+</header>
+
+<div class="cs-due cs-due-larga cs-account">
+<div>
+  <form method="post" class="scheda modulo" data-una-volta>
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <fieldset class="gruppo-campi">
+      <legend>Chi è</legend>
+      <label class="campo"><span>Nome / ragione sociale</span><input name="nome" value="{{ s.nome or '' }}" required maxlength="200" autocomplete="off" placeholder="Es. Carrozzeria Rossi S.n.c." {{ 'autofocus' if nuovo }}></label>
+      <div class="ios-segmenti" role="radiogroup" aria-label="Tipo di partner">
+        {% for k in tipi %}<label><input type="radio" name="tipo" value="{{ k }}" {{ 'checked' if s.tipo == k }} required><span>{{ sede_tipi.get(k, k).split(' (')[0] }}</span></label>{% endfor %}
+      </div>
+    </fieldset>
+    <fieldset class="gruppo-campi">
+      <legend>Indirizzo</legend>
+      {{ campi_indirizzo(s) }}
+    </fieldset>
+    <fieldset class="gruppo-campi">
+      <legend>Dati fiscali e documenti</legend>
+      {{ campi_fiscali(s) }}
+      <label class="campo"><span>Email per i DDT firmati <span class="tenue">(facoltativa)</span></span><input type="email" name="email_ddt" value="{{ s.email_ddt or '' }}" maxlength="200" placeholder="Es. amministrazione@azienda.it" autocomplete="off"></label>
+    </fieldset>
+    <div class="modulo-piede"><a class="btn" href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='utenze') }}">Annulla</a>
+      <button class="btn primario">{{ i('check', 's') }} {{ 'Crea il partner' if nuovo else 'Salva' }}</button></div>
+  </form>
+  {% if not nuovo %}
+  <form method="post" class="zona-pericolo">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="attiva">
+    <p class="tenue piccolo">{{ 'Disattivato non compare più nelle destinazioni del dealer; resta nei DDT già emessi.' if s.attiva else 'Questo partner è disattivato.' }}</p>
+    <button class="btn piccolo">{{ 'Disattiva il partner' if s.attiva else 'Riattiva il partner' }}</button>
+  </form>
+  {% endif %}
+</div>
+<div>
+  {% if not nuovo %}
+  <div class="cs-testa-sez"><h3>Account di {{ s.nome }}</h3>
+    <a class="btn piccolo primario" href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='utenze', nuovo='fornitore', partner=s.id) }}">{{ i('piu', 's') }} Aggiungi account</a></div>
+  {% if account %}
+  <div class="ios-gruppo">
+    {% for u in account %}
+    <a class="ios-riga cs-riga-link {{ 'spento' if not u.attivo }}" href="{{ url_for('piattaforma.utente_modifica', org_id=org.id, utente_id=u.id) }}">
+      <span class="ios-avatar">{{ u.nome|iniziali }}</span>
+      <span class="ios-testo"><b>{{ u.nome }}</b>
+        <small>{% for x in [mansioni[u.tipo].nome if u.tipo in mansioni and u.tipo != 'fornitore', u.qualifica, u.email] if x %}{{ ' · ' if not loop.first }}{{ x }}{% endfor %}</small></span>
+      <span class="cs-stato-acc">{% if not u.attivo %}<span class="ios-badge grigio">Disattivato</span>{% elif u.invito_in_attesa %}<span class="ios-badge arancio">Invito in attesa</span>{% else %}<small class="tenue">{{ u.ultimo_accesso_at|da_quanto if u.ultimo_accesso_at else 'mai entrato' }}</small>{% endif %}</span>
+      <span class="ios-chevron" aria-hidden="true">{{ i('chevron', 's') }}</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}<p class="ios-nota">Nessun account: aggiungine uno per far vedere a {{ s.nome }} le auto che ha da sé.</p>{% endif %}
+  {% else %}
+  <h3 class="ios-sezione">Dopo</h3>
+  <p class="ios-nota">Creato il partner, da qui aggiungi i suoi account: vedranno solo le auto che hanno da loro.</p>
+  {% endif %}
+</div>
+</div>
+{% endblock %}

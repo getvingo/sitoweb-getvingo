@@ -493,3 +493,23 @@
     <small class="tenue">Se il piazzale è allo stesso indirizzo della sua sede prende il nome della sede. Sulla mappa della rete compaiono solo la sede legale e le sedi secondarie, con i veicoli dei loro piazzali.</small></label>
 </div>
 {% endmacro %}
+
+{# 12/12/2026, richiesta dell'utente: nome e cognome in due campi; per gli account di prima già divisi da soli #}
+{% macro campi_nome(u=None, autofocus=False) %}
+<label class="campo"><span>Nome</span><input name="nome" value="{{ u.nome_proprio if u else '' }}" required maxlength="60" autocomplete="off" {{ 'autofocus' if autofocus }}></label>
+<label class="campo"><span>Cognome</span><input name="cognome" value="{{ u.cognome_vero if u else '' }}" maxlength="80" autocomplete="off"></label>
+{% endmacro %}
+
+{# 12/12/2026, richiesta dell'utente: se l'ultima posizione GPS è lontana dal luogo indicato l'auto è stata spostata
+   senza DDT: avviso e, al posto dell'indirizzo del luogo, quello dell'ultima posizione rilevata (Veicolo.fuori_posto) #}
+{% macro metri(d) %}{{ (d ~ ' m') if d < 1000 else ('%.1f'|format(d / 1000)).replace('.', ',') ~ ' km' }}{% endmacro %}
+{% macro indirizzo_posizione(v) %}<span class="indirizzo-posizione" {% if not v.posizione_indirizzo %}data-indirizzo-posizione="{{ url_for('main.api_indirizzo_posizione', veicolo_id=v.id) }}" data-lat="{{ v.lat }}" data-lon="{{ v.lon }}"{% endif %}>{{ v.posizione_indirizzo or 'indirizzo in lettura…' }}</span>{% endmacro %}
+{% macro dove_scritto(v) %}{% if v.fuori_posto %}{{ indirizzo_posizione(v) }}{% elif v.sede and v.sede.dove %}{{ v.sede.dove }}{% endif %}{% endmacro %}
+{% macro avviso_fuori_posto(v) %}{% set d = v.fuori_posto %}{% if d %}
+<div class="avviso-fuori-posto" role="status">{{ i('attenzione', 's') }}<span><b>Spostata senza DDT</b> · l'ultima posizione rilevata{% if v.posizione_at %} ({{ v.posizione_at|data('%d/%m %H:%M') }}){% endif %} è a {{ metri(d) }} da {{ v.sede.nome }}: {{ indirizzo_posizione(v) }}</span></div>
+{% endif %}{% endmacro %}
+
+{# 12/12/2026, richiesta dell'utente: negli elenchi (Home, Vetture per stato) l'auto si scrive come nelle Preparazioni:
+   logo, marca e modello, Nuovo/Usato, targa e ultime cifre del telaio #}
+{% macro auto_in_riga(v, altre=0) %}<div class="y-auto auto-in-riga">{{ marchio(v) }}<div><b>{{ v.descrizione }}{% if altre %} <span class="tenue">+ {{ altre }} auto</span>{% endif %}</b>
+  <small class="etichette-auto">{{ badge_condizione(v) }}{% if v.targa %} <span class="targa-chip">{{ v.targa }}</span>{% endif %} <span class="vin">…{{ v.vin[-8:] }}</span></small></div></div>{% endmacro %}

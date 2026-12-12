@@ -93,11 +93,18 @@ def create_app(config=None):
                 migrazioni.aggiorna_ruoli()
             except OperationalError:
                 pass
+            try:  # 12/12/2026: nome e cognome divisi anche per gli account già creati
+                if migrazioni.dividi_cognomi():
+                    db.session.commit()
+            except OperationalError:
+                db.session.rollback()
             try:  # 08/12/2026: pacchetti Start/Pro/Max e ingressi compresi, una volta, anche senza aprire la console
                 from .models import Piano
                 from . import vendite
                 if "piano" in db.inspect(db.engine).get_table_names() and Piano.query.first() is not None \
                         and vendite.aggiorna_pacchetti():
+                    db.session.commit()
+                if "piano" in db.inspect(db.engine).get_table_names() and vendite.pulisci_nomi_vecchi():
                     db.session.commit()
             except (OperationalError, IntegrityError):
                 db.session.rollback()

@@ -110,6 +110,40 @@ def rinomina_pacchetti():
                 break
 
 
+def pulisci_nomi_vecchi():
+    """12/12/2026, richiesta dell'utente ("non devo vedere Piazzale, Dealer, Gruppo"): a ogni avvio, non una volta sola.
+    Un pacchetto col nome vecchio diventa quello nuovo; se il nuovo c'è già, i dealer e le trattative passano al nuovo
+    e il vecchio si toglie. Anche i nomi scritti sui dealer ("Dealer (su misura)" → "Pro (su misura)"). Ritorna quanti."""
+    from .models import Prospect
+    n = 0
+    for vecchio, nuovo in NOMI_VECCHI.items():
+        p = Piano.query.filter_by(nome=vecchio).first()
+        if p is None:
+            continue
+        q = Piano.query.filter_by(nome=nuovo).first()
+        if q is None:
+            p.nome = nuovo
+        else:
+            for t in Prospect.query.filter_by(piano_id=p.id):
+                t.piano_id = q.id
+            db.session.delete(p)
+        n += 1
+    for o in Organizzazione.query.execution_options(tutte_le_organizzazioni=True).filter(Organizzazione.piano != ""):
+        for vecchio, nuovo in NOMI_VECCHI.items():
+            if o.piano == vecchio or (o.piano or "").startswith(vecchio + " "):
+                o.piano = nuovo + o.piano[len(vecchio):]
+                n += 1
+                break
+    for p in Piano.query:
+        for vecchio, nuovo in NOMI_VECCHI.items():
+            for campo in ("descrizione", "destinato"):
+                v = getattr(p, campo) or ""
+                if f"pacchetto {vecchio}" in v or f"del {vecchio}" in v:
+                    setattr(p, campo, v.replace(f"pacchetto {vecchio}", f"pacchetto {nuovo}").replace(f"del {vecchio}", f"del {nuovo}"))
+                    n += 1
+    return n
+
+
 def assegna_ingressi_compresi():
     """08/12/2026: ai dealer con un prezzo e senza ingressi compresi si dà la stima (media degli ultimi mesi o, se non
     c'è, lo stock di oggi diviso 2,5: lo stock si rinnova in circa due mesi e mezzo). Ritorna quanti."""

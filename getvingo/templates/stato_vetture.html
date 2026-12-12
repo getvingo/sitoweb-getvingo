@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macro.html" import i, logo_marca, calendario_mese %}
+{% from "_macro.html" import i, logo_marca, calendario_mese, auto_in_riga %}
 {% set titoli = {'in-viaggio': ('In viaggio', 'Auto su strada con un DDT aperto: tratta, chi la porta, partenza e arrivo previsto.'),
                  'da-ritirare': ('Da ritirare', 'Lavoro finito dal fornitore o DDT da ritirare: dove sono, da quando, chi le riporta ed entro quando.'),
                  'consegnate': ('Consegnate', 'Consegne al cliente confermate: il calendario del mese e l\'elenco.')} %}
@@ -11,8 +11,7 @@
 <div class="y-home">
 <div class="titolo-pagina"><div><div class="sopratitolo">Vetture per stato</div><h1>{{ titolo }}</h1><p class="descrizione-pagina">{{ descrizione }}</p></div></div>
 
-{% macro vettura(v) %}<div class="y-auto">{{ logo_marca(v.marca, 30) }}<div><b>{{ v.descrizione }}</b>
-  <small class="y-vin"><span class="y-mono">…{{ v.vin[-8:] }}</span>{% if v.targa %} · {{ v.targa }}{% endif %}</small></div></div>{% endmacro %}
+{% macro vettura(v) %}{{ auto_in_riga(v) }}{% endmacro %}
 
 {% if chiave == 'in-viaggio' %}
 <div class="y-tre">
@@ -22,7 +21,7 @@
 </div>
 <section class="y-box">
   <div class="y-box-testa"><div><h2>Viaggi in corso</h2><span>Prima i ritardi, poi in ordine di partenza</span></div></div>
-  <div class="y-scorre"><table class="y-tab">
+  <div class="y-scorre"><table class="y-tab y-elenco fase-{{ chiave }}">
     <thead><tr><th>Vettura</th><th>DDT</th><th>Da → a</th><th>Chi la porta</th><th>Partita</th><th>Arrivo</th><th></th></tr></thead>
     <tbody>
     {% for r in righe %}{% set m = r.m %}
@@ -49,7 +48,7 @@
 </div>
 <section class="y-box">
   <div class="y-box-testa"><div><h2>Da riportare</h2><span>Prima i ritiri in ritardo e quelli senza DDT di rientro</span></div></div>
-  <div class="y-scorre"><table class="y-tab">
+  <div class="y-scorre"><table class="y-tab y-elenco fase-{{ chiave }}">
     <thead><tr><th>Vettura</th><th>Dove si trova</th><th>DDT di ritiro</th><th>Chi la ritira</th><th>Entro</th><th></th></tr></thead>
     <tbody>
     {% for r in righe %}
@@ -77,7 +76,7 @@
 </section>
 <section class="y-box">
   <div class="y-box-testa"><div><h2>Consegnate · {{ calendario.titolo }}</h2><span class="dato">{{ righe|length }} {{ 'consegna' if righe|length == 1 else 'consegne' }} nel mese</span></div></div>
-  <div class="y-scorre"><table class="y-tab">
+  <div class="y-scorre"><table class="y-tab y-elenco fase-{{ chiave }}">
     <thead><tr><th>Vettura</th><th>Consegnata</th><th>Sede</th><th>Cliente · venditore</th><th></th></tr></thead>
     <tbody>
     {% for v in righe %}

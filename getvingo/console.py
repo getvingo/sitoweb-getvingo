@@ -54,7 +54,7 @@ MANSIONI_CONSOLE = {
 AREE_PAGINE = {
     "dealer": ("clienti", "cliente", "cliente_dati", "nuova", "cambia_stato", "rimanda_invito", "utente_attivo",
                "funzioni_pagina", "funzioni_salva", "mansioni_salva", "richiesta_accesso", "richiesta_annulla", "nota",
-               "entra", "mappa", "segna_prova"),
+               "entra", "mappa", "segna_prova", "tipologie", "tipologia_globale"),
     "incassi": ("incassi", "incassi_csv", "stock_fee_csv", "pagamento_nuovo", "pagamento_aggiorna", "prezzo_salva", "fattura_carica",
                 "fattura_scarica", "fattura_elimina", "cliente_fatturazione"),
     "analisi": ("analisi",),
@@ -989,7 +989,7 @@ def mappa_generale(con_prova=False):
             punti.append({"lat": s.lat, "lon": s.lon, "nome": s.nome, "dove": s.dove or "", "tipo": "sede",
                           "legale": bool(s.sede_legale), "piazzali": len(pz),
                           "dealer": clienti_ok[oid].nome, "colore": colori[oid], "auto": n,
-                          "url": f"/piattaforma/cliente/{oid}?scheda=rete"})
+                          "url": f"/piattaforma/cliente/{oid}?scheda=account#rete"})
     for chiave, lista in gruppi.items():
         s = lista[0]
         dealer = sorted({clienti_ok[x.org_id].nome for x in lista})

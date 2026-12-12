@@ -2278,3 +2278,44 @@ def elimina_fornitore(sede, admin):
     if vettore is not None and vettore in db.session:
         vettore.attivo = False
     return False
+
+
+def sposta_account(u, org, sede, chiave):
+    """12/12/2026, richiesta dell'utente: l'amministratore sposta un account da un gruppo all'altro (dipendente del
+    dealer ↔ partner lavorazioni, o da un partner a un altro). sede = None per i dipendenti, altrimenti il partner;
+    chiave = la tipologia nel gruppo nuovo. Ritorna il testo del cambio per il registro."""
+    from . import funzioni
+    from .models import Utente
+    if u.supporto or u.eliminato:
+        raise Vietato("Questo account non si sposta.")
+    base = funzioni.base_di(chiave, org)
+    if sede is None:
+        if base not in Utente.RUOLI_INTERNI:
+            raise Vietato("Scegli una tipologia da dipendente del dealer.")
+    else:
+        if base != "fornitore":
+            raise Vietato("Scegli una tipologia da partner lavorazioni.")
+        if not sede.esterna or sede.org_id != org.id:
+            raise Vietato("Scegli un partner lavorazioni del dealer.")
+    if sede is None and u.ruolo != "fornitore" or sede is not None and u.sede_id == sede.id:
+        raise Vietato("L'account è già in questo gruppo: per cambiare la tipologia usa i suoi dati.")
+    if u.ruolo == "admin" and u.attivo and Utente.query.filter(
+            Utente.org_id == org.id, Utente.ruolo == "admin", Utente.attivo.is_(True), Utente.id != u.id,
+            Utente.supporto.isnot(True), Utente.eliminato.isnot(True)).execution_options(
+            tutte_le_organizzazioni=True).count() == 0:
+        raise Vietato("È l'unico amministratore attivo del dealer: prima nominane un altro.")
+    ritiri = Movimento.query.filter_by(assegnato_a_id=u.id, stato="predisposto").execution_options(
+        tutte_le_organizzazioni=True).count()
+    if ritiri:
+        raise Vietato(f"Ha {ritiri} ritir{'o' if ritiri == 1 else 'i'} da fare assegnat{'o' if ritiri == 1 else 'i'}: "
+                      "prima assegnali a un'altra persona.")
+    pieno = funzioni.controlla_posti(org, chiave, escluso_id=u.id)
+    if pieno:
+        raise Vietato(pieno)
+    prima = u.sede.nome if u.ruolo == "fornitore" and u.sede is not None else org.nome
+    funzioni.applica_tipologia(u, chiave, org)
+    u.sede_id = sede.id if sede is not None else None
+    u.sede_lavoro_id = None
+    g.pop("_permessi", None)
+    dopo = sede.nome if sede is not None else org.nome
+    return f"spostato da {prima} a {dopo} come {funzioni.nome_ruolo(chiave, org)}"
