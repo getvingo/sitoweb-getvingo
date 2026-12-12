@@ -2,22 +2,33 @@
 {% from "_macro.html" import i, indietro %}
 {% block contenuto %}
 <div class="titolo-pagina"><div>{{ indietro(torna) }}<h1>{{ u.nome }}</h1></div></div>
-<form method="post" class="scheda" data-una-volta>
+{# 12/12/2026 notte, richiesta dell'utente: stesso stile del foglio "Nuovo account" (gruppi, due colonne, piede a destra) #}
+<form method="post" class="scheda modulo" data-una-volta>
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-  <div class="griglia-2">
-    <label class="campo"><span>Nome e cognome</span><input name="nome" value="{{ u.nome }}" required></label>
-    <label class="campo"><span>Email</span><input type="email" name="email" value="{{ u.email }}" required></label>
-    {% if u.ruolo == 'fornitore' %}
-    <label class="campo"><span>Azienda (gruppo)</span><select name="sede_id">{% for s in fornitori %}<option value="{{ s.id }}" {{ 'selected' if s.id == u.sede_id }}>{{ s.nome }}</option>{% endfor %}</select></label>
-    {% elif u.id != g.utente.id %}
-    <label class="campo"><span>Ruolo</span><select name="ruolo">{% for k, n in ruoli.items() %}<option value="{{ k }}" {{ 'selected' if k == u.ruolo }}>{{ n }}</option>{% endfor %}</select></label>
+  <fieldset class="gruppo-campi">
+    <legend>Chi è</legend>
+    <div class="campi-2">
+      <label class="campo"><span>Nome e cognome</span><input name="nome" value="{{ u.nome }}" required></label>
+      <label class="campo"><span>Email</span><input type="email" name="email" value="{{ u.email }}" required></label>
+    </div>
+  </fieldset>
+  <fieldset class="gruppo-campi">
+    <legend>{{ 'Partner' if u.ruolo == 'fornitore' else 'Tipologia' }}</legend>
+    <div class="campi-2">
+      {% if u.ruolo == 'fornitore' %}
+      <label class="campo"><span>Azienda (gruppo)</span><select name="sede_id">{% for s in fornitori %}<option value="{{ s.id }}" {{ 'selected' if s.id == u.sede_id }}>{{ s.nome }}</option>{% endfor %}</select></label>
+      {% elif u.id != g.utente.id %}
+      <label class="campo"><span>Ruolo</span><select name="ruolo">{% for k, n in ruoli.items() %}<option value="{{ k }}" {{ 'selected' if k == u.tipo }}>{{ n }}</option>{% endfor %}</select></label>
+      {% else %}
+      <div class="campo"><span>Ruolo</span><p class="cs-valore">{{ nome_ruolo(u.tipo) }}</p></div>
+      {% endif %}
+      <label class="campo"><span>Nuova password <span class="tenue">(lascia vuoto per non cambiarla)</span></span><input type="password" name="password" minlength="8" autocomplete="new-password"><small>Meglio mandare il link qui sotto: la sceglie lui e tu non la conosci.</small></label>
+    </div>
+    {% if u.id != g.utente.id %}
+    <label class="spunta"><input type="checkbox" name="attivo" value="1" {{ 'checked' if u.attivo }}><span><b>Account attivo</b>: togli la spunta per bloccare l'accesso senza perdere lo storico.</span></label>
     {% endif %}
-    <label class="campo"><span>Nuova password <span class="tenue">(lascia vuoto per non cambiarla)</span></span><input type="password" name="password" minlength="8" autocomplete="new-password"><small>Meglio mandare il link qui sotto: la sceglie lui e tu non la conosci.</small></label>
-  </div>
-  {% if u.id != g.utente.id %}
-  <label class="spunta"><input type="checkbox" name="attivo" value="1" {{ 'checked' if u.attivo }}><span><b>Account attivo</b>: togli la spunta per bloccare l'accesso senza perdere lo storico.</span></label>
-  {% endif %}
-  <button class="btn primario pieno">Salva</button>
+  </fieldset>
+  <div class="modulo-piede"><a class="btn" href="{{ torna }}">Annulla</a><button class="btn primario">Salva</button></div>
 </form>
 
 <h2>{{ i('chiave') }} Accesso</h2>
@@ -28,13 +39,13 @@
   {% if u.attivo %}
   <form method="post" data-una-volta>
     <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="link">
-    <button class="btn">{{ i('chiave', 's') }} {{ 'Rimanda l’invito' if u.invito_in_attesa else 'Manda un link per scegliere una nuova password' }}</button>
+    <button class="btn piccolo">{{ i('chiave', 's') }} {{ 'Rimanda l’invito' if u.invito_in_attesa else 'Manda un link per scegliere una nuova password' }}</button>
   </form>
   <p class="tenue piccolo">{% if posta_attiva %}Gli arriva per email; se serve, potrai anche copiarlo e mandarlo tu.{% else %}L'invio delle email non è attivo: avrai un link da copiare e mandare tu.{% endif %}</p>
   {% if u.id != g.utente.id %}
   <form method="post" data-una-volta onsubmit="return confirm('Generare una nuova password per {{ u.nome }}? Quella attuale smette di funzionare.')">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="genera_password">
-    <button class="btn">{{ i('chiave', 's') }} Genera una nuova password e mostramela</button>
+    <button class="btn piccolo">{{ i('chiave', 's') }} Genera una nuova password e mostramela</button>
   </form>
   <p class="tenue piccolo" style="margin-bottom:0">La password attuale non si può vedere: il portale non la conserva (ne tiene solo un'impronta non reversibile). Generandone una nuova la vedi una volta e la comunichi tu.</p>
   {% endif %}

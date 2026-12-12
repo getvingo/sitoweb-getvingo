@@ -219,6 +219,11 @@ class Utente(PerOrganizzazione, db.Model):
     mansione_console = db.Column(db.String(20))
     # 12/12/2026: telefono dell'account (dalla dashboard amministratore), per contattarlo e mandargli il link
     telefono = db.Column(db.String(30), default="")
+    # 12/12/2026 notte, richieste dell'utente: tipologia in più del dealer (funzioni.extra, "t1"…; vuota = quella di
+    # Getvingo in "ruolo"), mansione scritta a parole (es. "Addetto al lavaggio") e sede dove lavora di solito
+    tipologia = db.Column(db.String(20), default="")
+    qualifica = db.Column(db.String(80), default="")
+    sede_lavoro_id = db.Column(db.Integer)
     # eliminato dall'admin ma presente nello storico (DDT, movimenti): non entra e non compare negli elenchi
     eliminato = db.Column(db.Boolean, default=False)
 
@@ -229,6 +234,16 @@ class Utente(PerOrganizzazione, db.Model):
     @property
     def interno(self):
         return self.ruolo in self.RUOLI_INTERNI
+
+    @property
+    def tipo(self):
+        """La tipologia dell'account per il suo dealer: quella in più se c'è, altrimenti il ruolo di Getvingo."""
+        from .funzioni import chiave_di
+        return chiave_di(self)
+
+    @property
+    def sede_lavoro(self):
+        return db.session.get(Sede, self.sede_lavoro_id) if self.sede_lavoro_id else None
 
     # Cosa può MODIFICARE ogni mansione (22/11/2026 notte, richiesta dell'utente dopo l'analisi
     # knowledge/analisi-utenze-v1.txt). Tutte le mansioni VEDONO tutte le auto, i DDT e i danni; tutte toccano

@@ -9,11 +9,16 @@
 
 <form method="post" data-una-volta data-dati-auto>
   {{ csrf_input() }}
-  <div class="scheda">
+  <div class="scheda modulo">
+  <fieldset class="gruppo-campi">
+    <legend>Telaio</legend>
     <label class="campo"><span>VIN · controlla carattere per carattere</span>
       <input name="vin" id="vin" value="{{ form.get('vin', '') }}" maxlength="17" minlength="17" pattern="[A-HJ-NPR-Za-hj-npr-z0-9]{17}" title="17 caratteri: lettere e numeri, senza I, O e Q" required
              autocapitalize="characters" autocomplete="off" spellcheck="false" class="input-vin">
     </label>
+  </fieldset>
+  <fieldset class="gruppo-campi">
+    <legend>Il veicolo</legend>
     <span class="etichetta-campo">Nuova, usata o importata</span>
     <div class="scelta-tipo" role="radiogroup" aria-label="Nuova, usata o importata">
       <label><input type="radio" name="condizione" value="nuovo" required {{ 'checked' if form.get('condizione') == 'nuovo' }}> {{ i('brilla', 's') }} Nuova</label>
@@ -30,18 +35,24 @@
     </div>
     <label class="campo"><span>Targa <span class="tenue">(facoltativa)</span></span>
       <input name="targa" value="{{ form.get('targa', '') }}" maxlength="12" autocapitalize="characters" class="vin" placeholder="Es. GH123AB"></label>
-    <div class="griglia-2">
+  </fieldset>
+  <fieldset class="gruppo-campi">
+    <legend>Marca e modello</legend>
+    <div class="campi-2">
       <label class="campo"><span>Marca</span><input name="marca" value="{{ form.get('marca', '') }}" required autocapitalize="words"></label>
       <label class="campo"><span>Modello</span><input name="modello" value="{{ form.get('modello', '') }}" required autocapitalize="words"></label>
     </div>
     {{ campi_versione(form) }}
-    <div class="griglia-2">
+  </fieldset>
+  <fieldset class="gruppo-campi">
+    <legend>In stock</legend>
+    <div class="campi-2">
       <label class="campo"><span>In stock dal</span><input type="date" name="in_stock_dal" value="{{ form.get('in_stock_dal', '') }}" max="{{ adesso().date().isoformat() }}" required></label>
     </div>
-  </div>
+  </fieldset>
   {% if puo_posizione %}
-  <div class="scheda correggi-posizione" style="margin-top:12px">
-    <h3 style="margin-top:0">{{ i('pin', 's') }} Dove si trova</h3>
+  <fieldset class="gruppo-campi correggi-posizione">
+    <legend>Dove si trova</legend>
     <input type="hidden" name="lat" value="{{ form.get('lat', '') }}">
     <input type="hidden" name="lon" value="{{ form.get('lon', '') }}">
     <label class="campo"><span>Sede, piazzale o partner lavorazioni</span>
@@ -51,7 +62,7 @@
         {% endfor %}</select></label>
     <div class="lavoro-fornitore" data-lavoro-fornitore>
       <p class="tenue piccolo" style="margin-top:0">Dal fornitore l'auto va <b>in lavorazione</b>: indica cosa deve fare. Il fornitore la vede tra le sue e conferma la fine dei lavori.</p>
-      <div class="griglia-2">
+      <div class="campi-2">
         <label class="campo"><span>Lavorazione da fare</span>
           <select name="lavorazione"><option value="">Scegli…</option>
             {% for l in lavorazioni %}<option {{ 'selected' if form.get('lavorazione') == l }}>{{ l }}</option>{% endfor %}</select></label>
@@ -61,10 +72,10 @@
     </div>
     <div class="correggi-mappa" style="height:300px;border-radius:var(--r-s);overflow:hidden;margin-bottom:8px"></div>
     <p class="tenue piccolo" style="margin:0">Trascina il segnaposto o tocca la mappa sul punto esatto; cambiando luogo il punto va sul luogo scelto. Solo amministratore: niente DDT e nessuna traccia, “Posizione aggiornata” non cambia.</p>
-  </div>
+  </fieldset>
   {% endif %}
-  <div class="barra-azione">
-    <button type="submit" class="btn primario pieno">{{ i('check') }} Salva le modifiche</button>
+  <div class="modulo-piede"><a class="btn" href="{{ url_for('main.veicolo', veicolo_id=v.id) }}">Annulla</a>
+    <button type="submit" class="btn primario">{{ i('check', 's') }} Salva le modifiche</button></div>
   </div>
 </form>
 {% endblock %}

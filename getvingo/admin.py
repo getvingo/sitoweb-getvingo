@@ -408,8 +408,11 @@ RUOLI_INTERNI = {k: Utente.RUOLI[k] for k in Utente.RUOLI_INTERNI}
 
 def _ruoli_interni():
     """Le mansioni con il nome scelto per questa concessionaria (02/12/2026)."""
-    attivi = funzioni.ruoli_attivi(g.utente.organizzazione)
-    return {k: funzioni.nome_ruolo(k) for k in Utente.RUOLI_INTERNI if attivi is None or k in attivi}
+    org = g.utente.organizzazione
+    attivi = funzioni.ruoli_attivi(org)
+    # 12/12/2026 notte: anche le tipologie in più create da Getvingo per il dealer
+    return {k: v["nome"] for k, v in funzioni.mansioni(org).items()
+            if v["base"] in Utente.RUOLI_INTERNI and (attivi is None or v["base"] in attivi)}
 
 
 def _crea_utente(ruolo, sede_id=None):
@@ -430,14 +433,17 @@ def _crea_utente(ruolo, sede_id=None):
     if pieno:
         flash(pieno, "errore")
         return None
+    chiave, ruolo = ruolo, funzioni.base_di(ruolo, g.utente.organizzazione) or ruolo
     if password:
         u = Utente(nome=_testo("nome"), email=email, ruolo=ruolo, sede_id=sede_id)
+        funzioni.applica_tipologia(u, chiave, g.utente.organizzazione)
         u.imposta_password(password)
         db.session.add(u)
         db.session.commit()
         flash(f"{u.nome} aggiunto: comunicagli tu la password, potrà cambiarla dal suo menu.", "ok")
         return None
     u = accessi.nuovo_utente_invitato(_testo("nome"), email, ruolo, sede_id)
+    funzioni.applica_tipologia(u, chiave, g.utente.organizzazione)
     u.invito_in_attesa = True
     db.session.commit()
     return _esito_link(u, "invito")
@@ -477,7 +483,7 @@ def gruppo_concessionaria():
     a = Azienda.query.first() or Azienda(ragione_sociale="")
     if request.method == "POST":
         if request.form.get("azione") == "utente":
-            ruolo = request.form.get("ruolo") if request.form.get("ruolo") in RUOLI_INTERNI else "backoffice"
+            ruolo = request.form.get("ruolo") if request.form.get("ruolo") in _ruoli_interni() else "backoffice"
             esito = _crea_utente(ruolo)
             if esito is not None:
                 return esito
@@ -595,12 +601,13 @@ def utente(utente_id):
         else:
             u.nome, u.email = _testo("nome"), email
             nuovo_ruolo = request.form.get("ruolo")
+            scelte = _ruoli_interni()
             pieno = (funzioni.controlla_posti(g.utente.organizzazione, nuovo_ruolo, escluso_id=u.id)
-                     if nuovo_ruolo in RUOLI_INTERNI and nuovo_ruolo != u.ruolo else None)
+                     if nuovo_ruolo in scelte and nuovo_ruolo != u.tipo else None)
             if pieno:
                 flash(pieno, "errore")
-            elif u.ruolo != "fornitore" and nuovo_ruolo in RUOLI_INTERNI and u.id != g.utente.id:
-                u.ruolo = nuovo_ruolo
+            elif u.ruolo != "fornitore" and nuovo_ruolo in scelte and u.id != g.utente.id:
+                funzioni.applica_tipologia(u, nuovo_ruolo, g.utente.organizzazione)
             if u.ruolo == "fornitore" and request.form.get("sede_id", type=int):
                 nuova = db.session.get(Sede, request.form.get("sede_id", type=int))
                 if nuova is not None and nuova.esterna:

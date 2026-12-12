@@ -17,14 +17,7 @@
     <h1>{{ org.nome }}</h1>
     <p>{% if org.demo_getvingo %}<span class="ios-badge blu">Demo GETVINGO</span>{% elif org.prova %}<span class="ios-badge blu">{{ 'Demo temporanea' if org.demo_scade else 'Di prova' }}</span>{% endif %}{% if fase %}<a class="ios-badge blu" href="{{ url_for('piattaforma.clienti', fase=fase) }}" title="Fase del dealer">{{ {'onboarding': 'Onboarding', 'prova': 'In prova', 'attivi': 'Attivo', 'sospesi': 'Sospeso'}[fase] }}</a> {% if mancano %}<a class="cs-manca-avvio" href="{{ url_for('piattaforma.cliente', org_id=org.id) }}#avvio">manca {{ mancano|join(', ')|lower }}</a> {% endif %}{% endif %}{% if not fase or fase == 'onboarding' %}{{ badge_stato(stato) }} {% endif %}{{ badge_salute(salute) }} <span class="tenue">{{ org.piano or 'Nessun pacchetto' }}{% if org.canone_netto_cent %} · {{ org.canone_netto_cent|euro }}/mese{% endif %}</span></p>
   </div>
-  <div class="azioni-titolo">
-    {% if aperta %}
-    <form method="post" action="{{ url_for('piattaforma.entra', org_id=org.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      <button class="btn primario">{{ i('freccia', 's') }} Entra per assistenza</button></form>
-    {% else %}
-    <a class="btn" href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='assistenza') }}">{{ i('chiave', 's') }} Assistenza a distanza</a>
-    {% endif %}
-  </div>
+  {# 12/12/2026 notte, richiesta dell'utente: l'assistenza a distanza sta solo nella scheda Assistenza #}
 </header>
 
 <nav class="cs-schede cs-schede-dealer" aria-label="Sezioni">
@@ -67,14 +60,17 @@
   <h2>Contratto e limiti</h2>
   <form method="post" action="{{ url_for('piattaforma.cliente_dati', org_id=org.id) }}" class="cs-griglia-campi">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <h3 class="cs-legenda">Dealer</h3>
     <label class="campo"><span>Nome</span><input name="nome" value="{{ org.nome }}"></label>
+    <label class="campo"><span>Tipo di dealer</span><select name="tipo_cliente">{% for k, v in org.TIPI_CLIENTE.items() %}<option value="{{ k }}" {{ 'selected' if (org.tipo_cliente or 'concessionaria') == k }}>{{ v }}</option>{% endfor %}</select></label>
+    <label class="campo cs-largo"><span>Marchi del mandato (solo concessionarie)</span><input name="marchi_mandato" value="{{ org.marchi_mandato or '' }}" placeholder="Es. Volkswagen, Audi, Škoda"></label>
+    <h3 class="cs-legenda">Contratto</h3>
     <label class="campo"><span>Cliente dal</span><input type="date" name="contratto_dal" value="{{ org.contratto_dal.isoformat() if org.contratto_dal else '' }}"></label>
     <label class="campo"><span>In prova fino al</span><input type="date" name="prova_fino" value="{{ org.prova_fino.isoformat() if org.prova_fino else '' }}"></label>
+    <h3 class="cs-legenda">Limiti</h3>
     <label class="campo"><span>Veicoli compresi</span><input name="limite_auto" inputmode="numeric" value="{{ org.limite_auto or '' }}" placeholder="illimitati"></label>
     <label class="campo"><span>Account compresi</span><input name="limite_utenti" inputmode="numeric" value="{{ org.limite_utenti or '' }}" placeholder="illimitati"></label>
     <label class="campo"><span>Adesivi NFC compresi</span><input name="limite_adesivi" inputmode="numeric" value="{{ org.limite_adesivi or '' }}" placeholder="illimitati"></label>
-    <label class="campo"><span>Tipo di dealer</span><select name="tipo_cliente">{% for k, v in org.TIPI_CLIENTE.items() %}<option value="{{ k }}" {{ 'selected' if (org.tipo_cliente or 'concessionaria') == k }}>{{ v }}</option>{% endfor %}</select></label>
-    <label class="campo cs-largo"><span>Marchi del mandato (solo concessionarie)</span><input name="marchi_mandato" value="{{ org.marchi_mandato or '' }}" placeholder="Es. Volkswagen, Audi, Škoda"></label>
     <div class="cs-azioni-campi"><button class="btn primario">Salva</button></div>
   </form>
   <p class="tenue piccolo spiega">Oltre i limiti il portale non si blocca: gli amministratori del cliente vedono un avviso e qui la salute lo segnala.</p>
@@ -136,10 +132,11 @@
 {# ------------------------------------------------------------------ ACCOUNT #}
 {% if scheda == 'account' %}
 {# 12/12/2026, richiesta dell'utente: account divisi per tipologia; la riga intera apre la pagina dell'account con
-   tutte le sue impostazioni; tipologie da aggiungere, togliere e rinominare (solo il nome che vede il dealer) #}
-<p class="descrizione-pagina">Le persone che usano il portale di {{ org.nome }}, divise per tipologia di utenza. Tocca una riga per vedere e cambiare tutto dell'account. Ogni tipologia si può rinominare: cambia solo il nome che vede il dealer, per Getvingo resta la stessa tipologia (statistiche uguali per tutti i dealer).</p>
+   tutte le sue impostazioni; tipologie da aggiungere, togliere e rinominare (solo il nome che vede il dealer).
+   12/12/2026 notte: dipendenti della concessionaria e partner lavorazioni separati, tipologie in più create dal gestore #}
+<p class="descrizione-pagina">Le persone che usano il portale di {{ org.nome }}: prima i dipendenti della concessionaria, poi l'ecosistema dei partner lavorazioni, divisi per tipologia. Tocca una riga per vedere e cambiare tutto dell'account. Le tipologie si rinominano e se ne creano di nuove (es. due Preparatore, uno per il lavaggio e uno per l'elettronica): per Getvingo ognuna conta come la sua tipologia di base, così le statistiche restano uguali per tutti i dealer.</p>
 <div class="cs-account-testa">
-  <p class="cs-account-conta"><b>{{ utenti|selectattr('attivo')|list|length }}</b> account attivi · {{ tipologie|selectattr(1)|list|length }} tipologie</p>
+  <p class="cs-account-conta"><b>{{ utenti|selectattr('attivo')|list|length }}</b> account attivi · {{ (tipologie + tipologie_partner)|selectattr(1)|list|length }} tipologie</p>
   <div class="cs-account-azioni">
     {# 12/12/2026: riepilogo di cosa può e non può fare ogni account, in PDF o per Excel #}
     <details class="cs-menu-file">
@@ -153,53 +150,74 @@
   </div>
 </div>
 
-{# 12/12/2026, richiesta dell'utente: un solo "Aggiungi account" in alto a destra per tutte le tipologie, con più campi #}
+{% set nuovo_partner = mansioni.get(nuovo_ruolo, {}).get('base') == 'fornitore' %}
 <dialog class="foglio cs-foglio-account" id="foglio-account" aria-labelledby="foglio-account-titolo" {{ 'data-apri-subito' if nuovo_ruolo }}>
-  <form method="post" action="{{ url_for('piattaforma.utente_nuovo', org_id=org.id) }}" data-una-volta>
+  <form method="post" action="{{ url_for('piattaforma.utente_nuovo', org_id=org.id) }}" data-una-volta data-scelta-account>
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     <span class="maniglia" aria-hidden="true"></span>
     <div class="foglio-testa"><div><h2 id="foglio-account-titolo">Nuovo account</h2><p class="tenue">{{ org.nome }}</p></div>
       <button type="button" class="btn-link" data-chiudi-foglio>✕ Chiudi</button></div>
+
+    {# 12/12/2026 notte, richiesta dell'utente: due strade distinte, dipendente o partner #}
+    <div class="ios-segmenti cs-chi-account" role="radiogroup" aria-label="Di chi è l'account">
+      <label><input type="radio" name="tipo_account" value="dipendente" {{ 'checked' if not nuovo_partner }}><span>Dipendente della concessionaria</span></label>
+      <label><input type="radio" name="tipo_account" value="partner" {{ 'checked' if nuovo_partner }} {{ 'disabled' if not (partner and scelta_partner) }}><span>Partner lavorazioni</span></label>
+    </div>
+    {% if not (partner and scelta_partner) %}<p class="ios-nota cs-nota-stretta">{% if not scelta_partner %}I partner lavorazioni non sono compresi nel pacchetto di {{ org.nome }}.{% else %}{{ org.nome }} non ha ancora partner lavorazioni: li crea il dealer in Gestione → Destinazioni esterne.{% endif %}</p>{% endif %}
+
+    <fieldset class="cs-gruppo-campi" data-per="partner">
+      <legend>Partner</legend>
+      <label class="campo"><span>Lavora per</span>
+        <select name="sede_id" required>{% for s in partner %}<option value="{{ s.id }}">{{ s.nome }}{% if s.comune %} · {{ s.comune }}{% endif %}</option>{% endfor %}</select></label>
+    </fieldset>
 
     <fieldset class="cs-gruppo-campi">
       <legend>Chi è</legend>
       <div class="cs-campi-2">
         <label class="campo"><span>Nome</span><input name="nome" required autocomplete="off" maxlength="60" autofocus></label>
         <label class="campo"><span>Cognome</span><input name="cognome" autocomplete="off" maxlength="60"></label>
-        <label class="campo"><span>Email</span><input type="email" name="email" required autocomplete="off" maxlength="200" placeholder="nome@dealer.it"></label>
-        <label class="campo"><span>Telefono (facoltativo)</span><input type="tel" name="telefono" inputmode="tel" maxlength="30" placeholder="+39 333 123 4567"></label>
+        <label class="campo"><span>Email</span><input type="email" name="email" required autocomplete="off" maxlength="200" placeholder="nome@azienda.it"></label>
+        <label class="campo"><span>Mansione (facoltativa)</span><input name="qualifica" maxlength="80" autocomplete="off" placeholder="Es. Addetto al lavaggio"></label>
+      </div>
+      <div class="cs-campi-2" data-per="dipendente">
+        <label class="campo"><span>Sede di lavoro</span>
+          <select name="sede_lavoro_id"><option value="">Nessuna in particolare</option>{% for s in sedi_proprie %}<option value="{{ s.id }}">{{ s.nome }}{% if s.comune %} · {{ s.comune }}{% endif %}</option>{% endfor %}</select></label>
+        <label class="campo"><span>Come sposta di solito le auto</span>
+          <select name="mezzo"><option value="">Lo sceglie lui</option>{% for x in mezzi %}<option>{{ x }}</option>{% endfor %}</select></label>
       </div>
     </fieldset>
 
-    <fieldset class="cs-gruppo-campi">
+    <fieldset class="cs-gruppo-campi" data-per="dipendente">
       <legend>Tipologia</legend>
       <div class="cs-tipi-scelta">
         {% for k, nome in scelta.items() %}
         {% set posti = mansioni[k].max %}{% set pieno = posti and conta_ruoli.get(k, 0) >= posti %}
-        <label class="cs-tipo-opz {{ 'pieno' if pieno }}"><input type="radio" name="ruolo" value="{{ k }}" required {{ 'checked' if k == (nuovo_ruolo or 'backoffice') and not pieno }} {{ 'disabled' if pieno }}>
-          <span><b>{{ nome }}</b><small>{{ descr_ruoli.get(k, '') }}</small>
+        <label class="cs-tipo-opz {{ 'pieno' if pieno }}"><input type="radio" name="ruolo" value="{{ k }}" required {{ 'checked' if k == (nuovo_ruolo if nuovo_ruolo in scelta else 'backoffice') and not pieno }} {{ 'disabled' if pieno }}>
+          <span><b>{{ nome }}</b><small>{% if mansioni[k].extra %}Tipologia in più, come {{ mansioni[k].nome_base }} con le sue autorizzazioni.{% else %}{{ descr_ruoli.get(k, '') }}{% endif %}</small>
             <small class="cs-posti">{{ conta_ruoli.get(k, 0) }}{% if posti %} di {{ posti }}{% endif %} account{{ ' · completo' if pieno }}</small></span></label>
         {% endfor %}
-        {% if partner and fornitore_ok %}
-        {% set posti = mansioni['fornitore'].max %}{% set pieno = posti and conta_ruoli.get('fornitore', 0) >= posti %}
-        <label class="cs-tipo-opz {{ 'pieno' if pieno }}"><input type="radio" name="ruolo" value="fornitore" {{ 'checked' if nuovo_ruolo == 'fornitore' and not pieno }} {{ 'disabled' if pieno }}>
-          <span><b>{{ mansioni['fornitore'].nome }}</b><small>{{ descr_ruoli.fornitore }}</small>
-            <small class="cs-posti">{{ conta_ruoli.get('fornitore', 0) }}{% if posti %} di {{ posti }}{% endif %} account{{ ' · completo' if pieno }}</small></span></label>
-        {% endif %}
       </div>
-      {% if partner %}
-      <label class="campo" data-account-partner hidden><span>Lavora per il partner</span>
-        <select name="sede_id">{% for s in partner %}<option value="{{ s.id }}">{{ s.nome }}{% if s.comune %} · {{ s.comune }}{% endif %}</option>{% endfor %}</select></label>
-      {% endif %}
-      <label class="campo"><span>Come sposta di solito le auto (facoltativo, va nel suo profilo di guida)</span>
-        <select name="mezzo"><option value="">Lo sceglie lui</option>{% for x in mezzi %}<option>{{ x }}</option>{% endfor %}</select></label>
     </fieldset>
+
+    {% if scelta_partner|length > 1 %}
+    <fieldset class="cs-gruppo-campi" data-per="partner">
+      <legend>Tipologia</legend>
+      <div class="cs-tipi-scelta">
+        {% for k, nome in scelta_partner.items() %}
+        {% set posti = mansioni[k].max %}{% set pieno = posti and conta_ruoli.get(k, 0) >= posti %}
+        <label class="cs-tipo-opz {{ 'pieno' if pieno }}"><input type="radio" name="ruolo_partner" value="{{ k }}" required {{ 'checked' if k == (nuovo_ruolo if nuovo_partner else 'fornitore') and not pieno }} {{ 'disabled' if pieno }}>
+          <span><b>{{ nome }}</b><small>{% if mansioni[k].extra %}Tipologia in più dei partner.{% else %}{{ descr_ruoli.fornitore }}{% endif %}</small>
+            <small class="cs-posti">{{ conta_ruoli.get(k, 0) }}{% if posti %} di {{ posti }}{% endif %} account{{ ' · completo' if pieno }}</small></span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    {% else %}<input type="hidden" name="ruolo_partner" value="fornitore">{% endif %}
 
     <fieldset class="cs-gruppo-campi">
       <legend>Invito</legend>
       <div class="ios-segmenti cs-invio" role="radiogroup" aria-label="Come mandare l'invito">
         <label><input type="radio" name="invio" value="email" {{ 'checked' if posta_attiva }} {{ 'disabled' if not posta_attiva }}><span>Per email</span></label>
-        <label><input type="radio" name="invio" value="link" {{ 'checked' if not posta_attiva }}><span>Solo il link da copiare</span></label>
+        <label><input type="radio" name="invio" value="link" {{ 'checked' if not posta_attiva }}><span>Solo il link</span></label>
       </div>
       <label class="campo"><span>Messaggio nell'email (facoltativo)</span>
         <textarea name="messaggio" rows="2" maxlength="400" placeholder="Es. Ciao Marco, da lunedì usiamo Getvingo per i DDT."></textarea></label>
@@ -211,13 +229,17 @@
   </form>
 </dialog>
 
-{% for ruolo, compresa, elenco in tipologie if compresa or elenco %}
+{% for titolo_g, nota_g, elenco_g in [('Dipendenti di ' ~ org.nome, 'Account della concessionaria, per tipologia.', tipologie), ('Ecosistema · Partner lavorazioni', 'Persone delle carrozzerie, officine e altri partner: vedono solo le auto che hanno da loro.', tipologie_partner)] %}
+{% if elenco_g|selectattr(1)|list or elenco_g|selectattr(2)|list %}
+<h2 class="cs-account-gruppo">{{ titolo_g }}</h2>
+<p class="ios-nota cs-account-gruppo-nota">{{ nota_g }}</p>
+{% for ruolo, compresa, elenco in elenco_g if compresa or elenco %}
 {% set mm = mansioni[ruolo] %}
 <section class="cs-tipo" id="tipo-{{ ruolo }}">
   <div class="cs-tipo-testa">
     <div>
       <h3>{{ mm.nome }} <span class="cs-tipo-n">{{ conta_ruoli.get(ruolo, 0) }}{% if mm.max %} di {{ mm.max }}{% endif %}</span></h3>
-      {% if mm.nome != mm.nome_base or not compresa %}<small class="tenue">{% if mm.nome != mm.nome_base %}Per Getvingo: {{ mm.nome_base }}{% endif %}{% if not compresa %}{{ ' · ' if mm.nome != mm.nome_base }}<span class="ios-badge arancio">tolta: non si creano account nuovi</span>{% endif %}</small>{% endif %}
+      {% if mm.nome != mm.nome_base or mm.extra or not compresa %}<small class="tenue">{% if mm.extra %}Tipologia in più · {% endif %}{% if mm.nome != mm.nome_base or mm.extra %}Per Getvingo: {{ mm.nome_base }}{% endif %}{% if not compresa %}{{ ' · ' if mm.nome != mm.nome_base }}<span class="ios-badge arancio">tolta: non si creano account nuovi</span>{% endif %}</small>{% endif %}
     </div>
     <div class="cs-tipo-azioni">
       <a class="btn piccolo" href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='funzioni', mansione=ruolo) }}">Cosa può fare</a>
@@ -226,16 +248,16 @@
         <div class="cs-menu-riga-voci cs-tipo-menu">
           <form method="post" action="{{ url_for('piattaforma.tipologia', org_id=org.id, ruolo=ruolo) }}" class="cs-rinomina">
             <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="rinomina">
-            <label class="campo"><span>Nome per {{ org.nome }}</span><input name="nome" value="{{ mm.nome if mm.nome != mm.nome_base else '' }}" placeholder="{{ mm.nome_base }}" maxlength="40"></label>
+            <label class="campo"><span>Nome per {{ org.nome }}</span><input name="nome" value="{{ mm.nome if mm.extra or mm.nome != mm.nome_base else '' }}" placeholder="{{ mm.nome_base }}" maxlength="40" {{ 'required' if mm.extra }}></label>
             <button class="btn piccolo primario">Rinomina</button>
-            <small class="tenue">Vuoto = {{ mm.nome_base }}. Per Getvingo resta {{ mm.nome_base }}.</small>
+            <small class="tenue">{% if not mm.extra %}Vuoto = {{ mm.nome_base }}. {% endif %}Per Getvingo resta {{ mm.nome_base }}.</small>
           </form>
           {% if ruolo != 'admin' and compresa %}
           <form method="post" action="{{ url_for('piattaforma.tipologia', org_id=org.id, ruolo=ruolo) }}"
                 onsubmit="return confirm({{ ('Togliere la tipologia ' ~ mm.nome ~ ' a ' ~ org.nome ~ '? Non potrà più creare questi account.')|tojson }})">
             <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="togli">
             <button class="rosso">{{ i('x', 's') }} Togli la tipologia</button></form>
-          {% elif ruolo != 'admin' %}
+          {% elif ruolo != 'admin' and not mm.extra %}
           <form method="post" action="{{ url_for('piattaforma.tipologia', org_id=org.id, ruolo=ruolo) }}">
             <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="aggiungi">
             <button>{{ i('piu', 's') }} Rimetti la tipologia</button></form>
@@ -247,10 +269,11 @@
   {% if elenco %}
   <div class="ios-gruppo">
     {% for u in elenco %}
+    {% set dove = (u.sede.nome if u.ruolo == 'fornitore' and u.sede else (u.sede_lavoro.nome if u.sede_lavoro else '')) %}
     <a class="ios-riga cs-riga-link {{ 'spento' if not u.attivo }}" href="{{ url_for('piattaforma.utente_modifica', org_id=org.id, utente_id=u.id) }}">
       <span class="ios-avatar">{{ u.nome|iniziali }}</span>
       <span class="ios-testo"><b>{{ u.nome }}</b>
-        <small>{% if u.ruolo == 'fornitore' and u.sede %}{{ u.sede.nome }} · {% endif %}{{ u.email }}</small></span>
+        <small>{% for x in [u.qualifica, dove, u.email] if x %}{{ ' · ' if not loop.first }}{{ x }}{% endfor %}</small></span>
       <span class="cs-stato-acc">{% if not u.attivo %}<span class="ios-badge grigio">Disattivato</span>{% elif u.invito_in_attesa %}<span class="ios-badge arancio">Invito in attesa</span>{% else %}<small class="tenue">{{ u.ultimo_accesso_at|da_quanto if u.ultimo_accesso_at else 'mai entrato' }}</small>{% endif %}</span>
       <span class="ios-chevron" aria-hidden="true">{{ i('chevron', 's') }}</span>
     </a>
@@ -259,10 +282,25 @@
   {% else %}<p class="ios-nota">Nessun account.</p>{% endif %}
 </section>
 {% endfor %}
+{% endif %}
+{% endfor %}
+
+<h2 class="cs-account-gruppo">Tipologie</h2>
+<section class="cs-tipo" id="nuova-tipologia">
+  <div class="cs-tipo-testa"><div><h3>Crea una tipologia in più</h3>
+    <small class="tenue">Parte con le autorizzazioni della tipologia di base; poi le cambi da «Cosa può fare».</small></div></div>
+  <form method="post" action="{{ url_for('piattaforma.tipologia_nuova', org_id=org.id) }}" class="scheda cs-nuova-tipologia">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label class="campo"><span>Nome</span><input name="nome" required maxlength="40" placeholder="Es. Lavaggio" autocomplete="off"></label>
+    <label class="campo"><span>Per Getvingo è come</span>
+      <select name="base">{% for k, nome in basi_nuove.items() %}<option value="{{ k }}" {{ 'selected' if k == 'preparatore' }}>{{ nome }}</option>{% endfor %}</select></label>
+    <button class="btn primario">{{ i('piu', 's') }} Crea la tipologia</button>
+  </form>
+</section>
 
 {% if fuori %}
 <section class="cs-tipo">
-  <div class="cs-tipo-testa"><div><h3>Aggiungi una tipologia</h3>
+  <div class="cs-tipo-testa"><div><h3>Rimetti una tipologia di Getvingo</h3>
     <small class="tenue">Tipologie di Getvingo che {{ org.nome }} oggi non ha (non comprese nel pacchetto o tolte).</small></div></div>
   <div class="ios-gruppo">
     {% for ruolo, compresa, elenco in fuori %}
@@ -283,7 +321,7 @@
 <nav class="cs-schede cs-sottomenu cs-mansioni-nav" aria-label="Mansioni">
   <a href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='funzioni') }}" class="{{ 'attivo' if not mansione }}" {{ 'aria-current=page' if not mansione }}>Tutto il dealer</a>
   {% for ruolo, mm in mansioni.items() %}
-  {% set dentro = attivi is none or ruolo in attivi %}
+  {% set dentro = attivi is none or mm.base in attivi %}
   <a href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='funzioni', mansione=ruolo) }}" class="{{ 'attivo' if mansione == ruolo }} {{ 'cs-fuori' if not dentro }}" {{ 'aria-current=page' if mansione == ruolo }} title="{{ 'Compresa nel pacchetto' if dentro else 'Non compresa nel pacchetto' }}">{{ mm.nome }}<span class="cs-sottomenu-n">{{ conta_ruoli.get(ruolo, 0) }}</span></a>
   {% endfor %}
 </nav>
@@ -337,27 +375,35 @@
 {% else %}
 <div class="ff-testa">
   <div><h2>{{ m.nome }}</h2>
-    <p>{{ conta_ruoli.get(mansione, 0) }} account attivi{% if m.max %} su {{ m.max }}{% endif %}{% if not compresa %} · <span class="ios-badge arancio">non compresa nel pacchetto</span>{% endif %}</p></div>
+    <p>{% if m.extra %}Tipologia in più · per Getvingo: {{ m.nome_base }} · {% endif %}{{ conta_ruoli.get(mansione, 0) }} account attivi{% if m.max %} su {{ m.max }}{% endif %}{% if not compresa %} · <span class="ios-badge arancio">non compresa nel pacchetto</span>{% endif %}</p></div>
 </div>
 <div class="cs-due cs-due-larga">
 <div>
   {% if mansione == 'admin' %}<p class="ios-nota">L'amministratore ha sempre tutte le autorizzazioni; qui puoi solo spegnergli delle funzioni.</p>{% endif %}
-  {% if mansione == 'fornitore' %}<p class="ios-nota">I partner lavorazioni vedono solo le auto che hanno da loro: le autorizzazioni del dealer non li riguardano.</p>{% endif %}
+  {% if m.base == 'fornitore' %}<p class="ios-nota">I partner lavorazioni vedono solo le auto che hanno da loro: le autorizzazioni del dealer non li riguardano.</p>{% endif %}
   {{ voci_mansione(org, mansione, m.nome, gruppi) }}
 </div>
 <div>
-  <form method="post" action="{{ url_for('piattaforma.mansione_salva', org_id=org.id, ruolo=mansione) }}" class="scheda cs-foglio-corpo">
+  <form method="post" action="{{ url_for('piattaforma.mansione_salva', org_id=org.id, ruolo=mansione) }}" class="scheda modulo">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     <h3>La mansione</h3>
-    {% if mansione != 'admin' %}
-    <label class="ios-riga cs-riga-interr">
-      <span class="ios-testo"><b>Compresa nel pacchetto</b><small>Spenta, il dealer non può creare account con questa mansione.</small></span>
-      <input type="checkbox" class="ios-switch" role="switch" name="compresa" value="1" {{ 'checked' if compresa }}>
-    </label>
+    <fieldset class="gruppo-campi">
+      <legend>Nome e posti</legend>
+      <div class="campi-2">
+        <label class="campo"><span>Nome per {{ org.nome }}</span><input name="nome" value="{{ m.nome if m.extra or m.nome != m.nome_base else '' }}" placeholder="{{ m.nome_base }}" maxlength="40" {{ 'required' if m.extra }}></label>
+        <label class="campo"><span>Account massimi</span><input name="max" value="{{ m.max or '' }}" inputmode="numeric" placeholder="illimitati"></label>
+      </div>
+    </fieldset>
+    {% if mansione != 'admin' and not m.extra %}
+    <fieldset class="gruppo-campi">
+      <legend>Pacchetto</legend>
+      <label class="ios-riga cs-riga-interr">
+        <span class="ios-testo"><b>Compresa nel pacchetto</b><small>Spenta, il dealer non può creare account con questa mansione.</small></span>
+        <input type="checkbox" class="ios-switch" role="switch" name="compresa" value="1" {{ 'checked' if compresa }}>
+      </label>
+    </fieldset>
     {% endif %}
-    <label class="campo"><span>Nome per {{ org.nome }}</span><input name="nome" value="{{ m.nome if m.nome != m.nome_base else '' }}" placeholder="{{ m.nome_base }}" maxlength="40"></label>
-    <label class="campo"><span>Account massimi</span><input name="max" value="{{ m.max or '' }}" inputmode="numeric" placeholder="illimitati"></label>
-    <div><button class="btn primario">Salva la mansione</button></div>
+    <div class="modulo-piede"><button class="btn primario">Salva la mansione</button></div>
   </form>
   <h3 class="ios-sezione">Ultime modifiche</h3>
   {% set mie = storia|selectattr('funzione', 'in', ['mansione:' ~ mansione, 'permessi:' ~ mansione])|list %}
@@ -391,10 +437,13 @@
     {% else %}<p class="tenue piccolo">Nessun pacchetto pronto: puoi crearli in <a href="{{ url_for('piattaforma.piani') }}">Pacchetti e prezzi</a>.</p>{% endif %}
     <form method="post" action="{{ url_for('piattaforma.prezzo_salva', org_id=org.id) }}" class="cs-griglia-campi">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <h3 class="cs-legenda">Veicoli in stock</h3>
       <label class="campo"><span>Per veicolo in stock al mese (€)</span><input name="per_auto" inputmode="decimal" value="{{ '%.2f'|format(org.per_auto_cent / 100) if org.per_auto_cent else '' }}"></label>
       <label class="campo"><span>Veicoli minimi fatturati</span><input name="auto_minime" inputmode="numeric" value="{{ org.auto_minime or '' }}" placeholder="nessun minimo"></label>
+      <h3 class="cs-legenda">Ingressi in stock</h3>
       <label class="campo"><span>Ingressi in stock al mese compresi</span><input name="ingressi_compresi" inputmode="numeric" value="{{ org.ingressi_compresi or '' }}" placeholder="{{ fee.suggeriti if fee and fee.suggeriti else 'stima' }}"></label>
       <label class="campo"><span>Per ingresso in stock (€)</span><input name="per_nfc" inputmode="decimal" value="{{ '%.2f'|format(org.per_nfc_cent / 100) if org.per_nfc_cent else '' }}"></label>
+      <h3 class="cs-legenda">Altro</h3>
       <label class="campo"><span>Altro fisso mensile (€, facoltativo)</span><input name="canone" inputmode="decimal" value="{{ '%.2f'|format(org.canone_cent / 100) if org.canone_cent else '' }}" placeholder="nessuno"></label>
       <label class="campo"><span>Sconto (%)</span><input name="sconto" inputmode="numeric" value="{{ org.sconto_pct or '' }}"></label>
       <label class="campo"><span>Attivazione una tantum (€)</span><input name="attivazione" inputmode="decimal" value="{{ '%.2f'|format(org.attivazione_cent / 100) if org.attivazione_cent else '' }}"></label>
@@ -419,10 +468,12 @@
     <h2>Nuovo pagamento</h2>
     <form method="post" action="{{ url_for('piattaforma.pagamento_nuovo', org_id=org.id) }}" class="cs-griglia-campi">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <h3 class="cs-legenda">Rata</h3>
       <label class="campo cs-largo"><span>Descrizione</span><input name="descrizione" placeholder="Es. Canone dicembre 2026 / Attivazione"></label>
       <label class="campo"><span>Importo (€)</span><input name="importo" inputmode="decimal" required value="{{ '%.2f'|format(mese[2] / 100) if mese[2] else '' }}"></label>
       <label class="campo"><span>Scadenza</span><input type="date" name="scadenza" required value="{{ oggi.isoformat() }}"></label>
       <label class="campo"><span>Periodo (mese)</span><input type="month" name="periodo"></label>
+      <h3 class="cs-legenda">Se è già pagata</h3>
       <label class="campo"><span>N. fattura</span><input name="fattura"></label>
       <label class="campo"><span>Già pagato il</span><input type="date" name="pagato_il"></label>
       <label class="campo"><span>Metodo</span><select name="metodo"><option value=""></option>{% for m in metodi %}<option>{{ m }}</option>{% endfor %}</select></label>
@@ -435,19 +486,19 @@
     {% if manca_fatt %}<span class="ios-badge arancio">Manca: {{ manca_fatt|join(', ') }}</span>{% else %}<span class="ios-badge verde">Dati completi</span>{% endif %}</div>
   <form method="post" action="{{ url_for('piattaforma.cliente_fatturazione', org_id=org.id) }}" class="cs-griglia-campi cs-griglia-3">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <h3 class="ios-sezione cs-largo">Chi è</h3>
+    <h3 class="cs-legenda">Chi è</h3>
     <label class="campo cs-largo"><span>Ragione sociale</span><input name="ragione_sociale" value="{{ azienda.ragione_sociale if azienda else '' }}" {{ 'disabled' if not azienda }}></label>
     <label class="campo"><span>Partita IVA</span><input name="piva" value="{{ azienda.piva if azienda else '' }}" inputmode="numeric" maxlength="11" {{ 'disabled' if not azienda }}></label>
     <label class="campo"><span>Codice fiscale</span><input name="codice_fiscale" value="{{ azienda.codice_fiscale if azienda else '' }}" maxlength="16" {{ 'disabled' if not azienda }}></label>
     <div class="campo cs-largo"><span>Sede legale</span>
       <p class="cs-valore">{{ azienda.indirizzo_completo if azienda and azienda.indirizzo_completo else 'Da completare: la indica il dealer in Gestione → Dati aziendali (verificata sulla mappa).' }}</p></div>
-    <h3 class="ios-sezione cs-largo">Fattura elettronica e contatti</h3>
+    <h3 class="cs-legenda">Fattura elettronica e contatti</h3>
     <label class="campo"><span>Codice destinatario SDI</span><input name="fatt_sdi" value="{{ org.fatt_sdi or '' }}" maxlength="7" placeholder="Es. M5UXCR1" autocapitalize="characters"></label>
     <label class="campo"><span>PEC</span><input name="fatt_pec" type="email" value="{{ org.fatt_pec or '' }}" placeholder="amministrazione@pec.it"></label>
     <label class="campo"><span>Email dell'amministrazione</span><input name="fatt_email" type="email" value="{{ org.fatt_email or '' }}"></label>
     <label class="campo"><span>Referente</span><input name="fatt_referente" value="{{ org.fatt_referente or '' }}" placeholder="Nome e cognome"></label>
     <label class="campo"><span>Telefono</span><input name="fatt_telefono" type="tel" value="{{ org.fatt_telefono or '' }}"></label>
-    <h3 class="ios-sezione cs-largo">Pagamento</h3>
+    <h3 class="cs-legenda">Pagamento</h3>
     <label class="campo"><span>Metodo</span><select name="fatt_metodo"><option value="">Da scegliere</option>{% for m in metodi_pagamento %}<option {{ 'selected' if org.fatt_metodo == m }}>{{ m }}</option>{% endfor %}</select></label>
     <label class="campo"><span>Giorni per pagare</span><input name="fatt_giorni" inputmode="numeric" value="{{ org.fatt_giorni or '' }}" placeholder="30"></label>
     <label class="campo"><span>IBAN (per RID/SEPA)</span><input name="fatt_iban" value="{{ org.fatt_iban or '' }}" maxlength="40" placeholder="IT60X0542811101000000123456" autocapitalize="characters"></label>
@@ -535,7 +586,7 @@
     {% if aperta %}
     <p class="avviso ok">{{ i('check') }}<span>{{ 'Il cliente ha consentito l\'assistenza.' if org.assistenza_consentita else 'Il cliente ha approvato la tua richiesta.' }} Entri come suo amministratore: ogni azione resta firmata "Supporto Getvingo" e l'ingresso è registrato.</span></p>
     <form method="post" action="{{ url_for('piattaforma.entra', org_id=org.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      <button class="btn primario pieno">{{ i('freccia', 's') }} Entra in {{ org.nome }}</button></form>
+      <div class="modulo-piede"><button class="btn primario">{{ i('freccia', 's') }} Entra in {{ org.nome }}</button></div></form>
     {% else %}
     <p class="tenue">{{ org.nome }} non ha consentito l'assistenza. Manda una richiesta: gli amministratori la vedono in cima al portale (e per email) e la approvano con un tocco per il tempo che scegli.</p>
     <form method="post" action="{{ url_for('piattaforma.richiesta_accesso', org_id=org.id) }}" class="cs-griglia-campi">
@@ -573,11 +624,14 @@
 <div class="cs-due">
   <section class="scheda">
     <h2>Nuova nota</h2>
-    <form method="post" action="{{ url_for('piattaforma.nota', org_id=org.id) }}" class="pila">
+    <form method="post" action="{{ url_for('piattaforma.nota', org_id=org.id) }}" class="modulo">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      <div class="ios-segmenti cs-tipi">{% for k, n in tipi.items() %}<label><input type="radio" name="tipo" value="{{ k }}" {{ 'checked' if loop.first }}><span>{{ n }}</span></label>{% endfor %}</div>
-      <label class="campo"><span>Testo</span><textarea name="testo" rows="4" required placeholder="Es. Chiamato Mario: vuole le consegne da gennaio"></textarea></label>
-      <button class="btn primario">Salva la nota</button>
+      <fieldset class="gruppo-campi">
+        <legend>Che cos'è</legend>
+        <div class="ios-segmenti cs-tipi">{% for k, n in tipi.items() %}<label><input type="radio" name="tipo" value="{{ k }}" {{ 'checked' if loop.first }}><span>{{ n }}</span></label>{% endfor %}</div>
+        <label class="campo"><span>Testo</span><textarea name="testo" rows="4" required placeholder="Es. Chiamato Mario: vuole le consegne da gennaio"></textarea></label>
+      </fieldset>
+      <div class="modulo-piede"><button class="btn primario">Salva la nota</button></div>
     </form>
     <h3 class="ios-sezione">Storico</h3>
     <ul class="cs-lista cs-note">

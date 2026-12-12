@@ -563,15 +563,21 @@ def cliente(org_id):
         ctx["mansioni"] = funzioni.mansioni(org)
     if scheda == "account":
         attivi = funzioni.ruoli_attivi(org)
-        # 12/12/2026: account divisi per tipologia (mansione); comprese = quelle del pacchetto o con account
-        ctx["tipologie"] = [(r, attivi is None or r in attivi, [u for u in ctx["utenti"] if u.ruolo == r])
-                            for r in Utente.RUOLI]
-        ctx["fuori"] = [t for t in ctx["tipologie"] if not t[1] and not t[2]]
+        mm = ctx["mansioni"]
+        # 12/12/2026: account divisi per tipologia (mansione); comprese = quelle del pacchetto o con account.
+        # 12/12/2026 notte: anche le tipologie in più; dipendenti della concessionaria e partner lavorazioni separati
+        tutte = [(k, attivi is None or mm[k]["base"] in attivi, [u for u in ctx["utenti"] if u.tipo == k]) for k in mm]
+        ctx["tipologie"] = [t for t in tutte if mm[t[0]]["base"] != "fornitore"]
+        ctx["tipologie_partner"] = [t for t in tutte if mm[t[0]]["base"] == "fornitore"]
+        ctx["fuori"] = [t for t in tutte if not t[1] and not t[2] and not mm[t[0]]["extra"]]
         ctx["nuovo_ruolo"] = request.args.get("nuovo", "")
         ctx.update(descr_ruoli=funzioni.DESCR_RUOLI, mezzi=Movimento.MEZZI, posta_attiva=posta.configurata())
-        ctx.update(scelta=_mansioni_scelta(org), partner=_partner_del_dealer(org),
-                   fornitore_ok=attivi is None or "fornitore" in attivi,
-                   conta_ruoli={r: funzioni.posti_mansione(org, r)[0] for r in Utente.RUOLI})
+        fornitore_ok = attivi is None or "fornitore" in attivi
+        ctx.update(scelta=_mansioni_scelta(org), partner=_partner_del_dealer(org), fornitore_ok=fornitore_ok,
+                   scelta_partner={k: v["nome"] for k, v in mm.items() if v["base"] == "fornitore"} if fornitore_ok else {},
+                   sedi_proprie=_sedi_proprie(org),
+                   basi_nuove={r: funzioni.nome_ruolo(r, org) for r in Utente.RUOLI if r != "admin"},
+                   conta_ruoli={k: funzioni.posti_mansione(org, k)[0] for k in mm})
     if scheda == "funzioni":
         aree = []
         for chiave, area, nome, descrizione, icona, _ in funzioni.CATALOGO:
@@ -580,14 +586,14 @@ def cliente(org_id):
             aree[-1][1].append(dict(chiave=chiave, nome=nome, descrizione=descrizione, icona=icona))
         conta = {}
         for u in console._tutte(Utente.query.filter_by(org_id=org.id, attivo=True, supporto=False, eliminato=False)):
-            conta[u.ruolo] = conta.get(u.ruolo, 0) + 1
+            conta[u.tipo] = conta.get(u.tipo, 0) + 1
         ctx.update(aree=aree, stato_f=funzioni.stato(org), storia=funzioni.storia(org), nomi=funzioni.NOMI,
                    mansioni=funzioni.mansioni(org), conta_ruoli=conta, catalogo=funzioni.CATALOGO,
                    totale=len(funzioni.CHIAVI), piani=Piano.query.order_by(Piano.ordine, Piano.id).all(),
                    attivi=funzioni.ruoli_attivi(org))
         # 12/12/2026, richiesta dell'utente: la scheda è divisa per mansione ("" = tutto il dealer)
         mansione = request.args.get("mansione", "")
-        mansione = mansione if mansione in Utente.RUOLI else ""
+        mansione = mansione if mansione in ctx["mansioni"] else ""
         ctx["mansione"] = mansione
         piani_f, primo = funzioni.pacchetti_delle_funzioni()
         ctx["suo_pacchetto"] = funzioni.pacchetto_del_dealer(org, piani_f)
@@ -595,7 +601,7 @@ def cliente(org_id):
         if mansione:
             ctx["gruppi"], _ = funzioni.attivita_per_mansione(org, mansione)
             ctx["m"] = ctx["mansioni"][mansione]
-            ctx["compresa"] = ctx["attivi"] is None or mansione in ctx["attivi"]
+            ctx["compresa"] = ctx["attivi"] is None or ctx["m"]["base"] in ctx["attivi"]
     if scheda == "prezzo":
         sedi_n = max(1, console.con_org(org.id, lambda: Sede.query.filter(Sede.tipo == "propria", Sede.attiva.is_(True),
                                                                           Sede.sede_legale.isnot(True)).count()))
@@ -864,16 +870,23 @@ def _partner_del_dealer(org):
 
 
 def _mansioni_scelta(org):
-    """Mansioni interne che il dealer può avere (quelle comprese nel pacchetto) con il loro nome."""
+    """Tipologie dei dipendenti che il dealer può avere (comprese nel pacchetto, anche quelle in più) con il nome."""
     attivi = funzioni.ruoli_attivi(org)
-    return {r: funzioni.nome_ruolo(r, org) for r in Utente.RUOLI_INTERNI if attivi is None or r in attivi}
+    return {k: v["nome"] for k, v in funzioni.mansioni(org).items()
+            if v["base"] in Utente.RUOLI_INTERNI and (attivi is None or v["base"] in attivi)}
+
+
+def _sedi_proprie(org):
+    """Sedi e piazzali della concessionaria (per la sede di lavoro degli account)."""
+    return [s for s in console._tutte(Sede.query.filter_by(org_id=org.id, tipo="propria").order_by(Sede.nome))
+            if s.attiva is not False and not s.eliminata]
 
 
 def _posti_console(org, ruolo, escluso_id=None):
     """Il messaggio di funzioni.controlla_posti, scritto per chi usa la dashboard amministratore."""
     attivi = funzioni.ruoli_attivi(org)
     nome = funzioni.nome_ruolo(ruolo, org)
-    if attivi is not None and ruolo not in attivi:
+    if attivi is not None and funzioni.base_di(ruolo, org) not in attivi:
         return f"La mansione {nome} non è compresa nel pacchetto di {org.nome}: accendila nella scheda Funzioni."
     massimo = funzioni.mansioni(org).get(ruolo, {}).get("max")
     return (f"{org.nome} ha già {massimo} account con la mansione {nome}, il massimo previsto: "
@@ -887,57 +900,54 @@ def _admin_attivi(org_id, escluso_id=None):
     return console._tutte(q).count()
 
 
-def _telefono(testo):
-    """Telefono pulito ("+39 333 123 4567"); errore se ci sono lettere."""
-    import re as _re
-    t = _re.sub(r"[\s./-]+", " ", (testo or "").strip())[:30].strip()
-    if t and not _re.fullmatch(r"\+?[\d ]{6,}", t):
-        raise servizi.Vietato("Il telefono può avere solo cifre, spazi e il + iniziale.")
-    return t
-
-
 @bp.route("/<int:org_id>/utente/nuovo", methods=["POST"])
 @solo_gestore
 def utente_nuovo(org_id):
-    """12/12/2026: un solo "Aggiungi account" per tutte le tipologie, con più campi: nome e cognome, email, telefono,
-    tipologia, partner, modo abituale di trasporto, messaggio personale nell'invito, invito per email o solo link."""
+    """12/12/2026: un solo "Aggiungi account" per tutte le tipologie. 12/12/2026 notte, richieste dell'utente: due
+    strade distinte, **dipendente della concessionaria** (nome, cognome, email, mansione a parole, sede di lavoro,
+    tipologia, modo abituale di trasporto) e **partner lavorazioni** (partner, nome, cognome, email, mansione);
+    niente più telefono. Invito per email o solo link, con messaggio personale."""
     org = _organizzazione(org_id)
     torna = url_for("piattaforma.cliente", org_id=org.id, scheda="account")
     f = request.form
     nome = " ".join(x for x in ((f.get("nome") or "").strip(), (f.get("cognome") or "").strip()) if x)[:120]
     email = (f.get("email") or "").strip().lower()[:200]
-    ruolo = f.get("ruolo")
-    sede_id = None
-    try:
-        telefono = _telefono(f.get("telefono"))
-    except servizi.Vietato as e:
-        flash(str(e), "errore")
-        return redirect(torna)
+    qualifica = (f.get("qualifica") or "").strip()[:80]
+    partner = f.get("tipo_account") == "partner"
+    chiave = f.get("ruolo_partner" if partner else "ruolo") or ("fornitore" if partner else "")
+    sede_id = sede_lavoro_id = None
     if not nome or "@" not in email:
         flash("Nome ed email sono obbligatori.", "errore")
         return redirect(torna)
-    if ruolo == "fornitore":
+    if partner:
         sede = next((s for s in _partner_del_dealer(org) if s.id == f.get("sede_id", type=int)), None)
         if sede is None:
             flash("Scegli il partner lavorazioni per cui lavora.", "errore")
             return redirect(torna)
+        if funzioni.base_di(chiave, org) != "fornitore":
+            flash("Scegli la tipologia del partner.", "errore")
+            return redirect(torna)
         sede_id = sede.id
-    elif ruolo not in Utente.RUOLI_INTERNI:
-        flash("Scegli la tipologia.", "errore")
-        return redirect(torna)
+    else:
+        if chiave not in _mansioni_scelta(org):
+            flash("Scegli la tipologia.", "errore")
+            return redirect(torna)
+        sede_l = next((s for s in _sedi_proprie(org) if s.id == f.get("sede_lavoro_id", type=int)), None)
+        sede_lavoro_id = sede_l.id if sede_l else None
     if console._tutte(Utente.query.filter_by(email=email)).first():
         flash("Email già registrata su Getvingo.", "errore")
         return redirect(torna)
-    if funzioni.controlla_posti(org, ruolo):
-        flash(_posti_console(org, ruolo), "errore")
+    if funzioni.controlla_posti(org, chiave):
+        flash(_posti_console(org, chiave), "errore")
         return redirect(torna)
-    u = accessi.nuovo_utente_invitato(nome, email, ruolo, sede_id)
+    u = accessi.nuovo_utente_invitato(nome, email, funzioni.base_di(chiave, org), sede_id)
     u.org_id = org.id
     u.invito_in_attesa = True
-    u.telefono = telefono
-    if f.get("mezzo") in Movimento.MEZZI:
+    funzioni.applica_tipologia(u, chiave, org)
+    u.qualifica, u.sede_lavoro_id = qualifica, sede_lavoro_id
+    if not partner and f.get("mezzo") in Movimento.MEZZI:
         u.mezzo = f["mezzo"]
-    console.registra(f"Nuovo account {email} ({funzioni.nome_ruolo(ruolo, org)})", org.id)
+    console.registra(f"Nuovo account {email} ({funzioni.nome_ruolo(chiave, org)})", org.id)
     db.session.commit()
     link, inviata, errore = accessi.invia_invito(u, invitato_da="Getvingo", messaggio=(f.get("messaggio") or "").strip()[:400],
                                                  solo_link=f.get("invio") == "link")
@@ -951,25 +961,30 @@ def utente_modifica(org_id, utente_id):
     org = _organizzazione(org_id)
     u = console._tutte(Utente.query.filter_by(id=utente_id, org_id=org_id, supporto=False, eliminato=False)).first_or_404()
     torna = url_for("piattaforma.cliente", org_id=org.id, scheda="account")
-    scelta = _mansioni_scelta(org)
-    if u.ruolo in Utente.RUOLI_INTERNI and u.ruolo not in scelta:  # la sua mansione resta tra le scelte
-        scelta[u.ruolo] = funzioni.nome_ruolo(u.ruolo, org)
+    tipo_u = u.tipo
+    mm = funzioni.mansioni(org)
+    if u.ruolo == "fornitore":
+        scelta = {k: v["nome"] for k, v in mm.items() if v["base"] == "fornitore"}
+    else:
+        scelta = _mansioni_scelta(org)
+        if tipo_u not in scelta:  # la sua tipologia resta tra le scelte
+            scelta[tipo_u] = funzioni.nome_ruolo(tipo_u, org)
     partner = _partner_del_dealer(org)
     if request.method == "POST":
         nome = (request.form.get("nome") or "").strip()[:120]
         email = (request.form.get("email") or "").strip().lower()[:200]
-        ruolo = request.form.get("ruolo") if u.ruolo != "fornitore" else "fornitore"
+        ruolo = request.form.get("ruolo") or tipo_u
         attivo = request.form.get("attivo") == "1"
         errore = None
         if not nome or "@" not in email:
             errore = "Nome ed email sono obbligatori."
         elif console._tutte(Utente.query.filter(Utente.email == email, Utente.id != u.id)).first():
             errore = "Email già usata da un altro account."
-        elif ruolo != "fornitore" and ruolo not in scelta:
-            errore = "Scegli una mansione compresa nel pacchetto del dealer."
+        elif ruolo not in scelta:
+            errore = "Scegli una tipologia compresa nel pacchetto del dealer."
         elif u.ruolo == "admin" and (ruolo != "admin" or not attivo) and _admin_attivi(org.id, u.id) == 0:
             errore = "È l'unico amministratore attivo del dealer: prima nominane un altro."
-        elif ruolo != u.ruolo:
+        elif ruolo != tipo_u:
             errore = _posti_console(org, ruolo, u.id) if funzioni.controlla_posti(org, ruolo, escluso_id=u.id) else None
         if errore:
             flash(errore, "errore")
@@ -977,8 +992,8 @@ def utente_modifica(org_id, utente_id):
         cambi = []
         if (nome, email) != (u.nome, u.email):
             cambi.append(f"dati {u.email} → {email}" if email != u.email else f"nome {nome}")
-        if ruolo != u.ruolo:
-            cambi.append(f"mansione {funzioni.nome_ruolo(u.ruolo, org)} → {funzioni.nome_ruolo(ruolo, org)}")
+        if ruolo != tipo_u:
+            cambi.append(f"tipologia {funzioni.nome_ruolo(tipo_u, org)} → {funzioni.nome_ruolo(ruolo, org)}")
         if u.ruolo == "fornitore":
             sede = next((s for s in partner if s.id == request.form.get("sede_id", type=int)), None)
             if sede is not None and sede.id != u.sede_id:
@@ -986,27 +1001,27 @@ def utente_modifica(org_id, utente_id):
                 u.sede_id = sede.id
         if attivo != bool(u.attivo):
             cambi.append("riattivato" if attivo else "disattivato")
-        try:
-            telefono = _telefono(request.form.get("telefono"))
-        except servizi.Vietato as e:
-            flash(str(e), "errore")
-            return redirect(url_for("piattaforma.utente_modifica", org_id=org.id, utente_id=u.id))
         mezzo = request.form.get("mezzo", u.mezzo or "")
         mezzo = mezzo if mezzo in Movimento.MEZZI else ""
-        if (telefono, mezzo) != (u.telefono or "", u.mezzo or ""):
-            cambi.append("telefono e trasporto")
-        u.telefono, u.mezzo = telefono, mezzo
-        u.nome, u.email, u.ruolo, u.attivo = nome, email, ruolo, attivo
+        qualifica = (request.form.get("qualifica", u.qualifica or "") or "").strip()[:80]
+        sede_l = next((x for x in _sedi_proprie(org) if x.id == request.form.get("sede_lavoro_id", type=int)), None)
+        sede_lavoro_id = sede_l.id if sede_l and u.ruolo != "fornitore" else None
+        if (qualifica, mezzo, sede_lavoro_id) != (u.qualifica or "", u.mezzo or "", u.sede_lavoro_id):
+            cambi.append("mansione, sede e trasporto")
+        u.qualifica, u.mezzo, u.sede_lavoro_id = qualifica, mezzo, sede_lavoro_id
+        u.nome, u.email, u.attivo = nome, email, attivo
+        funzioni.applica_tipologia(u, ruolo, org)
         g.pop("_permessi", None)
         if cambi:
             console.registra(f"Account {u.email}: " + ", ".join(cambi), org.id)
         db.session.commit()
         flash(f"{u.nome}: account salvato." if cambi else "Nessun cambiamento.", "ok")
         return redirect(torna)
-    gruppi, _ = funzioni.attivita_per_mansione(org, u.ruolo)
-    return render_template("console/account.html", org=org, u=u, scelta=scelta, partner=partner, mezzi=Movimento.MEZZI,
-                           schede=SCHEDE, scheda="account", gruppi=gruppi, m=funzioni.mansioni(org)[u.ruolo],
-                           colleghi=funzioni.posti_mansione(org, u.ruolo)[0])
+    gruppi, _ = funzioni.attivita_per_mansione(org, tipo_u)
+    return render_template("console/account.html", org=org, u=u, tipo_u=tipo_u, scelta=scelta, partner=partner,
+                           mezzi=Movimento.MEZZI, sedi_proprie=_sedi_proprie(org),
+                           schede=SCHEDE, scheda="account", gruppi=gruppi, m=mm[tipo_u],
+                           colleghi=funzioni.posti_mansione(org, tipo_u)[0])
 
 
 # ---------------------------------------------------------------- funzioni e mansioni
@@ -1087,13 +1102,32 @@ def tipologia(org_id, ruolo):
     utenza del dealer. Rinominare cambia solo il nome che vede il dealer: per Getvingo resta la stessa mansione
     (Utente.ruolo non cambia), quindi le statistiche tengono insieme le stesse tipologie su tutti i dealer."""
     org = _organizzazione(org_id)
-    if ruolo not in Utente.RUOLI:
+    tutte = funzioni.mansioni(org)
+    if ruolo not in tutte:
         abort(404)
     torna = url_for("piattaforma.cliente", org_id=org.id, scheda="account")
     azione = request.form.get("azione")
-    m = funzioni.mansioni(org)[ruolo]
+    m = tutte[ruolo]
     vecchio = m["nome"]
-    if azione == "rinomina":
+    if m["extra"] and azione == "rinomina":
+        if funzioni.rinomina_tipologia(org, ruolo, request.form.get("nome", ""), _chi()):
+            nuovo_nome = funzioni.mansioni(org)[ruolo]["nome"]
+            console.registra(f"Tipologia «{vecchio}» → «{nuovo_nome}»", org.id)
+            flash(f"{vecchio} ora si chiama {nuovo_nome}. Per Getvingo resta {m['nome_base']}.", "ok")
+    elif m["extra"] and azione == "togli":
+        n = funzioni.posti_mansione(org, ruolo)[0]
+        if n:
+            flash(f"{vecchio} ha ancora {n} account attiv{'o' if n == 1 else 'i'}: cambia loro tipologia o "
+                  "disattivali, poi togli la tipologia.", "errore")
+            return redirect(torna + f"#tipo-{ruolo}")
+        funzioni.togli_tipologia(org, ruolo, _chi())
+        console.registra(f"Tipologia {vecchio} tolta", org.id)
+        flash(f"{vecchio}: tolta.", "ok")
+        db.session.commit()
+        return redirect(torna)
+    elif m["extra"]:
+        abort(400)
+    elif azione == "rinomina":
         if funzioni.imposta_mansioni(org, {ruolo: {"nome": request.form.get("nome", ""), "max": m["max"],
                                                    "spente": m["spente"]}}, _chi()):
             nuovo_nome = funzioni.mansioni(org)[ruolo]["nome"]
@@ -1120,19 +1154,42 @@ def tipologia(org_id, ruolo):
     return redirect(torna + f"#tipo-{ruolo}")
 
 
+@bp.route("/<int:org_id>/tipologia-nuova", methods=["POST"])
+@solo_gestore
+def tipologia_nuova(org_id):
+    """12/12/2026 notte, richiesta dell'utente: una tipologia di account in più per il dealer (es. due Preparatore:
+    "Lavaggio" e "Preparazione elettronica"), con le sue autorizzazioni; per Getvingo conta come la sua base."""
+    org = _organizzazione(org_id)
+    torna = url_for("piattaforma.cliente", org_id=org.id, scheda="account")
+    base, nome = request.form.get("base"), (request.form.get("nome") or "").strip()
+    if base not in Utente.RUOLI or base == "admin" or not nome:
+        flash("Scrivi il nome e scegli su quale tipologia di Getvingo si basa.", "errore")
+        return redirect(torna + "#nuova-tipologia")
+    if any(v["nome"].lower() == nome.lower() for v in funzioni.mansioni(org).values()):
+        flash(f"{org.nome} ha già una tipologia «{nome}».", "errore")
+        return redirect(torna + "#nuova-tipologia")
+    chiave = funzioni.crea_tipologia(org, base, nome, _chi())
+    console.registra(f"Nuova tipologia {nome} (come {funzioni.nome_ruolo(base, org)})", org.id)
+    db.session.commit()
+    flash(f"Tipologia {nome} creata: parte con le stesse autorizzazioni di {funzioni.nome_ruolo(base, org)}, "
+          "cambiale da «Cosa può fare».", "ok")
+    return redirect(torna + f"#tipo-{chiave}")
+
+
 @bp.route("/<int:org_id>/mansione/<ruolo>/voce", methods=["POST"])
 @solo_gestore
 def mansione_voce(org_id, ruolo):
     """12/12/2026: un interruttore della mansione (funzione o autorizzazione), salvato subito."""
     org = _organizzazione(org_id)
-    if ruolo not in Utente.RUOLI:
+    base = funzioni.base_di(ruolo, org)
+    if base is None:
         abort(404)
     tipo, chiave, attiva = request.form.get("tipo"), request.form.get("chiave"), request.form.get("attiva") == "1"
     nome_m = funzioni.nome_ruolo(ruolo, org)
     if tipo == "funzione" and chiave in funzioni.CHIAVI:
         cambiato = funzioni.imposta_funzione_mansione(org, ruolo, chiave, attiva, _chi())
         voce = funzioni.NOMI[chiave]
-    elif tipo == "autorizzazione" and chiave in funzioni.NOMI_AUT and ruolo in Utente.RUOLI_INTERNI and ruolo != "admin":
+    elif tipo == "autorizzazione" and chiave in funzioni.NOMI_AUT and base in Utente.RUOLI_INTERNI and base != "admin":
         cambiato = bool(funzioni.imposta_permessi(org, ruolo, {chiave: attiva}, _chi()))
         voce = funzioni.NOMI_AUT[chiave]
     else:
@@ -1151,7 +1208,7 @@ def mansione_voce(org_id, ruolo):
 def mansione_salva(org_id, ruolo):
     """12/12/2026: nome, account massimi e "compresa nel pacchetto" di una mansione del dealer."""
     org = _organizzazione(org_id)
-    if ruolo not in Utente.RUOLI:
+    if ruolo not in funzioni.mansioni(org):
         abort(404)
     torna = url_for("piattaforma.cliente", org_id=org.id, scheda="funzioni", mansione=ruolo)
     try:
@@ -1160,9 +1217,11 @@ def mansione_salva(org_id, ruolo):
         flash(str(e), "errore")
         return redirect(torna)
     m = funzioni.mansioni(org)[ruolo]
-    cambi = funzioni.imposta_mansioni(org, {ruolo: {"nome": request.form.get("nome", ""), "max": massimo,
-                                                    "spente": m["spente"]}}, _chi())
-    if ruolo != "admin":
+    cambi = funzioni.imposta_mansioni(org, {ruolo: {"nome": m["nome"] if m["extra"] else request.form.get("nome", ""),
+                                                    "max": massimo, "spente": m["spente"]}}, _chi())
+    if m["extra"] and request.form.get("nome") and funzioni.rinomina_tipologia(org, ruolo, request.form["nome"], _chi()):
+        cambi += 1
+    if ruolo != "admin" and not m["extra"]:
         attivi = funzioni.ruoli_attivi(org)
         comprese = set(Utente.RUOLI) if attivi is None else set(attivi)
         if request.form.get("compresa") == "1":

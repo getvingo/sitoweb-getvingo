@@ -5,29 +5,40 @@
 {{ indietro(url_for('piattaforma.clienti')) }}
 <div class="titolo-pagina"><div><div class="sopratitolo">Console Getvingo</div><h1>Nuova concessionaria</h1>
   <p class="descrizione-pagina">Nasce un cliente con dati completamente separati dagli altri. Il suo amministratore riceve un invito per scegliere la password e poi crea da solo sedi, fornitori, utenti e adesivi.</p></div></div>
-<form method="post" class="scheda" data-una-volta>
+<form method="post" class="scheda modulo" data-una-volta>
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-  <span class="etichetta">Concessionaria</span>
-  <label class="campo"><span>Ragione sociale</span><input name="ragione_sociale" value="{{ f.ragione_sociale or '' }}" required placeholder="Es. Rossi Auto S.r.l."></label>
-  {{ campi_fiscali(dati) }}
-  {{ campi_indirizzo(dati, 'Sede legale') }}
-  <p class="tenue piccolo">Ragione sociale, P. IVA e sede legale compaiono come mittente sui DDT; la sede legale diventa anche la prima destinazione. L'amministratore potrà correggerli in Gestione → Dati aziendali.</p>
-  <span class="etichetta">Primo amministratore</span>
-  <div class="griglia-2">
-    <label class="campo"><span>Nome e cognome</span><input name="nome" value="{{ f.nome or '' }}" required></label>
-    <label class="campo"><span>Email</span><input type="email" name="email" value="{{ f.email or '' }}" required></label>
-  </div>
-  <span class="etichetta">Tipo di dealer</span>
-  <div class="griglia-2">
-    <label class="campo"><span>Tipo</span><select name="tipo_cliente"><option value="concessionaria">Concessionaria (mandato di marca)</option><option value="rivenditore">Rivenditore (usato, multimarca)</option></select></label>
-    <label class="campo"><span>Marchi del mandato</span><input name="marchi_mandato" placeholder="Solo per le concessionarie"></label>
-  </div>
-  <span class="etichetta">Contratto</span>
-  <div class="griglia-2">
-    <label class="campo"><span>Piano</span><select name="piano_id"><option value="">Nessuno (lo scegli dopo)</option>
-      {% for p in piani %}<option value="{{ p.id }}">{{ p.nome }} · {{ p.canone_cent|euro }}/mese</option>{% endfor %}</select></label>
-    <label class="campo"><span>Prova gratuita (giorni)</span><input name="prova_giorni" inputmode="numeric" placeholder="Es. 30, vuoto = nessuna"></label>
-  </div>
-  <button class="btn primario pieno">{{ i('check') }} Crea e invita l'amministratore</button>
+  <fieldset class="gruppo-campi">
+    <legend>Concessionaria</legend>
+    <label class="campo"><span>Ragione sociale</span><input name="ragione_sociale" value="{{ f.ragione_sociale or '' }}" required placeholder="Es. Rossi Auto S.r.l."></label>
+    {{ campi_fiscali(dati) }}
+  </fieldset>
+  <fieldset class="gruppo-campi">
+    <legend>Sede legale</legend>
+    {{ campi_indirizzo(dati, 'Sede legale') }}
+    <p class="tenue piccolo">Ragione sociale, P. IVA e sede legale compaiono come mittente sui DDT; la sede legale diventa anche la prima destinazione. L'amministratore potrà correggerli in Gestione → Dati aziendali.</p>
+  </fieldset>
+  <fieldset class="gruppo-campi">
+    <legend>Primo amministratore</legend>
+    <div class="campi-2">
+      <label class="campo"><span>Nome e cognome</span><input name="nome" value="{{ f.nome or '' }}" required></label>
+      <label class="campo"><span>Email</span><input type="email" name="email" value="{{ f.email or '' }}" required></label>
+    </div>
+  </fieldset>
+  <fieldset class="gruppo-campi">
+    <legend>Tipo di dealer</legend>
+    <div class="campi-2">
+      <label class="campo"><span>Tipo</span><select name="tipo_cliente"><option value="concessionaria">Concessionaria (mandato di marca)</option><option value="rivenditore">Rivenditore (usato, multimarca)</option></select></label>
+      <label class="campo"><span>Marchi del mandato</span><input name="marchi_mandato" placeholder="Solo per le concessionarie"></label>
+    </div>
+  </fieldset>
+  <fieldset class="gruppo-campi">
+    <legend>Contratto</legend>
+    <div class="campi-2">
+      <label class="campo"><span>Pacchetto</span><select name="piano_id"><option value="">Nessuno (lo scegli dopo)</option>
+        {% for p in piani %}<option value="{{ p.id }}">{{ p.nome }} · {{ p.canone_cent|euro }}/mese</option>{% endfor %}</select></label>
+      <label class="campo"><span>Prova gratuita (giorni)</span><input name="prova_giorni" inputmode="numeric" placeholder="Es. 30, vuoto = nessuna"></label>
+    </div>
+  </fieldset>
+  <div class="modulo-piede"><a class="btn" href="{{ url_for('piattaforma.clienti') }}">Annulla</a><button class="btn primario">{{ i('check', 's') }} Crea e invita l'amministratore</button></div>
 </form>
 {% endblock %}

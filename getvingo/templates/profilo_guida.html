@@ -5,9 +5,11 @@
 {{ indietro(poi or url_for('main.profilo')) }}
 <div class="titolo-pagina"><div><div class="sopratitolo">Il mio profilo</div><h1>Profilo di guida</h1></div></div>
 <p class="tenue">Si imposta una volta sola. Quando tocchi l'adesivo di un'auto e premi “Inizia spostamento” scegli solo la destinazione: vettore, modalità di trasporto, conducente (tu) e firma li prende da qui.</p>
-<form method="post" data-una-volta>
+<form method="post" class="scheda modulo" data-una-volta>
   {{ csrf_input() }}<input type="hidden" name="poi" value="{{ poi }}">
-  <div class="scheda">
+  <fieldset class="gruppo-campi">
+    <legend>Come viaggi di solito</legend>
+    <div class="campi-2">
     <label class="campo"><span>Vettore <span class="tenue">(già compilato con la tua azienda)</span></span>
       <select name="vettore_id" required>
         <option value="">Per chi trasporti…</option>
@@ -19,8 +21,9 @@
         {% for m in mezzi %}<option {{ 'selected' if mezzo == m }}>{{ m }}</option>{% endfor %}
       </select>
     </label>
+    </div>
     <p class="tenue piccolo">La firma da conducente si fa col dito a ogni partenza, sopra il timbro della tua società.</p>
-  </div>
-  <div class="barra-azione"><button class="btn primario pieno">{{ i('check') }} Salva</button></div>
+  </fieldset>
+  <div class="modulo-piede"><a class="btn" href="{{ poi or url_for('main.profilo') }}">Annulla</a><button class="btn primario">{{ i('check', 's') }} Salva</button></div>
 </form>
 {% endblock %}

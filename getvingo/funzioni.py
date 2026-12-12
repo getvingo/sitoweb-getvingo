@@ -131,17 +131,122 @@ def imposta(org, nuovo, chi):
 # fissare quanti account può avere e spegnere funzioni solo per lei. Salvato in "ruoli" dello stesso JSON.
 
 def mansioni(org):
-    """{ruolo: {"nome", "nome_base", "max", "spente"}} per tutte le mansioni (interne + partner)."""
+    """{tipologia: {"nome", "nome_base", "base", "extra", "max", "spente"}} per tutte le tipologie del dealer: quelle
+    di Getvingo (interne + partner) e quelle in più create dal gestore (12/12/2026 notte), subito dopo la loro base."""
     from .models import Utente
     salvate = _leggi(org).get("ruoli", {})
+    piu = extra(org)
     out = {}
     globali = nomi_globali()
-    for ruolo in Utente.RUOLI:
-        base = globali.get(ruolo, Utente.RUOLI[ruolo])
-        r = salvate.get(ruolo, {})
-        out[ruolo] = {"nome": (r.get("nome") or "").strip() or base, "nome_base": base,
-                      "max": r.get("max"), "spente": [k for k in r.get("spente", []) if k in CHIAVI]}
+    for chiave in ordine_tipologie(org):
+        base_r = piu[chiave]["base"] if chiave in piu else chiave
+        base = globali.get(base_r, Utente.RUOLI[base_r])
+        r = salvate.get(chiave, {})
+        nome = piu[chiave]["nome"] if chiave in piu else (r.get("nome") or "").strip() or base
+        out[chiave] = {"nome": nome, "nome_base": base, "base": base_r, "extra": chiave in piu,
+                       "max": r.get("max"), "spente": [k for k in r.get("spente", []) if k in CHIAVI]}
     return out
+
+
+# ---------------------------------------------------------------- tipologie in più (12/12/2026 notte)
+# Richiesta dell'utente: per ogni dealer si creano tipologie di account in più, ognuna con le sue autorizzazioni
+# (es. due Preparatore: "Lavaggio" e "Preparazione elettronica"). Ognuna poggia su una tipologia di Getvingo (base):
+# Utente.ruolo resta la base (statistiche uguali per tutti i dealer), Utente.tipologia è la chiave della tipologia in
+# più ("t1", "t2"…). Salvate in "extra" = {chiave: {"nome", "base"}}; nome, massimo, funzioni spente e autorizzazioni
+# come le altre in "ruoli"[chiave].
+
+def extra(org):
+    """{chiave: {"nome", "base"}} delle tipologie in più del dealer."""
+    from .models import Utente
+    salvate = _leggi(org).get("extra", {}) if org is not None else {}
+    return {k: v for k, v in salvate.items() if isinstance(v, dict) and v.get("base") in Utente.RUOLI
+            and v.get("base") != "admin" and (v.get("nome") or "").strip()}
+
+
+def ordine_tipologie(org):
+    """Chiavi di tutte le tipologie: quelle di Getvingo, ognuna seguita dalle sue tipologie in più."""
+    from .models import Utente
+    piu = extra(org)
+    out = []
+    for ruolo in Utente.RUOLI:
+        out.append(ruolo)
+        out += [k for k, v in piu.items() if v["base"] == ruolo]
+    return out
+
+
+def base_di(chiave, org=None):
+    """La tipologia di Getvingo su cui poggia (per quelle di Getvingo, se stessa); None se non esiste."""
+    from .models import Utente
+    if chiave in Utente.RUOLI:
+        return chiave
+    return extra(org).get(chiave, {}).get("base")
+
+
+def chiave_di(utente):
+    """La tipologia dell'account: quella in più se c'è ancora, altrimenti la sua tipologia di Getvingo."""
+    t = getattr(utente, "tipologia", None)
+    if t and utente.organizzazione is not None and t in extra(utente.organizzazione):
+        return t
+    return utente.ruolo
+
+
+def applica_tipologia(utente, chiave, org):
+    """Mette all'account la tipologia scelta: ruolo = la base, tipologia = la chiave se è una in più."""
+    base = base_di(chiave, org)
+    if base is None:
+        raise ValueError(chiave)
+    utente.ruolo = base
+    utente.tipologia = "" if chiave == base else chiave
+
+
+def crea_tipologia(org, base, nome, chi):
+    """Nuova tipologia in più per il dealer. Ritorna la chiave."""
+    from .models import Utente
+    nome = (nome or "").strip()[:40]
+    if base not in Utente.RUOLI or base == "admin" or not nome:
+        raise ValueError("base o nome")
+    dati = _leggi(org)
+    piu = dati.setdefault("extra", {})
+    n = 1 + max([int(k[1:]) for k in piu if k[1:].isdigit()] or [0])
+    chiave = f"t{n}"
+    piu[chiave] = {"nome": nome, "base": base}
+    dati["storia"].append({"quando": adesso().strftime("%d/%m/%Y %H:%M"), "chi": chi, "funzione": "tipologia:" + chiave,
+                           "accesa": True, "testo": f"Nuova tipologia {nome} (per Getvingo: {nome_ruolo(base, org)})"})
+    dati["storia"] = dati["storia"][-STORIA_MAX:]
+    org.funzioni = json.dumps(dati, ensure_ascii=False)
+    g.pop("_mansioni", None)
+    return chiave
+
+
+def rinomina_tipologia(org, chiave, nome, chi):
+    dati = _leggi(org)
+    nome = (nome or "").strip()[:40]
+    voce = dati.get("extra", {}).get(chiave)
+    if not voce or not nome or nome == voce.get("nome"):
+        return False
+    voce["nome"] = nome
+    org.funzioni = json.dumps(dati, ensure_ascii=False)
+    g.pop("_mansioni", None)
+    return True
+
+
+def togli_tipologia(org, chiave, chi):
+    """Toglie una tipologia in più (senza account attivi): gli account disattivati tornano alla base."""
+    from .models import Utente
+    dati = _leggi(org)
+    voce = dati.get("extra", {}).pop(chiave, None)
+    if voce is None:
+        return False
+    dati.get("ruoli", {}).pop(chiave, None)
+    for u in Utente.query.filter_by(org_id=org.id, tipologia=chiave).execution_options(tutte_le_organizzazioni=True):
+        u.tipologia = ""
+    dati["storia"].append({"quando": adesso().strftime("%d/%m/%Y %H:%M"), "chi": chi, "funzione": "tipologia:" + chiave,
+                           "accesa": False, "testo": f"Tipologia {voce.get('nome')} tolta"})
+    dati["storia"] = dati["storia"][-STORIA_MAX:]
+    org.funzioni = json.dumps(dati, ensure_ascii=False)
+    g.pop("_mansioni", None)
+    g.pop("_permessi", None)
+    return True
 
 
 def imposta_mansioni(org, nuove, chi):
@@ -197,7 +302,7 @@ def nome_ruolo(ruolo, org=None):
     if "_mansioni" not in g or g._mansioni[0] != org.id:
         g._mansioni = (org.id, mansioni(org))
     m = g._mansioni[1].get(ruolo, {})
-    return m.get("nome") if m.get("nome") and m.get("nome") != m.get("nome_base") else globali.get(ruolo, ruolo)
+    return m.get("nome") or globali.get(ruolo, ruolo)
 
 
 def ruoli_attivi(org):
@@ -220,26 +325,38 @@ def imposta_ruoli_attivi(org, lista, chi):
     return False
 
 
-def posti_mansione(org, ruolo):
-    """(account attivi con quella mansione, massimo o None)."""
+def _account_della(org, chiave):
+    """Account attivi della tipologia (le tipologie di Getvingo senza quelli passati a una tipologia in più)."""
     from .models import Utente
-    n = Utente.query.filter_by(org_id=org.id, ruolo=ruolo, attivo=True, supporto=False, eliminato=False) \
-        .execution_options(tutte_le_organizzazioni=True).count()
-    return n, mansioni(org)[ruolo]["max"] if ruolo in mansioni(org) else None
+    q = Utente.query.filter_by(org_id=org.id, attivo=True, supporto=False, eliminato=False) \
+        .execution_options(tutte_le_organizzazioni=True)
+    piu = extra(org)
+    if chiave in piu:
+        return q.filter(Utente.tipologia == chiave)
+    q = q.filter(Utente.ruolo == chiave)
+    if piu:
+        q = q.filter(db.or_(Utente.tipologia.is_(None), Utente.tipologia.notin_(list(piu))))
+    return q
+
+
+def posti_mansione(org, ruolo):
+    """(account attivi con quella tipologia, massimo o None)."""
+    n = _account_della(org, ruolo).count()
+    m = mansioni(org)
+    return n, m[ruolo]["max"] if ruolo in m else None
 
 
 def controlla_posti(org, ruolo, escluso_id=None):
     """Errore (testo) se la mansione ha già tutti gli account previsti, altrimenti None."""
     from .models import Utente
     attivi = ruoli_attivi(org)
-    if attivi is not None and ruolo not in attivi:
+    if attivi is not None and base_di(ruolo, org) not in attivi:
         return (f"La mansione {nome_ruolo(ruolo, org)} non è compresa nel vostro pacchetto Getvingo: "
                 "per aggiungerla chiedete a Getvingo di passare a un pacchetto superiore.")
     massimo = mansioni(org).get(ruolo, {}).get("max")
     if not massimo:
         return None
-    q = Utente.query.filter_by(org_id=org.id, ruolo=ruolo, attivo=True, supporto=False, eliminato=False) \
-        .execution_options(tutte_le_organizzazioni=True)
+    q = _account_della(org, ruolo)
     if escluso_id:
         q = q.filter(Utente.id != escluso_id)
     if q.count() >= massimo:
@@ -256,7 +373,7 @@ def accesa(chiave):
             g._funzioni = None
         else:
             st = stato(utente.organizzazione)
-            for k in mansioni(utente.organizzazione).get(utente.ruolo, {}).get("spente", []):
+            for k in mansioni(utente.organizzazione).get(chiave_di(utente), {}).get("spente", []):
                 st[k] = False
             g._funzioni = st
     return True if g._funzioni is None else g._funzioni.get(chiave, True)
@@ -329,11 +446,12 @@ def permessi_di_base(ruolo):
 
 
 def permessi(org, ruolo):
-    """{azione: può?} della mansione per questo dealer (base + modifiche del gestore)."""
-    if ruolo == "admin":
+    """{azione: può?} della tipologia per questo dealer (base + modifiche del gestore)."""
+    base = base_di(ruolo, org) or ruolo
+    if base == "admin":
         return {a[0]: True for a in AUTORIZZAZIONI}
     salvati = _leggi(org).get("ruoli", {}).get(ruolo, {}).get("permessi", {})
-    out = permessi_di_base(ruolo)
+    out = permessi_di_base(base)
     out.update({k: bool(v) for k, v in salvati.items() if k in out})
     return out
 
@@ -347,12 +465,13 @@ def puo(utente, azione):
     org = utente.organizzazione
     if org is None or not has_app_context():
         return utente.ruolo in Utente.PERMESSI.get(azione, ())
-    chiave = (org.id, utente.ruolo)
+    tipo = chiave_di(utente)
+    chiave = (org.id, tipo)
     cache = g.setdefault("_permessi", {})
     if chiave not in cache:
-        perm = permessi(org, utente.ruolo)
+        perm = permessi(org, tipo)
         st = stato(org)
-        spente = set(mansioni(org).get(utente.ruolo, {}).get("spente", []))
+        spente = set(mansioni(org).get(tipo, {}).get("spente", []))
         for k, _, _, funzione in AUTORIZZAZIONI:  # funzione spenta = autorizzazione che non vale
             if funzione is not None and (not st.get(funzione, True) or funzione in spente):
                 perm[k] = False
@@ -362,11 +481,11 @@ def puo(utente, azione):
 
 def imposta_permessi(org, ruolo, nuovi, chi):
     """nuovi = {azione: bool} per una mansione; salva solo ciò che è diverso dalla base. Ritorna i cambi."""
-    if ruolo == "admin" or ruolo not in _ruoli_noti():
+    if base_di(ruolo, org) in (None, "admin"):
         return []
     dati = _leggi(org)
     prima = permessi(org, ruolo)
-    base = permessi_di_base(ruolo)
+    base = permessi_di_base(base_di(ruolo, org))
     r = dati.setdefault("ruoli", {}).setdefault(ruolo, {})
     salvati = {k: v for k, v in r.get("permessi", {}).items() if k in base}
     cambi = []
@@ -440,7 +559,8 @@ def attivita_per_mansione(org, ruolo):
     livello_suo = ordine.get(suo.nome) if suo else None
     st = stato(org)
     m = mansioni(org).get(ruolo, {"spente": []})
-    perm = permessi(org, ruolo) if ruolo in Utente.RUOLI_INTERNI else {}
+    base = base_di(ruolo, org) or ruolo
+    perm = permessi(org, ruolo) if base in Utente.RUOLI_INTERNI else {}
     in_tutti = [k for k in CHIAVI if piani and all(k in acc for _, acc in piani)]
 
     def gruppo_di(funzione):
@@ -453,11 +573,11 @@ def attivita_per_mansione(org, ruolo):
         righe.append(dict(tipo="funzione", chiave=chiave, nome=nome, descrizione=descr, icona=icona,
                           attiva=st[chiave] and chiave not in m["spente"], bloccata=not st[chiave],
                           gruppo=gruppo_di(chiave)))
-    if ruolo in Utente.RUOLI_INTERNI:
+    if base in Utente.RUOLI_INTERNI:
         for chiave, nome, descr, funzione in AUTORIZZAZIONI:
             spenta = funzione is not None and (not st[funzione] or funzione in m["spente"])
             righe.append(dict(tipo="autorizzazione", chiave=chiave, nome=nome, descrizione=descr, icona="chiave",
-                              attiva=perm.get(chiave, False) and not spenta, bloccata=spenta, fissa=ruolo == "admin",
+                              attiva=perm.get(chiave, False) and not spenta, bloccata=spenta, fissa=base == "admin",
                               funzione=NOMI.get(funzione), gruppo=gruppo_di(funzione)))
     # 12/12/2026, richiesta dell'utente ("attenzione ai nomi dei pacchetti"): il gruppo dice in quali pacchetti c'è,
     # con i nomi veri (es. "Pro e Max", "Solo Max"), non "Dal pacchetto Pro" che sembrava solo Pro

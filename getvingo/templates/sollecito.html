@@ -57,11 +57,11 @@
       <li><span>2</span><p>Il fornitore risponde con il motivo del ritardo e quando sarà pronta: la fine prevista si aggiorna da sola.</p></li>
       <li><span>3</span><p>Se serve subito, chiamalo: il sollecito resta comunque scritto.</p></li>
     </ol>
-    <form method="post" action="{{ url_for('main.sollecito', mov_id=m.id) }}" class="df-modulo" data-una-volta>
+    <form method="post" action="{{ url_for('main.sollecito', mov_id=m.id) }}" class="df-modulo modulo" data-una-volta>
       <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="torna" value="{{ qui }}">
       <label class="campo"><span>Messaggio</span>
         <textarea name="messaggio" rows="4" maxlength="500">{{ v.descrizione }} (telaio …{{ v.vin[-8:] }}): la lavorazione “{{ m.lavorazione }}” doveva finire il {{ m.lavorazione_prevista_at|data('%d/%m alle %H:%M') }}. Ci indicate il motivo del ritardo e quando sarà pronta?</textarea></label>
-      <button class="btn primario pieno">{{ i('invia', 's') }} Invia sollecito</button>
+      <div class="modulo-piede"><button class="btn primario">{{ i('invia', 's') }} Invia sollecito</button></div>
     </form>
     {% elif aperto %}
     <h2 class="df-sez">Cosa fare</h2>
@@ -72,11 +72,11 @@
     {% endif %}
   {% elif aperto %}
     <h2 class="df-sez">Rispondi alla concessionaria</h2>
-    <form method="post" action="{{ url_for('main.risposta_sollecito', sollecito_id=aperto.id) }}" class="df-modulo" data-una-volta>
+    <form method="post" action="{{ url_for('main.risposta_sollecito', sollecito_id=aperto.id) }}" class="df-modulo modulo" data-una-volta>
       <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="torna" value="{{ url_for('main.home') }}">
       <label class="campo"><span>Motivo del ritardo</span><textarea name="risposta" rows="3" maxlength="500" required placeholder="Es. in attesa del ricambio, arriva giovedì"></textarea></label>
       <label class="campo"><span>Pronta tra quanti giorni lavorativi?</span><input type="number" name="nuova_stima" min="1" max="60" placeholder="Es. 3"></label>
-      <button class="btn primario pieno">{{ i('invia', 's') }} Rispondi</button>
+      <div class="modulo-piede"><button class="btn primario">{{ i('invia', 's') }} Rispondi</button></div>
     </form>
   {% endif %}
 

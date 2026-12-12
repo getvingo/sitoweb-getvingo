@@ -9,11 +9,13 @@
   con il tuo nome nello storico del DDT, qui nel portale; il PDF mostra sempre i dati aggiornati.</p>
 <form method="post" data-una-volta data-partenza-sede="{{ d.movimento.da_sede_id or '' }}" {{ 'data-partenza-propria=1' if d.movimento.da_sede and d.movimento.da_sede.tipo == 'propria' }}>
   {{ csrf_input() }}
-  <div class="scheda">
-    {{ campi_movimento(valori, gruppi_sedi, causali, lavorazioni, vettori, nomi_utenti, assegnabili=assegnabili) }}
-  </div>
-  <div class="barra-azione">
-    <button type="submit" class="btn primario pieno">{{ i('check') }} Salva modifiche</button>
+  <div class="scheda modulo">
+    <fieldset class="gruppo-campi">
+      <legend>Trasporto</legend>
+      {{ campi_movimento(valori, gruppi_sedi, causali, lavorazioni, vettori, nomi_utenti, assegnabili=assegnabili) }}
+    </fieldset>
+    <div class="modulo-piede"><a class="btn" href="{{ url_for('main.ddt_dettaglio', ddt_id=d.id) }}">Annulla</a>
+      <button type="submit" class="btn primario">{{ i('check', 's') }} Salva modifiche</button></div>
   </div>
 </form>
 {% endblock %}

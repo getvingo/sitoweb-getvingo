@@ -14,22 +14,37 @@
 </div>
 
 <h2>{{ i('doc') }} Dati e firma sui DDT</h2>
-<form method="post" class="scheda" data-una-volta>
+<form method="post" class="scheda modulo" data-una-volta>
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-  <p class="tenue piccolo" style="margin-top:0">Compaiono come mittente su ogni DDT e valgono per tutti gli utenti della concessionaria; con gli stessi dati c'è anche il vettore della concessionaria, proposto a chi guida. I DDT già emessi non cambiano.</p>
+  <p class="tenue piccolo" style="margin:0">Compaiono come mittente su ogni DDT e valgono per tutti gli utenti della concessionaria; con gli stessi dati c'è anche il vettore della concessionaria, proposto a chi guida. I DDT già emessi non cambiano.</p>
+  <fieldset class="gruppo-campi">
+  <legend>Azienda</legend>
   <label class="campo"><span>Ragione sociale</span><input name="ragione_sociale" value="{{ a.ragione_sociale or '' }}" required></label>
   {{ campi_fiscali(a) }}
+  </fieldset>
+  <fieldset class="gruppo-campi">
+  <legend>Copie dei DDT firmati</legend>
   <label class="spunta"><input type="checkbox" name="invia_copie_ddt" value="1" {{ 'checked' if a.invia_copie_ddt }}>
     <span><b>Invia per email la copia del DDT firmato</b><br><span class="tenue piccolo">A ogni consegna il PDF completo parte a mittente, destinatario, backoffice e autista. Se non è spuntata non parte nessuna email.</span></span></label>
   <label class="campo"><span>Email per i DDT firmati <span class="tenue">(facoltativa)</span></span><input type="email" name="email_ddt" value="{{ a.email_ddt or '' }}" maxlength="200" placeholder="Es. amministrazione@azienda.it" autocomplete="off">
     <small class="tenue">A ogni consegna arriva qui in automatico il PDF del DDT completo di firme. Se vuota, va agli amministratori.</small></label>
+  </fieldset>
+  <fieldset class="gruppo-campi">
+  <legend>Sede legale</legend>
   {{ campi_indirizzo(a, 'Sede legale') }}
-  <p class="tenue piccolo" style="margin-top:-6px">La sede legale diventa anche una destinazione tra le Sedi e piazzali, sempre aggiornata.</p>
+  <p class="tenue piccolo">La sede legale diventa anche una destinazione tra le Sedi e piazzali, sempre aggiornata.</p>
+  </fieldset>
+  <fieldset class="gruppo-campi">
+  <legend>Timbro e firma</legend>
   {{ firma_pad("Timbro e firma del legale rappresentante", attuale=a.firma, timbro=True) }}
-  <small class="tenue" style="display:block;margin:-6px 0 14px">Apposta in automatico sui DDT come firma del mittente.</small>
+  <small class="tenue">Apposta in automatico sui DDT come firma del mittente.</small>
   {{ campo_timbro(a.timbro) }}
+  </fieldset>
+  <fieldset class="gruppo-campi">
+  <legend>Adesivi NFC</legend>
   <label class="campo"><span>Sigla degli adesivi NFC</span><input name="sigla" value="{{ sigla }}" maxlength="5" minlength="2" pattern="[A-Za-z]{2,5}" autocapitalize="characters" class="input-vin" required>
     <small>Da 2 a 5 lettere, unica tra tutte le concessionarie: i codici degli adesivi nuovi saranno {{ sigla }}-0001, {{ sigla }}-0002…{% if adesivi %} Gli adesivi già creati tengono il loro codice.{% endif %}</small></label>
-  <button class="btn primario pieno">{{ i('check') }} Salva i dati aziendali</button>
+  </fieldset>
+  <div class="modulo-piede"><button class="btn primario">{{ i('check', 's') }} Salva i dati aziendali</button></div>
 </form>
 {% endblock %}

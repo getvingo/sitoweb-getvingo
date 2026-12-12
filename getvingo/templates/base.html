@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#F2F2F7">
   {# 02/12/2026: tema Automatico (segue il telefono) · Chiaro · Scuro, scelto in Il mio profilo e ricordato su questo
      dispositivo. Si applica prima che la pagina si disegni, così non lampeggia #}
-  <script>document.documentElement.classList.add('con-info');{# 09/12/2026: spiegazioni dietro il pulsante ? (app.js "Spiegazioni") #}</script>
+  <script>document.documentElement.classList.add('con-info');{# 12/12/2026 notte: barra laterale ridotta a icone (app.js), ricordata sul dispositivo #}try{if(localStorage.getItem('getvingo-barra')==='ridotta')document.documentElement.classList.add('barra-ridotta')}catch(e){}{# 09/12/2026: spiegazioni dietro il pulsante ? (app.js "Spiegazioni") #}</script>
   <script>(function(){var d=document.documentElement,t=null,m=window.matchMedia('(prefers-color-scheme: dark)');
     try{t=localStorage.getItem('getvingo-tema')}catch(e){}
     function a(){var s=t==='scuro'||(t!=='chiaro'&&m.matches);d.setAttribute('data-tema',s?'scuro':'chiaro');d.setAttribute('data-tema-scelto',t||'auto');
@@ -68,6 +68,7 @@
   <symbol id="i-voce" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-barra" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M9.5 4.5v15"/></symbol>
 <symbol id="i-piu" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
 <symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5M11 8v6M8 11h6"/></symbol>
 <symbol id="i-mondo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></symbol>
@@ -94,6 +95,7 @@
 <aside class="barra-laterale" id="barra-laterale" aria-label="Menu principale">
   <div class="bl-testa">
   <a class="bl-marchio" href="{{ url_for('main.home') }}"><span class="logo-tema"><img class="logo-chiaro" src="{{ url_for('static', filename='logo.svg') }}" alt="getvingo"><img class="logo-scuro" src="{{ url_for('static', filename='logo-negativo.svg') }}" alt="" aria-hidden="true"></span></a>
+  <button type="button" class="bl-riduci" data-riduci-barra aria-label="Riduci la barra" title="Riduci la barra">{{ i('barra') }}</button>
   <button type="button" class="bl-chiudi" data-chiudi-barra aria-label="Chiudi il menu">{{ i('x') }}</button>
   </div>
   <nav class="bl-menu">
@@ -149,7 +151,7 @@
   </div>
   {% endif %}
   <details class="bl-utente">
-    <summary><span class="avatar">{{ g.utente.nome|iniziali }}</span><span class="bl-chi"><b>{{ g.utente.nome }}</b><small>{{ mansione_console() if console and mansione_console() else nome_ruolo(g.utente.ruolo) }}</small></span>{{ i('chevron', 's') }}</summary>
+    <summary><span class="avatar">{{ g.utente.nome|iniziali }}</span><span class="bl-chi"><b>{{ g.utente.nome }}</b><small>{{ mansione_console() if console and mansione_console() else nome_ruolo(g.utente.tipo) }}</small></span>{{ i('chevron', 's') }}</summary>
     {# 03/12/2026, segnalazione dell'utente: niente voci doppie. Nella console Sicurezza e le pagine stanno già nel menu;
        in vista concessionaria la barra verde in alto riporta già alla console #}
     <div class="bl-tendina">
@@ -190,7 +192,7 @@
     <details class="menu-utente">
       <summary aria-label="Menu utente"><span class="avatar">{{ g.utente.nome|iniziali }}</span></summary>
       <div class="menu-tendina">
-        <div class="menu-chi"><b>{{ g.utente.nome }}</b><span>{{ mansione_console() if console else nome_ruolo(g.utente.ruolo) }} · {{ 'Getvingo' if console else '' }}{% if not console %}{{ g.utente.sede.nome if g.utente.ruolo == 'fornitore' and g.utente.sede else g.utente.organizzazione.nome }}{% endif %}</span><span class="menu-email">{{ g.utente.email }}</span></div>
+        <div class="menu-chi"><b>{{ g.utente.nome }}</b><span>{{ mansione_console() if console else nome_ruolo(g.utente.tipo) }} · {{ 'Getvingo' if console else '' }}{% if not console %}{{ g.utente.sede.nome if g.utente.ruolo == 'fornitore' and g.utente.sede else g.utente.organizzazione.nome }}{% endif %}</span><span class="menu-email">{{ g.utente.email }}</span></div>
         {% if console %}
         {# 03/12/2026 sera: sotto i 1024 px questo menu è la navigazione della console: tutte le pagine permesse #}
         <div class="menu-nav-console">

@@ -3,9 +3,10 @@
 {% block titolo %}{{ s.nome }} · Getvingo{% endblock %}
 {% block contenuto %}
 <div class="titolo-pagina"><div>{{ indietro(url_for('admin.sedi', gruppo=gruppo)) }}<div class="sopratitolo">{{ 'Sedi e piazzali' if gruppo == 'proprie' else 'Destinazioni esterne' }}</div><h1>{{ s.nome }}</h1></div></div>
-<form method="post" data-una-volta>
+<form method="post" class="scheda modulo" data-una-volta>
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-  <div class="scheda">
+  <fieldset class="gruppo-campi">
+    <legend>{{ 'Il luogo' if gruppo == 'proprie' else 'Chi è' }}</legend>
     <label class="campo"><span>{{ 'Nome' if gruppo == 'proprie' else 'Nome / ragione sociale' }}</span><input name="nome" value="{{ s.nome }}" required></label>
     {% if s.tipo in ('propria', 'esposizione') %}<label class="campo"><span>Posti auto <span class="tenue">(facoltativo)</span></span>
       <input name="posti" type="number" min="1" max="100000" inputmode="numeric" value="{{ s.posti or '' }}" placeholder="Es. 600" style="max-width:200px">
@@ -20,21 +21,30 @@
       {% for k, n in tipi.items() %}<label><input type="radio" name="tipo" value="{{ k }}" {{ 'checked' if s.tipo == k }}> {{ n.split(' (')[0] }}</label>{% endfor %}
     </div>
     {% else %}<input type="hidden" name="tipo" value="{{ s.tipo }}">{% endif %}
+  </fieldset>
+  <fieldset class="gruppo-campi">
+    <legend>Indirizzo</legend>
     {{ campi_indirizzo(s) }}
-    {% if gruppo == 'esterne' %}{{ campi_fiscali(s, per_tipo=True) }}
+  </fieldset>
+  {% if gruppo == 'esterne' %}
+  <fieldset class="gruppo-campi">
+    <legend>Dati fiscali e documenti</legend>
+    {{ campi_fiscali(s, per_tipo=True) }}
     <label class="campo"><span>Email per i DDT firmati <span class="tenue">(facoltativa)</span></span><input type="email" name="email_ddt" value="{{ s.email_ddt or '' }}" maxlength="200" placeholder="Es. amministrazione@azienda.it" autocomplete="off">
-    <small class="tenue">A ogni consegna arriva qui in automatico il PDF del DDT completo di firme. Se vuota, va agli utenti di questo fornitore (se ne ha).</small></label>{% endif %}
-  </div>
-  {% if s.tipo == 'propria' %}
-  <p class="tenue piccolo">Firma: per le sedi e i piazzali della concessionaria vale quella in <a href="{{ url_for('admin.azienda') }}">Dati aziendali</a>, non serve altro.</p>
-  {% else %}
-  <div class="scheda">
-    {{ firma_pad("Timbro e firma della società", attuale=s.firma, timbro=True) }}
-    <small class="tenue" style="display:block;margin-bottom:14px">Sui DDT come firma del mittente quando l'auto parte da qui. Di solito la imposta il fornitore dal suo account.</small>
-    {{ campo_timbro(s.timbro) }}
-  </div>
+    <small class="tenue">A ogni consegna arriva qui in automatico il PDF del DDT completo di firme. Se vuota, va agli utenti di questo fornitore (se ne ha).</small></label>
+  </fieldset>
   {% endif %}
-  <div class="barra-azione"><button class="btn primario pieno">{{ i('check') }} Salva</button></div>
+  {% if s.tipo == 'propria' %}
+  <p class="tenue piccolo" style="margin:0">Firma: per le sedi e i piazzali della concessionaria vale quella in <a href="{{ url_for('admin.azienda') }}">Dati aziendali</a>, non serve altro.</p>
+  {% else %}
+  <fieldset class="gruppo-campi">
+    <legend>Timbro e firma</legend>
+    {{ firma_pad("Timbro e firma della società", attuale=s.firma, timbro=True) }}
+    <small class="tenue">Sui DDT come firma del mittente quando l'auto parte da qui. Di solito la imposta il fornitore dal suo account.</small>
+    {{ campo_timbro(s.timbro) }}
+  </fieldset>
+  {% endif %}
+  <div class="modulo-piede"><a class="btn" href="{{ url_for('admin.sedi', gruppo=gruppo) }}">Annulla</a><button class="btn primario">{{ i('check', 's') }} Salva</button></div>
 </form>
 {% if not s.sede_legale %}
 <form method="post" action="{{ url_for('admin.attiva', tipo='sede', oggetto_id=s.id) }}" class="zona-pericolo">

@@ -15,7 +15,7 @@
   {% else %}
   <a class="voce" href="{{ url_for('admin.utente', utente_id=u.id) }}" style="{{ 'opacity:.5' if not u.attivo }}">
     <span class="avatar">{{ u.nome|iniziali }}</span>
-    <div class="corpo"><h3>{{ u.nome }}</h3><div class="tratta">{{ u.email }} · {{ nome_ruolo(u.ruolo) }}{{ ' · disattivato' if not u.attivo }}</div>
+    <div class="corpo"><h3>{{ u.nome }}</h3><div class="tratta">{{ u.email }} · {{ nome_ruolo(u.tipo) }}{{ ' · disattivato' if not u.attivo }}</div>
       <div class="tenue piccolo">{% if u.invito_in_attesa %}<span class="stato-accesso attesa">Invito in attesa</span>{% elif u.ultimo_accesso_at %}Ultimo accesso {{ u.ultimo_accesso_at|da_quanto }}{% else %}Mai entrato{% endif %}</div></div>
     <span class="tenue piccolo">{{ i('matita', 's') }} Modifica</span>
   </a>
@@ -25,15 +25,23 @@
 {% endfor %}
 </div>
 <details class="ripiega" style="margin-top:12px"><summary>+ Aggiungi un utente a {{ nome }}</summary>
-<form method="post" class="scheda" data-una-volta>
+<form method="post" class="scheda modulo" data-una-volta>
   <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="utente">
-  <div class="griglia-2">
-    <label class="campo"><span>Nome e cognome</span><input name="nome" required></label>
-    <label class="campo"><span>Email</span><input type="email" name="email" required></label>
-    <label class="campo"><span>Password <span class="tenue">(facoltativa)</span></span><input type="password" name="password" minlength="8" autocomplete="new-password"><small>Consigliato: lasciala vuota. Riceve un invito e sceglie la sua.</small></label>
-    {% if ruoli|length > 1 %}<label class="campo"><span>Ruolo</span><select name="ruolo">{% for k, n in ruoli.items() %}<option value="{{ k }}" {{ 'selected' if k == 'backoffice' }}>{{ n }}</option>{% endfor %}</select></label>{% endif %}
-  </div>
-  <button class="btn primario">{{ i('utente', 's') }} Aggiungi e invita</button>
+  <fieldset class="gruppo-campi">
+    <legend>Chi è</legend>
+    <div class="campi-2">
+      <label class="campo"><span>Nome e cognome</span><input name="nome" required></label>
+      <label class="campo"><span>Email</span><input type="email" name="email" required></label>
+    </div>
+  </fieldset>
+  <fieldset class="gruppo-campi">
+    <legend>{{ 'Tipologia e accesso' if ruoli|length > 1 else 'Accesso' }}</legend>
+    <div class="campi-2">
+      {% if ruoli|length > 1 %}<label class="campo"><span>Ruolo</span><select name="ruolo">{% for k, n in ruoli.items() %}<option value="{{ k }}" {{ 'selected' if k == 'backoffice' }}>{{ n }}</option>{% endfor %}</select></label>{% endif %}
+      <label class="campo"><span>Password <span class="tenue">(facoltativa)</span></span><input type="password" name="password" minlength="8" autocomplete="new-password"><small>Consigliato: lasciala vuota. Riceve un invito e sceglie la sua.</small></label>
+    </div>
+  </fieldset>
+  <div class="modulo-piede"><button class="btn primario">{{ i('utente', 's') }} Aggiungi e invita</button></div>
 </form>
 </details>
 
@@ -41,15 +49,24 @@
 <a class="voce" href="{{ url_for('admin.azienda') }}" style="margin-top:16px">{{ i('doc') }}<div class="corpo"><h3>Dati e firma della concessionaria</h3><div class="tenue piccolo">Ragione sociale, P. IVA e firma del mittente sui DDT: in Gestione → Dati aziendali</div></div>{{ i('freccia', 's') }}</a>
 {% else %}
 <h2>{{ i('doc') }} Dati e firma dell'azienda</h2>
-<form method="post" class="scheda" data-una-volta>
+<form method="post" class="scheda modulo" data-una-volta>
   <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="dati">
-  <p class="tenue piccolo" style="margin-top:0">Compaiono sui DDT {{ 'come mittente' if tipo == 'concessionaria' else 'quando questo fornitore è mittente o destinatario' }}. I DDT già emessi non cambiano.</p>
-  <label class="campo"><span>Ragione sociale</span><input name="ragione_sociale" value="{{ dati.ragione_sociale if tipo == 'concessionaria' else dati.nome }}" required></label>
-  {{ campi_fiscali(dati) }}
-  {{ campi_indirizzo(dati, 'Sede') }}
-  {{ firma_pad("Timbro e firma del legale rappresentante", attuale=dati.firma, timbro=True) }}
-  {{ campo_timbro(dati.timbro) }}
-  <button class="btn primario pieno">Salva dati e firma</button>
+  <p class="tenue piccolo" style="margin:0">Compaiono sui DDT {{ 'come mittente' if tipo == 'concessionaria' else 'quando questo fornitore è mittente o destinatario' }}. I DDT già emessi non cambiano.</p>
+  <fieldset class="gruppo-campi">
+    <legend>Azienda</legend>
+    <label class="campo"><span>Ragione sociale</span><input name="ragione_sociale" value="{{ dati.ragione_sociale if tipo == 'concessionaria' else dati.nome }}" required></label>
+    {{ campi_fiscali(dati) }}
+  </fieldset>
+  <fieldset class="gruppo-campi">
+    <legend>Sede</legend>
+    {{ campi_indirizzo(dati, 'Sede') }}
+  </fieldset>
+  <fieldset class="gruppo-campi">
+    <legend>Timbro e firma</legend>
+    {{ firma_pad("Timbro e firma del legale rappresentante", attuale=dati.firma, timbro=True) }}
+    {{ campo_timbro(dati.timbro) }}
+  </fieldset>
+  <div class="modulo-piede"><button class="btn primario">Salva dati e firma</button></div>
 </form>
 {% endif %}
 

@@ -1520,3 +1520,94 @@ dialog.cs-foglio-account .foglio-testa p { margin: var(--sp-1) 0 0; }
   .btn-icona { width: 40px; height: 40px; }
   .altre-sedi { min-height: 40px; }
 }
+
+/* 12/12/2026 notte: foglio "Nuovo account" con due strade (dipendente · partner), invito compatto, elenco diviso */
+.cs-chi-account { display: flex; width: 100%; }
+.cs-chi-account label { flex: 1; }
+.cs-nota-stretta { margin: calc(-1 * var(--sp-4)) 0 0; }
+.cs-invio { display: inline-flex; width: auto; justify-self: start; }
+.cs-invio label { flex: 0 0 auto; }
+.cs-invio span { padding-inline: var(--sp-4); }
+[data-per][hidden] { display: none !important; }
+.cs-account-gruppo { margin: var(--sp-8) 0 var(--sp-1); font-size: var(--ios-t-titolo3, 20px); }
+.cs-account-gruppo-nota { margin: 0 0 var(--sp-2); }
+.cs-nuova-tipologia { display: grid; grid-template-columns: 1fr 1fr auto; gap: var(--sp-4); align-items: end; margin: 0; }
+.cs-nuova-tipologia .campo { margin: 0; }
+@media (max-width: 760px) {
+  .cs-nuova-tipologia { grid-template-columns: 1fr; }
+  .cs-chi-account span { font-size: 13px; }
+}
+
+/* 12/12/2026 notte, richiesta dell'utente: barra laterale da computer riducibile a una colonna di icone */
+.bl-riduci { display: none; }
+@media (min-width: 1024px) {
+  .bl-riduci { display: inline-grid; place-items: center; width: 40px; height: 40px; flex: none; padding: 0; border: 0;
+    border-radius: var(--ios-r-comando); background: none; color: var(--ios-testo-2); cursor: pointer; }
+  .bl-riduci:hover { background: var(--ios-riempimento); color: var(--ios-testo); }
+  .bl-riduci .icona { width: 20px; height: 20px; }
+  .bl-testa { margin-right: calc(-1 * var(--sp-1)); }
+  body.con-barra, .barra-laterale { transition: padding-left var(--ios-medio, .3s) cubic-bezier(.2, .8, .2, 1), width var(--ios-medio, .3s) cubic-bezier(.2, .8, .2, 1); }
+  html.barra-ridotta body.con-barra { padding-left: 72px; }
+  html.barra-ridotta .barra-laterale { width: 72px; padding-left: var(--sp-2); padding-right: var(--sp-2); overflow-x: hidden; }
+  html.barra-ridotta .bl-testa { justify-content: center; margin: 0; }
+  html.barra-ridotta .bl-marchio,
+  html.barra-ridotta .bl-menu a > span:not(.nav-conta):not(.bl-conta),
+  html.barra-ridotta .bl-voce-btn > span,
+  html.barra-ridotta .bl-titolo,
+  html.barra-ridotta .bl-stati, html.barra-ridotta .barra-laterale > .bl-linea,
+  html.barra-ridotta .bl-chi,
+  html.barra-ridotta .bl-utente summary > .icona { display: none !important; }
+  html.barra-ridotta .bl-menu a, html.barra-ridotta .bl-voce-btn { position: relative; justify-content: center; gap: 0; padding: 0; height: 40px; }
+  html.barra-ridotta .bl-menu a .icona, html.barra-ridotta .bl-voce-btn .icona { width: 20px; height: 20px; }
+  /* i numeri diventano un bollino sull'icona */
+  html.barra-ridotta .bl-menu .nav-conta, html.barra-ridotta .bl-menu .bl-conta { position: absolute; top: 2px; right: 6px; margin: 0;
+    min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; }
+  html.barra-ridotta .bl-linea { margin-left: var(--sp-2); margin-right: var(--sp-2); }
+  html.barra-ridotta .bl-utente summary { justify-content: center; padding-left: 0; padding-right: 0; }
+  html.barra-ridotta .bl-tendina { right: auto; width: 240px; }
+}
+@media (prefers-reduced-motion: reduce) { body.con-barra, .barra-laterale { transition: none !important; } }
+/* segmenti fatti con i radio (foglio "Nuovo account"): il pallino non si vede, la scelta è la pillola chiara */
+.ios-segmenti > label { position: relative; display: flex; cursor: pointer; }
+.ios-segmenti > label > input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.ios-segmenti > label > span { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 32px; padding: 4px var(--sp-4);
+  border-radius: 7px; font-size: 14px; font-weight: 500; color: var(--ios-testo); text-align: center; }
+.ios-segmenti > label > input:checked + span { background: var(--ios-superficie-alta); font-weight: 600;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, .12), 0 3px 1px rgba(0, 0, 0, .04); }
+:where([data-tema="scuro"]) .ios-segmenti > label > input:checked + span { background: #636366; }
+.ios-segmenti > label > input:disabled + span { opacity: .4; cursor: not-allowed; }
+.ios-segmenti > label > input:focus-visible + span { outline: 2px solid var(--ios-tinta); outline-offset: 1px; }
+@media (max-width: 1023px) { .ios-segmenti > label > span { min-height: 40px; } }
+
+/* 12/12/2026 notte, richiesta dell'utente: tutti i moduli delle pagine secondarie (console e portale del dealer) con
+   lo stile del foglio "Nuovo account": gruppi con un titolo piccolo, campi su due colonne, piede con Annulla e il
+   pulsante principale a destra. Classi: .modulo (contenitore), .gruppo-campi (fieldset + legend), .campi-2,
+   .modulo-piede. Dal telefono una colonna e pulsanti a tutta larghezza. */
+.modulo { display: grid; gap: var(--sp-6); }
+.modulo > h2, .modulo > h3 { margin: 0; }
+.gruppo-campi { display: grid; gap: var(--sp-4); margin: 0; padding: 0; border: 0; min-width: 0; }
+.gruppo-campi > legend { padding: 0; margin: 0 0 var(--sp-2); font-size: var(--ios-t-sotto, 15px); font-weight: 600; color: var(--ios-testo-2); }
+.gruppo-campi .campo, .modulo .campo { margin: 0; }
+.gruppo-campi > .ios-nota, .gruppo-campi > p { margin: 0; }
+.campi-2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4); }
+.campi-2 > .largo, .campi-2 > .campo:has(textarea) { grid-column: 1 / -1; }
+.modulo-piede { display: flex; justify-content: flex-end; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.modulo-piede > .sinistra { margin-right: auto; }
+.modulo .ios-riga.cs-riga-interr, .gruppo-campi .ios-riga { margin: 0; }
+@media (max-width: 760px) {
+  .campi-2 { grid-template-columns: 1fr; }
+  .modulo-piede .btn { flex: 1; }
+}
+/* i moduli della console (cs-griglia-campi) prendono lo stesso aspetto: due colonne, titoli dei gruppi come le
+   legende del foglio, Salva in basso a destra */
+.cs-griglia-campi { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); align-items: end; }
+.cs-griglia-campi.cs-griglia-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cs-griglia-campi > .ios-sezione, .cs-griglia-campi > .cs-legenda { grid-column: 1 / -1; margin: var(--sp-4) 0 calc(-1 * var(--sp-2)); padding: 0;
+  font-size: var(--ios-t-sotto, 15px); font-weight: 600; color: var(--ios-testo-2); text-transform: none; letter-spacing: 0; }
+.cs-griglia-campi > .ios-sezione:first-of-type, .cs-griglia-campi > .cs-legenda:first-of-type { margin-top: 0; }
+.cs-azioni-campi { padding-top: var(--sp-2); }
+@media (max-width: 760px) {
+  .cs-griglia-campi, .cs-griglia-campi.cs-griglia-3 { grid-template-columns: 1fr; }
+  .cs-azioni-campi .btn { flex: 1; }
+}
+.cs-modulo-team { margin-top: var(--sp-4); max-width: 720px; }

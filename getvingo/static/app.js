@@ -1001,3 +1001,49 @@
   if (computer.addEventListener) computer.addEventListener('change', cambia);
   window.addEventListener('pageshow', function () { apri(false); });
 })();
+
+// 12/12/2026 notte, richiesta dell'utente: nel foglio "Nuovo account" due strade distinte, dipendente della
+// concessionaria o partner lavorazioni: si vedono (e si mandano) solo i campi della strada scelta
+(function () {
+  document.querySelectorAll('form[data-scelta-account]').forEach(function (f) {
+    function aggiorna() {
+      var scelto = (f.querySelector('input[name="tipo_account"]:checked') || {}).value || 'dipendente';
+      f.querySelectorAll('[data-per]').forEach(function (el) {
+        var mio = el.getAttribute('data-per') === scelto;
+        el.hidden = !mio;
+        el.querySelectorAll('input, select, textarea').forEach(function (c) { c.disabled = !mio || c.hasAttribute('data-sempre-spento'); });
+      });
+      var q = f.querySelector('input[name="qualifica"]');
+      if (q) q.placeholder = scelto === 'partner' ? 'Es. Carrozziere' : 'Es. Addetto al lavaggio';
+    }
+    // i radio "pieni" restano spenti anche quando la loro strada è scelta
+    f.querySelectorAll('[data-per] input:disabled').forEach(function (c) { c.setAttribute('data-sempre-spento', ''); });
+    f.addEventListener('change', function (e) { if (e.target.name === 'tipo_account') aggiorna(); });
+    aggiorna();
+  });
+})();
+
+// 12/12/2026 notte, richiesta dell'utente: da computer la barra laterale si riduce a una colonna di icone per avere
+// più spazio; la scelta resta su questo dispositivo (classe messa in testa a base.html prima del disegno)
+(function () {
+  var b = document.querySelector('[data-riduci-barra]');
+  if (!b) return;
+  var d = document.documentElement;
+  document.querySelectorAll('.barra-laterale .bl-menu a, .barra-laterale .bl-voce-btn').forEach(function (a) {
+    var t = a.querySelector('span');
+    if (t && !a.title) a.setAttribute('aria-label', t.textContent.trim()), a.title = t.textContent.trim();
+  });
+  function segna() {
+    var r = d.classList.contains('barra-ridotta');
+    b.setAttribute('aria-pressed', r ? 'true' : 'false');
+    b.title = r ? 'Allarga la barra' : 'Riduci la barra';
+    b.setAttribute('aria-label', b.title);
+  }
+  b.addEventListener('click', function () {
+    var r = d.classList.toggle('barra-ridotta');
+    try { r ? localStorage.setItem('getvingo-barra', 'ridotta') : localStorage.removeItem('getvingo-barra'); } catch (e) {}
+    segna();
+    window.dispatchEvent(new Event('resize'));  // mappe e grafici si ridisegnano sulla larghezza nuova
+  });
+  segna();
+})();

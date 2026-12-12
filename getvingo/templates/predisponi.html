@@ -10,12 +10,18 @@
   <span class="tondo-piccolo">{{ i('sede', 's') }}</span>
   <div><small>Partenza · non modificabile</small><b>{{ v.sede.nome if v.sede else '—' }}</b></div>
 </section>
-<form method="post" action="{{ url_for('main.partenza', veicolo_id=v.id) }}" class="scheda" data-una-volta data-partenza-sede="{{ v.sede_id or '' }}" {{ 'data-partenza-propria=1' if v.sede and v.sede.tipo == 'propria' }}>
+<form method="post" action="{{ url_for('main.partenza', veicolo_id=v.id) }}" class="scheda modulo" data-una-volta data-partenza-sede="{{ v.sede_id or '' }}" {{ 'data-partenza-propria=1' if v.sede and v.sede.tipo == 'propria' }}>
   {{ csrf_input() }}{{ gps() }}<input type="hidden" name="torna" value="{{ request.full_path.rstrip('?') }}">
-  <p class="tenue piccolo" style="margin-top:0">Il DDT nasce subito con il suo numero. La persona incaricata, vicino all'auto, tocca l'adesivo, lo prende in carico, firma e parte.</p>
-  {{ campi_movimento(valori, gruppi_sedi, causali, lavorazioni, vettori, nomi_utenti, assegnabili=assegnabili) }}
-  <label class="campo"><span>Da ritirare entro</span>
-    <select name="ore_ritiro">{% for o in ore_ritiro %}<option value="{{ o }}" {{ 'selected' if o == 24 }}>{{ o }} ore</option>{% endfor %}</select></label>
-  <button type="submit" name="azione" value="predisponi" formnovalidate class="btn primario pieno">{{ i('orologio') }} Predisponi DDT</button>
+  <p class="tenue piccolo" style="margin:0">Il DDT nasce subito con il suo numero. La persona incaricata, vicino all'auto, tocca l'adesivo, lo prende in carico, firma e parte.</p>
+  <fieldset class="gruppo-campi">
+    <legend>Trasporto</legend>
+    {{ campi_movimento(valori, gruppi_sedi, causali, lavorazioni, vettori, nomi_utenti, assegnabili=assegnabili) }}
+  </fieldset>
+  <fieldset class="gruppo-campi">
+    <legend>Ritiro</legend>
+    <label class="campo"><span>Da ritirare entro</span>
+      <select name="ore_ritiro">{% for o in ore_ritiro %}<option value="{{ o }}" {{ 'selected' if o == 24 }}>{{ o }} ore</option>{% endfor %}</select></label>
+  </fieldset>
+  <div class="modulo-piede"><a class="btn" href="{{ torna }}">Annulla</a><button type="submit" name="azione" value="predisponi" formnovalidate class="btn primario">{{ i('orologio', 's') }} Predisponi DDT</button></div>
 </form>
 {% endblock %}

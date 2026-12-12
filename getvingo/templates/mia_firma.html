@@ -5,10 +5,13 @@
 {{ indietro(url_for('main.profilo'), 'Il mio profilo') }}
 <div class="titolo-pagina"><div><div class="sopratitolo">Il mio profilo · La tua azienda</div><h1>Firma di {{ sede.nome }}</h1></div></div>
 <p class="tenue">Timbro e firma del legale rappresentante di {{ sede.nome }}: sui DDT come firma del mittente quando l'auto parte da voi. Il timbro da solo va sotto le firme fatte col dito da chi guida o riceve per {{ sede.nome }}.</p>
-<form method="post" data-una-volta>
+<form method="post" class="scheda modulo" data-una-volta>
   {{ csrf_input() }}
-  <div class="scheda">{{ firma_pad("Timbro e firma del legale rappresentante", obbligatoria=not sede.firma, attuale=sede.firma, timbro=True) }}
-    {{ campo_timbro(sede.timbro) }}</div>
-  <div class="barra-azione"><button class="btn primario pieno">Salva firma</button></div>
+  <fieldset class="gruppo-campi">
+    <legend>Timbro e firma</legend>
+    {{ firma_pad("Timbro e firma del legale rappresentante", obbligatoria=not sede.firma, attuale=sede.firma, timbro=True) }}
+    {{ campo_timbro(sede.timbro) }}
+  </fieldset>
+  <div class="modulo-piede"><a class="btn" href="{{ url_for('main.profilo') }}">Annulla</a><button class="btn primario">Salva firma</button></div>
 </form>
 {% endblock %}

@@ -6379,9 +6379,9 @@ class TestRiepilogoAutorizzazioniEBarraDalTelefono(TestConsoleGetvingo):
         self.assertTrue(r.data.startswith(b"%PDF"))
         testo = self.c.get("/piattaforma/1/autorizzazioni.csv").get_data(as_text=True)
         righe = [x.split(";") for x in testo.strip().splitlines()[1:]]
-        self.assertTrue(any(r[1] == "admin@t.it" and r[5].startswith("Gestione del portale") and r[6] == "Sì" for r in righe))
-        self.assertTrue(any(r[1] == "autista@t.it" and r[5].startswith("Gestione del portale") and r[6] == "No" for r in righe))
-        self.assertTrue(any(r[1] == "carr@t.it" and r[5] == "Segnare la fine dei lavori" for r in righe))
+        self.assertTrue(any(r[1] == "admin@t.it" and r[7].startswith("Gestione del portale") and r[8] == "Sì" for r in righe))
+        self.assertTrue(any(r[1] == "autista@t.it" and r[7].startswith("Gestione del portale") and r[8] == "No" for r in righe))
+        self.assertTrue(any(r[1] == "carr@t.it" and r[7] == "Segnare la fine dei lavori" for r in righe))
         self.assertEqual(self.c.get("/piattaforma/1/autorizzazioni.doc").status_code, 404)
 
     def test_barra_laterale_dal_telefono(self):
@@ -6482,7 +6482,7 @@ class TestAccountEMansioniDallaConsole(TestConsoleGetvingo):
         self.c.post("/piattaforma/1/tipologia/venditore", data={"azione": "togli"})
         with self.app.app_context():
             self.assertNotIn("venditore", funzioni.ruoli_attivi(db.session.get(Organizzazione, 1)))
-        self.assertIn("Aggiungi una tipologia", self.c.get("/piattaforma/cliente/1?scheda=account").get_data(as_text=True))
+        self.assertIn("Rimetti una tipologia di Getvingo", self.c.get("/piattaforma/cliente/1?scheda=account").get_data(as_text=True))
         self.c.post("/piattaforma/1/tipologia/venditore", data={"azione": "aggiungi"})
         with self.app.app_context():
             self.assertIsNone(funzioni.ruoli_attivi(db.session.get(Organizzazione, 1)))
@@ -6494,15 +6494,16 @@ class TestAccountEMansioniDallaConsole(TestConsoleGetvingo):
             self.assertIn(testo, pag)
 
     def test_nuovo_account_con_piu_campi_rete_e_schede(self):
-        # 12/12/2026 sera: un solo "Aggiungi account" con nome, cognome, telefono, trasporto, messaggio e solo link
+        # 12/12/2026 sera: un solo "Aggiungi account" con nome, cognome, trasporto, messaggio e solo link
+        # (12/12/2026 notte: niente più telefono, al suo posto la mansione)
         r = self.c.post("/piattaforma/1/utente/nuovo", data={"nome": "Marco", "cognome": "Bianchi", "email": "marco@t.it",
-                                                             "telefono": "+39 333 123 4567", "ruolo": "consegne",
+                                                             "qualifica": "Autista", "ruolo": "consegne",
                                                              "mezzo": "Bisarca", "invio": "link", "messaggio": "Ciao"})
         self.assertIn("/imposta-password/", r.get_data(as_text=True))  # il link da copiare
         with self.app.app_context():
             u = Utente.query.filter_by(email="marco@t.it").execution_options(tutte_le_organizzazioni=True).one()
-            self.assertEqual((u.nome, u.telefono, u.mezzo, u.ruolo), ("Marco Bianchi", "+39 333 123 4567", "Bisarca", "consegne"))
-        self.c.post("/piattaforma/1/utente/nuovo", data={"nome": "X", "email": "x@t.it", "telefono": "abc", "ruolo": "consegne"})
+            self.assertEqual((u.nome, u.qualifica, u.mezzo, u.ruolo), ("Marco Bianchi", "Autista", "Bisarca", "consegne"))
+        self.c.post("/piattaforma/1/utente/nuovo", data={"nome": "X", "email": "x@t.it", "ruolo": "nessuna"})
         with self.app.app_context():
             self.assertIsNone(Utente.query.filter_by(email="x@t.it").execution_options(tutte_le_organizzazioni=True).first())
         pag = self.c.get("/piattaforma/cliente/1?scheda=account").get_data(as_text=True)
@@ -6518,3 +6519,116 @@ class TestAccountEMansioniDallaConsole(TestConsoleGetvingo):
             from getvingo import console
             punti = console.rete(db.session.get(Organizzazione, 1))["punti"]
             self.assertTrue(any(p["tipo"] == "partner" for p in punti))
+
+
+class TestTipologieInPiuEAccount(Base):
+    """12/12/2026 notte: tipologie di account in più per ogni dealer (con le loro autorizzazioni, per Getvingo come la
+    base), dipendenti e partner creati per strade distinte, mansione e sede di lavoro al posto del telefono, barra
+    laterale da computer riducibile."""
+    def setUp(self):
+        super().setUp()
+        self.app.config.update(POSTA_ATTIVA=False, GESTORI="console@getvingo.com,admin@t.it")
+        with self.app.app_context():
+            from getvingo import console
+            piatt = console.piattaforma_org()
+            g.org_id = piatt.id
+            u = Utente(org_id=piatt.id, nome="Getvingo", email="console@getvingo.com", ruolo="admin")
+            u.imposta_password("pw")
+            db.session.add(u)
+            db.session.commit()
+        self.c.post("/logout")
+        self.c.post("/login", data={"email": "console@getvingo.com", "password": "pw"})
+
+    def _utente(self, email):
+        return Utente.query.filter_by(email=email).execution_options(tutte_le_organizzazioni=True).one()
+
+    def test_tipologia_in_piu_con_autorizzazioni_sue(self):
+        from getvingo import funzioni
+        r = self.c.post("/piattaforma/1/tipologia-nuova", data={"nome": "Lavaggio", "base": "preparatore"})
+        self.assertEqual(r.status_code, 302)
+        with self.app.app_context():
+            o = db.session.get(Organizzazione, 1)
+            m = funzioni.mansioni(o)["t1"]
+            self.assertEqual((m["nome"], m["base"], m["extra"]), ("Lavaggio", "preparatore", True))
+            sede_a = Sede.query.filter_by(nome="Sede A").execution_options(tutte_le_organizzazioni=True).one().id
+        # stesso nome: rifiutata
+        self.c.post("/piattaforma/1/tipologia-nuova", data={"nome": "lavaggio", "base": "consegne"})
+        with self.app.app_context():
+            self.assertNotIn("t2", funzioni.mansioni(db.session.get(Organizzazione, 1)))
+        # account dipendente con la tipologia in più, mansione e sede di lavoro
+        self.c.post("/piattaforma/1/utente/nuovo", data={"tipo_account": "dipendente", "nome": "Gino", "cognome": "Lava",
+                                                         "email": "gino@t.it", "ruolo": "t1", "qualifica": "Addetto al lavaggio",
+                                                         "sede_lavoro_id": str(sede_a)})
+        with self.app.app_context():
+            u = self._utente("gino@t.it")
+            self.assertEqual((u.ruolo, u.tipologia, u.tipo, u.qualifica, u.sede_lavoro_id),
+                             ("preparatore", "t1", "t1", "Addetto al lavaggio", sede_a))
+        # autorizzazioni e funzioni della tipologia in più, separate da quelle del Preparatore
+        self.c.post("/piattaforma/1/mansione/t1/voce", data={"tipo": "autorizzazione", "chiave": "orario_preparazione", "attiva": "0"})
+        self.c.post("/piattaforma/1/mansione/t1/voce", data={"tipo": "funzione", "chiave": "danni", "attiva": "0"})
+        with self.app.app_context():
+            o = db.session.get(Organizzazione, 1)
+            self.assertFalse(funzioni.permessi(o, "t1")["orario_preparazione"])
+            self.assertTrue(funzioni.permessi(o, "preparatore")["orario_preparazione"])
+            self.assertEqual(funzioni.mansioni(o)["t1"]["spente"], ["danni"])
+            self.assertEqual(funzioni.mansioni(o)["preparatore"]["spente"], [])
+            u = self._utente("gino@t.it")
+            self.assertFalse(u.puo("orario_preparazione"))
+            self.assertEqual(funzioni.posti_mansione(o, "t1")[0], 1)
+            self.assertEqual(funzioni.posti_mansione(o, "preparatore")[0], 0)
+            uid = u.id
+        pag = self.c.get("/piattaforma/cliente/1?scheda=account").get_data(as_text=True)
+        for testo in ("Dipendenti di", "Ecosistema · Partner lavorazioni", "Lavaggio", "Addetto al lavaggio",
+                      "Crea una tipologia in più", 'name="tipo_account"', 'name="qualifica"', 'name="sede_lavoro_id"'):
+            self.assertIn(testo, pag)
+        self.assertNotIn('name="telefono"', pag)
+        self.assertIn("Lavaggio", self.c.get("/piattaforma/cliente/1?scheda=funzioni&mansione=t1").get_data(as_text=True))
+        self.assertIn("Lavaggio", self.c.get("/piattaforma/1/autorizzazioni.csv").get_data(as_text=True))
+        # con un account attivo non si toglie; passato al Preparatore sì
+        self.c.post("/piattaforma/1/tipologia/t1", data={"azione": "togli"})
+        with self.app.app_context():
+            self.assertIn("t1", funzioni.mansioni(db.session.get(Organizzazione, 1)))
+        self.c.post(f"/piattaforma/1/utente/{uid}", data={"nome": "Gino Lava", "email": "gino@t.it", "ruolo": "preparatore",
+                                                          "attivo": "1", "qualifica": "Addetto al lavaggio"})
+        with self.app.app_context():
+            u = self._utente("gino@t.it")
+            self.assertEqual((u.ruolo, u.tipologia), ("preparatore", ""))
+        self.c.post("/piattaforma/1/tipologia/t1", data={"azione": "togli"})
+        with self.app.app_context():
+            self.assertNotIn("t1", funzioni.mansioni(db.session.get(Organizzazione, 1)))
+
+    def test_partner_per_strada_sua(self):
+        with self.app.app_context():
+            carr = Sede.query.filter_by(nome="Carrozzeria B").execution_options(tutte_le_organizzazioni=True).one().id
+        self.c.post("/piattaforma/1/utente/nuovo", data={"tipo_account": "partner", "sede_id": str(carr), "nome": "Pia",
+                                                         "email": "pia@t.it", "qualifica": "Carrozziere", "ruolo_partner": "fornitore"})
+        with self.app.app_context():
+            u = self._utente("pia@t.it")
+            self.assertEqual((u.ruolo, u.sede_id, u.qualifica, u.sede_lavoro_id), ("fornitore", carr, "Carrozziere", None))
+        # senza partner scelto non nasce
+        self.c.post("/piattaforma/1/utente/nuovo", data={"tipo_account": "partner", "nome": "Nessuno", "email": "no@t.it"})
+        with self.app.app_context():
+            self.assertIsNone(Utente.query.filter_by(email="no@t.it").execution_options(tutte_le_organizzazioni=True).first())
+
+    def test_tipologia_in_piu_nella_gestione_del_dealer(self):
+        from getvingo import funzioni
+        self.c.post("/piattaforma/1/tipologia-nuova", data={"nome": "Elettronica", "base": "preparatore"})
+        self.c.post("/logout")
+        self.c.post("/login", data={"email": "admin@t.it", "password": "pw"})
+        self.c.post("/piattaforma/1/entra")
+        pag = self.c.get("/admin/aziende").get_data(as_text=True)
+        with self.app.app_context():
+            uid = self._utente("ufficio@t.it").id
+        self.assertIn("Elettronica", self.c.get(f"/admin/utenti/{uid}").get_data(as_text=True))
+        with self.app.app_context():
+            chiave = next(k for k, v in funzioni.mansioni(db.session.get(Organizzazione, 1)).items() if v["nome"] == "Elettronica")
+        self.c.post(f"/admin/utenti/{uid}", data={"nome": "Ufficio", "email": "ufficio@t.it", "ruolo": chiave, "attivo": "1"})
+        with self.app.app_context():
+            u = self._utente("ufficio@t.it")
+            self.assertEqual((u.ruolo, u.tipologia), ("preparatore", chiave))
+        self.assertIn("Elettronica", self.c.get("/admin/aziende/concessionaria").get_data(as_text=True))
+
+    def test_barra_laterale_riducibile_da_computer(self):
+        pag = self.c.get("/piattaforma/").get_data(as_text=True)
+        self.assertIn("data-riduci-barra", pag)
+        self.assertIn("getvingo-barra", pag)

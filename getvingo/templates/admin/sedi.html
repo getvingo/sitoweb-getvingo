@@ -11,8 +11,10 @@
 </nav>
 
 <details class="ripiega" {{ 'open' if aperto }}><summary>+ Aggiungi {{ 'una sede o un piazzale' if gruppo == 'proprie' else 'una destinazione esterna' }}</summary>
-<form method="post" class="scheda" style="margin-bottom:16px" data-una-volta>
+<form method="post" class="scheda modulo" style="margin-bottom:16px" data-una-volta>
   <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="gruppo" value="{{ gruppo }}">
+  <fieldset class="gruppo-campi">
+  <legend>{{ 'Il luogo' if gruppo == 'proprie' else 'Chi è' }}</legend>
   <label class="campo"><span>{{ 'Nome' if gruppo == 'proprie' else 'Nome / ragione sociale' }}</span><input name="nome" value="{{ nuova.nome if nuova and nuova.nome else '' }}" required placeholder="{{ 'Es. Piazzale Villorba' if gruppo == 'proprie' else 'Es. Carrozzeria Rossi S.n.c.' }}"></label>
   {% if gruppo == 'proprie' %}{{ sede_o_piazzale(nuova, principali) }}
   <label class="campo"><span>Posti auto <span class="tenue">(facoltativo)</span></span>
@@ -22,9 +24,18 @@
     {% for k, n in tipi.items() %}<label><input type="radio" name="tipo" value="{{ k }}" {{ 'checked' if (nuova.tipo if nuova else 'carrozzeria') == k }}> {{ n.split(' (')[0] }}</label>{% endfor %}
   </div>
   {% else %}<input type="hidden" name="tipo" value="{{ tipi|first }}">{% endif %}
+  </fieldset>
+  <fieldset class="gruppo-campi">
+  <legend>Indirizzo</legend>
   {{ campi_indirizzo(nuova) }}
-  {% if gruppo == 'esterne' %}{{ campi_fiscali(nuova, per_tipo=True) }}{% endif %}
-  <button class="btn primario">{{ i('check', 's') }} Aggiungi</button>
+  </fieldset>
+  {% if gruppo == 'esterne' %}
+  <fieldset class="gruppo-campi">
+  <legend>Dati fiscali</legend>
+  {{ campi_fiscali(nuova, per_tipo=True) }}
+  </fieldset>
+  {% endif %}
+  <div class="modulo-piede"><button class="btn primario">{{ i('check', 's') }} Aggiungi</button></div>
 </form>
 </details>
 

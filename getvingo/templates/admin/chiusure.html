@@ -6,15 +6,18 @@
 <div class="titolo-pagina"><div>{{ indietro(url_for('admin.azienda'), 'Dati aziendali') }}<div class="sopratitolo">Gestione · Dati aziendali</div><h1>Giorni di chiusura</h1>
   <p class="descrizione-pagina">Il calendario delle preparazioni salta i giorni chiusi: lì non si fissa nessuna preparazione. Sabato, domenica e feste nazionali sono già esclusi: qui si aggiungono patrono, ferie e ponti.</p></div></div>
 
-<form method="post" class="scheda" style="margin-bottom:16px" data-una-volta>
+<form method="post" class="scheda modulo" style="margin-bottom:16px" data-una-volta>
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-  <h3>{{ i('orologio', 's') }} Aggiungi una chiusura</h3>
-  <div class="griglia-2">
-    <label class="campo"><span>Dal</span><input type="date" name="dal" required></label>
-    <label class="campo"><span>Al <span class="tenue">(facoltativo, per più giorni)</span></span><input type="date" name="al"></label>
-  </div>
-  <label class="campo"><span>Motivo <span class="tenue">(facoltativo)</span></span><input name="motivo" maxlength="120" placeholder="Es. San Liberale, ferie estive"></label>
-  <button class="btn primario">Chiudi questi giorni</button>
+  <h3>Aggiungi una chiusura</h3>
+  <fieldset class="gruppo-campi">
+    <legend>Quando e perché</legend>
+    <div class="campi-2">
+      <label class="campo"><span>Dal</span><input type="date" name="dal" required></label>
+      <label class="campo"><span>Al <span class="tenue">(facoltativo, per più giorni)</span></span><input type="date" name="al"></label>
+      <label class="campo largo"><span>Motivo <span class="tenue">(facoltativo)</span></span><input name="motivo" maxlength="120" placeholder="Es. San Liberale, ferie estive"></label>
+    </div>
+  </fieldset>
+  <div class="modulo-piede"><button class="btn primario">Chiudi questi giorni</button></div>
 </form>
 
 <h2>Prossime chiusure</h2>
