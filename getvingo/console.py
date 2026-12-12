@@ -330,7 +330,7 @@ PASSI_AVVIO = [
     ("azienda", "Dati aziendali completi", "P. IVA e indirizzo della sede legale"),
     ("sedi", "Sedi e piazzali", "Almeno un piazzale oltre alla sede legale"),
     ("utenti", "Persone invitate", "Almeno un altro account oltre all'amministratore"),
-    ("vettore", "Vettore pronto", "Timbro e sigla del vettore della concessionaria"),
+    ("vettore", "Vettore pronto", "Il vettore della concessionaria con la P. IVA (dai Dati aziendali)"),
     ("adesivi", "Adesivi NFC", "Almeno un adesivo registrato"),
     ("auto", "Prima auto in stock", "Un'auto abbinata al suo adesivo"),
     ("ddt", "Primo DDT", "Il primo spostamento con documento"),
@@ -343,7 +343,7 @@ def avvio(org_ids=None):
     az = {a.org_id: a for a in _tutte(Azienda.query)}
     sedi = _per_org(Sede.org_id, Sede.tipo == "propria", Sede.sede_legale.isnot(True))
     utenti = _per_org(Utente.org_id, Utente.supporto.isnot(True), Utente.eliminato.isnot(True))
-    vettori = _per_org(Vettore.org_id, Vettore.proprio.is_(True), Vettore.firma.isnot(None))
+    vettori = _per_org(Vettore.org_id, Vettore.proprio.is_(True), Vettore.piva.isnot(None), Vettore.piva != "")
     tag = _per_org(Tag.org_id)
     auto = _per_org(Veicolo.org_id)
     ddt = _per_org(Ddt.org_id)

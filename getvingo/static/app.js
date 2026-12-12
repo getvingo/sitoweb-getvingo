@@ -882,15 +882,40 @@
     return b;
   }
   function titoloVicino(el) {
-    // 1) un titolo prima, tra i fratelli; 2) il titolo della sezione che lo contiene
-    for (var s = el.previousElementSibling; s; s = s.previousElementSibling) {
-      if (/^H[1-4]$/.test(s.tagName)) return s;
-      var h = s.matches && s.matches('.cs-testa-sez, .y-box-testa, .titolo-pagina, header') && s.querySelector('h1, h2, h3');
-      if (h) return h;
+    // 12/12/2026: il "?" va sempre accanto a un titolo, mai in mezzo all'area. Si cerca, salendo di contenitore in
+    // contenitore: un titolo tra i fratelli prima, poi il titolo del contenitore; in fondo il titolo della pagina.
+    function tra(n) { return n && (/^H[1-4]$/.test(n.tagName) ? n : (n.tagName === 'SUMMARY' && n.querySelector('h1, h2, h3, h4')) || null); }
+    for (var nodo = el, giri = 0; nodo && nodo !== document.body && giri < 6; nodo = nodo.parentElement, giri++) {
+      for (var s = nodo.previousElementSibling; s; s = s.previousElementSibling) {
+        if (tra(s)) return tra(s);
+        if (s.tagName === 'SUMMARY') return s.querySelector('h1, h2, h3, h4') || s;
+        var h = s.matches && s.matches('.cs-testa-sez, .y-box-testa, .titolo-pagina, header, .ff-testa') && s.querySelector('h1, h2, h3, h4');
+        if (h) return h;
+      }
+      var c = nodo.parentElement && nodo.parentElement.closest('section, .scheda, .y-box, .cs-sez, .titolo-pagina, details');
+      if (c && nodo.parentElement === c) {
+        var t = c.querySelector('h1, h2, h3, h4') || c.querySelector('summary');
+        if (t && !t.contains(el) && !(t.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING)) return tra(t) || t;
+      }
     }
-    var c = el.parentElement && el.parentElement.closest('section, .scheda, .y-box, .cs-sez, .titolo-pagina, details');
-    if (c) { var t = c.querySelector('h1, h2, h3, summary'); if (t && !t.contains(el) && !(t.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING)) return t; }
-    return null;
+    return document.querySelector('main h1, h1');
+  }
+  function metti(t, b) {
+    // il "?" si attacca all'ultima parola del testo principale del titolo (non alle righe piccole sotto, non
+    // spinto a destra dai titoli larghi): ultima parola e "?" vanno a capo insieme
+    var testo = null;
+    for (var n = t.firstChild; n; n = n.nextSibling) {
+      if (n.nodeType === 3 && n.textContent.trim()) { testo = n; break; }
+      if (n.nodeType === 1 && !n.matches('small, .info-btn, .badge, .ios-badge, br') && n.textContent.trim()
+          && getComputedStyle(n).display.indexOf('inline') === 0 && !n.children.length) { testo = n.firstChild; break; }
+    }
+    if (!testo || testo.nodeType !== 3) { t.appendChild(b); return; }
+    var v = testo.textContent, fine = v.replace(/\s+$/, '').length, inizio = v.lastIndexOf(' ', fine - 1) + 1;
+    if (getComputedStyle(testo.parentNode).display.indexOf('flex') >= 0) inizio = 0;  // nei titoli flex tutto il testo
+    var dopo = testo.splitText(fine), parola = testo.splitText(inizio);
+    var unito = document.createElement('span'); unito.className = 'info-unito';
+    parola.parentNode.insertBefore(unito, parola); unito.appendChild(parola); unito.appendChild(b);
+    if (!dopo.textContent) dopo.remove();
   }
   function converti(el) {
     if (el.dataset.infoFatto) return;
@@ -899,16 +924,14 @@
     if (!html) return;
     var t = titoloVicino(el);
     if (t) {
-      var esistente = t.querySelector(':scope > .info-btn');
+      var esistente = t.querySelector('.info-btn');
       if (esistente) { esistente._testo += '<br><br>' + html; return; }
-      var b = pulsante(html, t.textContent.trim().slice(0, 60));
-      var small = t.querySelector(':scope > small');
-      small ? t.insertBefore(b, small) : t.appendChild(b);
+      metti(t, pulsante(html, t.textContent.trim().slice(0, 60)));
     } else {
-      // nessun titolo vicino: il "?" resta al posto della spiegazione, con "Come si legge"
+      // pagina senza titoli: il "?" resta al posto della spiegazione, con "Come si legge"
       var riga = document.createElement('div'); riga.className = 'info-riga';
       var b2 = pulsante(html, 'come si legge'); riga.appendChild(b2);
-      var s = document.createElement('span'); s.textContent = 'Come si legge'; riga.appendChild(s);
+      var sp = document.createElement('span'); sp.textContent = 'Come si legge'; riga.appendChild(sp);
       el.parentNode.insertBefore(riga, el);
     }
   }

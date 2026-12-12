@@ -562,6 +562,11 @@ def cliente(org_id):
         ctx["mansioni"] = funzioni.mansioni(org)
     if scheda == "account":
         attivi = funzioni.ruoli_attivi(org)
+        # 12/12/2026: account divisi per tipologia (mansione); comprese = quelle del pacchetto o con account
+        ctx["tipologie"] = [(r, attivi is None or r in attivi, [u for u in ctx["utenti"] if u.ruolo == r])
+                            for r in Utente.RUOLI]
+        ctx["fuori"] = [t for t in ctx["tipologie"] if not t[1] and not t[2]]
+        ctx["nuovo_ruolo"] = request.args.get("nuovo", "")
         ctx.update(scelta=_mansioni_scelta(org), partner=_partner_del_dealer(org),
                    fornitore_ok=attivi is None or "fornitore" in attivi,
                    conta_ruoli={r: funzioni.posti_mansione(org, r)[0] for r in Utente.RUOLI})
@@ -966,8 +971,10 @@ def utente_modifica(org_id, utente_id):
         db.session.commit()
         flash(f"{u.nome}: account salvato." if cambi else "Nessun cambiamento.", "ok")
         return redirect(torna)
+    gruppi, _ = funzioni.attivita_per_mansione(org, u.ruolo)
     return render_template("console/account.html", org=org, u=u, scelta=scelta, partner=partner,
-                           schede=SCHEDE, scheda="account")
+                           schede=SCHEDE, scheda="account", gruppi=gruppi, m=funzioni.mansioni(org)[u.ruolo],
+                           colleghi=funzioni.posti_mansione(org, u.ruolo)[0])
 
 
 # ---------------------------------------------------------------- funzioni e mansioni
@@ -1039,6 +1046,46 @@ def mansioni_salva(org_id):
     db.session.commit()
     flash(f"Mansioni di {org.nome} salvate." if cambi else "Nessun cambiamento.", "ok")
     return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="funzioni") + "#mansioni")
+
+
+@bp.route("/<int:org_id>/tipologia/<ruolo>", methods=["POST"])
+@solo_gestore
+def tipologia(org_id, ruolo):
+    """12/12/2026, richiesta dell'utente: nella scheda Account si aggiungono, tolgono e rinominano le tipologie di
+    utenza del dealer. Rinominare cambia solo il nome che vede il dealer: per Getvingo resta la stessa mansione
+    (Utente.ruolo non cambia), quindi le statistiche tengono insieme le stesse tipologie su tutti i dealer."""
+    org = _organizzazione(org_id)
+    if ruolo not in Utente.RUOLI:
+        abort(404)
+    torna = url_for("piattaforma.cliente", org_id=org.id, scheda="account")
+    azione = request.form.get("azione")
+    m = funzioni.mansioni(org)[ruolo]
+    vecchio = m["nome"]
+    if azione == "rinomina":
+        if funzioni.imposta_mansioni(org, {ruolo: {"nome": request.form.get("nome", ""), "max": m["max"],
+                                                   "spente": m["spente"]}}, _chi()):
+            nuovo_nome = funzioni.mansioni(org)[ruolo]["nome"]
+            console.registra(f"Tipologia {m['nome_base']}: «{vecchio}» → «{nuovo_nome}»", org.id)
+            flash(f"{vecchio} ora si chiama {nuovo_nome} per {org.nome}. Per Getvingo resta {m['nome_base']}.", "ok")
+    elif azione in ("togli", "aggiungi") and ruolo != "admin":
+        attivi = funzioni.ruoli_attivi(org)
+        comprese = set(Utente.RUOLI) if attivi is None else set(attivi)
+        if azione == "togli":
+            n = funzioni.posti_mansione(org, ruolo)[0]
+            if n:
+                flash(f"{vecchio} ha ancora {n} account attiv{'o' if n == 1 else 'i'}: cambia loro mansione o "
+                      "disattivali, poi togli la tipologia.", "errore")
+                return redirect(torna + f"#tipo-{ruolo}")
+            comprese.discard(ruolo)
+        else:
+            comprese.add(ruolo)
+        if funzioni.imposta_ruoli_attivi(org, None if comprese >= set(Utente.RUOLI) else sorted(comprese), _chi()):
+            console.registra(f"Tipologia {vecchio} {'tolta' if azione == 'togli' else 'aggiunta'}", org.id)
+            flash(f"{vecchio}: {'tolta, il dealer non può più creare questi account' if azione == 'togli' else 'aggiunta'}.", "ok")
+    else:
+        abort(400)
+    db.session.commit()
+    return redirect(torna + f"#tipo-{ruolo}")
 
 
 @bp.route("/<int:org_id>/mansione/<ruolo>/voce", methods=["POST"])

@@ -1341,7 +1341,7 @@ html.con-info .descrizione-pagina, html.con-info .y-box-testa > div > span:not(.
 .info-btn { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin: 0 0 0 8px;
   padding: 0; border: 0; border-radius: 50%; background: var(--ios-riempimento); color: var(--ios-testo-2);
   font: 700 12px/1 var(--font-testo, system-ui); vertical-align: middle; cursor: help; flex: none; }
-h1 > .info-btn { width: 24px; height: 24px; font-size: 13px; vertical-align: 6px; }
+h1 .info-btn { width: 24px; height: 24px; font-size: 13px; vertical-align: 6px; }
 .info-btn:hover, .info-btn[aria-expanded="true"] { background: var(--ios-tinta-tenue); color: var(--ios-tinta); }
 .info-btn:focus-visible { outline: 2px solid var(--ios-tinta); outline-offset: 2px; }
 .info-fumetto { position: absolute; z-index: 1000; padding: 12px 14px; border-radius: 12px; background: var(--ios-superficie-alta, var(--ios-superficie));
@@ -1372,3 +1372,23 @@ h1 > .info-btn { width: 24px; height: 24px; font-size: 13px; vertical-align: 6px
 .ios-testo small.cs-pac { color: var(--ios-testo-2); font-size: 12px; }
 .ios-riga.spento .ios-testo b { color: var(--ios-testo-2); }
 .cs-riga-interr { padding-left: 0; padding-right: 0; background: none; }
+/* 12/12/2026: il "?" resta attaccato all'ultima parola del titolo (va a capo con lei) */
+.info-unito { white-space: nowrap; }
+/* 12/12/2026: scheda Account divisa per tipologia; riga intera cliccabile */
+.cs-tipo { margin: var(--sp-6) 0; scroll-margin-top: 80px; }
+.cs-tipo-testa { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--sp-3); margin: 0 0 var(--sp-2); padding: 0 var(--sp-1); }
+.cs-tipo-testa h3 { margin: 0; display: flex; align-items: baseline; gap: 8px; }
+.cs-tipo-n { font-size: var(--ios-t-sotto); font-weight: 600; color: var(--ios-testo-2); }
+.cs-tipo-azioni { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.cs-tipo-menu { min-width: 280px; }
+.cs-rinomina { display: grid; gap: 8px; padding: 8px; }
+.cs-rinomina .btn { width: auto; justify-self: start; }
+a.cs-riga-link { color: inherit; text-decoration: none; cursor: pointer; }
+a.cs-riga-link:hover { background: var(--ios-riempimento-3); }
+.ios-chevron { color: var(--ios-testo-3, var(--ios-testo-2)); display: inline-flex; }
+@media (max-width: 760px) {
+  .cs-tipo-testa { flex-direction: column; align-items: stretch; }
+  .cs-tipo-azioni { justify-content: flex-start; }
+}
+.cs-account > div > :first-child { margin-top: 0; }
+.cs-account > div > .scheda + .scheda { margin-top: var(--sp-4); }

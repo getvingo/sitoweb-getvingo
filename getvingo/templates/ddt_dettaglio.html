@@ -117,7 +117,6 @@
   {{ immagine_firma(m.firma_conducente, 'Responsabile' if d.multiplo else 'Conducente', ('Firmato da ' ~ m.conducente ~ ' · ' ~ (m.partenza_at|data)) if m.partenza_at else 'al ritiro') }}
   {{ immagine_firma(m.firma_destinatario, 'Destinatario', (('Firmato da ' ~ m.arrivo_utente.nome ~ ' · ') if m.arrivo_utente else '') ~ (m.arrivo_at|data) if m.arrivo_at else "all'arrivo") }}
 </div>
-{% if m.firma_vettore %}<div class="timbro-vettore"><span class="tenue piccolo">Vettore · timbro e sigla</span><img src="{{ m.firma_vettore }}" alt="Timbro e sigla del vettore"></div>{% endif %}
 
 {# ---------------- Azioni principali, una alla volta ---------------- #}
 {% if puo_presa %}

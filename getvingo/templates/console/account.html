@@ -1,30 +1,57 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i, indietro %}
+{% from "console/_macro.html" import voci_mansione %}
 {% block titolo %}{{ u.nome }} · {{ org.nome }} · Console Getvingo{% endblock %}
+{% block larghezza %}largo{% endblock %}
 {% block contenuto %}
-{# 12/12/2026, richiesta dell'utente: dalla dashboard amministratore si modificano gli account del dealer
-   (piattaforma.utente_modifica) #}
-{{ indietro(url_for('piattaforma.cliente', org_id=org.id, scheda='account')) }}
-<div class="sopratitolo">{{ org.nome }} · Account</div>
-<h1>{{ u.nome }}</h1>
-<p class="descrizione-pagina">Nome, email e mansione dell'account. Le password non si vedono: per una nuova password usa "Link password" nell'elenco degli account.</p>
+{# 12/12/2026, richieste dell'utente: dalla dashboard amministratore si modifica ogni account del dealer e tutte le sue
+   impostazioni stanno in questa pagina, che si apre toccando la riga (piattaforma.utente_modifica) #}
+{{ indietro(url_for('piattaforma.cliente', org_id=org.id, scheda='account') ~ '#tipo-' ~ u.ruolo) }}
+<header class="cs-cliente-testa">
+  <span class="ios-avatar grande">{{ u.nome|iniziali }}</span>
+  <div class="cs-cliente-titolo">
+    <div class="sopratitolo">{{ org.nome }} · Account</div>
+    <h1>{{ u.nome }}</h1>
+    <p>{{ m.nome }}{% if m.nome != m.nome_base %} <span class="tenue">(per Getvingo: {{ m.nome_base }})</span>{% endif %}
+      {% if u.ruolo == 'fornitore' and u.sede %} · {{ u.sede.nome }}{% endif %} ·
+      {% if not u.attivo %}<span class="ios-badge grigio">Disattivato</span>{% elif u.invito_in_attesa %}<span class="ios-badge arancio">Invito in attesa</span>{% else %}<span class="tenue">ultimo accesso {{ u.ultimo_accesso_at|da_quanto if u.ultimo_accesso_at else 'mai' }}</span>{% endif %}</p>
+  </div>
+</header>
 
-<form method="post" class="scheda cs-foglio-corpo" data-una-volta>
-  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-  <label class="campo"><span>Nome e cognome</span><input name="nome" value="{{ u.nome }}" required maxlength="120" autocomplete="off"></label>
-  <label class="campo"><span>Email</span><input type="email" name="email" value="{{ u.email }}" required maxlength="200" autocomplete="off"></label>
-  {% if u.ruolo == 'fornitore' %}
-  <label class="campo"><span>Lavora per il partner</span>
-    <select name="sede_id">{% for s in partner %}<option value="{{ s.id }}" {{ 'selected' if s.id == u.sede_id }}>{{ s.nome }}{% if s.comune %} · {{ s.comune }}{% endif %}</option>{% endfor %}</select></label>
-  {% else %}
-  <label class="campo"><span>Mansione</span>
-    <select name="ruolo">{% for k, nome in scelta.items() %}<option value="{{ k }}" {{ 'selected' if k == u.ruolo }}>{{ nome }}</option>{% endfor %}</select></label>
-  <p class="ios-nota">Cosa può fare ogni mansione lo decidi in <a href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='funzioni', mansione=u.ruolo) }}">Funzioni e mansioni</a>.</p>
-  {% endif %}
-  <label class="ios-riga cs-riga-interr">
-    <span class="ios-testo"><b>Account attivo</b><small>Spento, la persona non può più entrare; lo storico resta.</small></span>
-    <input type="checkbox" class="ios-switch" role="switch" name="attivo" value="1" {{ 'checked' if u.attivo }}>
-  </label>
-  <div><button class="btn primario">Salva</button></div>
-</form>
+<div class="cs-due cs-due-larga cs-account">
+<div>
+  <h3 class="ios-sezione">Cosa può fare · {{ m.nome }}</h3>
+  <p class="ios-nota">Valgono per tutti gli account {{ m.nome }} di {{ org.nome }} ({{ colleghi }} attiv{{ 'o' if colleghi == 1 else 'i' }}): cambiandole qui cambiano anche per loro.</p>
+  {{ voci_mansione(org, u.ruolo, m.nome, gruppi) }}
+</div>
+<div>
+  <form method="post" class="scheda cs-foglio-corpo" data-una-volta>
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <h3>Dati dell'account</h3>
+    <label class="campo"><span>Nome e cognome</span><input name="nome" value="{{ u.nome }}" required maxlength="120" autocomplete="off"></label>
+    <label class="campo"><span>Email</span><input type="email" name="email" value="{{ u.email }}" required maxlength="200" autocomplete="off"></label>
+    {% if u.ruolo == 'fornitore' %}
+    <label class="campo"><span>Lavora per il partner</span>
+      <select name="sede_id">{% for s in partner %}<option value="{{ s.id }}" {{ 'selected' if s.id == u.sede_id }}>{{ s.nome }}{% if s.comune %} · {{ s.comune }}{% endif %}</option>{% endfor %}</select></label>
+    {% else %}
+    <label class="campo"><span>Tipologia</span>
+      <select name="ruolo">{% for k, nome in scelta.items() %}<option value="{{ k }}" {{ 'selected' if k == u.ruolo }}>{{ nome }}</option>{% endfor %}</select></label>
+    {% endif %}
+    <label class="ios-riga cs-riga-interr">
+      <span class="ios-testo"><b>Account attivo</b><small>Spento, la persona non può più entrare; lo storico resta.</small></span>
+      <input type="checkbox" class="ios-switch" role="switch" name="attivo" value="1" {{ 'checked' if u.attivo }}>
+    </label>
+    <div><button class="btn primario">Salva</button></div>
+  </form>
+
+  <section class="scheda cs-foglio-corpo">
+    <h3>Accesso</h3>
+    <p class="ios-nota">{% if u.invito_in_attesa %}Non ha ancora scelto la password: l'invito vale 7 giorni.{% else %}Le password non si vedono: con il link sceglie una password nuova (vale 1 ora).{% endif %}</p>
+    {% if u.attivo %}
+    <form method="post" action="{{ url_for('piattaforma.rimanda_invito', org_id=org.id, utente_id=u.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button class="btn">{{ i('invia', 's') }} {{ "Rimanda l'invito" if u.invito_in_attesa else 'Manda il link per una nuova password' }}</button></form>
+    {% else %}<p class="ios-nota">Account disattivato: riattivalo per mandargli un link.</p>{% endif %}
+  </section>
+</div>
+</div>
 {% endblock %}

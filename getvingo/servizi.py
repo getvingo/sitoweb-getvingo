@@ -320,13 +320,7 @@ def _in_partenza(mov, utente, firma_conducente, lat, lon, partenza_at=None, un_v
         controlla_un_viaggio_alla_volta(utente, mov.mezzo, mov.ddt_id)
     if not firma_conducente and not firme_facoltative():
         raise Vietato(SERVE_FIRMA_CONDUCENTE)
-    with db.session.no_autoflush:  # il movimento non è ancora nella sessione
-        timbro_sigla = firma_vettore(mov.vettore or (db.session.get(Vettore, mov.vettore_id) if mov.vettore_id else None))
-    if not timbro_sigla and not firme_facoltative():
-        nome = mov.vettore.nome if mov.vettore else "del vettore"
-        raise Vietato(f"Il vettore {nome} non ha timbro e sigla del legale rappresentante: caricali in "
-                      "Gestione → Vettori (per la concessionaria nei Dati aziendali) prima di emettere il DDT.")
-    mov.firma_vettore = timbro_sigla
+    # 12/12/2026, richiesta dell'utente: timbro e sigla del vettore non vanno più sul DDT né servono per partire
     mov.stato = "aperto"
     mov.partenza_at = partenza_at or adesso()
     mov.partenza_utente_id = utente.id
@@ -882,10 +876,6 @@ def prendi_in_carico(mov, utente, conducente, firma_conducente, lat=None, lon=No
         raise Vietato("Indica chi sposta il mezzo.")
     if not firma_conducente and not firme_facoltative():
         raise Vietato(SERVE_FIRMA_CONDUCENTE)
-    mov.firma_vettore = firma_vettore(mov.vettore)
-    if not mov.firma_vettore and not firme_facoltative():
-        raise Vietato(f"Il vettore {mov.vettore.nome if mov.vettore else ''} non ha timbro e sigla del legale "
-                      "rappresentante: caricali in Gestione → Vettori prima di partire.")
     if not mov.mezzo:
         if mezzo not in Movimento.MEZZI:
             raise Vietato("Indica come viaggia l'auto (su strada, bisarca, carro attrezzi…).")

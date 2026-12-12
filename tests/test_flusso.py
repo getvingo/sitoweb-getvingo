@@ -4591,17 +4591,19 @@ class TestFirmeColDito(Base):
         self.c.post(f"/ddt/{d}/arrivo", data={**pos, "firma": _png_firma(7)})
         with self.app.app_context():
             m = db.session.get(Ddt, d).movimento
-            self.assertEqual((m.stato, m.firma_destinatario, m.firma_vettore), ("chiuso", _png_firma(7), FIRMA))
+            self.assertEqual((m.stato, m.firma_destinatario), ("chiuso", _png_firma(7)))
 
     def test_vettore_senza_timbro_e_sigla(self):
+        # 12/12/2026, richiesta dell'utente: timbro e sigla del vettore non servono più e non vanno sul DDT
         vid = self.abbina()
         with self.app.app_context():
             Vettore.query.filter_by(nome="Vettore X").one().firma = None
             db.session.commit()
-        r = self.parti(vid, "Carrozzeria B")
+        self.parti(vid, "Carrozzeria B")
         with self.app.app_context():
-            self.assertEqual(Ddt.query.count(), 0)
-        self.assertIn("Manca timbro e sigla", self.c.get("/admin/vettori").get_data(as_text=True))
+            self.assertEqual(Ddt.query.count(), 1)
+        self.assertNotIn("Manca timbro e sigla", self.c.get("/admin/vettori").get_data(as_text=True))
+        self.assertNotIn("timbro e sigla", self.c.get(f"/ddt/{self.ddt()}").get_data(as_text=True))
 
     def test_pagine_con_firma_dal_vivo_e_timbro(self):
         with self.app.app_context():
@@ -6343,3 +6345,32 @@ class TestAccountEMansioniDallaConsole(TestConsoleGetvingo):
         self.entra("console")
         for ruolo in ("", "admin", "backoffice", "venditore", "fornitore"):
             self.assertEqual(self.c.get(f"/piattaforma/cliente/1?scheda=funzioni&mansione={ruolo}").status_code, 200, ruolo)
+
+    def test_tipologie_rinomina_togli_aggiungi(self):
+        # 12/12/2026: rinominare cambia solo il nome per il dealer; per Getvingo resta la stessa mansione
+        self.c.post("/piattaforma/1/tipologia/consegne", data={"azione": "rinomina", "nome": "Piazzalista"})
+        pag = self.c.get("/piattaforma/cliente/1?scheda=account").get_data(as_text=True)
+        self.assertIn("Piazzalista", pag)
+        self.assertIn("Per Getvingo: Consegne", pag)
+        with self.app.app_context():
+            self.assertEqual(Utente.query.filter_by(email="autista@t.it").execution_options(
+                tutte_le_organizzazioni=True).one().ruolo, "consegne")
+        # con account attivi non si toglie
+        self.c.post("/piattaforma/1/tipologia/consegne", data={"azione": "togli"})
+        with self.app.app_context():
+            from getvingo import funzioni
+            self.assertIsNone(funzioni.ruoli_attivi(db.session.get(Organizzazione, 1)))
+        # senza account sì, e si rimette
+        self.c.post("/piattaforma/1/tipologia/venditore", data={"azione": "togli"})
+        with self.app.app_context():
+            self.assertNotIn("venditore", funzioni.ruoli_attivi(db.session.get(Organizzazione, 1)))
+        self.assertIn("Aggiungi una tipologia", self.c.get("/piattaforma/cliente/1?scheda=account").get_data(as_text=True))
+        self.c.post("/piattaforma/1/tipologia/venditore", data={"azione": "aggiungi"})
+        with self.app.app_context():
+            self.assertIsNone(funzioni.ruoli_attivi(db.session.get(Organizzazione, 1)))
+        # pagina unica dell'account: dati, accesso e cosa può fare la sua tipologia
+        with self.app.app_context():
+            uid = Utente.query.filter_by(email="autista@t.it").execution_options(tutte_le_organizzazioni=True).one().id
+        pag = self.c.get(f"/piattaforma/1/utente/{uid}").get_data(as_text=True)
+        for testo in ("Dati dell'account", "Accesso", "Cosa può fare · Piazzalista", "Comprese in tutti i pacchetti"):
+            self.assertIn(testo, pag)

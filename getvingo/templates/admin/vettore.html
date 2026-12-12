@@ -8,8 +8,6 @@
   <label class="campo"><span>Ragione sociale</span><input name="nome" value="{{ vt.nome }}" required></label>
   {{ campi_fiscali(vt) }}
   {{ campi_indirizzo(vt, 'Sede') }}
-  {{ firma_pad("Timbro e sigla del legale rappresentante", attuale=firma_vettore(vt), timbro=True) }}
-  <small class="tenue" style="display:block;margin:-6px 0 14px">Copiati in automatico nel riquadro Vettore di ogni DDT: senza, con questo vettore il DDT non parte.{% if vt.sede_id and not vt.firma %} Ora vale quella del fornitore.{% endif %}</small>
   <label class="spunta"><input type="checkbox" name="attivo" value="1" {{ 'checked' if vt.attivo }}><span><b>Attivo</b>: se disattivato non compare più nella scelta del vettore.</span></label>
   <p class="tenue piccolo">I DDT già emessi restano con i dati di quando sono stati emessi.</p>
   <button class="btn primario pieno">{{ i('check') }} Salva</button>

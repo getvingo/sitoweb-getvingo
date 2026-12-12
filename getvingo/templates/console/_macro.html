@@ -122,3 +122,30 @@
   {% endif %}
 </div>
 {% endmacro %}
+
+
+{# 12/12/2026: funzioni e autorizzazioni di una mansione del dealer, divise per pacchetto; ogni interruttore salva
+   subito (piattaforma.mansione_voce). Nella scheda Funzioni e mansioni e nella pagina di ogni account. #}
+{% macro voci_mansione(org, mansione, nome_m, gruppi) %}
+  <form method="post" action="{{ url_for('piattaforma.mansione_voce', org_id=org.id, ruolo=mansione) }}" data-voci>
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    {% for titolo, voci, oltre in gruppi %}
+    <h3 class="ios-sezione">{{ titolo }}{% if oltre %} <span class="ios-badge arancio">oltre il pacchetto</span>{% endif %}</h3>
+    <div class="ios-gruppo">
+      {% for v in voci %}
+      <label class="ios-riga {{ 'spento' if v.bloccata }}">
+        <span class="ios-icona">{{ i(v.icona, 's') }}</span>
+        <span class="ios-testo"><b>{{ v.nome }}</b><small>{{ v.descrizione }}</small>
+          <small class="cs-pac">{{ 'Funzione' if v.tipo == 'funzione' else 'Autorizzazione' }}{% if v.bloccata %} · {% if v.tipo == 'funzione' %}spenta per tutto il dealer{% else %}serve la funzione {{ v.funzione }}{% endif %}{% endif %}</small></span>
+        {% if v.fissa %}<span class="ios-badge verde">Sempre</span>
+        {% else %}
+        <input type="checkbox" class="ios-switch" role="switch" data-tipo="{{ v.tipo }}" data-chiave="{{ v.chiave }}" data-nome="{{ v.nome }}"
+               {{ 'checked' if v.attiva }} {{ 'disabled' if v.bloccata }} aria-label="{{ v.nome }} per {{ nome_m }}">
+        {% endif %}
+      </label>
+      {% endfor %}
+    </div>
+    {% endfor %}
+    <p class="ios-nota spiega">Ogni interruttore salva subito e vale solo per la mansione {{ nome_m }} di {{ org.nome }}. Le funzioni spente per tutto il dealer si riaccendono in "Tutto il dealer".</p>
+  </form>
+{% endmacro %}

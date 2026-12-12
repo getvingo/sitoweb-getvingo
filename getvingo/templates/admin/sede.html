@@ -30,7 +30,7 @@
   {% else %}
   <div class="scheda">
     {{ firma_pad("Timbro e firma della società", attuale=s.firma, timbro=True) }}
-    <small class="tenue" style="display:block;margin-bottom:14px">Sui DDT come firma del mittente quando l'auto parte da qui e come timbro e sigla del vettore quando la riporta la società. Di solito la imposta il fornitore dal suo account.</small>
+    <small class="tenue" style="display:block;margin-bottom:14px">Sui DDT come firma del mittente quando l'auto parte da qui. Di solito la imposta il fornitore dal suo account.</small>
     {{ campo_timbro(s.timbro) }}
   </div>
   {% endif %}
