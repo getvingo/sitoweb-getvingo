@@ -11,7 +11,8 @@
     var limiti = [];
     punti.forEach(function (p) {
       if (p.lat == null || p.lon == null) return;
-      var colore = p.colore || (p.tipo === 'sede' ? '#007A4E' : p.tipo === 'partner' ? '#E8830C' : '#64748B');
+      // 14/12/2026, richiesta dell'utente: nella rete del dealer la sede legale è azzurra
+      var colore = p.colore || (p.tipo === 'sede' ? (p.legale ? '#0A84FF' : '#007A4E') : p.tipo === 'partner' ? '#E8830C' : '#64748B');
       var raggio = p.tipo === 'sede' ? (p.legale ? 11 : 9) : (p.condiviso ? 11 : 7);
       var m = L.circleMarker([p.lat, p.lon], {
         radius: raggio, color: '#fff', weight: p.condiviso ? 3 : 2, fillColor: colore, fillOpacity: .95
@@ -24,7 +25,8 @@
       m.bindPopup(testo);
       limiti.push([p.lat, p.lon]);
     });
-    if (limiti.length) mappa.fitBounds(limiti, { padding: [36, 36], maxZoom: 13 });
+    // 14/12/2026, richiesta dell'utente: più vicina alla zona dove ci sono i punti
+    if (limiti.length) mappa.fitBounds(limiti, { padding: [20, 20], maxZoom: 15 });
     else mappa.setView([45.67, 12.24], 8);
     // la mappa si sblocca al primo clic (come le altre del portale): lo scorrimento della pagina resta libero
     mappa.on('click', function () { mappa.scrollWheelZoom.enable(); });

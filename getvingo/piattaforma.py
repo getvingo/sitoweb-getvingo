@@ -1361,7 +1361,29 @@ def tipologie():
                            basi={r: n for r, n in Utente.RUOLI.items() if r != "admin"},
                            autorizzazioni=funzioni.AUTORIZZAZIONI,
                            permessi={k: funzioni.permessi_globale(k) for k in voci},
-                           di_base={r: funzioni.permessi_di_base(r) for r in Utente.RUOLI})
+                           di_base={r: funzioni.permessi_di_base(r) for r in Utente.RUOLI},
+                           # 14/12/2026, richiesta dell'utente: in Ruoli e permessi anche i ruoli di Getvingo, con tutto
+                           # quello che possono e non possono fare
+                           standard=[(r, Utente.RUOLI[r], funzioni.DESCR_RUOLI.get(r, "")) for r in
+                                     ("admin", "backoffice", "venditore", "consegne", "preparatore", "resp_commerciale",
+                                      "fornitore")],
+                           sempre=SEMPRE_RUOLO, limiti=LIMITI_RUOLO)
+
+
+# cosa vale per ogni ruolo, oltre alle autorizzazioni (testi della pagina Ruoli e permessi)
+SEMPRE_RUOLO = ["Vedere i veicoli in stock e dove sono", "Toccare l'adesivo NFC", "Spostare i veicoli con il DDT",
+                "Confermare gli arrivi", "Segnalare i danni"]
+LIMITI_RUOLO = {
+    "admin": {"puo": ["Entrare in Gestione: utenti, luoghi, vettori, adesivi", "Annullare, correggere ed eliminare"],
+              "non": []},
+    "venditore": {"sempre": ["Vedere i veicoli in stock e la mappa", "Prendere un veicolo libero («È mia»)",
+                             "Segnalare i danni"],
+                  "puo": [], "non": ["Vedere movimentazioni, DDT, lavorazioni e preparazioni", "Spostare i veicoli con il DDT"]},
+    "fornitore": {"sempre": ["Vedere i veicoli che sono da lui o in arrivo da lui", "Toccare l'adesivo NFC",
+                             "Confermare gli arrivi", "Confermare la fine dei lavori e preparare il DDT di rientro",
+                             "Segnalare i danni"],
+                  "puo": [], "non": ["Vedere lo stock della concessionaria", "Vedere le statistiche"]},
+}
 
 
 def _sezioni_spente():

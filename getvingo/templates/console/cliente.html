@@ -147,7 +147,7 @@
 <p class="descrizione-pagina">La rete di {{ org.nome }}: sulla mappa le sedi (i piazzali stanno con la loro sede) e i partner lavorazioni. I partner segnati "anche per" lavorano per più dealer Getvingo.</p>
 <div class="cs-rete">
   <div class="cs-mappa" data-mappa-console data-punti='{{ rete.punti|tojson }}' role="img" aria-label="Mappa della rete di {{ org.nome }}"></div>
-  <div class="cs-legenda-mappa"><span class="sede"></span> Sedi (la legale col punto più grande) <span class="partner"></span> Partner lavorazioni (bordo spesso: lavora per più dealer)</div>
+  <div class="cs-legenda-mappa"><span class="legale"></span> Sede legale <span class="sede"></span> Sedi secondarie <span class="partner"></span> Partner lavorazioni (bordo spesso: lavora per più dealer)</div>
 </div>
 <div class="cs-due">
   <section class="scheda">
@@ -284,6 +284,24 @@
   <a href="#ecosistema" class="cs-salta-par">{{ i('chiave', 's') }}<span><b>Partner lavorazioni</b><small>{{ partner_account|length }} partner · {{ n_par }} account attivi</small></span></a>
   <a href="#nuova-tipologia" class="cs-salta-tip">{{ i('gestione', 's') }}<span><b>Tipologie</b><small>crea, accendi, rimetti</small></span></a>
 </nav>
+{# 14/12/2026, richiesta dell'utente: per ogni dealer l'elenco dei ruoli attivati, per capire quali account si possono
+   dare: compresi nel pacchetto (con i posti) e quelli che non si possono assegnare #}
+{% set tutte_t = tipologie + tipologie_partner %}
+<section class="cs-ruoli-attivi" aria-labelledby="ruoli-attivi-t">
+  <h2 id="ruoli-attivi-t">{{ i('utente') }} Ruoli attivi per {{ org.nome }}</h2>
+  <p class="ios-nota cs-ruoli-attivi-nota">Gli account nuovi si possono dare solo con questi ruoli, finché ci sono posti.</p>
+  <ul class="cs-ruoli-attivi-elenco">
+  {% for ruolo, compresa, elenco in tutte_t if compresa %}{% set mm = mansioni[ruolo] %}{% set n = conta_ruoli.get(ruolo, 0) %}
+    {% set pieno = mm.max and n >= mm.max %}
+    <li class="{{ 'partner' if mm.base == 'fornitore' }} {{ 'pieno' if pieno }}">
+      <a href="#tipo-{{ ruolo }}"><b>{{ mm.nome }}</b>{% if mm.extra %}<small class="tenue">ruolo nuovo</small>{% endif %}
+      <span class="cs-ruolo-posti">{{ n }} {{ 'account' }}{% if mm.max %} su {{ mm.max }} · {{ 'pieno' if pieno else (mm.max - n) ~ (' posto libero' if mm.max - n == 1 else ' posti liberi') }}{% else %} · posti senza limite{% endif %}</span></a>
+    </li>
+  {% endfor %}
+  </ul>
+  {% set fuori = tutte_t|rejectattr(1)|list %}
+  {% if fuori %}<p class="cs-ruoli-fuori"><b>Non assegnabili</b> (fuori dal pacchetto): {% for ruolo, c, e in fuori %}{{ mansioni[ruolo].nome }}{{ ', ' if not loop.last }}{% endfor %}.</p>{% endif %}
+</section>
 <div class="cs-blocco-utenze cs-blocco-dip" id="dipendenti">
 {% for titolo_g, nota_g, elenco_g in [('Dipendenti di ' ~ org.nome, 'Persone della concessionaria, per tipologia: vedono tutto lo stock del dealer.', tipologie)] %}
 {% if elenco_g|selectattr(1)|list or elenco_g|selectattr(2)|list %}

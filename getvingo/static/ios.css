@@ -839,6 +839,7 @@ h1.num, .ddt-testata-nome h1 { font-family: var(--ios-font-titoli) !important; f
 .cs-legenda-mappa span.sede { background: #007A4E; } .cs-legenda-mappa span.partner { background: #E8830C; }
 .cs-legenda-mappa span.condiviso { background: #E8830C; border-width: 3px; width: 14px; height: 14px; }
 .cs-legenda-mappa span.altro { background: #64748B; }
+.cs-legenda-mappa span.legale { background: #0A84FF; }
 .cs-n { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 15px; }
 .cs-centro { text-align: center !important; }
 .cs-compresa { vertical-align: middle; }
@@ -1976,3 +1977,28 @@ body:not(.con-barra) .bl-riduci { display: none !important; }
 .luogo-persona-nuova { display: inline-flex; align-items: center; gap: var(--sp-1); min-height: 32px; padding: 0 var(--sp-3);
   border-radius: 10px; font-size: 13px; font-weight: 600; color: var(--ios-tinta); text-decoration: none; }
 .luogo-persona-nuova:hover { background: color-mix(in srgb, var(--ios-tinta) 10%, transparent); }
+/* 14/12/2026: Ruoli e permessi con tutti i ruoli: due colonne Può / Non può */
+.cs-ruoli-nota { margin: 0 0 var(--sp-3); max-width: 760px; }
+.cs-ruoli + .cs-ruoli, section + section > .ios-sezione { margin-top: var(--sp-8); }
+.cs-puo-non { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4); }
+.cs-puo-non h5 { display: flex; align-items: center; gap: var(--sp-1); margin: 0 0 var(--sp-2); font-size: 13px; font-weight: 700; }
+.cs-puo h5 { color: var(--ios-tinta); } .cs-non-puo h5 { color: var(--danno-scuro, #B0101F); }
+.cs-puo-non ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--sp-1); }
+.cs-puo-non li { font-size: 13px; line-height: 1.4; padding-left: var(--sp-3); position: relative; }
+.cs-puo-non li::before { content: ""; position: absolute; left: 0; top: .55em; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .45; }
+@media (max-width: 700px) { .cs-puo-non { grid-template-columns: 1fr; } }
+/* 14/12/2026: ruoli attivi del dealer (scheda Utenze) */
+.cs-ruoli-attivi { margin: var(--sp-6) 0; }
+.cs-ruoli-attivi h2 { display: flex; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-1); font-size: 20px; }
+.cs-ruoli-attivi-elenco { list-style: none; margin: var(--sp-3) 0 0; padding: 0; display: grid; gap: var(--sp-2);
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.cs-ruoli-attivi-elenco a { display: grid; gap: 2px; padding: var(--sp-3) var(--sp-4); border-radius: 12px; text-decoration: none; color: inherit;
+  background: var(--ios-superficie); border: 1px solid var(--ios-separatore); border-left: 4px solid var(--primario); }
+.cs-ruoli-attivi-elenco li.partner a { border-left-color: var(--arancio); }
+.cs-ruoli-attivi-elenco li.pieno a { border-left-color: var(--danno, #E11D2E); }
+.cs-ruoli-attivi-elenco a:hover { border-color: var(--ios-tinta); }
+.cs-ruoli-attivi-elenco b { font-size: 15px; } .cs-ruoli-attivi-elenco small { font-size: 12px; }
+.cs-ruolo-posti { font-size: 13px; color: var(--ios-testo-2); }
+.cs-ruoli-attivi-elenco li.pieno .cs-ruolo-posti { color: var(--danno-scuro, #B0101F); font-weight: 600; }
+.cs-ruoli-fuori { margin: var(--sp-3) 0 0; font-size: 13px; color: var(--ios-testo-2); }
+.cs-ruoli-attivi-nota { padding: 0 !important; margin: 0; }

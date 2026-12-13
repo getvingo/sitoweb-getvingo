@@ -26,11 +26,42 @@
   </div>
 </fieldset>
 {% endmacro %}
+{% macro elenco_puo(perm, spente, chiave_base) %}{% set lim = limiti.get(chiave_base, {}) %}
+<div class="cs-puo-non">
+  <div class="cs-puo"><h5>{{ i('check', 's') }} Può</h5><ul>
+    {% for t in lim.get('sempre', sempre) %}<li>{{ t }}</li>{% endfor %}
+    {% for t in lim.get('puo', []) %}<li>{{ t }}</li>{% endfor %}
+    {% if chiave_base != 'fornitore' %}{% for a in autorizzazioni if perm.get(a[0]) %}<li>{{ a[1] }}</li>{% endfor %}{% endif %}
+  </ul></div>
+  <div class="cs-non-puo"><h5>{{ i('x', 's') }} Non può</h5><ul>
+    {% for t in lim.get('non', []) %}<li>{{ t }}</li>{% endfor %}
+    {% if chiave_base not in ('fornitore', 'admin') %}{% for a in autorizzazioni if not perm.get(a[0]) %}<li>{{ a[1] }}</li>{% endfor %}{% endif %}
+    {% for c, n in sezioni if c in (spente or []) %}<li>Vedere {{ n[:1]|lower ~ n[1:] }}</li>{% endfor %}
+    {% if chiave_base != 'admin' %}<li>Entrare in Gestione</li>{% else %}<li class="tenue">Nessun limite</li>{% endif %}
+  </ul></div>
+</div>
+{% endmacro %}
 {% block contenuto %}
 {{ testa('Impostazioni', 'Ruoli e permessi', 'I ruoli che puoi dare agli account dei dealer. Oltre a quelli di Getvingo ne crei quanti vuoi, ognuno con cosa può fare e cosa vede; un dealer li ha quando li accendi dalla sua scheda Utenze.') }}
 {{ sottomenu('impostazioni', 'tipologie') }}
 
 <div class="cs-ruoli-azioni"><a class="btn primario" href="#nuovo-ruolo">{{ i('piu', 's') }} Nuovo ruolo</a></div>
+
+<section>
+  <h3 class="ios-sezione">Ruoli di Getvingo · {{ standard|length }}</h3>
+  <p class="tenue piccolo cs-ruoli-nota">Ci sono per tutti i dealer. Qui sono come partono: per un dealer si cambiano dalla sua scheda Funzioni (Cosa può fare), e contano solo le funzioni comprese nel suo pacchetto.</p>
+  <div class="cs-ruoli">
+    {% for k, nome, descr in standard %}{% set partner = k == 'fornitore' %}
+    <article class="cs-ruolo cs-ruolo-getvingo {{ 'partner' if partner }}">
+      <header>
+        <span class="cs-ruolo-icona">{{ i('chiave' if partner else ('gestione' if k == 'admin' else 'utente')) }}</span>
+        <div><h4>{{ nome }}</h4><small>{{ descr }}</small></div>
+      </header>
+      {{ elenco_puo(di_base[k], [], k) }}
+    </article>
+    {% endfor %}
+  </div>
+</section>
 
 <section>
   <h3 class="ios-sezione">Ruoli creati da te · {{ voci|length }}</h3>
@@ -43,12 +74,7 @@
         <div><h4>{{ v.nome }}</h4>
           <small>{{ 'Persona di un partner lavorazioni' if partner else 'Persona della concessionaria' }}{% if not partner %} · pagina iniziale: {{ (pagine_iniziali.get(v.base) or base[v.base]).split(':')[0] }}{% endif %}</small></div>
       </header>
-      {% if not partner %}
-      <p class="cs-ruolo-puo"><b>Può:</b> {% for a in autorizzazioni if permessi[k].get(a[0]) %}{{ a[1][:1]|lower ~ a[1][1:] }}{{ ', ' if not loop.last }}{% else %}solo le attività di tutti{% endfor %}.
-        {% set spente = v.spente or [] %}{% set vede = sezioni|rejectattr(0, 'in', spente)|list %}
-        {% if spente and vede|length < spente|length %}<br><b>Vede solo:</b> {% for c, n in vede %}{{ n[:1]|lower ~ n[1:] }}{{ ', ' if not loop.last }}{% else %}nessuna sezione in più{% endfor %}.
-        {% elif spente %}<br><b>Non vede:</b> {% for c, n in sezioni if c in spente %}{{ n[:1]|lower ~ n[1:] }}{{ ', ' if not loop.last }}{% endfor %}.{% endif %}</p>
-      {% endif %}
+      {{ elenco_puo(permessi[k], v.spente or [], v.base if partner else 'nuovo') }}
       <p class="tenue piccolo">{% if accesa[k] %}Acceso per {{ accesa[k]|map(attribute='nome')|join(', ') }}{% else %}Non ancora acceso per nessun dealer{% endif %}</p>
       <details class="ripiega">
         <summary>Cambia nome e permessi</summary>
