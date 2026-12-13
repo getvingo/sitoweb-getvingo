@@ -1092,15 +1092,45 @@
   var b = document.querySelector('[data-riduci-barra]');
   if (!b) return;
   var d = document.documentElement;
-  document.querySelectorAll('.barra-laterale .bl-menu a, .barra-laterale .bl-voce-btn').forEach(function (a) {
-    var t = a.querySelector('span');
-    if (t && !a.title) a.setAttribute('aria-label', t.textContent.trim()), a.title = t.textContent.trim();
+  // 13/12/2026, richiesta dell'utente: passando sopra una voce compare subito il suo nome in un fumetto a destra
+  var fumetto = document.createElement('div');
+  fumetto.className = 'bl-fumetto'; fumetto.hidden = true; fumetto.setAttribute('role', 'tooltip');
+  document.body.appendChild(fumetto);
+  function nomeDi(a) {
+    if (a.matches('[data-riduci-barra]')) return d.classList.contains('barra-ridotta') ? 'Allarga la barra' : 'Riduci la barra';
+    if (a.matches('.bl-utente summary')) return (a.querySelector('.bl-chi b') || {}).textContent || 'Profilo';
+    if (a.matches('.bl-marchio')) return 'Home';
+    var t = a.querySelector('span:not(.nav-conta):not(.bl-conta)');
+    return t ? t.textContent.trim() : '';
+  }
+  function mostra(a) {
+    if (window.innerWidth < 1024) return;
+    var nome = nomeDi(a), testo = a.querySelector('span:not(.nav-conta):not(.bl-conta)');
+    // con la barra larga il nome si legge già: il fumetto serve solo se il testo è nascosto o tagliato
+    if (!nome || (!d.classList.contains('barra-ridotta') && testo && testo.offsetWidth && testo.scrollWidth <= testo.clientWidth
+        && !a.matches('[data-riduci-barra]'))) return;
+    var r = a.getBoundingClientRect(), barra = document.getElementById('barra-laterale').getBoundingClientRect();
+    fumetto.textContent = nome;
+    fumetto.style.left = (barra.right + 8) + 'px';
+    fumetto.style.top = (r.top + r.height / 2) + 'px';
+    fumetto.hidden = false;
+  }
+  function nascondi() { fumetto.hidden = true; }
+  document.querySelectorAll('.barra-laterale .bl-menu a, .barra-laterale .bl-voce-btn, .barra-laterale [data-riduci-barra], .barra-laterale .bl-utente summary, .barra-laterale .bl-marchio').forEach(function (a) {
+    var n = nomeDi(a);
+    if (n && !a.getAttribute('aria-label')) a.setAttribute('aria-label', n);
+    a.removeAttribute('title');
+    a.addEventListener('mouseenter', function () { mostra(a); });
+    a.addEventListener('mouseleave', nascondi);
+    a.addEventListener('focus', function () { mostra(a); });
+    a.addEventListener('blur', nascondi);
+    a.addEventListener('click', nascondi);
   });
   function segna() {
     var r = d.classList.contains('barra-ridotta');
     b.setAttribute('aria-pressed', r ? 'true' : 'false');
-    b.title = r ? 'Allarga la barra' : 'Riduci la barra';
-    b.setAttribute('aria-label', b.title);
+    b.setAttribute('aria-label', r ? 'Allarga la barra' : 'Riduci la barra');
+    var t = b.querySelector('span'); if (t) t.textContent = r ? 'Allarga la barra' : 'Riduci la barra';
   }
   b.addEventListener('click', function () {
     var r = d.classList.toggle('barra-ridotta');

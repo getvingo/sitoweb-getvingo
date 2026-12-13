@@ -399,13 +399,13 @@
 {% endfor %}
 <section class="cs-tipo" id="nuova-tipologia">
   <div class="cs-tipo-testa"><div><h3>Crea una tipologia in più</h3>
-    <small class="tenue">Parte con le autorizzazioni della tipologia di base; poi le cambi da «Cosa può fare».</small></div></div>
+    <small class="tenue">Parte con le autorizzazioni della tipologia di base; poi le cambi da «Cosa può fare».{% if basi_fuori %} Non compaiono come base {{ basi_fuori|join(', ') }}: non sono nel pacchetto del dealer.{% endif %}</small></div></div>
   <form method="post" action="{{ url_for('piattaforma.tipologia_nuova', org_id=org.id) }}" class="scheda cs-nuova-tipologia">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     <label class="campo"><span>Nome</span><input name="nome" required maxlength="40" placeholder="Es. Lavaggio" autocomplete="off"></label>
     <label class="campo"><span>Per Getvingo è come</span>
       <select name="base">{% for k, nome in basi_nuove.items() %}<option value="{{ k }}" {{ 'selected' if k == 'preparatore' }}>{{ nome }}</option>{% endfor %}</select></label>
-    <button class="btn primario">{{ i('piu', 's') }} Crea la tipologia</button>
+    <button class="btn primario" {{ 'disabled' if not basi_nuove }}>{{ i('piu', 's') }} Crea la tipologia</button>
   </form>
 </section>
 

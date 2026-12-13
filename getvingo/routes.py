@@ -3287,6 +3287,8 @@ def stato_vetture(chiave):
         return render_template("stato_vetture.html", chiave=chiave, righe=dashboard.in_viaggio(), adesso_=adesso())
     if chiave == "da-ritirare":
         return render_template("stato_vetture.html", chiave=chiave, righe=dashboard.da_ritirare(), adesso_=adesso())
+    if chiave == "consegnate" and not funzioni.accesa("consegne"):
+        abort(404)
     if chiave == "consegnate":
         tutte, numeri = dashboard.consegnate()
         mese = request.args.get("mese") or adesso().strftime("%Y-%m")

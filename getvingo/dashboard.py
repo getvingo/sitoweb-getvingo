@@ -74,9 +74,9 @@ def stati_vetture():
     dove = {"in_viaggio": url_for("main.stato_vetture", chiave="in-viaggio"), "lavorazione": url_for("main.lavorazioni"),
             "da_ritirare": url_for("main.stato_vetture", chiave="da-ritirare"), "preparazione": url_for("main.preparazione")}
     righe = [{"chiave": k, "nome": n, "nota": nota, "n": conta[k], "url": dove[k]} for k, n, nota, f in _stati()]
-    righe.append({"chiave": "consegnato", "nome": "Consegnate",
-                  "nota": "calendario delle consegne" if funzioni.accesa("consegne") else "archivio delle consegne", "n": None,
-                  "url": url_for("main.stato_vetture", chiave="consegnate")})
+    if funzioni.accesa("consegne"):  # 13/12/2026, richiesta dell'utente: senza calendario consegne non si vede
+        righe.append({"chiave": "consegnato", "nome": "Consegnate", "nota": "calendario delle consegne", "n": None,
+                      "url": url_for("main.stato_vetture", chiave="consegnate")})
     return righe
 
 
@@ -90,9 +90,10 @@ def _stati_venditore():
     righe.append({"chiave": "pronta", "nome": "Pronte", "nota": "pronte per la consegna",
                   "n": sum(1 for v in mie if v.da_consegnare), "url": torna})
     inizio_mese = datetime(adesso().year, adesso().month, 1)
-    righe.append({"chiave": "consegnato", "nome": "Consegnate", "nota": "le tue, in questo mese",
-                  "n": Veicolo.query.filter(Veicolo.venditore_id == io, Veicolo.stato == "consegnato",
-                                            Veicolo.consegnato_at >= inizio_mese).count(), "url": torna})
+    if funzioni.accesa("consegne"):
+        righe.append({"chiave": "consegnato", "nome": "Consegnate", "nota": "le tue, in questo mese",
+                      "n": Veicolo.query.filter(Veicolo.venditore_id == io, Veicolo.stato == "consegnato",
+                                                Veicolo.consegnato_at >= inizio_mese).count(), "url": torna})
     return righe
 
 

@@ -20,7 +20,7 @@
   <fieldset class="gruppo-campi">
     <legend>Il veicolo</legend>
     <span class="etichetta-campo">Nuova, usata o importata</span>
-    <div class="scelta-tipo" role="radiogroup" aria-label="Nuova, usata o importata">
+    <div class="scelta-tipo scelta-tipo-3" role="radiogroup" aria-label="Nuova, usata o importata">
       <label><input type="radio" name="condizione" value="nuovo" required {{ 'checked' if form.get('condizione') == 'nuovo' }}> {{ i('brilla', 's') }} Nuova</label>
       <label><input type="radio" name="condizione" value="usato" {{ 'checked' if form.get('condizione') == 'usato' }}> {{ i('contakm', 's') }} Usata</label>
       <label><input type="radio" name="condizione" value="importato" {{ 'checked' if form.get('condizione') == 'importato' }}> {{ i('mondo', 's') }} Importata</label>

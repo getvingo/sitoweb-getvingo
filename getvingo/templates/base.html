@@ -94,8 +94,7 @@
 {% set pc = 'bl-solo-pc' if not console and not g.utente.venditore else '' %}
 <aside class="barra-laterale" id="barra-laterale" aria-label="Menu principale">
   <div class="bl-testa">
-  <a class="bl-marchio" href="{{ url_for('main.home') }}"><span class="logo-tema"><img class="logo-chiaro" src="{{ url_for('static', filename='logo.svg') }}" alt="getvingo"><img class="logo-scuro" src="{{ url_for('static', filename='logo-negativo.svg') }}" alt="" aria-hidden="true"></span></a>
-  <button type="button" class="bl-riduci" data-riduci-barra aria-label="Riduci la barra" title="Riduci la barra">{{ i('barra') }}</button>
+  <a class="bl-marchio" href="{{ url_for('main.home') }}"><img class="bl-marchio-icona" src="{{ url_for('static', filename='icona.svg') }}" alt="getvingo"><span class="logo-tema"><img class="logo-chiaro" src="{{ url_for('static', filename='logo.svg') }}" alt="getvingo"><img class="logo-scuro" src="{{ url_for('static', filename='logo-negativo.svg') }}" alt="" aria-hidden="true"></span></a>
   <button type="button" class="bl-chiudi" data-chiudi-barra aria-label="Chiudi il menu">{{ i('x') }}</button>
   </div>
   <nav class="bl-menu">
@@ -150,6 +149,8 @@
     {% endfor %}
   </div>
   {% endif %}
+  {# 13/12/2026, richiesta dell'utente: il pulsante per ridurre o allargare la barra sta in basso, sopra il profilo #}
+  <button type="button" class="bl-riduci" data-riduci-barra aria-label="Riduci la barra">{{ i('barra') }}<span>Riduci la barra</span></button>
   <details class="bl-utente">
     <summary><span class="avatar">{{ g.utente.nome|iniziali }}</span><span class="bl-chi"><b>{{ g.utente.nome }}</b><small>{{ mansione_console() if console and mansione_console() else nome_ruolo(g.utente.tipo) }}</small></span>{{ i('chevron', 's') }}</summary>
     {# 03/12/2026, segnalazione dell'utente: niente voci doppie. Nella console Sicurezza e le pagine stanno già nel menu;

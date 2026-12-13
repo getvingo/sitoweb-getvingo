@@ -602,7 +602,10 @@ def cliente(org_id):
         ctx.update(scelta=_mansioni_scelta(org), partner=_partner_del_dealer(org), fornitore_ok=fornitore_ok,
                    scelta_partner={k: v["nome"] for k, v in mm.items() if v["base"] == "fornitore"} if fornitore_ok else {},
                    sedi_proprie=_sedi_proprie(org),
-                   basi_nuove={r: funzioni.nome_ruolo(r, org) for r in Utente.RUOLI if r != "admin"},
+                   basi_nuove={r: funzioni.nome_ruolo(r, org) for r in Utente.RUOLI
+                               if r != "admin" and (attivi is None or r in attivi)},
+                   basi_fuori=[funzioni.nome_ruolo(r, org) for r in Utente.RUOLI
+                               if r != "admin" and attivi is not None and r not in attivi],
                    globali_spente={k: v for k, v in funzioni.tipologie_globali().items() if k not in mm},
                    tipologie_globali_n=len(funzioni.tipologie_globali()),
                    conta_ruoli={k: funzioni.posti_mansione(org, k)[0] for k in mm})
@@ -1271,6 +1274,12 @@ def tipologia_nuova(org_id):
     if base not in Utente.RUOLI or base == "admin" or not nome:
         flash("Scrivi il nome e scegli su quale tipologia di Getvingo si basa.", "errore")
         return redirect(torna + "#nuova-tipologia")
+    attivi = funzioni.ruoli_attivi(org)
+    if attivi is not None and base not in attivi:
+        flash(f"{funzioni.nome_ruolo(base, org)} non è compresa nel pacchetto di {org.nome}: una tipologia basata su "
+              "questa non si potrebbe dare a nessun account. Rimettila da «Rimetti una tipologia di Getvingo» o cambia "
+              "pacchetto.", "errore")
+        return redirect(torna + "#nuova-tipologia")
     if any(v["nome"].lower() == nome.lower() for v in funzioni.mansioni(org).values()):
         flash(f"{org.nome} ha già una tipologia «{nome}».", "errore")
         return redirect(torna + "#nuova-tipologia")
@@ -1326,6 +1335,11 @@ def tipologia_globale(org_id):
     voce = funzioni.tipologie_globali().get(chiave)
     if voce is None:
         abort(404)
+    attivi = funzioni.ruoli_attivi(org)
+    if attivi is not None and voce["base"] not in attivi:
+        flash(f"{voce['nome']} si basa su {funzioni.nome_ruolo(voce['base'], org)}, che non è nel pacchetto di "
+              f"{org.nome}: prima rimetti quella tipologia o cambia pacchetto.", "errore")
+        return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="utenze") + "#tipologie-getvingo")
     if funzioni.attiva_globale(org, chiave, _chi()):
         console.registra(f"Tipologia di Getvingo {voce['nome']} accesa", org.id)
         db.session.commit()
