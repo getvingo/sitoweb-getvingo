@@ -234,5 +234,18 @@ class TestHomePerSede(Base):
         self.assertEqual(self.c.get(f"/?sede={eid}").status_code, 200)
 
 
+class TestRegistroAdesivi(Base):
+    """14/12/2026 (caso AUTOS-0005): l'adesivo di un'auto eliminata non risulta più «Su un'auto consegnata»."""
+    def test_auto_eliminata_nel_registro(self):
+        vid = self.abbina()
+        self.c.post(f"/veicolo/{vid}/elimina")
+        with self.app.app_context():
+            self.assertIsNone(db.session.get(Veicolo, vid))
+        pag = self.c.get("/admin/tag?vista=eliminate").get_data(as_text=True)
+        self.assertIn("Auto eliminata", pag)
+        self.assertIn("ABCD2345", pag)
+        self.assertNotIn("Su un'auto consegnata", self.c.get("/admin/tag").get_data(as_text=True))
+
+
 if __name__ == "__main__":
     unittest.main()

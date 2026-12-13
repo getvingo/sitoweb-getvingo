@@ -781,13 +781,20 @@ def tag():
             return "trasferiti"
         if t.veicolo_id:
             return "auto"
-        return "consegnate" if t.ultimo_veicolo_id or t.primo_abbinamento_at else "liberi"
+        if t.ultimo_veicolo_id:
+            return "consegnate"
+        # 14/12/2026 (caso AUTOS-0005): abbinato una volta ma la sua auto non c'è più = auto eliminata. Prima si
+        # leggeva "Su un'auto consegnata" e non si capiva dove fosse finita
+        return "eliminate" if t.primo_abbinamento_at else "liberi"
     conta = Counter(vista_di(t) for t in tutti)
     vista = request.args.get("vista", "")
     righe = [t for t in tutti if not vista or vista_di(t) == vista]
     ultime = {t.id: db.session.get(Veicolo, t.ultimo_veicolo_id) for t in righe if t.ultimo_veicolo_id and not t.veicolo_id}
+    # auto eliminata: se lo stesso telaio è stato ricaricato con un altro adesivo, si porta lì
+    rifatte = {t.id: Veicolo.query.filter_by(vin=t.primo_vin).first() for t in righe
+               if vista_di(t) == "eliminate" and t.primo_vin}
     return render_template("admin/tag.html", base=base, link_locale=locale and not current_app.config["BASE_URL"],
-                           righe=righe, conta=conta, totale=len(tutti), vista=vista, vista_di=vista_di, ultime=ultime,
+                           righe=righe, conta=conta, totale=len(tutti), vista=vista, vista_di=vista_di, ultime=ultime, rifatte=rifatte,
                            sigla=g.utente.organizzazione.sigla)
 
 

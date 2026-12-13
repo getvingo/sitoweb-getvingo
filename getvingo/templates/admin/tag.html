@@ -25,6 +25,7 @@
   ('auto', 'Su un\'auto', url_for('admin.tag', vista='auto'), conta.auto, None),
   ('consegnate', 'Su auto consegnate', url_for('admin.tag', vista='consegnate'), conta.consegnate, None),
   ('trasferiti', 'Trasferiti', url_for('admin.tag', vista='trasferiti'), conta.trasferiti, None),
+  ('eliminate', 'Auto eliminate', url_for('admin.tag', vista='eliminate'), conta.eliminate, None),
 ], vista or 'tutti', etichetta='Adesivi') }}
 
 <label class="campo" style="margin:var(--sp-4) 0" aria-label="Cerca">
@@ -46,7 +47,9 @@
         {% else %}<span class="tenue">mai abbinato</span>{% endif %}</td>
       <td>{% if stato == 'auto' %}<a href="{{ url_for('main.veicolo', veicolo_id=t.veicolo.id) }}">{{ t.veicolo.descrizione }}</a><br><small class="tenue">{{ t.veicolo.vin }}</small>
         {% elif stato == 'trasferiti' %}Passato a <b>{{ t.trasferito_a }}</b><br><small class="tenue">{{ t.trasferito_at|data('%d/%m/%Y') }}</small>
-        {% elif stato == 'consegnate' %}{% set u = ultime.get(t.id) %}{% if u %}<a href="{{ url_for('main.veicolo', veicolo_id=u.id) }}">{{ u.descrizione }}</a> · consegnata<br><small class="tenue">{{ u.vin }}</small>{% else %}Su un'auto consegnata{% endif %}
+        {% elif stato == 'consegnate' %}{% set u = ultime.get(t.id) %}{% if u %}<a href="{{ url_for('main.veicolo', veicolo_id=u.id) }}">{{ u.descrizione }}</a> · {% if u.stato == 'consegnato' %}consegnata{% if u.consegnato_at %} il {{ u.consegnato_at|data('%d/%m/%Y') }}{% endif %}{% else %}in stock{% endif %}<br><small class="tenue">{{ u.vin }}{% if u.stato == 'consegnato' %} · se è un errore apri l'auto e annulla la consegna{% endif %}</small>{% else %}Su un'auto consegnata{% endif %}
+        {% elif stato == 'eliminate' %}{% set r = rifatte.get(t.id) %}{% if r %}<a href="{{ url_for('main.veicolo', veicolo_id=r.id) }}">{{ r.descrizione }}</a> · ricaricata con {{ r.tag.codice if r.tag else 'un altro adesivo' }}<br><small class="tenue">{{ r.vin }}</small>
+          {% else %}<b>Auto eliminata</b><br><small class="tenue">Per rimetterla in stock tocca l'adesivo: si riabbina solo al telaio {{ t.primo_vin or 'di prima' }}.</small>{% endif %}
         {% else %}<span class="tenue">Libero</span>{% endif %}</td>
     </tr>
   {% else %}
