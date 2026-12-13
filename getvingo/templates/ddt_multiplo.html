@@ -184,14 +184,16 @@
             if (navigator.vibrate) navigator.vibrate(60);
             stato.textContent = 'Rilevo la posizione…';
             // ogni tocco aggiorna la posizione dell'auto: senza GPS non si aggiunge
-            navigator.geolocation.getCurrentPosition(function (p) {
+            // 13/12/2026: solo con la posizione esatta (window.getvingoPosizioneEsatta, app.js)
+            window.getvingoPosizioneEsatta(function (p) {
               fetch('{{ url_for("main.api_ddt_multiplo") }}', {
                 method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF': window.DOVIN_CSRF || '' },
-                body: JSON.stringify({ codice: codice, lat: p.coords.latitude, lon: p.coords.longitude })
+                body: JSON.stringify({ codice: codice, lat: p.coords.latitude, lon: p.coords.longitude,
+                                       acc: Math.round(p.coords.accuracy) })
               }).then(function () { location.reload(); });
-            }, function () {
-              stato.textContent = 'Senza la posizione non si può aggiungere l\u2019auto: attiva la localizzazione e ritocca l\u2019adesivo.';
-            }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+            }, function (err) {
+              stato.textContent = window.getvingoMotivoPosizione(err, 'aggiungere l\u2019auto') + ' Poi ritocca l\u2019adesivo.';
+            }, function (acc) { stato.textContent = 'Posizione ancora approssimativa (±' + acc + ' m), aspetto quella esatta…'; });
           };
         }).catch(function () {
           stato.innerHTML = '';

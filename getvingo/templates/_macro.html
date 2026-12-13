@@ -494,6 +494,21 @@
 </div>
 {% endmacro %}
 
+{# 13/12/2026, richiesta dell'utente: un partner lavorazioni può avere sedi secondarie (Sede.sede_rif): stessi account,
+   stessa azienda (P. IVA e firma ereditate se mancano), indirizzo suo. Vale solo per carrozzeria, officina,
+   allestitore e altro fornitore #}
+{% macro sede_partner(s, partner_principali) %}
+{% set escluse = [s.id] if s is not none and s.id else [] %}
+{% if partner_principali|rejectattr('id', 'in', escluse)|list and not (s is not none and s.secondarie) %}
+<label class="campo"><span>Sede del partner</span>
+  <select name="principale_id">
+    <option value="">Sede principale (un'azienda a sé)</option>
+    {% for x in partner_principali if x.id not in escluse %}<option value="{{ x.id }}" {{ 'selected' if s is not none and s.sede_rif_id == x.id }}>Sede secondaria di {{ x.nome }}{{ (' · ' ~ x.comune) if x.comune }}</option>{% endfor %}
+  </select>
+  <small class="tenue">Solo per i partner lavorazioni. Una sede secondaria usa gli stessi account del partner, con il suo indirizzo; P. IVA, codice fiscale e firma, se non li scrivi, sono quelli della sede principale.</small></label>
+{% endif %}
+{% endmacro %}
+
 {# 12/12/2026, richiesta dell'utente: nome e cognome in due campi; per gli account di prima già divisi da soli #}
 {% macro campi_nome(u=None, autofocus=False) %}
 <label class="campo"><span>Nome</span><input name="nome" value="{{ u.nome_proprio if u else '' }}" required maxlength="60" autocomplete="off" {{ 'autofocus' if autofocus }}></label>
@@ -506,7 +521,8 @@
 {% macro indirizzo_posizione(v) %}<span class="indirizzo-posizione" {% if not v.posizione_indirizzo %}data-indirizzo-posizione="{{ url_for('main.api_indirizzo_posizione', veicolo_id=v.id) }}" data-lat="{{ v.lat }}" data-lon="{{ v.lon }}"{% endif %}>{{ v.posizione_indirizzo or 'indirizzo in lettura…' }}</span>{% endmacro %}
 {% macro dove_scritto(v) %}{% if v.fuori_posto %}{{ indirizzo_posizione(v) }}{% elif v.sede and v.sede.dove %}{{ v.sede.dove }}{% endif %}{% endmacro %}
 {% macro avviso_fuori_posto(v) %}{% set d = v.fuori_posto %}{% if d %}
-<div class="avviso-fuori-posto" role="status">{{ i('attenzione', 's') }}<span><b>Spostata senza DDT</b> · l'ultima posizione rilevata{% if v.posizione_at %} ({{ v.posizione_at|data('%d/%m %H:%M') }}){% endif %} è a {{ metri(d) }} da {{ v.sede.nome }}: {{ indirizzo_posizione(v) }}</span></div>
+<div class="avviso-fuori-posto" role="status">{{ i('attenzione', 's') }}<span><b>Spostata senza DDT</b> · l'ultima posizione rilevata{% if v.posizione_at %} ({{ v.posizione_at|data('%d/%m %H:%M') }}){% endif %} è a {{ metri(d) }} da {{ v.sede.nome }}: {{ indirizzo_posizione(v) }}.
+  Nessun DDT su questo telaio finché non è regolarizzato. <a href="{{ url_for('main.regolarizza', veicolo_id=v.id) }}"><b>Regolarizza ›</b></a></span></div>
 {% endif %}{% endmacro %}
 
 {# 12/12/2026, richiesta dell'utente: negli elenchi (Home, Vetture per stato) l'auto si scrive come nelle Preparazioni:

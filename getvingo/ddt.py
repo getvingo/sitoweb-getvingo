@@ -19,6 +19,7 @@ TENUE = HexColor(marchio.GRIGIO_ASFALTO)
 BORDO = HexColor("#DCE0DA")
 FONDO = HexColor(marchio.BIANCO_SEGNALETICA)
 ROSSO = HexColor("#B42318")
+ARANCIO = HexColor("#A8560A")  # 13/12/2026: DDT emesso a posteriori (lo stesso arancio testo del portale)
 # stessi colori di stato del portale (style.css, --fase)
 STATO = {"predisposto": ("Da ritirare", HexColor("#DB2777")), "aperto": ("In viaggio", HexColor("#7C3AED")),
          "chiuso": ("Consegnato", HexColor("#16A34A")), "annullato": ("Annullato", ROSSO)}
@@ -225,6 +226,18 @@ def pdf(ddt, invariante=False):
         c.rect(sx, y - h, 1.2 * mm, h, stroke=0, fill=1)
         y -= h + spazio
 
+    post = ddt.a_posteriori
+    if post:
+        # 13/12/2026: DDT emesso dopo uno spostamento fatto senza DDT (servizi.regolarizza_spostamento)
+        quando = post["spostata"].strftime("%d/%m/%Y alle %H:%M") if post.get("spostata") else "-"
+        h = _scheda(c, sx, y, larg, "Emesso a posteriori", [
+            f"Documento emesso il {ddt.emesso_at:%d/%m/%Y} per uno spostamento già avvenuto il {quando}, "
+            "eseguito senza DDT.",
+            f"Motivo: {post.get('motivo', '')}" if post.get("motivo") else ""], accento=ARANCIO)
+        c.setFillColor(ARANCIO)
+        c.rect(sx, y - h, 1.2 * mm, h, stroke=0, fill=1)
+        y -= h + spazio
+
     y -= _coppia(c, sx, dx, y, meta,
                  ("Mittente", [nome_m, indirizzo_m, f"P.IVA {piva_m}" if piva_m else ""]),
                  ("Destinatario e luogo di destinazione",
@@ -346,6 +359,8 @@ def pdf(ddt, invariante=False):
         ("Firma destinatario", m.firma_destinatario, ricevuto_da or destinatario[0],
          destinatario[0] if ricevuto_da else "", f"{m.arrivo_at:%d/%m/%Y %H:%M}" if m.arrivo_at else ""),
     ]
+    if post:  # 13/12/2026: a posteriori nessuno ha firmato il trasporto né la ricezione: lo si dice
+        firme = [firme[0]] + [(e, None, chi, societa, "") for e, _, chi, societa, _ in firme[1:]]
     for i, (etichetta, dato, chi, societa, quando) in enumerate(firme):
         x = sx + i * terzi + (0 if i == 0 else 2 * mm)
         w = terzi - 2 * mm
@@ -363,7 +378,7 @@ def pdf(ddt, invariante=False):
                      _righe([("Firmato da " if quando and chi else "") + chi], "Helvetica-Bold", 7.5, w - 6 * mm)[0] if chi else "")
         c.setFillColor(TENUE)
         c.setFont("Helvetica", 7)
-        sotto = " · ".join(p for p in (societa, quando or "In attesa") if p)
+        sotto = " · ".join(p for p in (societa, quando or ("Non firmata: DDT a posteriori" if post else "In attesa")) if p)
         c.drawString(x + 3 * mm, fy - 28.5 * mm, _righe([sotto], "Helvetica", 7, w - 6 * mm)[0])
 
     fine_pagina()

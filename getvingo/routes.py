@@ -81,13 +81,28 @@ def _posizione_tocco():
     return None, None
 
 
+def _precisione(valore):
+    try:
+        return float(valore)
+    except (TypeError, ValueError):
+        return None
+
+
 def _coord(usa_tocco=True):
     """Lat/lon inviati dal telefono; se il modulo non li ha (il GPS si chiede solo al tocco NFC)
-    vale la posizione dell'ultimo tocco recente."""
+    vale la posizione dell'ultimo tocco recente.
+    13/12/2026, richiesta dell'utente: vale solo la posizione esatta (precisione "acc" entro
+    servizi.PRECISIONE_MAX_M); quella approssimativa si scarta come se mancasse (g.posizione_imprecisa)."""
     try:
-        return float(request.form["lat"]), float(request.form["lon"])
+        lat, lon = float(request.form["lat"]), float(request.form["lon"])
     except (KeyError, ValueError):
         return _posizione_tocco() if usa_tocco else (None, None)
+    acc = _precisione(request.form.get("acc"))
+    if not servizi.posizione_esatta(acc) and not current_app.config["DEMO"]:
+        g.posizione_imprecisa = round(acc) if acc is not None else None
+        return _posizione_tocco() if usa_tocco else (None, None)
+    g.precisione = acc
+    return lat, lon
 
 
 def _offri_annulla(veicolo_id):
@@ -371,7 +386,7 @@ def _da_fare_per_te(quante=5):
 
 
 FASCE_DA_FARE = (("adesso", "Adesso", "attenzione"), ("oggi", "Oggi", "orologio"), ("prossimi", "Prossimi giorni", "bandiera"))
-REPARTI_DA_FARE = {"viaggi": ("Viaggio", "camion"), "ritiri": ("Ritiro", "ritiro"), "lavorazioni": ("Lavorazione", "chiave"),
+REPARTI_DA_FARE = {"posizione": ("Senza DDT", "pin"), "viaggi": ("Viaggio", "camion"), "ritiri": ("Ritiro", "ritiro"), "lavorazioni": ("Lavorazione", "chiave"),
                    "preparazione": ("Preparazione", "brilla"), "consegna": ("Consegna", "bandiera")}
 
 
@@ -404,6 +419,19 @@ def _da_fare_home(gruppi, attivi, per_veicolo=False):
             voci[v.id] = x
 
     ora = adesso()
+    # 13/12/2026, richiesta dell'utente: auto trovata lontana dal suo luogo (spostata senza DDT). Prima di tutto,
+    # perché finché non è regolarizzata quel telaio non può avere DDT; è "mia" per chi ha toccato l'adesivo per ultimo
+    for v in attivi:
+        d = v.fuori_posto
+        if not d:
+            continue
+        chi = v.chi_lha_trovata
+        url = url_for("main.regolarizza", veicolo_id=v.id)
+        aggiungi("posizione", "adesso", "Spostata senza DDT", v,
+                 f"Risulta a {servizi._distanza_leggibile(d)} da {v.sede.nome}"
+                 + (f" (rilevata il {v.posizione_at:%d/%m alle %H:%M}" + (f" da {chi.nome})" if chi else ")") if v.posizione_at else "")
+                 + ": nessun DDT può partire finché non regolarizzi", url, ("Regolarizza", url),
+                 persone=(chi.id,) if chi is not None else (), ruoli=("backoffice",))
     # viaggi oltre l'arrivo stimato di più di un'ora: una voce per DDT (il DDT multiplo non si ripete per ogni auto)
     visti = set()
     for v in gruppi["in_viaggio"]:
@@ -549,7 +577,20 @@ def _spiega(x):
     adesso, perché conta e cosa fare, passo per passo. Ricavata dallo stato attuale dell'auto."""
     v, et, rep = x["v"], x["etichetta"], x["reparto"]
     fatti, passi, perche = [], [], ""
-    if rep == "viaggi":
+    if rep == "posizione":
+        chi = v.chi_lha_trovata
+        fatti = [("Dove dovrebbe essere", v.sede.nome if v.sede else "—"),
+                 ("Distanza dell'ultima posizione", servizi._distanza_leggibile(v.fuori_posto or 0)),
+                 ("Indirizzo rilevato", v.posizione_indirizzo or "in lettura dalla mappa"),
+                 ("Rilevata", (_quando(v.posizione_at) + (f" da {chi.nome}" if chi else "")) if v.posizione_at else "—")]
+        passi = ["Se l'auto in realtà è al suo posto (posizione sbagliata): vai lì e tocca l'adesivo, la posizione si corregge da sola.",
+                 "Se è stata davvero spostata: premi Regolarizza e indica dove si trova, quando è stata spostata, chi l'ha "
+                 "spostata e perché mancava il DDT.",
+                 "Si emette un DDT a posteriori (numero e data di oggi, con la data vera dello spostamento): l'auto risulta "
+                 "nel luogo giusto e può ripartire."]
+        perche = ("Il luogo scritto non coincide con dove si trova l'auto: un DDT emesso adesso partirebbe dal luogo "
+                  "sbagliato. Per questo su questo telaio non si emettono DDT finché non è regolarizzato.")
+    elif rep == "viaggi":
         m = v.movimento_aperto
         atteso, stimato = servizi.arrivo_atteso(m)
         altre = [o.veicolo.descrizione for o in m.ddt.movimenti if o.veicolo_id != v.id]
@@ -895,13 +936,16 @@ def _home_fornitore():
     if sede is None:
         abort(403, "Il tuo account non è collegato a nessuna sede: contatta la concessionaria.")
     stato = request.args.get("stato", "") if request.args.get("stato") in STATI_FORNITORE else ""
-    in_arrivo = _movimenti("aperto").filter(Movimento.a_sede_id == sede.id).order_by(Movimento.partenza_at).all()
-    da_ritirare = {m.veicolo_id: m for m in _movimenti("predisposto").filter(Movimento.da_sede_id == sede.id)}
+    ids = list(g.utente.sedi_ids)  # 13/12/2026: la sede del partner e le sue sedi secondarie
+    in_arrivo = _movimenti("aperto").filter(Movimento.a_sede_id.in_(ids)).order_by(Movimento.partenza_at).all()
+    da_ritirare = {m.veicolo_id: m for m in _movimenti("predisposto").filter(Movimento.da_sede_id.in_(ids))}
     # 11/12/2026: ritiri che il partner viene a fare da sé (DDT predisposto verso di lui, assegnato a una sua persona)
-    da_prendere = [m for m in _movimenti("predisposto").filter(Movimento.a_sede_id == sede.id).order_by(Movimento.ritiro_entro_at)
+    da_prendere = [m for m in _movimenti("predisposto").filter(Movimento.a_sede_id.in_(ids)).order_by(Movimento.ritiro_entro_at)
                    if m.assegnato_a is not None and m.assegnato_a.sede_id == sede.id]
-    presenti = servizi.presso_fornitori(solo_sede_id=sede.id)
-    presenti = presenti[0][1] if presenti else []
+    presenti = [x for _, voci in servizi.presso_fornitori(solo_sede_id=ids) for x in voci]
+    # 13/12/2026: auto spostate senza DDT trovate da chi guarda (o in una sua sede): da regolarizzare
+    fuori_posto = [v for v in Veicolo.query.filter(Veicolo.stato == "in_sede", Veicolo.sede_id.in_(ids)).all()
+                   if v.fuori_posto and servizi.puo_regolarizzare(v, g.utente)]
     lavori = [(v, m) for v, m in presenti if m and m.con_lavorazione]
     ordine = {"ritardo": 0, "corso": 1, "finita": 2}
     lavori.sort(key=lambda x: (ordine[stato_lavorazione(x[1])], -(x[1].giorni_ritardo or 0),
@@ -912,7 +956,7 @@ def _home_fornitore():
     solleciti = [m.sollecito_aperto for _, m in lavori if m.sollecito_aperto]
     rientrate = (Movimento.query.join(Ddt, Movimento.ddt_id == Ddt.id)
                  .filter(Movimento.stato.in_(("aperto", "chiuso")), Ddt.annullato_at.is_(None),
-                         Movimento.da_sede_id == sede.id, Movimento.partenza_at >= adesso() - timedelta(days=30))
+                         Movimento.da_sede_id.in_(ids), Movimento.partenza_at >= adesso() - timedelta(days=30))
                  .order_by(Movimento.partenza_at.desc()).limit(20).all())
     # chi può riportare l'auto (una persona precisa): del fornitore o un dipendente della concessionaria
     noi = sorted((u for u in Utente.query.filter_by(attivo=True, sede_id=sede.id) if not u.eliminato),
@@ -931,7 +975,7 @@ def _home_fornitore():
     return render_template("home_fornitore.html", sede=sede, stato=stato, conteggi=conteggi, in_arrivo=in_arrivo, in_corso_tel=in_corso_tel,
                            calendario=calendario, cal_dal=cal_dal, ora=adesso(), timedelta=timedelta,
                            pronte_tel=pronte_tel, da_prendere=da_prendere,
-                           lavori=visibili, da_ritirare=da_ritirare, senza_lavoro=senza_lavoro,
+                           lavori=visibili, da_ritirare=da_ritirare, senza_lavoro=senza_lavoro, fuori_posto=fuori_posto,
                            solleciti=solleciti, rientrate=rientrate, dipendenti=dipendenti, noi=noi)
 
 
@@ -1235,7 +1279,10 @@ ZONE_STOCK = [("preparazione", "Zona preparazione", "brilla"), ("pronte", "Pront
 
 
 def _zona_stock(v):
-    """In quale zona dello Stock compare l'auto: la sua sede propria, preparazione, fornitori, viaggio."""
+    """In quale zona dello Stock compare l'auto: la sua sede propria, preparazione, fornitori, viaggio.
+    13/12/2026, richiesta dell'utente: le auto spostate senza DDT restano in stock, in un gruppo tutto loro in cima."""
+    if v.fuori_posto:
+        return "fuori"
     if v.fase == "preparazione":
         return "preparazione"
     if v.fase == "pronta":
@@ -1317,9 +1364,14 @@ def piazzale():
     per_zona = {}
     for v in risultati:
         per_zona.setdefault(_zona_stock(v), []).append(v)
-    sedi_proprie = sorted({v.sede for v in risultati if _zona_stock(v).startswith("sede-")}, key=lambda x: x.nome)
-    gruppi = [{"chiave": f"sede-{sd.id}", "titolo": sd.nome, "icona": "piazzale",
-               "voci": per_zona[f"sede-{sd.id}"]} for sd in sedi_proprie]
+    # 13/12/2026: prima le sedi della concessionaria, poi i luoghi fuori sede (esposizioni, conto visione…)
+    sedi_proprie = sorted({v.sede for v in risultati if _zona_stock(v).startswith("sede-")},
+                          key=lambda x: (x.tipo != "propria", x.nome))
+    gruppi = [{"chiave": "fuori", "titolo": "Fuori sede · spostate senza DDT", "icona": "attenzione",
+               "voci": per_zona["fuori"], "fuori": True}] if "fuori" in per_zona else []
+    gruppi += [{"chiave": f"sede-{sd.id}", "titolo": sd.nome + ("" if sd.tipo == "propria" else " · fuori sede"),
+                "icona": "piazzale" if sd.tipo == "propria" else "pin", "fuori": sd.tipo != "propria",
+                "voci": per_zona[f"sede-{sd.id}"]} for sd in sedi_proprie]
     gruppi += [{"chiave": k, "titolo": t, "icona": ic, "voci": per_zona[k]} for k, t, ic in ZONE_STOCK if k in per_zona]
     auto, piazzali = _dati_mappa(risultati)
     senza_posizione = Sede.query.filter(Sede.attiva.is_(True), Sede.tipo == "propria", Sede.lat.is_(None)).count()
@@ -1556,13 +1608,14 @@ def tap(codice):
     if request.method == "POST" and lat is None and current_app.config["DEMO"]:
         lat, lon = _posizione_simulata(tag.veicolo)
     if request.method == "GET" or lat is None:
-        return render_template("tocco.html", tag=tag, errore=request.method == "POST")
+        return render_template("tocco.html", tag=tag, errore=request.method == "POST",
+                               imprecisa=getattr(g, "posizione_imprecisa", None), precisione_max=servizi.PRECISIONE_MAX_M)
     session["posizione_tocco"] = {"lat": lat, "lon": lon, "at": time.time()}
     v = tag.veicolo
     if v is not None:  # "fatto" premuto subito dopo questo tocco vale come conferma (vedi tocco_passo)
         session["ultimo_tocco"] = {"veicolo": v.id, "at": time.time()}
     if v is not None and _tocco_aggiorna_posizione(v):
-        servizi.registra_evento(v, "tocco", g.utente, lat, lon)
+        servizi.registra_evento(v, "tocco", g.utente, lat, lon, precisione=getattr(g, "precisione", None))
         db.session.commit()
     if g.utente.venditore:  # 23/11/2026: il venditore dal tocco vede la scheda della sua auto (o di una libera)
         if v is None or not servizi.puo_vedere_veicolo(v, g.utente):
@@ -2242,7 +2295,7 @@ def api_indirizzo_posizione(veicolo_id):
     """12/12/2026: il browser ha letto dalla mappa l'indirizzo dell'ultima posizione rilevata e lo salva, così si
     scrive al posto di quello del luogo. Vale solo se la posizione è ancora quella (lat/lon uguali)."""
     v = db.get_or_404(Veicolo, veicolo_id)
-    if not g.utente.interno and v.sede_id != g.utente.sede_id:
+    if not g.utente.interno and v.sede_id not in g.utente.sedi_ids:
         abort(403)
     dati = request.get_json(silent=True) or {}
     testo = " ".join(str(dati.get("indirizzo") or "").split())[:300]
@@ -2566,6 +2619,47 @@ def riposiziona(veicolo_id):
     return redirect(url_for("main.veicolo", veicolo_id=v.id))
 
 
+@bp.route("/veicolo/<int:veicolo_id>/regolarizza", methods=["GET", "POST"])
+@login_richiesto
+def regolarizza(veicolo_id):
+    """13/12/2026, richiesta dell'utente: auto spostata senza DDT. Si dice dove si trova davvero (un luogo entro
+    200 m dall'ultima posizione rilevata), quando è stata spostata, chi l'ha spostata e perché mancava il DDT:
+    nasce il DDT a posteriori e il telaio torna movimentabile (servizi.regolarizza_spostamento)."""
+    v = _veicolo_visibile(veicolo_id)
+    if not v.fuori_posto:
+        flash(f"{v.descrizione} risulta al suo posto: non c'è niente da regolarizzare.", "ok")
+        return redirect(url_for("main.veicolo" if g.utente.interno else "main.tocco_scelta", veicolo_id=v.id))
+    if not servizi.puo_regolarizzare(v, g.utente):
+        abort(403, "Lo spostamento lo regolarizza la concessionaria o chi ha in carico il luogo.")
+    vicini = servizi.luoghi_vicini(v)
+    if not g.utente.interno:
+        vicini = [(d, x) for d, x in vicini if x.id in g.utente.sedi_ids]
+    dal = servizi.ultimo_momento_al_posto(v)
+    form = request.form if request.method == "POST" else {}
+    if request.method == "POST":
+        luogo = next((x for _, x in vicini if x.id == request.form.get("a_sede_id", type=int)), None)
+        try:
+            quando = datetime.strptime(request.form.get("spostata_il", ""), "%Y-%m-%dT%H:%M")
+        except ValueError:
+            quando = None
+        try:
+            documento = servizi.regolarizza_spostamento(
+                v, g.utente, luogo, quando, request.form.get("conducente"), request.form.get("mezzo"),
+                request.form.get("motivo"), lavorazione=request.form.get("lavorazione") or None,
+                lavorazione_note=request.form.get("lavorazione_note", ""))
+        except Vietato as e:
+            db.session.rollback()
+            flash(str(e), "errore")
+        else:
+            db.session.commit()
+            flash(f"DDT n. {documento.sigla} emesso a posteriori: {v.descrizione} ora risulta a {v.sede.nome} "
+                  "e può ripartire con un DDT normale.", "ok")
+            return _torna_al_ddt(documento)
+    return render_template("regolarizza.html", v=v, vicini=vicini, dal=dal, chi=v.chi_lha_trovata,
+                           raggio=servizi.RAGGIO_ARRIVO_M, mezzi=Movimento.MEZZI, form=form,
+                           lavorazioni=Movimento.LAVORAZIONI[1:], ora=adesso())
+
+
 # ---------------------------------------------------------------- DDT
 
 # "In corso" = tutti tranne gli arrivati (che hanno la loro scheda) e i cancellati
@@ -2607,9 +2701,9 @@ def archivio_ddt():
     # I filtri scelgono gli id, i DDT si caricano a parte (una volta sola ciascuno)
     query = Ddt.query.join(Movimento, Movimento.ddt_id == Ddt.id).join(Veicolo)
     if not g.utente.interno:
-        sid = g.utente.sede_id or -1
-        query = query.filter(or_(Movimento.da_sede_id == sid, Movimento.a_sede_id == sid,
-                                 Movimento.arrivo_sede_id == sid))
+        sid = list(g.utente.sedi_ids) or [-1]  # 13/12/2026: anche le sedi secondarie del partner
+        query = query.filter(or_(Movimento.da_sede_id.in_(sid), Movimento.a_sede_id.in_(sid),
+                                 Movimento.arrivo_sede_id.in_(sid)))
     elif g.utente.venditore:  # 23/11/2026 sera: le sue auto vendute e le movimentazioni fatte da lui
         me = g.utente.id
         query = query.filter(or_(Veicolo.venditore_id == me, Ddt.creato_da_id == me, Movimento.partenza_utente_id == me,
@@ -2861,8 +2955,11 @@ def api_ddt_multiplo():
             lat, lon = float(dati["lat"]), float(dati["lon"])
         except (KeyError, TypeError, ValueError):
             return {"ok": False, "messaggio": "Senza la posizione non si può proseguire: attiva la localizzazione."}
+        acc = _precisione(dati.get("acc"))
+        if not servizi.posizione_esatta(acc) and not current_app.config["DEMO"]:
+            return {"ok": False, "messaggio": f"Posizione approssimativa: serve quella esatta (entro {servizi.PRECISIONE_MAX_M} m)."}
         if tag.veicolo is not None and _tocco_aggiorna_posizione(tag.veicolo):
-            servizi.registra_evento(tag.veicolo, "tocco", g.utente, lat, lon)
+            servizi.registra_evento(tag.veicolo, "tocco", g.utente, lat, lon, precisione=acc)
             db.session.commit()
         categoria, messaggio = _aggiungi_a_multiplo(tag.veicolo)
         flash(messaggio, categoria)

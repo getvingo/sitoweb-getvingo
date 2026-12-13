@@ -30,6 +30,21 @@
   </div>
 </section>
 {% endmacro %}
+{% macro sezione_fuori_posto() %}
+{# 13/12/2026, richiesta dell'utente: auto spostate senza DDT in una vostra sede: da regolarizzare prima di tutto #}
+{% if fuori_posto %}
+<section class="solleciti-fornitore fuori-posto-fornitore">
+  <h2>{{ i('attenzione') }} Spostate senza DDT <span class="conta-titolo">{{ fuori_posto|length }}</span></h2>
+  {% for v in fuori_posto %}
+  <a class="sol-voce" href="{{ url_for('main.regolarizza', veicolo_id=v.id) }}">
+    {{ marchio(v) }}
+    <span><b>{{ v.descrizione }}</b><small>Doveva essere a {{ v.sede.nome }}: l'ultima posizione è lontana. Nessun DDT finché non regolarizzi.</small></span>
+    <em>Regolarizza</em>{{ i('chevron', 's') }}
+  </a>
+  {% endfor %}
+</section>
+{% endif %}
+{% endmacro %}
 {% macro sezione_solleciti() %}
 {# ---- Solleciti (29/11/2026, richiesta dell'utente): una sezione che compare solo se ce ne sono; ognuno apre
      la schermata dedicata per rispondere ---- #}
@@ -53,6 +68,7 @@
 <section class="solo-telefono tocco">
   <div class="tocco-titolo"><small class="sopra">{{ sede.nome }}</small><h1>Cosa fai adesso?</h1></div>
   {{ tocca_adesivo() }}
+  {{ sezione_fuori_posto() }}
   {{ sezione_solleciti() }}
   <h2 class="sezione-t">In arrivo · {{ in_arrivo|length }}</h2>
   <div class="per-te">
@@ -128,6 +144,7 @@
   ('finita', conteggi.finita, 'Completate', 'check', url_for('main.home', stato=none if stato == 'finita' else 'finita'), True),
 ], stato, 'Le vostre lavorazioni per stato') }}
 
+{{ sezione_fuori_posto() }}
 {{ sezione_solleciti() }}
 
 {# ---- Le lavorazioni in due sezioni: In lavorazione (prima i ritardi) · Completate, da ritirare ---- #}

@@ -119,8 +119,9 @@ def registra_azione(tipo, utente, veicolo, ddt=None, **dati):
     db.session.add(Azione(tipo=tipo, utente_id=utente.id, veicolo=veicolo, ddt=ddt, dati=dati))
 
 
-def registra_evento(veicolo, tipo, utente, lat, lon, ddt=None):
-    db.session.add(Evento(veicolo=veicolo, tipo=tipo, utente_id=utente.id, lat=lat, lon=lon, ddt=ddt))
+def registra_evento(veicolo, tipo, utente, lat, lon, ddt=None, precisione=None):
+    db.session.add(Evento(veicolo=veicolo, tipo=tipo, utente_id=utente.id, lat=lat, lon=lon, ddt=ddt,
+                          precisione=round(precisione) if precisione is not None else None))
     if lat is not None:
         veicolo.lat, veicolo.lon, veicolo.posizione_at = lat, lon, adesso()
 
@@ -133,7 +134,7 @@ def account_del_luogo(sede, utente):
         return False
     if sede is None or not sede.esterna:
         return utente.interno
-    return utente.sede_id is not None and utente.sede_id == sede.id
+    return sede.id in utente.sedi_ids  # 13/12/2026: anche le sedi secondarie del partner
 
 
 def mittente(mov):
@@ -143,7 +144,10 @@ def mittente(mov):
     # 23/11/2026, richiesta dell'utente: timbro e firma vanno nel riquadro del mittente (firma timbrata; se manca,
     # almeno il timbro). Nei trasferimenti interni il mittente resta la concessionaria.
     if sede is not None and sede.esterna:
-        return sede.nome, sede.indirizzo_completo, sede.piva, sede.firma or sede.timbro
+        # 13/12/2026: la sede secondaria di un partner prende P. IVA e firma dalla principale se non ha le sue
+        p = sede.principale
+        return (sede.nome, sede.indirizzo_completo, sede.piva or p.piva,
+                sede.firma or sede.timbro or p.firma or p.timbro)
     a = Azienda.query.first()
     return (a.ragione_sociale, a.indirizzo_completo, a.piva, a.firma or a.timbro) if a else ("", "", "", None)
 
@@ -173,20 +177,32 @@ def puo_emettere_dal_luogo(veicolo, utente):
     return account_del_luogo(veicolo.sede, utente) or rientro_sul_posto(veicolo, utente)
 
 
+# 13/12/2026, richiesta dell'utente: un'auto spostata senza DDT non riparte finché lo spostamento non è regolarizzato
+FUORI_POSTO_BLOCCA = ("{auto} risulta spostata senza DDT: l'ultima posizione rilevata è a {dist} da {luogo}. Prima "
+                      "regolarizza lo spostamento (DDT a posteriori) o tocca l'adesivo dove si trova davvero.")
+
+
+def controlla_non_fuori_posto(veicolo):
+    d = veicolo.fuori_posto
+    if d:
+        raise Vietato(FUORI_POSTO_BLOCCA.format(auto=f"{veicolo.descrizione} ({veicolo.vin[-8:]})",
+                                                dist=_distanza_leggibile(d), luogo=veicolo.sede.nome))
+
+
 def puo_emettere(veicolo, utente):
     """La bolla di partenza la emette un account del luogo da cui l'auto parte; dal fornitore anche il
     personale della concessionaria, ma solo sul posto (rientro_sul_posto, controllato all'emissione). Un'auto in preparazione non si sposta; una
     pronta si sposta solo con l'ultimo DDT verso la sede di consegna (vedi puo_emettere_ultimo_ddt)."""
     return (veicolo.stato == "in_sede" and veicolo.movimento_predisposto is None
             and veicolo.fase not in ("preparazione", "pronta")
-            and puo_emettere_dal_luogo(veicolo, utente))
+            and puo_emettere_dal_luogo(veicolo, utente) and not veicolo.fuori_posto)
 
 
 def puo_emettere_ultimo_ddt(veicolo, utente):
     """Auto pronta con la sede di consegna indicata ma che si trova altrove: serve l'ultimo DDT."""
     return (veicolo.stato == "in_sede" and veicolo.fase == "pronta" and veicolo.movimento_predisposto is None
             and veicolo.consegna_sede_id is not None and veicolo.sede_id != veicolo.consegna_sede_id
-            and account_del_luogo(veicolo.sede, utente))
+            and account_del_luogo(veicolo.sede, utente) and not veicolo.fuori_posto)
 
 
 def lavorazione_in_corso(veicolo):
@@ -221,7 +237,7 @@ def _fissa_controparti(ddt):
     dest = m.a_sede or db.session.get(Sede, m.a_sede_id)
     vt = m.vettore or db.session.get(Vettore, m.vettore_id)
     fissi = dict(ddt.dati_fissi or {})
-    fissi["destinatario"] = [dest.nome, dest.indirizzo_completo or "", dest.piva or ""]
+    fissi["destinatario"] = [dest.nome, dest.indirizzo_completo or "", dest.piva or dest.principale.piva or ""]
     fissi["vettore"] = [vt.nome, vt.indirizzo_completo or "", vt.piva or ""]
     ddt.dati_fissi = fissi
 
@@ -243,6 +259,7 @@ def crea_movimento(veicolo, dati, utente, firma_conducente=None, lat=None, lon=N
         raise Vietato("Il veicolo non risulta in sede: impossibile avviare un movimento.")
     if veicolo.movimento_predisposto:
         raise Vietato("Per questo veicolo c'è già un DDT da ritirare.")
+    controlla_non_fuori_posto(veicolo)
     if veicolo.fase == "preparazione":
         raise Vietato("L'auto è in preparazione per la consegna: non si sposta, non serve un DDT.")
     if veicolo.fase == "pronta" and dati["a_sede_id"] != veicolo.consegna_sede_id:
@@ -351,6 +368,7 @@ def crea_ddt_multiplo(veicoli, dati, utente, firma_conducente=None, lat=None, lo
     if any(v.sede is not origine for v in veicoli):
         raise Vietato("Le auto di un DDT multiplo devono partire tutte dallo stesso luogo.")
     for v in veicoli:
+        controlla_non_fuori_posto(v)
         if not puo_emettere(v, utente):
             raise Vietato(f"{v.descrizione} ({v.vin[-8:]}) non può partire: non è in sede, ha già un DDT "
                           "da ritirare oppure la bolla la emette un altro account.")
@@ -666,6 +684,8 @@ def profilo_guida_mancante(utente):
 
 def causale_per(da_sede, a_sede):
     """La causale si ricava dal tipo di destinazione (e di partenza, per i rientri)."""
+    if stesso_partner(da_sede, a_sede):
+        return TRASFERIMENTO_INTERNO
     if a_sede.tipo == "cliente":
         return "Consegna a cliente"
     if a_sede.esterna:
@@ -689,6 +709,12 @@ TRASFERIMENTO_INTERNO = "Trasferimento interno"
 def e_trasferimento_interno(da_sede, a_sede):
     """Tra sedi e piazzali della stessa concessionaria (23/11/2026, richiesta dell'utente)."""
     return da_sede is not None and a_sede is not None and da_sede.tipo == "propria" and a_sede.tipo == "propria"
+
+
+def stesso_partner(da_sede, a_sede):
+    """13/12/2026: tra la sede principale e una secondaria dello stesso partner lavorazioni."""
+    return (da_sede is not None and a_sede is not None and da_sede.esterna and a_sede.esterna
+            and da_sede.principale.id == a_sede.principale.id)
 
 
 def _rendi_interno(dati, da_sede):
@@ -853,7 +879,7 @@ def puo_prendere_in_carico(mov, utente):
         return utente.id == mov.assegnato_a_id
     if utente.interno:
         return True
-    return utente.sede_id is not None and utente.sede_id in (mov.da_sede_id, mov.a_sede_id)
+    return bool(utente.sedi_ids & {mov.da_sede_id, mov.a_sede_id})
 
 
 def prendi_in_carico(mov, utente, conducente, firma_conducente, lat=None, lon=None, mezzo=""):
@@ -898,6 +924,14 @@ def rinnova_ritiro(mov, ore=24):
 
 
 RAGGIO_ARRIVO_M = 200
+# 13/12/2026, richiesta dell'utente: si prosegue solo con la posizione esatta. Il telefono dichiara il raggio
+# d'errore (coords.accuracy): oltre questi metri è la posizione approssimativa (rete, "Posizione esatta" spenta)
+# e non vale. Stesso numero di GETVINGO_PRECISIONE_MAX in app.js.
+PRECISIONE_MAX_M = 50
+
+
+def posizione_esatta(precisione):
+    return precisione is not None and 0 <= precisione <= PRECISIONE_MAX_M
 # ogni passo confermato (presa in carico, arrivo, fine lavori, consegna) registra la posizione del telefono
 SERVE_POSIZIONE = ("Serve la posizione del telefono: consenti l'accesso alla posizione e riprova. "
                    "Ogni passo si conferma con la posizione.")
@@ -969,7 +1003,7 @@ def viaggio_in_ritardo(mov):
 
 def destinatario_conferma_ovunque(mov, utente):
     """L'account del fornitore destinatario conferma la ricezione anche senza essere nel raggio."""
-    return utente.ruolo == "fornitore" and utente.sede_id is not None and utente.sede_id == mov.a_sede_id
+    return utente.ruolo == "fornitore" and mov.a_sede_id in utente.sedi_ids
 
 
 def _per_conto(mov, utente, lat, lon):
@@ -1027,7 +1061,7 @@ def puo_vedere_veicolo(veicolo, utente):
         return utente.vede_auto(veicolo)  # il venditore: solo le sue e quelle libere
     if utente.sede_id is None:
         return False
-    if veicolo.sede is not None and veicolo.sede.id == utente.sede_id and veicolo.stato == "in_sede":
+    if veicolo.sede is not None and veicolo.sede.id in utente.sedi_ids and veicolo.stato == "in_sede":
         return True
     return any(m.ddt and puo_vedere(m.ddt, utente) and m.stato != "chiuso" for m in veicolo.movimenti)
 
@@ -1041,7 +1075,7 @@ def puo_vedere(ddt, utente):
     if utente.interno:
         return True
     m = ddt.movimento
-    return utente.sede_id is not None and utente.sede_id in (m.da_sede_id, m.a_sede_id, m.arrivo_sede_id)
+    return bool(utente.sedi_ids & {m.da_sede_id, m.a_sede_id, m.arrivo_sede_id})
 
 
 # campo del movimento -> (etichetta, come mostrarne il valore)
@@ -1238,7 +1272,7 @@ def puo_completare_lavorazione(mov, utente):
     if not sede.esterna or mov.veicolo.sede is not sede:
         return False
     # solo l'azienda esterna che fa il lavoro: la concessionaria non può chiuderlo al suo posto
-    return utente.sede_id is not None and utente.sede_id == sede.id
+    return sede.id in utente.sedi_ids
 
 
 ORE_RITIRO_RIENTRO = 72
@@ -1649,7 +1683,7 @@ def avanza_preparazione(prep, utente):
 
 def puo_gestire_lavorazione(mov, utente):
     """Stima e risposte ai solleciti: la concessionaria o il fornitore che ha l'auto."""
-    return utente.interno or (utente.sede_id is not None and utente.sede_id == mov.sede_arrivo_effettiva.id)
+    return utente.interno or mov.sede_arrivo_effettiva.id in utente.sedi_ids
 
 
 # Orari delle aziende esterne (14/11/2026): 8–12 e 13–17, giorni lavorativi (niente weekend, feste e giorni chiusi)
@@ -1886,11 +1920,13 @@ def rispondi_sollecito(sollecito, utente, risposta, nuova_stima=None):
 
 def presso_fornitori(solo_sede_id=None, lavorazione=None):
     """[(sede, [(veicolo, movimento di arrivo)])] solo per i fornitori che hanno
-    almeno un'auto in questo momento (le auto rientrate non compaiono)."""
+    almeno un'auto in questo momento (le auto rientrate non compaiono). solo_sede_id: un id o più id (il partner
+    con le sue sedi secondarie)."""
     query = (Veicolo.query.join(Sede, Veicolo.sede_id == Sede.id)
              .filter(Veicolo.stato == "in_sede", Sede.tipo.notin_(("propria", "cliente"))))
     if solo_sede_id:
-        query = query.filter(Sede.id == solo_sede_id)
+        ids = [solo_sede_id] if isinstance(solo_sede_id, int) else list(solo_sede_id)
+        query = query.filter(Sede.id.in_(ids))
     veicoli = sorted(query.all(), key=lambda v: (v.sede.nome, v.id))
     risultato = []
     for sede, gruppo in groupby(veicoli, key=lambda v: v.sede):
@@ -2024,6 +2060,12 @@ def ripristina(azione, utente):
 
     if azione.tipo in ("partenza", "predisposizione"):
         _annulla(d, utente, motivo)
+    elif azione.tipo == "regolarizzazione":
+        # 13/12/2026: il DDT a posteriori si cancella e l'auto torna "spostata senza DDT" nel luogo di prima
+        _annulla(d, utente, motivo)
+        m = _movimento_di(d, azione.veicolo_id)
+        if m is not None:
+            azione.veicolo.stato, azione.veicolo.sede = "in_sede", m.da_sede
     elif azione.tipo == "annullamento":
         d.annullato_at = d.annullato_da_id = None
         d.motivo_annullamento = ""
@@ -2319,3 +2361,132 @@ def sposta_account(u, org, sede, chiave):
     g.pop("_permessi", None)
     dopo = sede.nome if sede is not None else org.nome
     return f"spostato da {prima} a {dopo} come {funzioni.nome_ruolo(chiave, org)}"
+
+
+# ---------------------------------------------------------------- spostata senza DDT (13/12/2026)
+# Richiesta dell'utente: un'auto trovata lontana dal suo luogo (Veicolo.fuori_posto) non riparte finché lo
+# spostamento non è regolarizzato. La regolarizzazione è un DDT emesso OGGI (numero e data veri, nella
+# numerazione progressiva) che documenta lo spostamento già avvenuto: dichiara quando è avvenuto, chi l'ha fatto
+# e perché mancava il DDT. Niente DDT retrodatato: la data di emissione falsa romperebbe la numerazione e il
+# D.P.R. 472/1996 vuole il documento prima del trasporto, quindi si dichiara il ritardo invece di nasconderlo.
+
+def luoghi_vicini(veicolo, raggio=None):
+    """[(metri, luogo)] attivi entro il raggio dell'ultima posizione rilevata, dal più vicino: dove l'auto può
+    trovarsi davvero. Il luogo indicato adesso è escluso."""
+    raggio = raggio or RAGGIO_ARRIVO_M
+    if veicolo.lat is None:
+        return []
+    out = []
+    for x in Sede.query.filter(Sede.attiva.is_(True), Sede.eliminata.isnot(True), Sede.lat.isnot(None)):
+        if x.id == veicolo.sede_id:
+            continue
+        d = distanza_m(veicolo.lat, veicolo.lon, x.lat, x.lon)
+        if d <= raggio:
+            out.append((round(d), x))
+    return sorted(out, key=lambda t: t[0])
+
+
+def ultimo_momento_al_posto(veicolo):
+    """Ultimo momento in cui l'auto risultava nel suo luogo (posizione entro il raggio, arrivo o inserimento):
+    lo spostamento senza DDT è avvenuto dopo. None se non si sa."""
+    s = veicolo.sede
+    if s is None:
+        return None
+    for e in (Evento.query.filter(Evento.veicolo_id == veicolo.id).order_by(Evento.at.desc(), Evento.id.desc())):
+        if e.lat is None or s.lat is None:
+            continue
+        if distanza_m(e.lat, e.lon, s.lat, s.lon) <= Veicolo.FUORI_POSTO_M:
+            return e.at
+    m = veicolo.arrivo_qui
+    return (m.arrivo_at if m and m.arrivo_at else None) or veicolo.creato_at
+
+
+def puo_regolarizzare(veicolo, utente):
+    """Regolarizza chi ha in carico il luogo da cui l'auto è sparita (personale interno o il partner di quel
+    luogo), non il venditore."""
+    return (veicolo.fuori_posto is not None and utente.ruolo != "venditore"
+            and (utente.interno or account_del_luogo(veicolo.sede, utente)))
+
+
+def regolarizza_spostamento(veicolo, utente, a_sede, spostata_il, conducente, mezzo, motivo,
+                            causale=None, lavorazione=None, lavorazione_note=""):
+    """Emette il DDT a posteriori: movimento già arrivato dal luogo indicato al luogo vero (entro il raggio
+    dell'ultima posizione rilevata). L'auto torna movimentabile."""
+    if not puo_regolarizzare(veicolo, utente):
+        raise Vietato("Questa auto non risulta spostata senza DDT, oppure non sei tu a doverla regolarizzare.")
+    if a_sede is None or not a_sede.attiva:
+        raise Vietato("Scegli dove si trova adesso l'auto.")
+    if a_sede.lat is None:
+        raise Vietato(f"{a_sede.nome} non ha la posizione sulla mappa: completala in Gestione, poi regolarizza.")
+    d = distanza_m(veicolo.lat, veicolo.lon, a_sede.lat, a_sede.lon)
+    if d > RAGGIO_ARRIVO_M:
+        raise Vietato(f"{a_sede.nome} è a {_distanza_leggibile(d)} dall'ultima posizione rilevata: il luogo del DDT "
+                      f"deve coincidere con dove si trova l'auto (entro {RAGGIO_ARRIVO_M} m). Se non è in elenco, "
+                      "aggiungi il luogo con il suo indirizzo.")
+    if not utente.interno and a_sede.id not in utente.sedi_ids:
+        raise Vietato("Da partner si regolarizzano solo gli spostamenti tra le tue sedi.")
+    motivo = " ".join((motivo or "").split())[:300]
+    if len(motivo) < 5:
+        raise Vietato("Scrivi perché l'auto è stata spostata senza DDT: va sul documento.")
+    conducente = " ".join((conducente or "").split())[:120]
+    if not conducente:
+        raise Vietato("Indica chi ha spostato l'auto.")
+    if mezzo not in Movimento.MEZZI:
+        raise Vietato("Indica come è stata spostata (modalità di trasporto).")
+    ora = adesso()
+    rilevata_il = veicolo.posizione_at or ora
+    dal = ultimo_momento_al_posto(veicolo)
+    if spostata_il is None:
+        raise Vietato("Indica quando è stata spostata.")
+    if spostata_il > ora:
+        raise Vietato("Lo spostamento è già avvenuto: la data non può essere nel futuro.")
+    if spostata_il > rilevata_il:
+        raise Vietato(f"L'auto è stata trovata fuori posto il {rilevata_il:%d/%m alle %H:%M}: lo spostamento è "
+                      "avvenuto prima.")
+    if dal is not None and spostata_il < dal.replace(second=0, microsecond=0):  # nel modulo si scrivono i minuti
+        raise Vietato(f"Il {dal:%d/%m alle %H:%M} l'auto risultava ancora a {veicolo.sede.nome}: lo spostamento "
+                      "è avvenuto dopo.")
+    da_sede = veicolo.sede
+    precedente = veicolo.arrivo_qui
+    dati = {"a_sede_id": a_sede.id, "causale": causale or causale_per(da_sede, a_sede),
+            "lavorazione": lavorazione or Movimento.NESSUNA, "lavorazione_note": (lavorazione_note or "").strip()[:300],
+            "conducente": conducente, "mezzo": mezzo,
+            "vettore_id": (vettore_predefinito(utente) if not utente.interno else vettore_proprio()).id}
+    dati = _rendi_interno(dati, da_sede)
+    if stesso_partner(da_sede, a_sede) and precedente is not None and precedente.con_lavorazione:
+        # tra due sedi dello stesso partner la lavorazione continua: stessa lavorazione e stessi dettagli
+        dati.update(lavorazione=precedente.lavorazione, lavorazione_note=precedente.lavorazione_note,
+                    causale=TRASFERIMENTO_INTERNO)
+    if a_sede.esterna and not stesso_partner(da_sede, a_sede) and dati["lavorazione"] == Movimento.NESSUNA:
+        raise Vietato(f"{a_sede.nome} è un partner lavorazioni: indica la lavorazione per cui l'auto è lì.")
+    mov = Movimento(veicolo=veicolo, da_sede=da_sede, **dati)
+    mov.stato = "chiuso"
+    mov.partenza_at = mov.arrivo_at = spostata_il
+    mov.partenza_utente_id = mov.arrivo_utente_id = utente.id
+    mov.arrivo_lat, mov.arrivo_lon = veicolo.lat, veicolo.lon
+    mov.note_arrivo = "Spostamento senza DDT, regolarizzato a posteriori"
+    if stesso_partner(da_sede, a_sede) and precedente is not None and precedente.con_lavorazione:
+        # i giorni di lavorazione contano dall'arrivo dal partner, non dal cambio di sede
+        mov.arrivo_at = precedente.arrivo_at or spostata_il
+        mov.lavorazione_stima_giorni = precedente.lavorazione_stima_giorni
+        mov.lavorazione_stima_iniziale = precedente.lavorazione_stima_iniziale
+        mov.lavorazione_completata_at = precedente.lavorazione_completata_at
+        mov.lavorazione_completata_da_id = precedente.lavorazione_completata_da_id
+        mov.lavorazione_note_fine = precedente.lavorazione_note_fine
+    elif mov.con_lavorazione:
+        mov.lavorazione_stima_iniziale = mov.stima_giorni
+    db.session.add(mov)
+    db.session.flush()
+    # emesso adesso, con il numero progressivo di oggi (vedi la nota in testa)
+    mov_partenza = mov.partenza_at
+    mov.partenza_at = None
+    ddt = _emetti_ddt(mov, utente)
+    mov.partenza_at = mov_partenza
+    chi = veicolo.chi_lha_trovata
+    ddt.dati_fissi = dict(ddt.dati_fissi or {}, a_posteriori={
+        "spostata_il": spostata_il.isoformat(timespec="minutes"), "rilevata_il": rilevata_il.isoformat(timespec="minutes"),
+        "rilevata_da": chi.nome if chi else "", "motivo": motivo})
+    veicolo.stato, veicolo.sede = "in_sede", a_sede
+    registra_evento(veicolo, "regolarizzazione", utente, veicolo.lat, veicolo.lon, ddt)
+    registra_azione("regolarizzazione", utente, veicolo, ddt)
+    return ddt

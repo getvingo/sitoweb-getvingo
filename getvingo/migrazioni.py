@@ -234,7 +234,11 @@ def aggiungi_colonne():
              ("utente", "telefono", "VARCHAR(30) DEFAULT ''"), ("utente", "tipologia", "VARCHAR(20) DEFAULT ''"),
              ("utente", "qualifica", "VARCHAR(80) DEFAULT ''"), ("utente", "sede_lavoro_id", "INTEGER"),
              ("utente", "cognome", "VARCHAR(80) DEFAULT ''"),
-             ("veicolo", "posizione_indirizzo", "VARCHAR(300) DEFAULT ''")]
+             ("veicolo", "posizione_indirizzo", "VARCHAR(300) DEFAULT ''"),
+             # 13/12/2026: precisione del GPS di ogni posizione rilevata (solo posizioni esatte)
+             ("evento", "precisione", "INTEGER"),
+             # 13/12/2026: numero progressivo del dealer
+             ("organizzazione", "numero", "INTEGER")]
     for tabella, colonna, tipo in nuove:
         if colonna not in [c["name"] for c in inspect(db.engine).get_columns(tabella)]:
             with db.engine.begin() as conn:
@@ -303,3 +307,17 @@ def dividi_cognomi():
         u.cognome = nome.split(" ", 1)[1][:80]
         n += 1
     return n
+
+
+def numera_dealer():
+    """13/12/2026, richiesta dell'utente: ogni dealer vero prende il numero progressivo libero dopo l'ultimo dato
+    (in ordine di creazione). Le demo, i dealer di test e la console Getvingo non hanno numero. True se ne ha dati."""
+    tutte = Organizzazione.query.order_by(Organizzazione.id).execution_options(tutte_le_organizzazioni=True).all()
+    ultimo = max([o.numero for o in tutte if o.numero] or [0])
+    cambiato = False
+    for o in tutte:
+        if o.numero is None and o.numerabile:
+            ultimo += 1
+            o.numero = ultimo
+            cambiato = True
+    return cambiato

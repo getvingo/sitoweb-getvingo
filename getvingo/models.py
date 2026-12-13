@@ -80,6 +80,13 @@ class Organizzazione(db.Model):
     limite_utenti = db.Column(db.Integer)        # account comprese nel piano (avviso oltre)
     stripe_cliente = db.Column(db.String(80))    # predisposto per l'incasso automatico (Stripe)
     impostazioni = db.Column(db.Text)            # JSON: ipotesi delle analisi (solo sull'organizzazione Getvingo)
+    # 13/12/2026, richiesta dell'utente: numero del dealer progressivo (1, 2, 3…) solo tra i dealer veri: niente buchi
+    # per la console Getvingo, le demo e i dealer di test (prima si mostrava l'id). Dato una volta e mai riusato.
+    numero = db.Column(db.Integer)
+
+    @property
+    def numerabile(self):
+        return not (self.piattaforma or self.prova or self.demo_getvingo or self.demo_scade)
 
     @property
     def di_test(self):
@@ -235,6 +242,18 @@ class Utente(PerOrganizzazione, db.Model):
     organizzazione = db.relationship("Organizzazione")
 
     @property
+    def sedi_ids(self):
+        """13/12/2026, richiesta dell'utente: i luoghi del partner lavorazioni, cioè la sua sede e le sue sedi
+        secondarie (Sede.sede_rif). Vuoto per il personale della concessionaria."""
+        if self.sede_id is None:
+            return frozenset()
+        cache = getattr(self, "_sedi_ids", None)
+        if cache is None:
+            altre = [x.id for x in Sede.query.filter(Sede.sede_rif_id == self.sede_id, Sede.tipo != "propria")]
+            cache = self._sedi_ids = frozenset([self.sede_id, *altre])
+        return cache
+
+    @property
     def interno(self):
         return self.ruolo in self.RUOLI_INTERNI
 
@@ -382,6 +401,24 @@ class Sede(PerOrganizzazione, ConIndirizzo, db.Model):
     def esterna(self):
         """Fornitore esterno: le auto ci vanno in lavorazione e poi tornano."""
         return self.tipo in self.FORNITORI
+
+    @property
+    def principale(self):
+        """13/12/2026: per la sede secondaria di un partner lavorazioni la sua sede principale, altrimenti sé stessa."""
+        if self.tipo != "propria" and self.sede_rif is not None:
+            return self.sede_rif
+        return self
+
+    @property
+    def e_secondaria_partner(self):
+        return self.tipo != "propria" and self.sede_rif_id is not None
+
+    @property
+    def secondarie(self):
+        """Sedi secondarie di un partner (non per le sedi della concessionaria, che hanno i piazzali)."""
+        if self.tipo == "propria" or self.id is None:
+            return []
+        return Sede.query.filter(Sede.sede_rif_id == self.id, Sede.eliminata.isnot(True)).order_by(Sede.nome).all()
 
     @property
     def societa(self):
@@ -550,6 +587,13 @@ class Veicolo(PerOrganizzazione, db.Model):
         return round(d) if d > self.FUORI_POSTO_M else None
 
     @property
+    def chi_lha_trovata(self):
+        """13/12/2026: chi ha toccato l'adesivo per ultimo (l'evento che ha rilevato l'auto fuori posto): a lui
+        compare in Home l'attività per regolarizzare lo spostamento senza DDT."""
+        e = self.ultima_posizione
+        return e.utente if e is not None else None
+
+    @property
     def ultima_posizione(self):
         """Ultimo aggiornamento della posizione: chi, quando e come (con quale DDT o a mano)."""
         return (Evento.query.filter(Evento.veicolo_id == self.id, Evento.lat.isnot(None))
@@ -631,7 +675,7 @@ class Veicolo(PerOrganizzazione, db.Model):
         l'auto che ha in officina è "in sede", per la concessionaria è "in lavorazione"."""
         fase = self.fase
         if utente is not None and not utente.interno and self.sede is not None \
-                and self.sede.id == utente.sede_id \
+                and self.sede.id in utente.sedi_ids \
                 and fase in ("lavorazione", "da_ritirare"):
             return ("in_sede", "In sede da voi") if fase == "lavorazione" else ("pronta", "Pronta, attesa ritiro")
         return fase, self.FASI[fase]
@@ -904,6 +948,20 @@ class Ddt(PerOrganizzazione, db.Model):
         return f"{self.numero}/{self.anno}"
 
     @property
+    def a_posteriori(self):
+        """13/12/2026: DDT emesso dopo uno spostamento fatto senza DDT (regolarizzazione): {"spostata_il",
+        "rilevata_il", "motivo", "rilevata_da"}. None per i DDT normali."""
+        p = (self.dati_fissi or {}).get("a_posteriori")
+        if not p:
+            return None
+        p = dict(p)
+        try:
+            p["spostata"] = datetime.fromisoformat(p.get("spostata_il", ""))
+        except ValueError:
+            p["spostata"] = None
+        return p
+
+    @property
     def multiplo(self):
         return len(self.movimenti) > 1
 
@@ -1125,6 +1183,7 @@ class Azione(PerOrganizzazione, db.Model):
     NOMI = {
         "partenza": "DDT emesso e partenza",
         "predisposizione": "DDT predisposto",
+        "regolarizzazione": "DDT a posteriori (spostata senza DDT)",
         "presa_in_carico": "Presa in carico",
         "arrivo": "Arrivo confermato",
         "lavorazione_completata": "Lavorazione completata",
@@ -1163,6 +1222,8 @@ class Evento(PerOrganizzazione, db.Model):
     utente_id = db.Column(db.Integer, db.ForeignKey("utente.id"))
     lat = db.Column(db.Float)
     lon = db.Column(db.Float)
+    # 13/12/2026: precisione del GPS in metri (raggio dichiarato dal telefono); vuota per le posizioni di prima
+    precisione = db.Column(db.Integer)
     at = db.Column(db.DateTime, nullable=False, default=adesso)
 
     ddt_id = db.Column(db.Integer, db.ForeignKey("ddt.id"))
@@ -1174,12 +1235,15 @@ class Evento(PerOrganizzazione, db.Model):
     @property
     def come(self):
         """Descrizione breve di come è stata aggiornata la posizione."""
+        if self.ddt is not None and self.tipo == "regolarizzazione":
+            return f"con il DDT a posteriori {self.ddt.sigla}"
         if self.ddt is not None:
             return f"{'arrivo' if self.tipo == 'arrivo' else 'partenza'} con DDT {self.ddt.sigla}"
         return {"riposizionamento": "a mano (“Parcheggiata qui”)", "abbinamento": "all'abbinamento dell'adesivo",
                 "inserimento": "all'inserimento in stock",
                 "tocco": "toccando l'adesivo",
-                "fine_lavorazione": "alla fine della lavorazione"}.get(self.tipo, "a mano")
+                "fine_lavorazione": "alla fine della lavorazione",
+                "regolarizzazione": "con il DDT a posteriori"}.get(self.tipo, "a mano")
 
 
 @event.listens_for(Session, "before_flush")

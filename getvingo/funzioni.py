@@ -229,7 +229,9 @@ def tipologie_globali():
             and v.get("base") != "admin" and (v.get("nome") or "").strip()}
 
 
-def crea_globale(base, nome):
+def crea_globale(base, nome, permessi_scelti=None):
+    """13/12/2026, richiesta dell'utente: ogni tipologia di Getvingo ha anche i suoi permessi (permessi_scelti =
+    {azione: bool}); valgono per ogni dealer che la accende (copiati in attiva_globale)."""
     from . import console
     from .models import Utente
     nome = (nome or "").strip()[:40]
@@ -240,8 +242,50 @@ def crea_globale(base, nome):
     n = 1 + max([int(k[1:]) for k in voci if k[1:].isdigit()] or [0])
     chiave = f"g{n}"
     voci[chiave] = {"nome": nome, "base": base}
+    if permessi_scelti is not None:
+        voci[chiave]["permessi"] = _solo_diversi(base, permessi_scelti)
     org.impostazioni = json.dumps(dati, ensure_ascii=False)
     return chiave
+
+
+def _solo_diversi(base, scelti):
+    """Dei permessi scelti si salvano solo quelli diversi dalla tipologia di base."""
+    di_base = permessi_di_base(base)
+    return {k: bool(v) for k, v in scelti.items() if k in di_base and bool(v) != di_base[k]}
+
+
+def permessi_globale(chiave):
+    """{azione: può?} di una tipologia di Getvingo: quelli della base più le sue differenze."""
+    voce = tipologie_globali().get(chiave)
+    if voce is None:
+        return {}
+    out = permessi_di_base(voce["base"])
+    out.update({k: bool(v) for k, v in (voce.get("permessi") or {}).items() if k in out})
+    return out
+
+
+def modifica_globale(chiave, nome=None, permessi_scelti=None, applica_ai_dealer=False, chi=""):
+    """Rinomina e/o cambia i permessi di una tipologia di Getvingo. Con applica_ai_dealer i dealer che l'hanno già
+    accesa prendono i permessi nuovi (altrimenti tengono i loro). Ritorna i dealer aggiornati."""
+    from . import console
+    from .models import Organizzazione
+    org, dati = console.impostazioni()
+    voce = dati.get("tipologie_globali", {}).get(chiave)
+    if voce is None:
+        raise ValueError(chiave)
+    nome = (nome or "").strip()[:40]
+    if nome:
+        voce["nome"] = nome
+    if permessi_scelti is not None:
+        voce["permessi"] = _solo_diversi(voce["base"], permessi_scelti)
+    org.impostazioni = json.dumps(dati, ensure_ascii=False)
+    aggiornati = []
+    if applica_ai_dealer and permessi_scelti is not None:
+        for o in Organizzazione.query.filter(Organizzazione.piattaforma.isnot(True)):
+            if chiave in extra(o):
+                imposta_permessi(o, chiave, permessi_globale(chiave), chi)
+                aggiornati.append(o)
+    return aggiornati
 
 
 def togli_globale(chiave):
@@ -264,6 +308,8 @@ def attiva_globale(org, chiave, chi):
     if chiave in piu:
         return False
     piu[chiave] = {"nome": voce["nome"], "base": voce["base"], "globale": True}
+    if voce.get("permessi"):  # 13/12/2026: i permessi decisi per la tipologia di Getvingo
+        dati.setdefault("ruoli", {}).setdefault(chiave, {})["permessi"] = dict(voce["permessi"])
     dati["storia"].append({"quando": adesso().strftime("%d/%m/%Y %H:%M"), "chi": chi, "funzione": "tipologia:" + chiave,
                            "accesa": True, "testo": f"Tipologia di Getvingo {voce['nome']} accesa"})
     dati["storia"] = dati["storia"][-STORIA_MAX:]

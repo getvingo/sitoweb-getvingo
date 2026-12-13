@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{# 13/12/2026, richiesta dell'utente: auto spostata senza DDT. Finché non si regolarizza quel telaio non ha DDT.
+   Il DDT nasce oggi (numero e data veri) e dichiara la data vera dello spostamento: niente DDT retrodatati. #}
+{% from "_macro.html" import i, csrf_input, indietro, metri, indirizzo_posizione %}
+{% block titolo %}Regolarizza lo spostamento · {{ v.descrizione }} · Getvingo{% endblock %}
+{% block contenuto %}
+{{ indietro(url_for('main.home'), 'Home') }}
+<div class="titolo-pagina"><div><div class="sopratitolo">{{ v.descrizione }} · …{{ v.vin[-8:] }}{% if v.targa %} · {{ v.targa }}{% endif %}</div>
+  <h1>Regolarizza lo spostamento</h1></div></div>
+
+<div class="avviso-fuori-posto" role="status">{{ i('attenzione', 's') }}<span><b>Spostata senza DDT</b> · doveva essere a
+  <b>{{ v.sede.nome }}</b>, ma {% if v.posizione_at %}il {{ v.posizione_at|data('%d/%m alle %H:%M') }}{% endif %}{% if chi %} {{ chi.nome }} l'ha trovata{% else %} è stata trovata{% endif %}
+  a {{ metri(v.fuori_posto) }}: {{ indirizzo_posizione(v) }}.</span></div>
+
+<section class="scheda regolarizza-spiega">
+  <h2 class="sezione-t">Due casi</h2>
+  <p><b>È al suo posto e la posizione era sbagliata?</b> Vai a {{ v.sede.nome }} e tocca l'adesivo: la posizione si corregge da sola e non serve altro.</p>
+  <p><b>È stata davvero spostata?</b> Compila qui sotto: si emette un <b>DDT a posteriori</b>, con il numero e la data di
+    oggi e, scritti sul documento, il giorno e l'ora veri dello spostamento e il motivo. Non si retrodata il DDT:
+    la numerazione resta in ordine e il ritardo è dichiarato, non nascosto.</p>
+</section>
+
+<form method="post" class="scheda modulo" data-una-volta>
+  {{ csrf_input() }}
+  <fieldset class="gruppo-campi">
+    <legend>Dove si trova adesso</legend>
+    {% if vicini %}
+    <div class="regolarizza-luoghi" role="radiogroup" aria-label="Dove si trova adesso">
+      {% for d, x in vicini %}
+      <label class="regolarizza-luogo"><input type="radio" name="a_sede_id" value="{{ x.id }}" required
+             data-esterna="{{ '1' if x.esterna and not (v.sede.esterna and v.sede.principale.id == x.principale.id) else '' }}"
+             {{ 'checked' if (form.get('a_sede_id')|string) == (x.id|string) or (not form and loop.first) }}>
+        <span><b>{{ x.nome }}</b><small>{{ x.TIPI.get(x.tipo, '')|replace(' (veicoli commerciali)', '') }}{% if x.e_secondaria_partner %} · sede secondaria di {{ x.principale.nome }}{% endif %}{{ (' · ' ~ x.dove) if x.dove }} · a {{ metri(d) }} dall'auto</small></span></label>
+      {% endfor %}
+    </div>
+    <small class="tenue">Solo i luoghi entro {{ raggio }} m dall'ultima posizione rilevata: il luogo del DDT deve coincidere con dove si trova l'auto.</small>
+    {% else %}
+    <p class="avviso">{{ i('attenzione', 's') }} <span>Nessun luogo registrato entro {{ raggio }} m da dove si trova l'auto.
+      {% if g.utente.ruolo == 'admin' %}Aggiungi il luogo con il suo indirizzo in <a href="{{ url_for('admin.sedi') }}">Sedi e piazzali</a> o in <a href="{{ url_for('admin.sedi', gruppo='esterne') }}">Destinazioni esterne</a>, poi torna qui.{% else %}Chiedi all'amministratore di aggiungere il luogo con il suo indirizzo, poi torna qui.{% endif %}</span></p>
+    {% endif %}
+    <label class="campo" data-solo-esterna hidden><span>Lavorazione per cui è lì</span>
+      <select name="lavorazione">{% for l in lavorazioni %}<option {{ 'selected' if form.get('lavorazione') == l }}>{{ l }}</option>{% endfor %}</select></label>
+    <label class="campo" data-solo-esterna hidden><span>Dettagli della lavorazione <span class="tenue">(facoltativi)</span></span>
+      <input name="lavorazione_note" maxlength="300" value="{{ form.get('lavorazione_note', '') }}"></label>
+  </fieldset>
+
+  <fieldset class="gruppo-campi">
+    <legend>Lo spostamento</legend>
+    {% set max_q = (v.posizione_at or ora) %}
+    <label class="campo"><span>Quando è stata spostata</span>
+      <input type="datetime-local" name="spostata_il" required
+             value="{{ form.get('spostata_il') or max_q.strftime('%Y-%m-%dT%H:%M') }}"
+             {% if dal %}min="{{ dal.strftime('%Y-%m-%dT%H:%M') }}"{% endif %} max="{{ max_q.strftime('%Y-%m-%dT%H:%M') }}">
+      <small class="tenue">{% if dal %}Tra il {{ dal|data('%d/%m alle %H:%M') }} (ultima volta che risultava a {{ v.sede.nome }}) e {% else %}Entro {% endif %}il {{ max_q|data('%d/%m alle %H:%M') }} (quando è stata trovata altrove).</small></label>
+    <label class="campo"><span>Chi l'ha spostata</span>
+      <input name="conducente" required maxlength="120" value="{{ form.get('conducente', '') }}" placeholder="Nome e cognome" autocomplete="off"></label>
+    <label class="campo"><span>Come</span>
+      <select name="mezzo">{% for m in mezzi %}<option {{ 'selected' if form.get('mezzo', mezzi[0]) == m }}>{{ m }}</option>{% endfor %}</select></label>
+    <label class="campo"><span>Perché è stata spostata senza DDT</span>
+      <textarea name="motivo" required minlength="5" maxlength="300" rows="3" placeholder="Es. spostata per fare spazio al bisarca, DDT dimenticato">{{ form.get('motivo', '') }}</textarea>
+      <small class="tenue">Va scritto sul DDT.</small></label>
+  </fieldset>
+
+  <div class="modulo-piede"><a class="btn" href="{{ url_for('main.home') }}">Annulla</a>
+    <button class="btn primario" {{ 'disabled' if not vicini }}>{{ i('check', 's') }} Emetti il DDT a posteriori</button></div>
+</form>
+{% endblock %}
+{% block script %}
+<script>
+  (function () {
+    // lavorazione solo se il luogo è un partner lavorazioni (non tra due sedi dello stesso partner)
+    var campi = document.querySelectorAll('[data-solo-esterna]');
+    function aggiorna() {
+      var x = document.querySelector('input[name=a_sede_id]:checked');
+      var esterna = !!(x && x.dataset.esterna);
+      campi.forEach(function (c) { c.hidden = !esterna; c.querySelectorAll('select, input').forEach(function (el) { el.disabled = !esterna; }); });
+    }
+    document.querySelectorAll('input[name=a_sede_id]').forEach(function (r) { r.addEventListener('change', aggiorna); });
+    aggiorna();
+  })();
+</script>
+{% endblock %}

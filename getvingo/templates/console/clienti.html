@@ -45,7 +45,7 @@
   <a class="cs-carta" href="{{ url_for('piattaforma.cliente', org_id=r.o.id) }}">
     <div class="cs-carta-testa">
       <span class="ios-avatar">{{ r.o.nome|iniziali }}</span>
-      <span class="ios-testo"><b>{{ r.o.nome }}</b><small>{{ r.o.TIPI_CLIENTE.get(r.o.tipo_cliente or 'concessionaria') }}{{ ' · ' ~ r.o.marchi_mandato if r.o.marchi_mandato }} · {{ r.provincia or 'provincia non indicata' }} · {{ r.o.piano or 'nessun pacchetto' }}</small></span>
+      <span class="ios-testo"><b>{{ r.o.nome }}</b><small>{% if r.o.numero %}n. {{ r.o.numero }} · {% endif %}{{ r.o.TIPI_CLIENTE.get(r.o.tipo_cliente or 'concessionaria') }}{{ ' · ' ~ r.o.marchi_mandato if r.o.marchi_mandato }} · {{ r.provincia or 'provincia non indicata' }} · {{ r.o.piano or 'nessun pacchetto' }}</small></span>
       {% if fase == 'tutti' %}<span class="ios-badge">{{ {'onboarding': 'Onboarding', 'prova': 'In prova', 'attivi': 'Attivo', 'sospesi': 'Sospeso'}[r.fase] }}</span>{% else %}{{ stato(r.stato) }}{% endif %}
     </div>
     <dl class="cs-carta-numeri">

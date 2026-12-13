@@ -182,7 +182,30 @@ def _luogo_dal_modulo(s):
         s.piva = s.codice_fiscale = ""
         _sede_o_piazzale(s)
     else:
-        anagrafica.leggi_fiscali(s, obbligatori=True, solo_cf=tipo == "cliente")
+        principale = _sede_partner(s, tipo)
+        # la sede secondaria di un partner: dati fiscali facoltativi, se mancano valgono quelli della principale
+        anagrafica.leggi_fiscali(s, obbligatori=principale is None, solo_cf=tipo == "cliente")
+
+
+def partner_principali(esclusa=None):
+    """Partner lavorazioni che possono avere sedi secondarie: quelli che non sono già una sede secondaria."""
+    return [x for x in Sede.query.filter(Sede.tipo.in_(Sede.FORNITORI), Sede.eliminata.isnot(True),
+                                         Sede.sede_rif_id.is_(None)).order_by(Sede.nome)
+            if esclusa is None or x.id != esclusa.id]
+
+
+def _sede_partner(s, tipo):
+    """13/12/2026, richiesta dell'utente: sede principale o secondaria di un partner lavorazioni (Sede.sede_rif)."""
+    if tipo not in Sede.FORNITORI:
+        s.sede_rif_id = None
+        return None
+    if "principale_id" not in request.form:
+        return s.sede_rif if s.e_secondaria_partner else None
+    rif = next((x for x in partner_principali(esclusa=s) if x.id == request.form.get("principale_id", type=int)), None)
+    if rif is not None and s.id is not None and s.secondarie:
+        raise servizi.Vietato(f"{s.nome} ha già sedi secondarie: non può diventare a sua volta una sede secondaria.")
+    s.sede_rif_id = rif.id if rif else None
+    return rif
 
 
 def sedi_principali(esclusa=None):
@@ -230,14 +253,18 @@ def sedi():
             flash(str(e), "errore")
             return render_template("admin/sedi.html", gruppo=gruppo, titolo=titolo, descrizione=descrizione,
                                    tipi={k: Sede.TIPI[k] for k in tipi_gruppo}, sezioni=_sezioni(gruppo),
-                                   nuova=nuova, aperto=True, principali=sedi_principali())
+                                   nuova=nuova, aperto=True, principali=sedi_principali(),
+                                   partner_principali=partner_principali())
         db.session.add(nuova)
         db.session.commit()
         flash(f"{nuova.nome} aggiunto, con la sua posizione sulla mappa.", "ok")
         return redirect(url_for("admin.sedi", gruppo=gruppo))
+    # 13/12/2026: "+ Aggiungi una sede secondaria" dalla scheda del partner apre il modulo già scelto
+    rif = db.session.get(Sede, request.args.get("secondaria_di", type=int) or 0)
+    nuova = Sede(tipo=rif.tipo, sede_rif_id=rif.id) if rif is not None and rif.esterna and gruppo == "esterne" else None
     return render_template("admin/sedi.html", gruppo=gruppo, titolo=titolo, descrizione=descrizione,
-                           tipi={k: Sede.TIPI[k] for k in tipi_gruppo}, sezioni=_sezioni(gruppo), nuova=None,
-                           aperto=False, principali=sedi_principali())
+                           tipi={k: Sede.TIPI[k] for k in tipi_gruppo}, sezioni=_sezioni(gruppo), nuova=nuova,
+                           aperto=nuova is not None, principali=sedi_principali(), partner_principali=partner_principali())
 
 
 @bp.route("/destinazioni")
@@ -283,6 +310,7 @@ def sede(sede_id):
         return redirect(url_for("admin.sedi", gruppo="proprie" if s.tipo == "propria" else "esterne"))
     tipi = {k: Sede.TIPI[k] for k in GRUPPI_LUOGHI[gruppo][2]}
     return render_template("admin/sede.html", s=s, tipi=tipi, gruppo=gruppo, principali=sedi_principali(esclusa=s),
+                           partner_principali=partner_principali(esclusa=s),
                            ddt_collegati=servizi.ddt_collegati(s) if s.tipo != "propria" else None)
 
 

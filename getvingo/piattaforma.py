@@ -21,7 +21,7 @@ from sqlalchemy import func
 from flask import (Blueprint, Response, abort, current_app, flash, g, redirect, render_template, request, session,
                    url_for)
 
-from . import accessi, anagrafica, console, funzioni, posta, servizi, totp, vendite
+from . import accessi, anagrafica, console, funzioni, migrazioni, posta, servizi, totp, vendite
 from .auth import gestore, login_richiesto
 from .models import (AccessoSupporto, AzioneGestore, Azienda, Comunicazione, Fattura, NotaCliente, Organizzazione, Pagamento,
                      Movimento, Piano, Prospect, RichiestaAccesso, Sede, Utente, adesso, assistenza_aperta, db)
@@ -296,6 +296,8 @@ def menu_console():
                         fase="onboarding"))
     gruppi.append(("Acquisizione", acq))
     dealer = []
+    if puo("dealer"):  # 13/12/2026, richiesta dell'utente: "Nuovo dealer" sempre a portata nella barra
+        dealer.append(voce("Nuovo dealer", "nuova", "piu", ep == "nuova"))
     if puo("dealer"):
         dealer += [voce("In prova", "clienti", "orologio", fase == "prova", conta.get("prova"), fase="prova"),
                    voce("Attivi e a rischio", "clienti", "sede", fase == "attivi", conta.get("attivi"),
@@ -556,6 +558,8 @@ SCHEDE = [("riepilogo", "Riepilogo", "home"), ("account", "Account", "sede"), ("
 @solo_gestore
 def cliente(org_id):
     org = _organizzazione(org_id)
+    if org.numero is None and org.numerabile and migrazioni.numera_dealer():  # es. un dealer di test diventato vero
+        db.session.commit()
     scheda = request.args.get("scheda", "riepilogo")
     scheda = "analisi" if scheda == "utilizzo" else scheda
     scheda = "account" if scheda == "rete" else scheda  # 12/12/2026: la rete sta in Account
@@ -834,6 +838,7 @@ def nuova():
         if piano:
             _applica_piano(org, piano)
         g.org_id = mia
+        migrazioni.numera_dealer()  # 13/12/2026: il numero progressivo subito
         console.registra(f"Nuovo dealer {org.nome}" + (f" · pacchetto {piano.nome}" if piano else ""), org.id)
         db.session.commit()
         link, inviata, errore = accessi.invia_invito(admin, invitato_da="Getvingo")
@@ -1309,6 +1314,21 @@ def tipologie():
                 db.session.commit()
                 flash(f"{voce['nome']} tolta dall'elenco: i dealer che l'hanno accesa la tengono.", "ok")
             return redirect(url_for("piattaforma.tipologie"))
+        if request.form.get("azione") == "modifica":  # 13/12/2026: nome e permessi di una tipologia di Getvingo
+            chiave = request.form.get("chiave", "")
+            voce = funzioni.tipologie_globali().get(chiave)
+            if voce is None:
+                abort(404)
+            scelti = ({a[0]: request.form.get(f"perm_{a[0]}") == "1" for a in funzioni.AUTORIZZAZIONI}
+                      if request.form.get("con_permessi") and voce["base"] != "fornitore" else None)
+            aggiornati = funzioni.modifica_globale(chiave, request.form.get("nome"), scelti,
+                                                   request.form.get("applica") == "1", g.utente.nome)
+            console.registra(f"Tipologia di Getvingo {voce['nome']}: nome e permessi aggiornati"
+                             + (f" anche per {len(aggiornati)} dealer" if aggiornati else ""))
+            db.session.commit()
+            flash(f"Tipologia salvata" + (f": permessi aggiornati anche per {', '.join(o.nome for o in aggiornati)}."
+                                          if aggiornati else "."), "ok")
+            return redirect(url_for("piattaforma.tipologie"))
         base, nome = request.form.get("base"), (request.form.get("nome") or "").strip()
         if base not in Utente.RUOLI or base == "admin" or not nome:
             flash("Scrivi il nome e scegli su quale tipologia di Getvingo si basa.", "errore")
@@ -1318,7 +1338,9 @@ def tipologie():
         if nome.lower() in nomi:
             flash(f"Esiste già una tipologia «{nome}».", "errore")
             return redirect(url_for("piattaforma.tipologie"))
-        funzioni.crea_globale(base, nome)
+        funzioni.crea_globale(base, nome, {a[0]: request.form.get(f"perm_{a[0]}") == "1"
+                                           for a in funzioni.AUTORIZZAZIONI}
+                              if base != "fornitore" and request.form.get("con_permessi") else None)
         console.registra(f"Nuova tipologia di Getvingo {nome} (come {Utente.RUOLI[base]})")
         db.session.commit()
         flash(f"Tipologia {nome} creata. Accendila per i dealer che la usano dalla loro scheda Utenze.", "ok")
@@ -1327,7 +1349,10 @@ def tipologie():
     dealer = console.clienti()
     accesa = {k: [o for o in dealer if k in funzioni.extra(o)] for k in voci}
     return render_template("console/tipologie.html", voci=voci, accesa=accesa, base=Utente.RUOLI,
-                           basi={r: n for r, n in Utente.RUOLI.items() if r != "admin"})
+                           basi={r: n for r, n in Utente.RUOLI.items() if r != "admin"},
+                           autorizzazioni=funzioni.AUTORIZZAZIONI,
+                           permessi={k: funzioni.permessi_globale(k) for k in voci},
+                           di_base={r: funzioni.permessi_di_base(r) for r in Utente.RUOLI})
 
 
 @bp.route("/<int:org_id>/tipologia-globale", methods=["POST"])
@@ -1655,7 +1680,7 @@ def entra(org_id):
     console.registra("Ingresso per assistenza", org.id)
     db.session.commit()
     _avvisa_amministratori(org, gestore_email)
-    current_app.logger.warning("Gestore %s entra in %s (n. %s) come Supporto Getvingo",
+    current_app.logger.warning("Gestore %s entra in %s (id %s) come Supporto Getvingo",
                                g.utente.email, org.nome, org.id)
     session.clear()
     session.permanent = True
@@ -2795,6 +2820,7 @@ def vendita_cliente(pid):
         return redirect(url_for("piattaforma.vendita", pid=p.id, fase="onboarding"))
     org.tipo_cliente, org.marchi_mandato = p.tipo_cliente or "concessionaria", p.marchi or ""
     org.contratto_dal = adesso().date()
+    migrazioni.numera_dealer()
     az = Azienda.query.first()
     az.comune, az.provincia = p.comune or "", (p.provincia or "").upper()
     for n in [r.strip() for r in (p.sedi_nomi or "").splitlines() if r.strip()][:10]:

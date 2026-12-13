@@ -363,6 +363,12 @@ def compiti_telefono():
         out.append({"tipo": "viaggio", "v": m.veicolo, "azione": f"Arriva a {m.a_sede.nome}",
                     "dove": f"Partita alle {m.partenza_at:%H:%M} da {m.da_sede.nome if m.da_sede else '—'} · all'arrivo tocca l'adesivo",
                     "url": url_for("main.arrivo_da_tap", ddt_id=m.ddt_id)})
+    # 13/12/2026, richiesta dell'utente: auto spostate senza DDT, a chi ha toccato l'adesivo per ultimo (in cima)
+    for v in Veicolo.query.filter(Veicolo.stato == "in_sede", Veicolo.lat.isnot(None)).all():
+        if v.fuori_posto and v.chi_lha_trovata is not None and v.chi_lha_trovata.id == io:
+            out.insert(0, {"tipo": "fuori-posto", "v": v, "azione": "Spostata senza DDT: regolarizza",
+                           "dove": f"Doveva essere a {v.sede.nome}, trovata a {servizi._distanza_leggibile(v.fuori_posto)}",
+                           "url": url_for("main.regolarizza", veicolo_id=v.id)})
     if ruolo in ("preparatore", "consegne", "admin") and funzioni.del_dealer("preparazione"):
         # 24/11/2026, richiesta dell'utente: il preparatore vede tutte le auto da preparare (niente limite)
         prep = (Preparazione.query.filter_by(completata_at=None)

@@ -14,7 +14,7 @@ from getvingo.models import (Azienda, Azione, Danno, Ddt, DdtArchivio, Movimento
 from getvingo.vin import normalizza, valido
 
 VIN = "WVWZZZ1KZAW000123"
-POS = {"lat": "45.66", "lon": "12.24"}  # posizione del telefono al tocco dell'adesivo
+POS = {"lat": "45.0", "lon": "12.0"}  # posizione del telefono al tocco dell'adesivo: in Sede A (13/12/2026: lontano sarebbe «spostata senza DDT»)
 # indirizzo completo trovato sulla mappa e dati fiscali validi (obbligatori per ogni società)
 INDIRIZZO = {"indirizzo": "Via Roma 12", "cap": "31050", "comune": "Ponzano Veneto", "provincia": "TV",
              "stato": "Italia", "lat": "45.7089", "lon": "12.2101"}
@@ -39,6 +39,12 @@ class ClientConFirma(FlaskClient):
                 kw["data"] = {"firma": FIRMA}
             elif isinstance(dati, dict) and "firma" not in dati:
                 kw["data"] = {**dati, "firma": FIRMA}
+        # 13/12/2026: il telefono manda sempre la precisione del GPS (app.js); nei test una posizione esatta
+        if kw.get("method") == "POST":
+            for chiave in ("data", "json"):
+                d = kw.get(chiave)
+                if isinstance(d, dict) and "lat" in d and "acc" not in d:
+                    kw[chiave] = {**d, "acc": "8"}
         return super().open(*args, **kw)
 
 
@@ -95,7 +101,7 @@ class Base(unittest.TestCase):
         r = self.c.post("/abbina/ABCD2345", data={
             "vin": "wvwzzz1kzaw000123", "marca": "Volkswagen", "modello": "Golf", "colore": "Bianco", "condizione": "nuovo",
             "versione": "1.5 eTSI Life", "anno": "2024", "alimentazione": "Benzina",
-            "sede_id": self._id(Sede, nome="Sede A"), "lat": "45.66", "lon": "12.24"})
+            "sede_id": self._id(Sede, nome="Sede A"), "lat": "45.0", "lon": "12.0"})
         self.assertEqual(r.status_code, 302)
         return self._id(Veicolo, vin=VIN)
 
@@ -369,7 +375,7 @@ class TestSpostamentoColTocco(Base):
             self.assertEqual((m.stato, m.causale, m.conducente, m.vettore.nome, m.mezzo),
                              ("aperto", "Invio lavorazione", "Autista", "Vettore X", "Bisarca"))
             self.assertEqual((m.firma_conducente, m.firma_salvata, m.lavorazione), (FIRMA, False, ""))  # 22/11/2026: firma col dito
-            self.assertEqual((m.partenza_lat, m.partenza_lon), (45.66, 12.24))  # posizione del tocco
+            self.assertEqual((m.partenza_lat, m.partenza_lon), (45.0, 12.0))  # posizione del tocco
         self.assertTrue(self.c.get(f"/ddt/{d}.pdf").data.startswith(b"%PDF"))
         # senza lavorazione il DDT non si chiude, nemmeno sul posto
         self.arrivo(d)
@@ -973,7 +979,7 @@ class TestPiazzaleMappa(Base):
         pagina = self.c.get("/stock").get_data(as_text=True)
         self.assertIn('"n": 2', pagina)              # un punto per piazzale con 2 auto
         self.assertEqual(pagina.count('"fase":'), 2)  # le singole auto per la vista ravvicinata
-        self.assertNotIn("45.660000", pagina)        # niente coordinate scritte nell'elenco
+        self.assertNotIn("45.000000", pagina)        # niente coordinate scritte nell'elenco
         self.assertIn('data-sede="1"', self.c.get("/stock?sede=1").get_data(as_text=True))
 
 
@@ -1007,7 +1013,7 @@ class TestStockEDati(Base):
         pagina = self.c.get(f"/veicolo/{vid}").get_data(as_text=True)
         self.assertIn("posizione aggiornata", pagina)
         self.assertIn("abbinamento dell&#39;adesivo", pagina)
-        self.assertNotIn("45.660000", pagina)  # niente coordinate in gradi
+        self.assertNotIn("45.000000", pagina)  # niente coordinate in gradi
 
     def test_preparazione_diretta_non_dai_fornitori(self):
         vid = self.abbina()
@@ -1546,7 +1552,7 @@ class TestDdtMultiploAdesivi(BaseMultiplo):
     def test_lettura_dalla_pagina_android(self):
         self.c.post("/ddt/multiplo/raccolta", data={"azione": "avvia"})
         self.assertFalse(self.c.post("/api/ddt-multiplo", json={"codice": "mult1"}).json["ok"])  # serve il GPS
-        r = self.c.post("/api/ddt-multiplo", json={"codice": "mult1", "lat": 45.7, "lon": 12.2})
+        r = self.c.post("/api/ddt-multiplo", json={"codice": "mult1", "lat": 45.0, "lon": 12.0})  # in Sede A, dove è l'auto
         self.assertTrue(r.json["ok"])
         self.assertFalse(self.c.post("/api/ddt-multiplo", json={"codice": "NESSUNO"}).json["ok"])
         with self.c.session_transaction() as sess:
@@ -3220,7 +3226,7 @@ class TestHomeFornitore(Base):
     in_carrozzeria = TestLavorazioniStimaESolleciti.in_carrozzeria
 
     def test_elenco_filtri_e_fine_lavori_sul_posto(self):
-        vid, mid = self.in_carrozzeria(9)  # carrozzeria: stima 5 giorni, quindi in ritardo
+        vid, mid = self.in_carrozzeria(15)  # carrozzeria: stima 5 giorni lavorativi, quindi in ritardo (anche con festivi e weekend)
         self.entra("admin")
         self.parti(self.abbina_altra(), "Carrozzeria B")  # in viaggio verso la carrozzeria
         self.entra("carr")
@@ -3372,7 +3378,7 @@ class TestHomeFornitore(Base):
         r = self.c.post("/abbina/ALTRA234", data={
             "vin": "WVWZZZ1KZAW000999", "marca": "Volkswagen", "modello": "Polo", "colore": "Nero", "condizione": "nuovo",
             "versione": "1.5 eTSI Life", "anno": "2024", "alimentazione": "Benzina",
-            "sede_id": self._id(Sede, nome="Sede A"), "lat": "45.66", "lon": "12.24"})
+            "sede_id": self._id(Sede, nome="Sede A"), "lat": "45.0", "lon": "12.0"})
         self.assertEqual(r.status_code, 302)
         return self._id(Veicolo, vin="WVWZZZ1KZAW000999")
 
@@ -4800,7 +4806,7 @@ class TestRichieste23Novembre(Base):
     def _abbina(self, **extra):
         dati = {"vin": "wvwzzz1kzaw000123", "marca": "Volkswagen", "modello": "Golf", "colore": "Bianco",
                 "versione": "1.5 eTSI Life", "anno": "2024", "alimentazione": "Benzina",
-                "sede_id": self._id(Sede, nome="Sede A"), "lat": "45.66", "lon": "12.24"}
+                "sede_id": self._id(Sede, nome="Sede A"), "lat": "45.0", "lon": "12.0"}
         dati.update(extra)
         return self.c.post("/abbina/ABCD2345", data=dati)
 
@@ -6578,7 +6584,7 @@ class TestTipologieInPiuEAccount(Base):
             self.assertEqual(funzioni.posti_mansione(o, "preparatore")[0], 0)
             uid = u.id
         pag = self.c.get("/piattaforma/cliente/1?scheda=utenze").get_data(as_text=True)
-        for testo in ("Dipendenti di", "Ecosistema · Partner lavorazioni", "Lavaggio", "Addetto al lavaggio",
+        for testo in ("Dipendenti di", "cs-account-gruppo\">Partner lavorazioni", "Lavaggio", "Addetto al lavaggio",
                       "Crea una tipologia in più", 'name="tipo_account"', 'name="qualifica"', 'name="sede_lavoro_id"'):
             self.assertIn(testo, pag)
         self.assertNotIn('name="telefono"', pag)

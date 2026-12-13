@@ -140,7 +140,15 @@
 {% if v.movimento_predisposto and v.movimento_predisposto.assegnato_a %}
 <p class="tocco-avviso">{{ i('ritiro', 's') }} <span>DDT {{ v.movimento_predisposto.ddt.sigla }} da ritirare: è assegnato a <b>{{ v.movimento_predisposto.assegnato_a.nome }}</b>.</span></p>
 {% endif %}
-{% if puo_spostare %}
+{% if v.fuori_posto %}
+{# 13/12/2026, richiesta dell'utente: spostata senza DDT. Niente destinazioni: prima si regolarizza #}
+<section class="tocco-fuori-posto">
+  <h2 class="sezione-t">Spostata senza DDT</h2>
+  <p class="istruzione">Il luogo scritto ({{ v.sede.nome }}) non coincide con dove l'hai trovata: su questo telaio non parte nessun DDT finché lo spostamento non è regolarizzato.</p>
+  <a class="btn primario pieno" href="{{ url_for('main.regolarizza', veicolo_id=v.id) }}">{{ i('pin') }} Regolarizza lo spostamento</a>
+  <small class="tenue">Se invece è al suo posto, tocca l'adesivo quando sei lì: la posizione si corregge da sola.</small>
+</section>
+{% elif puo_spostare %}
 <section class="tocco-destinazioni">
   <h2 class="sezione-t">{{ 'Riportala a…' if v.sede and v.sede.esterna else ('Ultimo DDT verso…' if v.fase == 'pronta' else 'Dove la porti?') }}</h2>
   <p class="istruzione">Tocca la destinazione: il DDT si crea da solo.</p>

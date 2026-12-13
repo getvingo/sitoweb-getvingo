@@ -93,6 +93,11 @@ def create_app(config=None):
                 migrazioni.aggiorna_ruoli()
             except OperationalError:
                 pass
+            try:  # 13/12/2026: numero progressivo dei dealer
+                if migrazioni.numera_dealer():
+                    db.session.commit()
+            except OperationalError:
+                db.session.rollback()
             try:  # 12/12/2026: nome e cognome divisi anche per gli account già creati
                 if migrazioni.dividi_cognomi():
                     db.session.commit()

@@ -1763,3 +1763,68 @@ dialog.cs-foglio-account .foglio-testa p { margin: var(--sp-1) 0 0; }
 }
 .cs-filtri-chiusi .cs-filtri-det > summary { display: none !important; }
 @media (max-width: 1023px) { .cs-filtri-det { margin-bottom: var(--sp-3); } }
+
+/* 13/12/2026, richiesta dell'utente: spostata senza DDT → regolarizzazione (DDT a posteriori), gruppo "Fuori sede"
+   in cima allo Stock, attività in Home */
+.regolarizza-spiega p { margin: 0 0 var(--sp-2); }
+.regolarizza-luoghi { display: grid; gap: var(--sp-2); }
+.regolarizza-luogo { display: flex; align-items: flex-start; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--ios-separatore, #DCE0DA); border-radius: 12px; cursor: pointer; }
+.regolarizza-luogo:has(input:checked) { border-color: var(--primario); box-shadow: 0 0 0 1px var(--primario) inset; }
+.regolarizza-luogo input { margin-top: 3px; }
+.regolarizza-luogo span { display: grid; gap: 2px; min-width: 0; }
+.regolarizza-luogo small { color: var(--testo-tenue, #6B7280); }
+.tocco-fuori-posto { display: grid; gap: var(--sp-2); margin-block: var(--sp-3); }
+.tocco-fuori-posto .sezione-t { color: var(--arancio-testo, #A8560A); }
+.avviso-fuori-posto a { color: inherit; text-decoration: underline; }
+.riga-gruppo.gruppo-fuori th { color: var(--arancio-testo, #A8560A); }
+.riga-gruppo th small { font-weight: 400; margin-left: var(--sp-2); }
+.y-tipo-posizione { --t: var(--arancio); }
+.y-tel-fuori-posto { box-shadow: inset 3px 0 0 var(--arancio); } .y-tel-fuori-posto .y-tel-t b { color: var(--arancio-testo); }
+.fuori-posto-fornitore h2 { color: var(--arancio-testo, #A8560A); }
+
+/* 13/12/2026, richiesta dell'utente: nella console, Utenze del dealer con dipendenti e partner ben distinti */
+.cs-utenze-salta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); margin: var(--sp-4) 0; }
+.cs-utenze-salta a { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-radius: 14px;
+  background: var(--ios-superficie); color: var(--ios-testo); text-decoration: none; border: 1px solid var(--ios-separatore);
+  border-left: 4px solid var(--c, var(--ios-separatore)); }
+.cs-utenze-salta a:hover { background: var(--ios-riempimento); }
+.cs-utenze-salta span { display: grid; min-width: 0; } .cs-utenze-salta small { color: var(--ios-testo-2, #6B7280); }
+.cs-salta-dip { --c: var(--primario); } .cs-salta-par { --c: var(--arancio); } .cs-salta-tip { --c: var(--ios-testo-3, #9CA3AF); }
+.cs-blocco-utenze { --c: var(--ios-separatore); margin: var(--sp-6) 0; padding: var(--sp-4) var(--sp-5) var(--sp-2);
+  border-radius: 18px; border: 1px solid var(--ios-separatore); border-top: 5px solid var(--c); scroll-margin-top: 80px;
+  background: color-mix(in srgb, var(--c) 4%, var(--ios-superficie)); }
+.cs-blocco-dip { --c: var(--primario); } .cs-blocco-par { --c: var(--arancio); } .cs-blocco-tip { --c: var(--ios-testo-3, #9CA3AF); }
+.cs-blocco-testa { display: flex; align-items: flex-start; gap: var(--sp-3); }
+.cs-blocco-testa > div { flex: 1; min-width: 0; }
+.cs-blocco-testa .cs-account-gruppo { margin-top: 0; }
+.cs-blocco-icona { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px;
+  background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--c); }
+.cs-blocco-par .ios-avatar { background: color-mix(in srgb, var(--arancio) 20%, var(--ios-superficie)); color: var(--arancio-testo); }
+.cs-blocco-par .cs-partner { padding-left: var(--sp-3); border-left: 2px solid color-mix(in srgb, var(--arancio) 40%, transparent); }
+@media (max-width: 700px) { .cs-utenze-salta { grid-template-columns: 1fr; } .cs-blocco-utenze { padding: var(--sp-3); } }
+/* tipologie di Getvingo con i loro permessi */
+.cs-permessi .cs-permesso { display: flex; align-items: flex-start; gap: var(--sp-2); padding: 6px 0; }
+.cs-permessi .cs-permesso span { display: grid; } .cs-permessi .cs-permesso small { color: var(--ios-testo-2, #6B7280); }
+.cs-tipologia-modifica { margin: 0 0 var(--sp-2) var(--sp-4); }
+
+/* 13/12/2026, richieste dell'utente: pulsante per ridurre la barra sul bordo destro della barra (a cavallo, in alto),
+   e fumetto col nome attaccato alla voce: la voce si colora e il nome esce dalla barra nello stesso colore */
+@media (min-width: 1024px) {
+  .bl-riduci { position: fixed; z-index: 310; top: 30px; left: calc(260px - 14px); width: 28px; height: 28px;
+    margin: 0 !important; align-self: auto; border-radius: 50%; border: 1px solid var(--ios-separatore);
+    background: var(--ios-superficie); color: var(--ios-testo-2); box-shadow: 0 2px 8px rgba(0, 0, 0, .14);
+    transition: left var(--ios-medio, .3s) cubic-bezier(.2, .8, .2, 1), background-color var(--ios-breve, .15s); }
+  .bl-riduci:hover { background: var(--ios-tinta); border-color: var(--ios-tinta); color: var(--ios-tinta-testo, #fff); }
+  .bl-riduci .icona { width: 16px; height: 16px; }
+  html.barra-ridotta .bl-riduci { left: calc(72px - 14px); margin: 0 !important; }
+  .barra-laterale .bl-utente { margin-top: auto; }
+  .barra-laterale .bl-con-fumetto { background: var(--ios-tinta) !important; color: var(--ios-tinta-testo, #fff) !important;
+    border-top-right-radius: 0 !important; border-bottom-right-radius: 0 !important; }
+  .barra-laterale .bl-con-fumetto .icona, .barra-laterale .bl-con-fumetto span { color: inherit !important; }
+}
+.bl-fumetto.attaccato { transform: none; display: flex; align-items: center; padding: 0 var(--sp-4) 0 var(--sp-2);
+  border-radius: 0 10px 10px 0; background: var(--ios-tinta); color: var(--ios-tinta-testo, #fff); font-weight: 600;
+  box-shadow: 6px 4px 14px rgba(0, 0, 0, .16); }
+body:not(.con-barra) .bl-riduci { display: none !important; }
+@media print { .bl-riduci { display: none !important; } }

@@ -149,8 +149,6 @@
     {% endfor %}
   </div>
   {% endif %}
-  {# 13/12/2026, richiesta dell'utente: il pulsante per ridurre o allargare la barra sta in basso, sopra il profilo #}
-  <button type="button" class="bl-riduci" data-riduci-barra aria-label="Riduci la barra">{{ i('barra') }}</button>
   <details class="bl-utente">
     <summary><span class="avatar">{{ g.utente.nome|iniziali }}</span><span class="bl-chi"><b>{{ g.utente.nome }}</b><small>{{ mansione_console() if console and mansione_console() else nome_ruolo(g.utente.tipo) }}</small></span>{{ i('chevron', 's') }}</summary>
     {# 03/12/2026, segnalazione dell'utente: niente voci doppie. Nella console Sicurezza e le pagine stanno già nel menu;
@@ -168,6 +166,9 @@
     </div>
   </details>
 </aside>
+{# 13/12/2026 sera, richiesta dell'utente: il pulsante per ridurre o allargare la barra sta sul bordo destro della barra,
+   fuori dall'<aside> perché la barra (vetro e scorrimento) lo taglierebbe a metà #}
+<button type="button" class="bl-riduci" data-riduci-barra aria-label="Riduci la barra">{{ i('barra') }}</button>
 <div class="velo-barra" data-chiudi-barra aria-hidden="true"></div>
 <header class="testata">
   <div class="testata-dentro">

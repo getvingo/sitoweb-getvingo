@@ -3,6 +3,16 @@
 {% from "console/_macro.html" import testa, sottomenu %}
 {% block titolo %}Tipologie di account · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
+{% macro scelta_permessi(attuali, base_perm) %}
+<fieldset class="gruppo-campi cs-permessi"><legend>Cosa può fare in più rispetto a tutti</legend>
+  <input type="hidden" name="con_permessi" value="1">
+  <p class="tenue piccolo" style="margin:0">Tutti gli account vedono le auto, toccano l'adesivo, spostano col DDT, confermano gli arrivi e segnalano i danni. Qui le attività in più.</p>
+  {% for chiave, nome, descr, funzione in autorizzazioni %}
+  <label class="spunta cs-permesso"><input type="checkbox" name="perm_{{ chiave }}" value="1" data-perm="{{ chiave }}" {{ 'checked' if attuali.get(chiave) }}>
+    <span><b>{{ nome }}</b><small>{{ descr }}{% if base_perm and attuali.get(chiave) != base_perm.get(chiave) %} · diverso dalla tipologia di base{% endif %}</small></span></label>
+  {% endfor %}
+</fieldset>
+{% endmacro %}
 {% block contenuto %}
 {{ testa('Impostazioni', 'Tipologie di account', 'Tipologie nuove valide per tutti i dealer. Un dealer le ha solo quando le accendi dalla sua scheda Utenze; per Getvingo contano come la tipologia su cui si basano.') }}
 {{ sottomenu('impostazioni', 'tipologie') }}
@@ -13,14 +23,26 @@
   {% if voci %}
   <div class="ios-gruppo">
     {% for k, v in voci.items() %}
-    <div class="ios-riga">
+    <div class="ios-riga cs-tipologia">
       <span class="ios-testo"><b>{{ v.nome }}</b>
-        <small>Per Getvingo: {{ base[v.base] }} · {% if accesa[k] %}accesa per {{ accesa[k]|map(attribute='nome')|join(', ') }}{% else %}non ancora accesa per nessun dealer{% endif %}</small></span>
+        <small>Per Getvingo: {{ base[v.base] }} · {% if accesa[k] %}accesa per {{ accesa[k]|map(attribute='nome')|join(', ') }}{% else %}non ancora accesa per nessun dealer{% endif %}</small>
+        {% if v.base != 'fornitore' %}<small>Può anche: {% for a in autorizzazioni if permessi[k].get(a[0]) %}{{ a[1]|lower }}{{ ', ' if not loop.last }}{% else %}solo le attività di tutti{% endfor %}</small>{% endif %}</span>
       <form method="post" onsubmit="return confirm('Togliere {{ v.nome }} dall\'elenco? I dealer che l\'hanno accesa la tengono.')">
         <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="togli"><input type="hidden" name="chiave" value="{{ k }}">
         <button class="btn piccolo">Togli</button>
       </form>
     </div>
+    {# 13/12/2026, richiesta dell'utente: nome e permessi di ogni tipologia #}
+    <details class="ripiega cs-tipologia-modifica">
+      <summary>Nome e permessi di {{ v.nome }}</summary>
+      <form method="post" class="modulo">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="modifica"><input type="hidden" name="chiave" value="{{ k }}">
+        <label class="campo"><span>Nome</span><input name="nome" value="{{ v.nome }}" required maxlength="40"></label>
+        {% if v.base != 'fornitore' %}{{ scelta_permessi(permessi[k], di_base[v.base]) }}
+        <label class="spunta"><input type="checkbox" name="applica" value="1" {{ 'checked' if accesa[k] }}> Applica i permessi anche ai dealer che l'hanno già accesa{% if accesa[k] %} ({{ accesa[k]|length }}){% endif %}</label>{% endif %}
+        <div class="modulo-piede"><button class="btn primario">{{ i('check', 's') }} Salva</button></div>
+      </form>
+    </details>
     {% endfor %}
   </div>
   {% else %}
@@ -36,11 +58,28 @@
       <div class="campi-2">
         <label class="campo largo"><span>Nome</span><input name="nome" required maxlength="40" placeholder="Es. Lavaggio" autocomplete="off"></label>
         <label class="campo largo"><span>Per Getvingo è come</span>
-          <select name="base">{% for k, n in basi.items() %}<option value="{{ k }}" {{ 'selected' if k == 'preparatore' }}>{{ n }}</option>{% endfor %}</select></label>
+          <select name="base" data-base-permessi>{% for k, n in basi.items() %}<option value="{{ k }}" {{ 'selected' if k == 'preparatore' }}>{{ n }}</option>{% endfor %}</select></label>
       </div>
+      <small class="tenue">La tipologia di base decide le statistiche e i permessi di partenza; qui sotto li cambi come vuoi.</small>
     </fieldset>
+    <div data-permessi-nuova>{{ scelta_permessi(di_base['preparatore'], none) }}</div>
     <div class="modulo-piede"><button class="btn primario">{{ i('piu', 's') }} Crea la tipologia</button></div>
   </form>
 </section>
 </div>
+{% endblock %}
+{% block script %}
+<script>
+  (function () {
+    // 13/12/2026: scegliendo la tipologia di base i permessi partono dai suoi (poi si cambiano a mano)
+    var DI_BASE = {{ di_base|tojson }}, sel = document.querySelector('[data-base-permessi]');
+    var box = document.querySelector('[data-permessi-nuova]');
+    if (!sel || !box) return;
+    sel.addEventListener('change', function () {
+      box.hidden = sel.value === 'fornitore';
+      var p = DI_BASE[sel.value] || {};
+      box.querySelectorAll('[data-perm]').forEach(function (c) { c.checked = !!p[c.dataset.perm]; });
+    });
+  })();
+</script>
 {% endblock %}

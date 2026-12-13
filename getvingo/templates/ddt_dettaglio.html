@@ -59,6 +59,11 @@
   {% if not m.arrivo_at and not d.annullato_at %}<div class="ddt-testata-stima">{{ stima(m) }}</div>{% endif %}
 </section>
 
+{% if d.a_posteriori %}{% set post = d.a_posteriori %}
+{# 13/12/2026: DDT a posteriori di uno spostamento fatto senza DDT #}
+<div class="avviso-fuori-posto" role="status">{{ i('attenzione', 's') }}<span><b>Emesso a posteriori</b> il {{ d.emesso_at|data('%d/%m/%Y') }}
+  per uno spostamento già avvenuto il {{ post.spostata|data('%d/%m/%Y alle %H:%M') if post.spostata else '—' }}, senza DDT{% if post.rilevata_da %} (trovata fuori posto da {{ post.rilevata_da }}){% endif %}. Motivo: “{{ post.motivo }}”.</span></div>
+{% endif %}
 {% if d.annullato_at %}
 <div class="annullato-banda">Cancellato il {{ d.annullato_at|data }} da {{ d.annullato_da.nome }} · “{{ d.motivo_annullamento }}”</div>
 {% endif %}

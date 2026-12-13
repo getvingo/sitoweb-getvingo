@@ -13,7 +13,7 @@
 <header class="cs-cliente-testa">
   <span class="ios-avatar grande">{{ org.nome|iniziali }}</span>
   <div class="cs-cliente-titolo">
-    <div class="sopratitolo">Dealer n. {{ org.id }} · cliente dal {{ (org.contratto_dal or org.creata_at)|data('%d/%m/%Y') if (org.contratto_dal or org.creata_at) else '—' }}</div>
+    <div class="sopratitolo">{% if org.numero %}Dealer n. {{ org.numero }}{% elif org.demo_getvingo or org.demo_scade %}Demo{% else %}Dealer di prova{% endif %} · cliente dal {{ (org.contratto_dal or org.creata_at)|data('%d/%m/%Y') if (org.contratto_dal or org.creata_at) else '—' }}</div>
     <h1>{{ org.nome }}</h1>
     <p>{% if org.demo_getvingo %}<span class="ios-badge blu">Demo GETVINGO</span>{% elif org.prova %}<span class="ios-badge blu">{{ 'Demo temporanea' if org.demo_scade else 'Di prova' }}</span>{% endif %}{% if fase %}<a class="ios-badge blu" href="{{ url_for('piattaforma.clienti', fase=fase) }}" title="Fase del dealer">{{ {'onboarding': 'Onboarding', 'prova': 'In prova', 'attivi': 'Attivo', 'sospesi': 'Sospeso'}[fase] }}</a> {% if mancano %}<a class="cs-manca-avvio" href="{{ url_for('piattaforma.cliente', org_id=org.id) }}#avvio">manca {{ mancano|join(', ')|lower }}</a> {% endif %}{% endif %}{% if not fase or fase == 'onboarding' %}{{ badge_stato(stato) }} {% endif %}{{ badge_salute(salute) }} <span class="tenue">{{ org.piano or 'Nessun pacchetto' }}{% if org.canone_netto_cent %} · {{ org.canone_netto_cent|euro }}/mese{% endif %}</span></p>
   </div>
@@ -276,10 +276,19 @@
   </form>
 </dialog>
 
-{% for titolo_g, nota_g, elenco_g in [('Dipendenti di ' ~ org.nome, 'Account della concessionaria, per tipologia.', tipologie)] %}
+{# 13/12/2026, richiesta dell'utente: dipendenti e partner ben distinti: selettore in cima, due blocchi colorati #}
+{% set n_dip = utenti|selectattr('attivo')|rejectattr('ruolo', 'equalto', 'fornitore')|list|length %}
+{% set n_par = utenti|selectattr('attivo')|selectattr('ruolo', 'equalto', 'fornitore')|list|length %}
+<nav class="cs-utenze-salta" aria-label="Vai a">
+  <a href="#dipendenti" class="cs-salta-dip">{{ i('sede', 's') }}<span><b>Dipendenti</b><small>{{ n_dip }} account attivi</small></span></a>
+  <a href="#ecosistema" class="cs-salta-par">{{ i('chiave', 's') }}<span><b>Partner lavorazioni</b><small>{{ partner_account|length }} partner · {{ n_par }} account attivi</small></span></a>
+  <a href="#nuova-tipologia" class="cs-salta-tip">{{ i('gestione', 's') }}<span><b>Tipologie</b><small>crea, accendi, rimetti</small></span></a>
+</nav>
+<div class="cs-blocco-utenze cs-blocco-dip" id="dipendenti">
+{% for titolo_g, nota_g, elenco_g in [('Dipendenti di ' ~ org.nome, 'Persone della concessionaria, per tipologia: vedono tutto lo stock del dealer.', tipologie)] %}
 {% if elenco_g|selectattr(1)|list or elenco_g|selectattr(2)|list %}
-<h2 class="cs-account-gruppo">{{ titolo_g }}</h2>
-<p class="ios-nota cs-account-gruppo-nota">{{ nota_g }}</p>
+<div class="cs-blocco-testa"><span class="cs-blocco-icona">{{ i('sede') }}</span><div><h2 class="cs-account-gruppo">{{ titolo_g }} <span class="cs-tipo-n">{{ n_dip }}</span></h2>
+<p class="ios-nota cs-account-gruppo-nota">{{ nota_g }}</p></div></div>
 {% for ruolo, compresa, elenco in elenco_g if compresa or elenco %}
 {% set mm = mansioni[ruolo] %}
 <section class="cs-tipo" id="tipo-{{ ruolo }}">
@@ -332,10 +341,14 @@
 {% endif %}
 {% endfor %}
 
+</div>
+
 {# 12/12/2026, richiesta dell'utente: l'ecosistema diviso per partner, con le impostazioni di ognuno e i suoi account #}
-<div class="cs-testa-sez cs-account-gruppo" id="ecosistema"><h2>Ecosistema · Partner lavorazioni</h2>
+<div class="cs-blocco-utenze cs-blocco-par" id="ecosistema">
+<div class="cs-blocco-testa"><span class="cs-blocco-icona">{{ i('chiave') }}</span><div>
+<div class="cs-testa-sez"><h2 class="cs-account-gruppo">Partner lavorazioni <span class="cs-tipo-n">{{ n_par }}</span></h2>
   <a class="btn piccolo" href="{{ url_for('piattaforma.partner', org_id=org.id) }}">{{ i('piu', 's') }} Nuovo partner lavorazioni</a></div>
-<p class="ios-nota cs-account-gruppo-nota">Carrozzerie, officine, allestitori e altri partner di {{ org.nome }}, ognuno con i suoi account: vedono solo le auto che hanno da loro.{% if not fornitore_ok %} I partner lavorazioni non sono compresi nel pacchetto: si possono creare, ma non i loro account.{% endif %}</p>
+<p class="ios-nota cs-account-gruppo-nota">Aziende esterne, non dipendenti di {{ org.nome }}. Carrozzerie, officine, allestitori e altri partner di {{ org.nome }}, ognuno con i suoi account: vedono solo le auto che hanno da loro.{% if not fornitore_ok %} I partner lavorazioni non sono compresi nel pacchetto: si possono creare, ma non i loro account.{% endif %}</p></div></div>
 {% for s, elenco in partner_account %}
 <section class="cs-tipo cs-partner" id="partner-{{ s.id }}">
   <div class="cs-tipo-testa">
@@ -366,7 +379,6 @@
 <div class="ios-vuoto">{{ i('chiave') }}<b>Nessun partner lavorazioni</b><span>Crea il primo con «Nuovo partner lavorazioni».</span></div>
 {% endfor %}
 
-<h2 class="cs-account-gruppo">Tipologie</h2>
 {% for ruolo, compresa, elenco in tipologie_partner if compresa or elenco %}
 {% set mm = mansioni[ruolo] %}
 <section class="cs-tipo" id="tipo-{{ ruolo }}">
@@ -397,6 +409,11 @@
   </div>
 </section>
 {% endfor %}
+</div>
+
+<div class="cs-blocco-utenze cs-blocco-tip">
+<div class="cs-blocco-testa"><span class="cs-blocco-icona">{{ i('gestione') }}</span><div><h2 class="cs-account-gruppo">Tipologie di {{ org.nome }}</h2>
+<p class="ios-nota cs-account-gruppo-nota">Crea tipologie in più, accendi quelle di Getvingo, rimetti quelle tolte. I permessi di ognuna si cambiano da «Cosa può fare».</p></div></div>
 <section class="cs-tipo" id="nuova-tipologia">
   <div class="cs-tipo-testa"><div><h3>Crea una tipologia in più</h3>
     <small class="tenue">Parte con le autorizzazioni della tipologia di base; poi le cambi da «Cosa può fare».{% if basi_fuori %} Non compaiono come base {{ basi_fuori|join(', ') }}: non sono nel pacchetto del dealer.{% endif %}</small></div></div>
@@ -442,6 +459,7 @@
   </div>
 </section>
 {% endif %}
+</div>
 {% endif %}
 
 {# ------------------------------------------------------------------ FUNZIONI E MANSIONI #}

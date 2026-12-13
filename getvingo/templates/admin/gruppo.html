@@ -70,6 +70,20 @@
 </form>
 {% endif %}
 
+{% if tipo == 'fornitore' and dati.esterna and not dati.e_secondaria_partner %}
+{# 13/12/2026, richiesta dell'utente: sedi secondarie del partner (stessi account, indirizzo loro) #}
+<h2>{{ i('sede') }} Sedi secondarie</h2>
+<div class="lista">
+  {% for x in dati.secondarie %}
+  <a class="voce" href="{{ url_for('admin.sede', sede_id=x.id) }}"><div class="corpo"><h3>{{ x.nome }}</h3>
+    <div class="tratta">{{ x.indirizzo_completo or 'Indirizzo mancante' }}</div></div>{{ i('chevron') }}</a>
+  {% else %}
+  <p class="tenue piccolo">Nessuna sede secondaria: se {{ nome }} lavora anche in un altro capannone o in un'altra città, aggiungila. Gli account di {{ nome }} vedono e gestiscono le auto in tutte le sue sedi.</p>
+  {% endfor %}
+</div>
+<a class="btn piccolo" href="{{ url_for('admin.sedi', gruppo='esterne', secondaria_di=dati.id) }}">+ Aggiungi una sede secondaria</a>
+{% endif %}
+
 {% if tipo == 'fornitore' %}
 <details class="ripiega zona-pericolo">
   <summary>Elimina {{ nome }}</summary>

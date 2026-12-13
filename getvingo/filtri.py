@@ -145,7 +145,7 @@ def init_app(app):
         u = getattr(g, "utente", None)
         if u is None or v.stato != "in_sede" or v.sede is None:
             return False
-        if not u.interno and u.sede_id is not None and u.sede_id == v.sede_id:
+        if not u.interno and v.sede_id in u.sedi_ids:
             return True
         t = session.get("posizione_tocco") or {}
         if t and time.time() - t.get("at", 0) <= 15 * 60 and v.lat is not None:

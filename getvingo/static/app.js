@@ -1,3 +1,47 @@
+// 13/12/2026, richiesta dell'utente: per proseguire serve la posizione ESATTA, non quella approssimativa
+// (iPhone con "Posizione esatta" spenta, Android con la sola rete: errori di chilometri). Si ascolta il GPS
+// finché il raggio dichiarato dal telefono scende sotto PRECISIONE_MAX metri (stesso valore di
+// servizi.PRECISIONE_MAX_M, che il server ricontrolla); dopo 25 secondi senza, errore con codice 4.
+window.GETVINGO_PRECISIONE_MAX = 50;
+window.getvingoPosizioneEsatta = function (ok, ko, avanza) {
+  if (!navigator.geolocation) { ko({ code: 2 }); return; }
+  var migliore = null, finito = false, id = null, timer = null;
+  var fine = function (esito, dato) {
+    if (finito) return;
+    finito = true;
+    if (id !== null) navigator.geolocation.clearWatch(id);
+    clearTimeout(timer);
+    esito(dato);
+  };
+  id = navigator.geolocation.watchPosition(function (p) {
+    if (!migliore || p.coords.accuracy < migliore.coords.accuracy) migliore = p;
+    if (p.coords.accuracy <= window.GETVINGO_PRECISIONE_MAX) fine(ok, p);
+    else if (avanza) avanza(Math.round(p.coords.accuracy));
+  }, function (e) {
+    if (e.code === 1 || !migliore) fine(ko, e);  // negata (o nessuna lettura): inutile aspettare
+  }, { enableHighAccuracy: true, maximumAge: 0, timeout: 25000 });
+  timer = setTimeout(function () {
+    fine(ko, migliore ? { code: 4, precisione: Math.round(migliore.coords.accuracy) } : { code: 3 });
+  }, 25000);
+};
+window.getvingoMotivoPosizione = function (e, verbo) {
+  verbo = verbo || 'proseguire';
+  if (e && e.code === 4) {
+    return 'Posizione approssimativa (±' + e.precisione + ' m): per ' + verbo + ' serve quella esatta. ' +
+      'iPhone: Impostazioni → Privacy e sicurezza → Localizzazione → Safari (o Getvingo) → attiva “Posizione esatta”. ' +
+      'Android: Impostazioni → Posizione → attiva “Precisione della posizione”. Poi riprova, meglio all’aperto.';
+  }
+  return { 1: 'Hai negato l’accesso alla posizione: senza non si può ' + verbo + '. Consentila nelle impostazioni del browser e riprova.',
+           2: 'Posizione non disponibile: attiva il GPS / la localizzazione del telefono.',
+           3: 'Il GPS non ha risposto in tempo: spostati all’aperto e riprova.' }[e && e.code] ||
+         'Posizione non disponibile: attiva il GPS / la localizzazione del telefono.';
+};
+window.getvingoScriviPrecisione = function (form, p) {
+  var acc = form.querySelector('input[name=acc]');
+  if (!acc) { acc = document.createElement('input'); acc.type = 'hidden'; acc.name = 'acc'; form.appendChild(acc); }
+  acc.value = Math.round(p.coords.accuracy);
+};
+
 (function () {
   // Posizione: si chiede solo al tocco NFC (tocco.html) e alla conferma d'arrivo. Gli altri moduli
   // non la chiedono: il server usa quella rilevata all'ultimo tocco (routes._coord).
@@ -153,15 +197,12 @@
   // (il server chiude il DDT solo entro il raggio della destinazione)
   document.querySelectorAll('form[data-gps-obbligatorio]').forEach(function (f) {
     var errore = f.querySelector('[data-gps-errore]');
-    var MOTIVI = { 1: 'Hai negato l’accesso alla posizione: senza non si può confermare. Consentila nelle impostazioni del browser e riprova.',
-                   2: 'Posizione non disponibile: attiva il GPS / la localizzazione del telefono.',
-                   3: 'Il GPS non ha risposto in tempo: riprova.' };
     f.addEventListener('submit', function (e) {
       if (e.defaultPrevented) return;  // conferma annullata (es. "Consegnata al cliente")
       if (f.dataset.posizione || demo) return;
       if (!navigator.geolocation) {  // telefono senza posizione: non si conferma
         e.preventDefault();
-        if (errore) { errore.textContent = MOTIVI[2]; errore.hidden = false; }
+        if (errore) { errore.textContent = window.getvingoMotivoPosizione({ code: 2 }, 'confermare'); errore.hidden = false; }
         return;
       }
       e.preventDefault();
@@ -169,14 +210,18 @@
       var bottone = e.submitter;
       if (bottone) bottone.classList.add('in-corso');
       if (errore) errore.hidden = true;
-      navigator.geolocation.getCurrentPosition(function (p) {
+      // 13/12/2026: solo la posizione esatta (entro GETVINGO_PRECISIONE_MAX m), mai quella approssimativa
+      window.getvingoPosizioneEsatta(function (p) {
         f.lat.value = p.coords.latitude; f.lon.value = p.coords.longitude;
+        window.getvingoScriviPrecisione(f, p);
         f.dataset.posizione = '1';
         if (f.requestSubmit) f.requestSubmit(bottone); else f.submit();
       }, function (err) {
         if (bottone) bottone.classList.remove('in-corso');
-        if (errore) { errore.textContent = MOTIVI[err.code] || MOTIVI[2]; errore.hidden = false; }
-      }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+        if (errore) { errore.textContent = window.getvingoMotivoPosizione(err, 'confermare'); errore.hidden = false; }
+      }, function (acc) {
+        if (errore) { errore.textContent = 'Posizione ancora approssimativa (±' + acc + ' m), aspetto quella esatta…'; errore.hidden = false; }
+      });
     });
   });
 
@@ -1109,14 +1154,33 @@
     // con la barra larga il nome si legge già: il fumetto serve solo se il testo è nascosto o tagliato
     if (!nome || (!d.classList.contains('barra-ridotta') && testo && testo.offsetWidth && testo.scrollWidth <= testo.clientWidth
         && !a.matches('[data-riduci-barra]'))) return;
-    var r = a.getBoundingClientRect(), barra = document.getElementById('barra-laterale').getBoundingClientRect();
+    var r = a.getBoundingClientRect();
     fumetto.textContent = nome;
-    fumetto.style.left = (barra.right + 8) + 'px';
-    fumetto.style.top = (r.top + r.height / 2) + 'px';
+    // 13/12/2026, richiesta dell'utente: il fumetto è attaccato alla voce (stesso colore, parte dal suo bordo destro);
+    // il pulsante per ridurre, a cavallo del bordo, ha ancora il fumetto staccato
+    nascondi();
+    if (a.matches('[data-riduci-barra]')) {
+      var barra = document.getElementById('barra-laterale').getBoundingClientRect();
+      fumetto.className = 'bl-fumetto';
+      fumetto.style.left = (Math.max(barra.right, r.right) + 8) + 'px';
+      fumetto.style.top = (r.top + r.height / 2) + 'px';
+      fumetto.style.height = '';
+    } else {
+      fumetto.className = 'bl-fumetto attaccato';
+      fumetto.style.left = r.right + 'px';
+      fumetto.style.top = r.top + 'px';
+      fumetto.style.height = r.height + 'px';
+      a.classList.add('bl-con-fumetto');
+      voceAttaccata = a;
+    }
     fumetto.hidden = false;
   }
-  function nascondi() { fumetto.hidden = true; }
-  document.querySelectorAll('.barra-laterale .bl-menu a, .barra-laterale .bl-voce-btn, .barra-laterale [data-riduci-barra], .barra-laterale .bl-utente summary, .barra-laterale .bl-marchio').forEach(function (a) {
+  var voceAttaccata = null;
+  function nascondi() {
+    fumetto.hidden = true;
+    if (voceAttaccata) { voceAttaccata.classList.remove('bl-con-fumetto'); voceAttaccata = null; }
+  }
+  document.querySelectorAll('.barra-laterale .bl-menu a, .barra-laterale .bl-voce-btn, [data-riduci-barra], .barra-laterale .bl-utente summary, .barra-laterale .bl-marchio').forEach(function (a) {
     var n = nomeDi(a);
     if (n && !a.getAttribute('aria-label')) a.setAttribute('aria-label', n);
     a.removeAttribute('title');

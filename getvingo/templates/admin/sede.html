@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macro.html" import i, firma_pad, campo_timbro, indietro, campi_indirizzo, campi_fiscali, sede_o_piazzale %}
+{% from "_macro.html" import i, firma_pad, campo_timbro, indietro, campi_indirizzo, campi_fiscali, sede_o_piazzale, sede_partner %}
 {% block titolo %}{{ s.nome }} · Getvingo{% endblock %}
 {% block contenuto %}
 <div class="titolo-pagina"><div>{{ indietro(url_for('admin.sedi', gruppo=gruppo)) }}<div class="sopratitolo">{{ 'Sedi e piazzali' if gruppo == 'proprie' else 'Destinazioni esterne' }}</div><h1>{{ s.nome }}</h1></div></div>
@@ -21,6 +21,14 @@
       {% for k, n in tipi.items() %}<label><input type="radio" name="tipo" value="{{ k }}" {{ 'checked' if s.tipo == k }}> {{ n.split(' (')[0] }}</label>{% endfor %}
     </div>
     {% else %}<input type="hidden" name="tipo" value="{{ s.tipo }}">{% endif %}
+    {% if gruppo == 'esterne' %}{{ sede_partner(s, partner_principali) }}
+    {% if s.esterna and not s.e_secondaria_partner %}
+    <div class="sedi-partner">
+      <p class="tenue piccolo" style="margin:0">{% if s.secondarie %}Sedi secondarie:{% else %}Nessuna sede secondaria.{% endif %}
+        {% for x in s.secondarie %}<a href="{{ url_for('admin.sede', sede_id=x.id) }}">{{ x.nome }}{{ (' · ' ~ x.comune) if x.comune }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>
+      <a class="btn piccolo" href="{{ url_for('admin.sedi', gruppo='esterne', secondaria_di=s.id) }}">+ Aggiungi una sede secondaria</a>
+    </div>
+    {% endif %}{% endif %}
   </fieldset>
   <fieldset class="gruppo-campi">
     <legend>Indirizzo</legend>

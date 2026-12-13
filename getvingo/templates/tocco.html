@@ -9,12 +9,12 @@
   <p class="tenue" id="tocco-testo">Ogni tocco aggiorna dove si trova l'auto. Un attimo.</p>
 </div>
 <form method="post" id="form-tocco">
-  {{ csrf_input() }}<input type="hidden" name="lat"><input type="hidden" name="lon">
+  {{ csrf_input() }}<input type="hidden" name="lat"><input type="hidden" name="lon"><input type="hidden" name="acc">
 </form>
 <div id="tocco-errore" {{ '' if errore else 'hidden' }} style="margin-top:16px">
-  <div class="avviso errore">{{ i('attenzione') }}<span id="tocco-motivo">Senza la posizione non si può proseguire.</span></div>
+  <div class="avviso errore">{{ i('attenzione') }}<span id="tocco-motivo">{% if imprecisa %}Posizione approssimativa (±{{ imprecisa }} m): per proseguire serve quella esatta, entro {{ precisione_max }} m.{% else %}Senza la posizione non si può proseguire.{% endif %}</span></div>
   <p class="tenue piccolo">Su iPhone: Impostazioni → Privacy → Localizzazione → Safari → “Mentre usi l'app”, e la posizione precisa attiva.
-    Su Android: tocca il lucchetto vicino all'indirizzo → Autorizzazioni → Posizione → Consenti.</p>
+    Su Android: tocca il lucchetto vicino all'indirizzo → Autorizzazioni → Posizione → Consenti, e in Impostazioni → Posizione attiva “Precisione della posizione”.</p>
   <button type="button" class="btn primario pieno" id="tocco-riprova">{{ i('pin') }} Riprova</button>
 </div>
 {% endblock %}
@@ -23,21 +23,22 @@
   (function () {
     var form = document.getElementById('form-tocco'), errore = document.getElementById('tocco-errore');
     var titolo = document.getElementById('tocco-titolo'), motivo = document.getElementById('tocco-motivo');
-    var MOTIVI = { 1: 'Hai negato l’accesso alla posizione: senza non si può proseguire.',
-                   2: 'Posizione non disponibile: attiva il GPS / la localizzazione del telefono.',
-                   3: 'Il GPS non ha risposto in tempo: spostati all’aperto e riprova.' };
+    var testo = document.getElementById('tocco-testo');
     function rileva() {
       errore.hidden = true; titolo.textContent = 'Rilevo la posizione…';
-      if (!navigator.geolocation) { mostra(2); return; }
-      navigator.geolocation.getCurrentPosition(function (p) {
+      // 13/12/2026: serve la posizione esatta (entro GETVINGO_PRECISIONE_MAX m), mai quella approssimativa
+      window.getvingoPosizioneEsatta(function (p) {
         form.lat.value = p.coords.latitude; form.lon.value = p.coords.longitude;
+        form.acc.value = Math.round(p.coords.accuracy);
         titolo.textContent = 'Posizione rilevata';
         form.submit();
-      }, function (e) { mostra(e.code); }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+      }, mostra, function (acc) {
+        testo.textContent = 'Posizione ancora approssimativa (±' + acc + ' m): aspetto quella esatta…';
+      });
     }
-    function mostra(codice) {
-      titolo.textContent = 'Posizione necessaria';
-      motivo.textContent = MOTIVI[codice] || MOTIVI[2];
+    function mostra(e) {
+      titolo.textContent = e && e.code === 4 ? 'Serve la posizione esatta' : 'Posizione necessaria';
+      motivo.textContent = window.getvingoMotivoPosizione(e);
       errore.hidden = false;
     }
     document.getElementById('tocco-riprova').addEventListener('click', rileva);
