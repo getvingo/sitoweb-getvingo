@@ -17,7 +17,7 @@ MESI = ("gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", 
 
 # stati della barra laterale: (chiave, nome, nota sotto il nome, filtro fase dello Stock)
 STATI = (("in_viaggio", "In viaggio", "su strada con DDT aperto", "in_viaggio"),
-         ("lavorazione", "Dai fornitori", "in lavorazione esterna", "lavorazione"),
+         ("lavorazione", "Dai partner", "in lavorazione esterna", "lavorazione"),
          ("da_ritirare", "Da ritirare", "DDT da ritirare o lavoro finito", "da_ritirare"),
          ("preparazione", "In preparazione", "in preparazione in sede", "preparazione"))
 # Home gestori completa: amministratore e responsabile commerciale; gli altri partono da "Solo le mie"
@@ -140,9 +140,9 @@ def _attivita(m):
     if m.causale == "Vendita":
         return "Vendita"
     if da is not None and da.tipo not in ("propria", "cliente") and a is not None and a.tipo == "propria":
-        return "Ritiro dal fornitore"
+        return "Ritiro dal partner"
     if a is not None and a.esterna:
-        return "Verso il fornitore"
+        return "Verso il partner"
     if da is not None and a is not None and da.tipo == "propria" and a.tipo == "propria":
         return "Trasferimento interno"
     return "Trasporto"

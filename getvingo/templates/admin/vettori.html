@@ -3,7 +3,7 @@
 {% block titolo %}Vettori · Getvingo{% endblock %}
 {% block contenuto %}
 <div class="titolo-pagina"><div>{{ indietro(url_for('admin.indice')) }}<div class="sopratitolo">Gestione · Operatività</div><h1>Vettori</h1>
-  <p class="descrizione-pagina">Chi esegue il trasporto, stampato sul DDT. Il vettore della concessionaria c'è già e segue i Dati aziendali; quello di un fornitore nasce dal suo profilo di guida.</p></div></div>
+  <p class="descrizione-pagina">Chi esegue il trasporto, stampato sul DDT. Il vettore della concessionaria c'è già e segue i Dati aziendali; quello di un partner nasce dal suo profilo di guida.</p></div></div>
 {{ nav_operativita('vettori') }}
 <details class="ripiega" {{ 'open' if nuovo }}><summary>+ Aggiungi un vettore (ditta di trasporti)</summary>
 <form method="post" class="scheda" style="margin-bottom:var(--sp-4)" data-una-volta>
@@ -22,7 +22,7 @@
       <div class="tratta">{{ vt.indirizzo_completo or 'Indirizzo mancante' }}</div>
       <div class="tenue piccolo">{% if vt.piva %}P. IVA {{ vt.piva }}{% endif %}{% if vt.codice_fiscale %} · C.F. {{ vt.codice_fiscale }}{% endif %}
         {% if not vt.piva or not vt.codice_fiscale or not vt.comune %}<span class="stato-accesso attesa">Dati da completare</span>{% endif %}
-        {% if vt.proprio %} · si cambia dai Dati aziendali{% elif vt.sede_id %} · vettore di un fornitore{% endif %}</div></div>
+        {% if vt.proprio %} · si cambia dai Dati aziendali{% elif vt.sede_id %} · vettore di un partner{% endif %}</div></div>
     {{ i('chevron') }}
   </a>
 {% endfor %}

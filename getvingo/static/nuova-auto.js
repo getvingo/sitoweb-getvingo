@@ -185,7 +185,7 @@
     if (VALIDO.test(v)) {
       var box = $('[data-auto]');
       box.innerHTML = cartaAuto('', valore('marca'), dati.logo, v);
-      box.querySelector('span b').textContent = [valore('marca'), valore('modello')].join(' ').trim() || 'Nuova auto';
+      box.querySelector('span b').textContent = [valore('marca'), valore('modello')].join(' ').trim() || 'Nuovo veicolo';
     }
   }
 

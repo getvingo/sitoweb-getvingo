@@ -31,7 +31,7 @@
   <dl class="df-elenco">
     <div><dt>Lavorazione</dt><dd>{{ m.lavorazione }}</dd></div>
     {% if m.lavorazione_note %}<div><dt>Dettagli</dt><dd>{{ m.lavorazione_note }}</dd></div>{% endif %}
-    {% if g.utente.interno %}<div><dt>Fornitore</dt><dd>{{ fornitore.nome }}</dd></div>{% endif %}
+    {% if g.utente.interno %}<div><dt>Partner</dt><dd>{{ fornitore.nome }}</dd></div>{% endif %}
     <div><dt>Arrivata</dt><dd>{{ m.arrivo_at|data('%d/%m alle %H:%M') if m.arrivo_at else '—' }}{% if m.ddt %} · DDT {{ m.ddt.sigla }}{% endif %}</dd></div>
     <div><dt>Tempo stimato</dt><dd>{{ m.stima_giorni }} {{ 'giorno' if m.stima_giorni == 1 else 'giorni' }} lavorativi{% if m.lavorazione_stima_iniziale and m.lavorazione_stima_iniziale != m.stima_giorni %} (all'inizio {{ m.lavorazione_stima_iniziale }}){% endif %}</dd></div>
     <div><dt>Fine prevista</dt><dd>{{ m.lavorazione_prevista_at|data('%d/%m alle %H:%M') if m.lavorazione_prevista_at else '—' }}</dd></div>
@@ -54,7 +54,7 @@
     <h2 class="df-sez">Cosa fare</h2>
     <ol class="df-passi">
       <li><span>1</span><p>Invia il sollecito: {{ fornitore.nome }} lo trova appena entra in Getvingo.</p></li>
-      <li><span>2</span><p>Il fornitore risponde con il motivo del ritardo e quando sarà pronta: la fine prevista si aggiorna da sola.</p></li>
+      <li><span>2</span><p>Il partner risponde con il motivo del ritardo e quando sarà pronta: la fine prevista si aggiorna da sola.</p></li>
       <li><span>3</span><p>Se serve subito, chiamalo: il sollecito resta comunque scritto.</p></li>
     </ol>
     <form method="post" action="{{ url_for('main.sollecito', mov_id=m.id) }}" class="df-modulo modulo" data-una-volta>

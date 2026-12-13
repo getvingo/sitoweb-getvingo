@@ -352,7 +352,7 @@ class Sede(PerOrganizzazione, ConIndirizzo, db.Model):
         "concessionario": "Concessionario",
         "rivenditore": "Rivenditore",
         "cliente": "Cliente",
-        "altro": "Altro fornitore",
+        "altro": "Altro partner",
     }
     FORNITORI = ("carrozzeria", "officina", "allestitore", "altro")  # luoghi dove le auto vanno in lavorazione
     COMMERCIO = ("concessionario", "rivenditore")  # altri concessionari e rivenditori: conto visione o vendita

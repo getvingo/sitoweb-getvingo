@@ -40,7 +40,7 @@
     <legend>Dati fiscali e documenti</legend>
     {{ campi_fiscali(s, per_tipo=True) }}
     <label class="campo"><span>Email per i DDT firmati <span class="tenue">(facoltativa)</span></span><input type="email" name="email_ddt" value="{{ s.email_ddt or '' }}" maxlength="200" placeholder="Es. amministrazione@azienda.it" autocomplete="off">
-    <small class="tenue">A ogni consegna arriva qui in automatico il PDF del DDT completo di firme. Se vuota, va agli utenti di questo fornitore (se ne ha).</small></label>
+    <small class="tenue">A ogni consegna arriva qui in automatico il PDF del DDT completo di firme. Se vuota, va agli utenti di questo partner (se ne ha).</small></label>
   </fieldset>
   {% endif %}
   {% if s.tipo == 'propria' %}
@@ -49,7 +49,7 @@
   <fieldset class="gruppo-campi" data-solo-principale>
     <legend>Timbro e firma</legend>
     {{ firma_pad("Timbro e firma della società", attuale=s.firma, timbro=True) }}
-    <small class="tenue">Sui DDT come firma del mittente quando l'auto parte da qui. Di solito la imposta il fornitore dal suo account.</small>
+    <small class="tenue">Sui DDT come firma del mittente quando l'auto parte da qui. Di solito la imposta il partner dal suo account.</small>
     {{ campo_timbro(s.timbro) }}
   </fieldset>
   {% endif %}

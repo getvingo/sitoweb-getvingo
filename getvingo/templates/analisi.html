@@ -5,7 +5,7 @@
 {% block classe_pagina %}pagina-analisi{% endblock %}
 {% block contenuto %}
 <div class="titolo-pagina"><div><h1>Statistiche</h1>
-  <p class="descrizione-pagina">I numeri di tutto il lavoro: movimentazioni, stock, consegne, preparazioni, lavorazioni e fornitori, persone, danni e tempi di ogni fase. Il periodo vale per tutto tranne lo stock, che è quello di adesso.</p></div></div>
+  <p class="descrizione-pagina">I numeri di tutto il lavoro: movimentazioni, stock, consegne, preparazioni, lavorazioni e partner, persone, danni e tempi di ogni fase. Il periodo vale per tutto tranne lo stock, che è quello di adesso.</p></div></div>
 {% if funzione('file') %}
 {# 03/12/2026: generazione file (pacchetto più completo): lo stock di adesso, DDT e consegne del periodo scelto #}
 {% set q = {'periodo': per.chiave, 'dal': per.dal_txt, 'al': per.al_txt} if per.chiave == 'pers' else {'periodo': per.chiave} %}

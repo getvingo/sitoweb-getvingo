@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i, logo_marca, calendario_mese, auto_in_riga %}
 {% set titoli = {'in-viaggio': ('In viaggio', 'Auto su strada con un DDT aperto: tratta, chi la porta, partenza e arrivo previsto.'),
-                 'da-ritirare': ('Da ritirare', 'Lavoro finito dal fornitore o DDT da ritirare: dove sono, da quando, chi le riporta ed entro quando.'),
+                 'da-ritirare': ('Da ritirare', 'Lavoro finito dal partner o DDT da ritirare: dove sono, da quando, chi le riporta ed entro quando.'),
                  'consegnate': ('Consegnate', 'Consegne al cliente confermate: il calendario del mese e l\'elenco.')} %}
 {% set titolo, descrizione = titoli[chiave] %}
 {% block titolo %}{{ titolo }} · Getvingo{% endblock %}

@@ -51,7 +51,7 @@
 <section class="scheda pannello" id="pannello-prepara" hidden>
   <button type="button" class="chiudi-freccia" data-chiudi="pannello-prepara" aria-label="Chiudi">{{ i('freccia-su', 's') }} Chiudi</button>
   <h3>{{ i('brilla', 's') }} Metti in preparazione</h3>
-  <p class="tenue piccolo" style="margin:var(--sp-1) 0 var(--sp-3)">Per un'auto venduta che non deve andare dai fornitori. Indica entro quando deve essere pronta: compare nel calendario e in Panoramica.</p>
+  <p class="tenue piccolo" style="margin:var(--sp-1) 0 var(--sp-3)">Per un'auto venduta che non deve andare dai partner. Indica entro quando deve essere pronta: compare nel calendario e in Panoramica.</p>
   <form method="post" id="form-prepara" data-una-volta>
     <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="torna" value="{{ url_for('main.preparazione') }}">
     <label class="campo" style="margin-bottom:var(--sp-2)"><span>Telaio · ultime 8 cifre</span>

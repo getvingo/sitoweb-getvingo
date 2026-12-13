@@ -40,7 +40,7 @@ CATALOGO = [
      "Mese a griglia con preparazioni e fine lavori.", "orologio",
      ("main.calendario_completo",)),
     ("statistiche", "Analisi", "Statistiche",
-     "Movimentazioni, stock, consegne, tempi delle fasi e fornitori.", "cronometro",
+     "Movimentazioni, stock, consegne, tempi delle fasi e partner.", "cronometro",
      ("main.analisi",)),
     ("file", "Analisi", "Generazione file",
      "Scarica in Excel i veicoli, i DDT e le auto consegnate del periodo.", "carica",

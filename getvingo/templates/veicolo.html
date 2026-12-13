@@ -98,7 +98,7 @@
     <div><small>Tempo stimato</small><b>{{ ultimo.stima_giorni }} {{ 'giorno' if ultimo.stima_giorni == 1 else 'giorni' }}</b></div>
     {# giorni lavorativi (15/11/2026): weekend, feste e giorni chiusi non contano #}
     {% set gg = giorni_lavorativi(a, finita or adesso()) %}
-    <div><small>{{ 'Ci è rimasta' if finita else 'Dal fornitore da' }}</small><b>{% if gg == 0 %}{{ 'meno di 1 giorno' if finita else 'oggi' }}{% else %}{{ gg }} {{ 'giorno' if gg == 1 else 'giorni' }}{% endif %}</b></div>
+    <div><small>{{ 'Ci è rimasta' if finita else 'Dal partner da' }}</small><b>{% if gg == 0 %}{{ 'meno di 1 giorno' if finita else 'oggi' }}{% else %}{{ gg }} {{ 'giorno' if gg == 1 else 'giorni' }}{% endif %}</b></div>
     {% if finita %}{% set oltre = ([1, giorni_lavorativi(prev, finita)]|max) if finita > prev else 0 %}
     <div class="esito {{ 'ritardo' if oltre > 0 else 'ok' }}"><small>{{ 'Finita in ritardo' if oltre > 0 else 'Finita nei tempi' }}</small><b>{% if oltre > 0 %}di {{ oltre }} {{ 'giorno' if oltre == 1 else 'giorni' }}{% else %}{{ finita|da_quanto }}{% endif %}</b>{% if ultimo.lavorazione_note_fine %}<span>{{ ultimo.lavorazione_note_fine }}</span>{% endif %}</div>
     {% elif rit %}<div class="esito ritardo"><small>Ritardo</small><b>{{ rit }} {{ 'giorno' if rit == 1 else 'giorni' }}</b></div>
@@ -310,9 +310,9 @@
       </div>
     </div>
     <dl class="lavoro-fatto-dati">
-      <div><dt>Arrivata dal fornitore</dt><dd>{{ m.arrivo_at|data('%d/%m/%Y') }}</dd></div>
+      <div><dt>Arrivata dal partner</dt><dd>{{ m.arrivo_at|data('%d/%m/%Y') }}</dd></div>
       <div><dt>Finita</dt><dd>{{ lf.fine|data('%d/%m/%Y') if lf.fine else '—' }}</dd></div>
-      <div><dt>Tempo dal fornitore</dt><dd>{% if lf.giorni is not none %}{{ lf.giorni }} {{ 'giorno' if lf.giorni == 1 else 'giorni' }} su {{ m.stima_giorni }} stimati{% else %}—{% endif %}</dd></div>
+      <div><dt>Tempo dal partner</dt><dd>{% if lf.giorni is not none %}{{ lf.giorni }} {{ 'giorno' if lf.giorni == 1 else 'giorni' }} su {{ m.stima_giorni }} stimati{% else %}—{% endif %}</dd></div>
       <div><dt>Esito</dt><dd>{% if lf.oltre is none %}—{% elif lf.oltre > 0 %}<span class="testo-ritardo">in ritardo di {{ lf.oltre }} {{ 'giorno' if lf.oltre == 1 else 'giorni' }}</span>{% else %}<span class="testo-ok">nei tempi</span>{% endif %}</dd></div>
       {% if lf.rientro %}<div class="intera"><dt>Rientrata</dt><dd>{{ (lf.rientro.arrivo_at or lf.rientro.partenza_at)|data('%d/%m/%Y') }}{% if lf.rientro.ddt %} · <a href="{{ url_for('main.ddt_dettaglio', ddt_id=lf.rientro.ddt.id) }}">DDT {{ lf.rientro.ddt.sigla }}</a>{% endif %}</dd></div>{% endif %}
       {% if m.lavorazione_note_fine %}<div class="intera"><dt>Note di fine lavori</dt><dd>{{ m.lavorazione_note_fine }}</dd></div>{% endif %}

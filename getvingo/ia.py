@@ -98,8 +98,8 @@ def compila_ddt(testo, veicolo, utente):
         f"\"{Movimento.NESSUNA}\" se è solo uno spostamento.\n"
         "- lavorazione_note: i dettagli concreti della lavorazione (es. \"cerchi verniciati neri\"), "
         "brevi, senza ripetere la voce scelta.\n"
-        "- causale: invio lavorazione verso carrozzerie, officine e altri fornitori; reso lavorazione quando "
-        "l'auto torna da un fornitore; conto esposizione verso una fiera o uno showroom esterno e reso esposizione "
+        "- causale: invio lavorazione verso carrozzerie, officine e altri partner; reso lavorazione quando "
+        "l'auto torna da un partner; conto esposizione verso una fiera o uno showroom esterno e reso esposizione "
         "al ritorno; conto visione (o vendita, se è detto che è venduta) verso un altro concessionario o "
         "rivenditore e reso al ritorno; spostamento tra sedi proprie; consegna a cliente verso un cliente.\n"
         "- vettore_id: il vettore se nominato; altrimenti 0.\n"
@@ -206,7 +206,7 @@ STRUMENTI = [
      "input_schema": {"type": "object", "properties": {"veicolo_id": {"type": "integer"}},
                       "required": ["veicolo_id"], "additionalProperties": False}},
     {"name": "riepilogo_generale", "strict": True,
-     "description": "Quanti veicoli ci sono in ogni stato e quali sono fermi dai fornitori da 7 giorni o più.",
+     "description": "Quanti veicoli ci sono in ogni stato e quali sono fermi dai partner da 7 giorni o più.",
      "input_schema": {"type": "object", "properties": {}, "required": [], "additionalProperties": False}},
 ]
 
@@ -223,7 +223,7 @@ def _esegui(nome, argomenti, utente):
 
 SISTEMA_CHAT = (
     "Sei l'assistente di Getvingo, il portale con cui una concessionaria gestisce le proprie auto: "
-    "spostamenti con DDT, lavorazioni presso fornitori esterni, preparazione alla consegna e posizione "
+    "spostamenti con DDT, lavorazioni presso i partner, preparazione alla consegna e posizione "
     "GPS nei piazzali. Rispondi in italiano, in modo breve e diretto: spesso la risposta viene letta ad "
     "alta voce a chi è in piazzale, quindi niente tabelle né markdown, frasi semplici. Usa sempre gli "
     "strumenti per i dati, non inventare. Per dire dove si trova un'auto indica il luogo e quando è stata "

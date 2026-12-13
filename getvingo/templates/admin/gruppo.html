@@ -51,7 +51,7 @@
 <h2>{{ i('doc') }} Dati e firma dell'azienda</h2>
 <form method="post" class="scheda modulo" data-una-volta>
   <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="dati">
-  <p class="tenue piccolo" style="margin:0">Compaiono sui DDT {{ 'come mittente' if tipo == 'concessionaria' else 'quando questo fornitore è mittente o destinatario' }}. I DDT già emessi non cambiano.</p>
+  <p class="tenue piccolo" style="margin:0">Compaiono sui DDT {{ 'come mittente' if tipo == 'concessionaria' else 'quando questo partner è mittente o destinatario' }}. I DDT già emessi non cambiano.</p>
   <fieldset class="gruppo-campi">
     <legend>Azienda</legend>
     <label class="campo"><span>Ragione sociale</span><input name="ragione_sociale" value="{{ dati.ragione_sociale if tipo == 'concessionaria' else dati.nome }}" required></label>
@@ -89,8 +89,8 @@
   <summary>Elimina {{ nome }}</summary>
   <form method="post" class="scheda" data-una-volta onsubmit="return confirm('Eliminare {{ nome }} e tutti i suoi account?')">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="elimina_fornitore">
-    <p class="tenue piccolo" style="margin-top:0">Spariscono il fornitore e tutti i suoi account (le email tornano libere). Se ha già DDT, resta solo su quei documenti. Non si può se da lui ci sono ancora auto.</p>
-    <button class="btn pericolo">Elimina fornitore e account</button>
+    <p class="tenue piccolo" style="margin-top:0">Spariscono il partner e tutti i suoi account (le email tornano libere). Se ha già DDT, resta solo su quei documenti. Non si può se da lui ci sono ancora auto.</p>
+    <button class="btn pericolo">Elimina partner e account</button>
   </form>
 </details>
 {% endif %}

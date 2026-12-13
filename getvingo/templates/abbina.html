@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i, csrf_input, gps %}
-{% block titolo %}Nuova auto · Getvingo{% endblock %}
+{% block titolo %}Nuovo veicolo · Getvingo{% endblock %}
 {% block classe_pagina %}pagina-compito{% endblock %}
 {% block contenuto %}
 {# Nuova auto a passi (22/11/2026, proposta approvata dall'utente dal prototipo output/demo-nuova-auto-v1.html,
@@ -16,7 +16,7 @@
   <header class="na-testa">
     <div class="na-testa-riga">
       <a class="na-chiudi" href="{{ url_for('main.home') if tag else url_for('main.piazzale') }}" aria-label="Esci senza salvare">{{ i('x') }}</a>
-      <div class="na-testa-t"><b>Nuova auto in stock</b>
+      <div class="na-testa-t"><b>Nuovo veicolo in stock</b>
         <small>{% if tag %}{{ i('nfc', 's') }} Adesivo {{ tag.codice }} · nuovo{% else %}Da computer, con un adesivo libero{% endif %}</small></div>
     </div>
     <div class="na-passi" aria-hidden="true"><span data-p="0">VIN</span><span data-p="1">Dati</span><span data-p="2">Salva</span></div>

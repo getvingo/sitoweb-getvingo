@@ -122,7 +122,7 @@
   {% if funzione('calendario') %}
   {% set primo, ultimo = calendario[0][0], calendario[-1][0] %}
   <section class="y-box">
-    <div class="y-box-testa"><div><h2>Calendario della settimana</h2><span>Quando i veicoli saranno pronti: fine lavori dai fornitori{{ ' e preparazioni in sede' if funzione('preparazione') }} · sabato e domenica scorrendo di lato</span></div>
+    <div class="y-box-testa"><div><h2>Calendario della settimana</h2><span>Quando i veicoli saranno pronti: fine lavori dai partner{{ ' e preparazioni in sede' if funzione('preparazione') }} · sabato e domenica scorrendo di lato</span></div>
       <div class="y-frecce">{% if funzione('calendario') %}<a class="btn piccolo" href="{{ url_for('main.calendario_completo') }}">{{ i('orologio', 's') }} Calendario completo</a>{% endif %}<a href="{{ url_for('main.home', dal=(primo - timedelta(days=7)).isoformat(), periodo=periodo, sede=sede_id) }}" aria-label="Settimana precedente">‹</a>
         <b>{{ primo.day }}{{ ' ' ~ mesi[primo.month - 1] if primo.month != ultimo.month }}–{{ ultimo.day }} {{ mesi[ultimo.month - 1] }}</b>
         <a href="{{ url_for('main.home', dal=(primo + timedelta(days=7)).isoformat(), periodo=periodo, sede=sede_id) }}" aria-label="Settimana successiva">›</a></div></div>
@@ -139,7 +139,7 @@
         {% endfor %}
       </div></div>
       <div class="y-legenda"><span><i class="forn"></i>Fine lavorazione</span>{% if funzione('preparazione') %}<span><i class="prep"></i>Pronto per la consegna</span>{% endif %}{% if g.utente.puo('fissare_consegne') and funzione('consegne') %}<span><i class="p-consegna"></i>Consegna al cliente</span>{% endif %}</div>
-      <p class="spiega"><b>Fine lavorazione</b> = il veicolo sarà pronto dal fornitore. {% if funzione('preparazione') %}<b>Pronto per la consegna</b> = finita la preparazione in sede.{% endif %}{% if g.utente.puo('fissare_consegne') and funzione('consegne') %} <b>Consegna al cliente</b> = appuntamento fissato in Consegne.{% endif %}</p>
+      <p class="spiega"><b>Fine lavorazione</b> = il veicolo sarà pronto dal partner. {% if funzione('preparazione') %}<b>Pronto per la consegna</b> = finita la preparazione in sede.{% endif %}{% if g.utente.puo('fissare_consegne') and funzione('consegne') %} <b>Consegna al cliente</b> = appuntamento fissato in Consegne.{% endif %}</p>
     </div>
   </section>
   {% endif %}
@@ -152,7 +152,7 @@
     {% if funzione('preparazione') %}<div class="y-num"><span class="y-num-t">Preparazioni di oggi</span>
       <span class="y-num-n">{{ giornata.prep.totale }} <small>preparazioni da finire oggi</small></span>{{ barra3(giornata.prep) }}</div>{% endif %}
     <div class="y-num"><span class="y-num-t">Lavorazioni che finiscono nei prossimi 3 giorni</span>
-      <span class="y-num-n">{{ giornata.lav.totale }} <small>{{ 'veicolo' if giornata.lav.totale == 1 else 'veicoli' }} da ritirare dai fornitori</small></span>
+      <span class="y-num-n">{{ giornata.lav.totale }} <small>{{ 'veicolo' if giornata.lav.totale == 1 else 'veicoli' }} da ritirare dai partner</small></span>
       <div class="y-legenda">{% for g_, n in giornata.lav.giorni %}<span><b>{{ n }}</b> {{ g_ }}</span>{% endfor %}
         {% if giornata.lav.ritardo %}<span class="y-att">{{ giornata.lav.ritardo }} già in ritardo</span>{% endif %}</div></div>
   </div>

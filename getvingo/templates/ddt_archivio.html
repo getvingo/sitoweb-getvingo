@@ -62,7 +62,7 @@
     <td class="cella-chi"><span>{{ m.conducente or 'da indicare' }}</span>{% if m.mezzo %}<small>{{ m.mezzo }}</small>{% endif %}</td>
     <td class="cella-stato"><span class="pillola-stato"><i aria-hidden="true"></i>{{ testo }}</span>
       {% if d.annullato_at %}<small class="testo-ritardo" title="{{ d.motivo_annullamento }}">da {{ d.annullato_da.nome }}</small>
-      {% elif m.giorni_lavorazione is not none and not m.lavorazione_completata_at %}<small>{{ m.giorni_lavorazione }} {{ 'giorno' if m.giorni_lavorazione == 1 else 'giorni' }} dal fornitore</small>{% endif %}</td>
+      {% elif m.giorni_lavorazione is not none and not m.lavorazione_completata_at %}<small>{{ m.giorni_lavorazione }} {{ 'giorno' if m.giorni_lavorazione == 1 else 'giorni' }} dal partner</small>{% endif %}</td>
   </tr>
   {% endfor %}
   </tbody>

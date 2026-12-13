@@ -166,7 +166,7 @@ def controlla_sul_posto(sede, lat, lon):
                       "con il suo account, oppure un amministratore completa la posizione in Gestione.")
     if lat is None or lon is None:
         raise Vietato(f"Tocca l'adesivo NFC dell'auto da {sede.nome}: il DDT di rientro si crea "
-                      f"solo entro {RAGGIO_ARRIVO_M} m dal fornitore.")
+                      f"solo entro {RAGGIO_ARRIVO_M} m dal partner.")
     metri = distanza_m(lat, lon, sede.lat, sede.lon)
     if metri > RAGGIO_ARRIVO_M:
         raise Vietato(f"Sei a {_distanza_leggibile(metri)} da {sede.nome}: il DDT di rientro si crea solo "
@@ -1139,7 +1139,7 @@ def registra_arrivo(mov, utente, lat=None, lon=None, altrove_id=None, note="", f
     if not puo_confermare_arrivo(mov, utente):
         if mov.stato == "aperto":
             raise Vietato(f"La ricezione a {mov.a_sede.nome} la conferma la concessionaria, "
-                          "anche se l'auto la porta il fornitore.")
+                          "anche se l'auto la porta il partner.")
         raise Vietato("Questo DDT non è in viaggio.")
     if not mov.lavorazione:
         raise Vietato("Prima di chiudere il DDT indica la lavorazione da fare.")
@@ -1284,7 +1284,7 @@ def completa_lavorazione(mov, utente, note="", prepara_rientro=True, lat=None, l
     Solo sul posto: il telefono deve essere entro RAGGIO_ARRIVO_M dal fornitore, e la posizione
     dell'auto si aggiorna subito con quella confermata."""
     if not puo_completare_lavorazione(mov, utente):
-        raise Vietato("La fine lavorazione la conferma il fornitore che ha l'auto.")
+        raise Vietato("La fine lavorazione la conferma il partner che ha l'auto.")
     sede = mov.sede_arrivo_effettiva
     if lat is None or lon is None:
         raise Vietato(SERVE_POSIZIONE)
@@ -1863,9 +1863,9 @@ def giorni_fino_a(mov, testo_data):
     except (TypeError, ValueError):
         raise Vietato("Data di fine non valida.")
     if not mov.arrivo_at:
-        raise Vietato("L'auto non è ancora arrivata dal fornitore.")
+        raise Vietato("L'auto non è ancora arrivata dal partner.")
     if (fine - mov.arrivo_at.date()).days < 1:
-        raise Vietato(f"La fine deve essere dopo l'arrivo dal fornitore ({mov.arrivo_at:%d/%m}).")
+        raise Vietato(f"La fine deve essere dopo l'arrivo dal partner ({mov.arrivo_at:%d/%m}).")
     giorni = 1
     while fine_lavori_prevista(mov.arrivo_at, giorni).date() < fine and giorni < 120:
         giorni += 1
@@ -1874,7 +1874,7 @@ def giorni_fino_a(mov, testo_data):
 
 def imposta_stima(mov, utente, giorni):
     if not puo_gestire_lavorazione(mov, utente):
-        raise Vietato("La stima la indica la concessionaria o il fornitore che ha l'auto.")
+        raise Vietato("La stima la indica la concessionaria o il partner che ha l'auto.")
     if not mov.con_lavorazione or mov.lavorazione_completata_at:
         raise Vietato("La lavorazione è già finita.")
     if not giorni or not 1 <= giorni <= 120:
@@ -1906,7 +1906,7 @@ def sollecita(mov, utente, messaggio=""):
 def rispondi_sollecito(sollecito, utente, risposta, nuova_stima=None):
     mov = sollecito.movimento
     if utente.interno or not puo_gestire_lavorazione(mov, utente):
-        raise Vietato("Risponde il fornitore che ha l'auto.")
+        raise Vietato("Risponde il partner che ha l'auto.")
     risposta = (risposta or "").strip()[:500]
     if not risposta:
         raise Vietato("Scrivi il motivo del ritardo.")
@@ -2299,7 +2299,7 @@ def elimina_fornitore(sede, admin):
     """Elimina un'azienda esterna con i suoi account. Se compare nello storico resta sui documenti
     ma sparisce da elenchi e scelte. Ritorna True se cancellata del tutto."""
     if admin.ruolo != "admin":
-        raise Vietato("Solo un amministratore può eliminare un fornitore.")
+        raise Vietato("Solo un amministratore può eliminare un partner.")
     if sede.tipo == "propria":
         raise Vietato("Le sedi della concessionaria non si eliminano: si disattivano.")
     if any(v.stato != "consegnato" for v in Veicolo.query.filter_by(sede_id=sede.id)):

@@ -1712,7 +1712,7 @@ class TestLavorazioniStimaESolleciti(Base):
         self.entra("admin")
         # lo storico di richieste e risposte resta nella scheda dell'auto
         scheda = self.c.get(f"/veicolo/{vid}").get_data(as_text=True)
-        self.assertIn("Richieste ai fornitori", scheda)
+        self.assertIn("Richieste ai partner", scheda)
         self.assertIn("Manca il ricambio", scheda)
 
     def test_niente_sollecito_se_finita(self):
@@ -3043,7 +3043,7 @@ class TestSistemaDesign(Base):
         # "Vetture per stato" in ordine: In viaggio · Dai fornitori · Da ritirare · In preparazione · Consegnate oggi
         home = self.c.get("/").get_data(as_text=True)
         self.assertIn('aria-label="1 da verificare"', home)
-        ordine = [home.index(f"<b>{n}</b>") for n in ("In viaggio", "Dai fornitori", "Da ritirare", "In preparazione", "Consegnate")]
+        ordine = [home.index(f"<b>{n}</b>") for n in ("In viaggio", "Dai partner", "Da ritirare", "In preparazione", "Consegnate")]
         self.assertEqual(ordine, sorted(ordine))
 
 
@@ -3902,7 +3902,7 @@ class TestTelefonoEssenziale(Base):
         home = self.c.get("/").get_data(as_text=True)
         for testo in ("Calendario della settimana", 'class="y-tel solo-telefono"', 'class="y-home solo-computer"'):
             self.assertIn(testo, home)
-        for testo in ("Fornitori esterni", "Stock per marca"):
+        for testo in ("Partner lavorazioni · ultimi", "Stock per marca"):
             self.assertNotIn(testo, home)
         self.assertIn("Carrozzeria B", self.c.get("/analisi").get_data(as_text=True))
         self.assertNotIn("Stock per marca", self.c.get("/stock").get_data(as_text=True))  # 13/12/2026 sera: tolto
@@ -4714,12 +4714,12 @@ class TestStatisticheEVediCome(Base):
         vid = self.abbina()
         self.parti(vid, "Carrozzeria B")
         html = self.c.get("/analisi?periodo=30").get_data(as_text=True)
-        for t in ("Statistiche", "Movimentazioni", "Stock · adesso", "Preparazioni", "Lavorazioni e fornitori",
-                  "Persone", "Danni", "Tempi delle fasi", "Fornitori esterni · ultimi 30 giorni"):
+        for t in ("Statistiche", "Movimentazioni", "Stock · adesso", "Preparazioni", "Lavorazioni e partner",
+                  "Persone", "Danni", "Tempi delle fasi", "Partner lavorazioni · ultimi 30 giorni"):
             self.assertIn(t, html)
         home = self.c.get("/").get_data(as_text=True)
         self.assertNotIn("Stock per marca", home)       # spostato in Vetture
-        self.assertNotIn("Fornitori esterni", home)     # spostato in Statistiche
+        self.assertNotIn("Partner lavorazioni · ultimi", home)     # spostato in Statistiche
         self.assertNotIn("v-marche", self.c.get("/stock").get_data(as_text=True))  # 13/12/2026 sera: tolto
 
     def test_vedi_come_e_torna(self):

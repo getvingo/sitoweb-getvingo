@@ -84,8 +84,8 @@ def calcola(periodo="90", dal=None, al=None):
     fasi = [
         {"nome": "Viaggio (DDT)", "ore": media([_ore(m.arrivo_at - m.partenza_at) for m in viaggi]), "n": len(viaggi),
          "cosa": "dalla partenza all'arrivo confermato"},
-        {"nome": "Lavorazione dal fornitore", "ore": media([_ore(ore_lavorate_fornitore(m.arrivo_at, m.lavorazione_completata_at)) for m in lavori]),
-         "n": len(lavori), "cosa": "dall'arrivo alla fine segnata dal fornitore"},
+        {"nome": "Lavorazione dal partner", "ore": media([_ore(ore_lavorate_fornitore(m.arrivo_at, m.lavorazione_completata_at)) for m in lavori]),
+         "n": len(lavori), "cosa": "dall'arrivo alla fine segnata dal partner"},
         {"nome": "Attesa del ritiro", "ore": media(attese), "n": len(attese),
          "cosa": "da lavorazione finita alla partenza del rientro", "attesa": True},
         {"nome": "Preparazione", "ore": media(prep_ore), "n": len(prep_ore), "cosa": "dall'avvio a “Pronta”"},

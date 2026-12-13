@@ -632,10 +632,10 @@ def _spiega(x):
                  ("Finita il", _quando(m.lavorazione_completata_at) if m else "—"),
                  ("Note di fine lavori", (m.lavorazione_note_fine or "—") if m else "—")]
         passi = ["Predisponi il DDT di rientro: destinazione, entro quando e chi la riporta.",
-                 "La persona incaricata va dal fornitore, tocca l'adesivo, firma e parte.",
+                 "La persona incaricata va dal partner, tocca l'adesivo, firma e parte.",
                  "All'arrivo in sede l'auto entra da sola in preparazione." if funzioni.del_dealer("preparazione")
                  else "All'arrivo in sede tocca l'adesivo: l'auto torna in stock."]
-        perche = "Il lavoro è finito: finché non c'è il rientro l'auto resta ferma dal fornitore."
+        perche = "Il lavoro è finito: finché non c'è il rientro l'auto resta ferma dal partner."
     elif rep == "preparazione":
         prep = v.preparazione_attiva
         fatti = [("Sede", v.sede.nome if v.sede else "—"), ("Attività da fare ora", prep.prossima_fase if prep else "—"),
@@ -646,7 +646,7 @@ def _spiega(x):
             d = v.danni_aperti[0]
             fatti += [("Danno", f"{d.zona} · {d.descrizione}"), ("Segnalato", f"{_quando(d.segnalato_at)} da {d.segnalato_da.nome if d.segnalato_da else '—'}")]
             passi = ["Guarda il danno e le sue foto.",
-                     "Se va riparato, mandala dal fornitore con un DDT; se è già sistemato, segna il danno risolto con una foto.",
+                     "Se va riparato, mandala dal partner con un DDT; se è già sistemato, segna il danno risolto con una foto.",
                      "Con il danno risolto la preparazione riprende e l'auto si può segnare pronta."]
             perche = "Un danno aperto blocca l'ultima attività (Pronta) e la consegna al cliente."
         elif et == "Orario da fissare":
@@ -1091,7 +1091,7 @@ def prepara_rientro(mov_id):
     try:
         if not mov.lavorazione_completata_at or not servizi.account_del_luogo(mov.veicolo.sede, g.utente) \
                 or g.utente.interno:
-            raise servizi.Vietato("Il DDT di rientro da qui lo prepara il fornitore, a lavori conclusi.")
+            raise servizi.Vietato("Il DDT di rientro da qui lo prepara il partner, a lavori conclusi.")
         rientro = servizi.predisponi_rientro(mov, g.utente, request.form.get("chi_riporta", ""))
         if rientro is None:
             raise servizi.Vietato("Manca una sede della concessionaria verso cui riportarla.")
@@ -1127,7 +1127,7 @@ def stima_lavorazione(mov_id):
 @bp.route("/movimento/<int:mov_id>/sollecito", methods=["POST"])
 @solo_interni
 def sollecito(mov_id):
-    serve_permesso("fornitori", "I fornitori li sollecitano backoffice, responsabile commerciale e amministratore.")
+    serve_permesso("fornitori", "I partner li sollecitano backoffice, responsabile commerciale e amministratore.")
     """Tempo stimato finito e nessuna fine lavorazione: si chiede al fornitore il motivo del ritardo."""
     mov = db.get_or_404(Movimento, mov_id)
     try:

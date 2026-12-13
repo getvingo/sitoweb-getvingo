@@ -61,7 +61,7 @@
         <optgroup label="{{ gruppo }}">{% for s in elenco %}<option value="{{ s.id }}" data-lavoro="{{ '1' if s.esterna and s.id != con_ddt_id else '' }}" data-lat="{{ s.lat if s.lat is not none else '' }}" data-lon="{{ s.lon if s.lon is not none else '' }}" {{ 'selected' if s.id|string == form.get('sede_id')|string }}>{{ s.nome }}{{ ' · ' ~ s.dove if s.comune }}</option>{% endfor %}</optgroup>
         {% endfor %}</select></label>
     <div class="lavoro-fornitore" data-lavoro-fornitore>
-      <p class="tenue piccolo" style="margin-top:0">Dal fornitore l'auto va <b>in lavorazione</b>: indica cosa deve fare. Il fornitore la vede tra le sue e conferma la fine dei lavori.</p>
+      <p class="tenue piccolo" style="margin-top:0">Dal partner l'auto va <b>in lavorazione</b>: indica cosa deve fare. Il partner la vede tra le sue e conferma la fine dei lavori.</p>
       <div class="campi-2">
         <label class="campo"><span>Lavorazione da fare</span>
           <select name="lavorazione"><option value="">Scegli…</option>

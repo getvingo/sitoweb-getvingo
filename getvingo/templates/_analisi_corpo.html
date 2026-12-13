@@ -5,7 +5,7 @@
 
 {% if not senza_periodo %}{{ selettore_periodo(per, base_periodo) }}{% endif %}
 
-<nav class="st-indice" aria-label="Sezioni">{% for id, nome in [('movimentazioni', 'Movimentazioni'), ('stock', 'Stock'), ('consegne', 'Consegne'), ('preparazioni', 'Preparazioni'), ('lavorazioni', 'Lavorazioni e fornitori')] + ([('persone', 'Persone')] if s.persone is not none else []) + [('danni', 'Danni'), ('tempi', 'Tempi delle fasi')] %}<a class="btn piccolo" href="#{{ id }}">{{ nome }}</a>{% endfor %}</nav>
+<nav class="st-indice" aria-label="Sezioni">{% for id, nome in [('movimentazioni', 'Movimentazioni'), ('stock', 'Stock'), ('consegne', 'Consegne'), ('preparazioni', 'Preparazioni'), ('lavorazioni', 'Lavorazioni e partner')] + ([('persone', 'Persone')] if s.persone is not none else []) + [('danni', 'Danni'), ('tempi', 'Tempi delle fasi')] %}<a class="btn piccolo" href="#{{ id }}">{{ nome }}</a>{% endfor %}</nav>
 
 {% set m = s.movimentazioni %}
 <h2 id="movimentazioni">{{ i('camion') }} Movimentazioni</h2>
@@ -41,7 +41,7 @@
 <div class="y-tre">{{ numero('Finite', p.finite, 'preparazioni completate nel periodo') }}{{ numero('Durata media', p.durata, 'da messa in preparazione a pronta') }}{{ numero('Pronte in orario', (p.puntuali_pct ~ '%') if p.puntuali_pct is not none else '—', 'entro l\'orario fissato') }}</div>
 <div class="st-griglia"><div class="scheda"><h3>In corso adesso: {{ p.in_corso }} · {{ p.in_ritardo }} in ritardo</h3>{{ barre(p.attivita) }}</div></div>
 
-<h2 id="lavorazioni">{{ i('chiave') }} Lavorazioni e fornitori</h2>
+<h2 id="lavorazioni">{{ i('chiave') }} Lavorazioni e partner</h2>
 <div class="scheda tabella-scorre">
 <table class="tabella-analisi">
   <thead><tr><th scope="col">Lavorazione</th><th scope="col" class="num-col">Finite</th><th scope="col" class="num-col">Durata media</th><th scope="col" class="num-col">Finite nei tempi</th></tr></thead>
@@ -49,15 +49,15 @@
   {% else %}<tr><td colspan="4" class="tenue">Nessuna lavorazione finita in questo periodo.</td></tr>{% endfor %}</tbody>
 </table>
 </div>
-<h3 style="margin-top:var(--sp-4)">Fornitori esterni · ultimi 30 giorni</h3>
+<h3 style="margin-top:var(--sp-4)">Partner lavorazioni · ultimi 30 giorni</h3>
 <div class="scheda tabella-scorre">
 <table class="tabella-analisi">
-  <thead><tr><th scope="col">Fornitore</th><th scope="col" class="num-col">Auto da loro ora</th><th scope="col" class="num-col">Lavori finiti</th><th scope="col" class="num-col" title="Lavori con fine lavori confermata entro la fine prevista">Finiti nei tempi</th><th scope="col" class="num-col">Ritardo medio</th><th scope="col" class="num-col">In ritardo ora</th></tr></thead>
+  <thead><tr><th scope="col">Partner</th><th scope="col" class="num-col">Auto da loro ora</th><th scope="col" class="num-col">Lavori finiti</th><th scope="col" class="num-col" title="Lavori con fine lavori confermata entro la fine prevista">Finiti nei tempi</th><th scope="col" class="num-col">Ritardo medio</th><th scope="col" class="num-col">In ritardo ora</th></tr></thead>
   <tbody>{% for f in fornitori_30 %}<tr><th scope="row">{{ f.nome }}</th><td class="num-col">{{ f.ora }}</td><td class="num-col">{{ f.finiti }}</td>
     <td class="num-col">{% if f.pct is none %}—{% else %}<b style="color:{{ 'var(--in-ritardo-testo)' if f.pct < 80 else 'var(--ok)' }}">{{ f.pct }}%</b>{% endif %}</td>
     <td class="num-col">{% if f.ritardo_medio is none %}—{% elif f.ritardo_medio == 0 %}nessuno{% else %}{{ ('%.1f'|format(f.ritardo_medio))|replace('.', ',') }} giorni{% endif %}</td>
     <td class="num-col">{% if f.ritardo_ora %}<b style="color:var(--in-ritardo-testo)">{{ f.ritardo_ora }}</b>{% else %}0{% endif %}</td></tr>
-  {% else %}<tr><td colspan="6" class="tenue">Nessun fornitore.</td></tr>{% endfor %}</tbody>
+  {% else %}<tr><td colspan="6" class="tenue">Nessun partner.</td></tr>{% endfor %}</tbody>
 </table>
 </div>
 
@@ -123,7 +123,7 @@
   </tbody>
 </table>
 </div>
-<p class="tenue piccolo spiega">“Prima stima” = i giorni previsti all'arrivo dal fornitore, prima di ogni rinvio (registrata dall'11/11/2026; per i lavori precedenti vale la stima finale).</p>
+<p class="tenue piccolo spiega">“Prima stima” = i giorni previsti all'arrivo dal partner, prima di ogni rinvio (registrata dall'11/11/2026; per i lavori precedenti vale la stima finale).</p>
 {% else %}
 <div class="vuoto">{{ i('chiave') }}Nessuna lavorazione finita in questo periodo.</div>
 {% endif %}

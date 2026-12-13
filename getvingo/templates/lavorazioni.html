@@ -18,7 +18,7 @@
 
 {# Ricerca che filtra mentre si scrive; i tipi di lavorazione stanno nel pulsante "Filtri" (14/11/2026) #}
 <div class="stock-cerca">
-  <div class="ricerca">{{ i('cerca') }}<input id="cerca-righe" autocomplete="off" placeholder="Cerca: auto, telaio, fornitore, lavorazione…" aria-label="Cerca tra le lavorazioni"></div>
+  <div class="ricerca">{{ i('cerca') }}<input id="cerca-righe" autocomplete="off" placeholder="Cerca: auto, telaio, partner, lavorazione…" aria-label="Cerca tra le lavorazioni"></div>
   {% if tipi %}
   <details class="ripiega filtri-stock {{ 'con-filtro' if tipo }}">
     <summary>{{ i('gestione', 's') }} Filtri</summary>
@@ -50,7 +50,7 @@
 <table class="tabella-stock tabella-fasi tabella-lavori">
   {# 14/11/2026: stesse colonne della Preparazione (Auto · Cosa · Avanzamento · Entro · Da) #}
   <colgroup><col class="c-auto"><col class="c-cosa"><col class="c-avanz"><col class="c-entro"><col class="c-da"><col class="c-azione"></colgroup>
-  <thead><tr><th>Auto</th><th>Lavorazione</th><th>Avanzamento</th><th>Fine prevista</th><th>Dal fornitore</th><th><span class="nascosto">Azioni</span></th></tr></thead>
+  <thead><tr><th>Auto</th><th>Lavorazione</th><th>Avanzamento</th><th>Fine prevista</th><th>Dal partner</th><th><span class="nascosto">Azioni</span></th></tr></thead>
   {% for sede, voci in fornitori %}
   <tbody class="gruppo-stock">
     <tr class="riga-gruppo"><th colspan="6">{{ i('chiave', 's') }} {{ sede.nome }} <span class="tenue">· {{ sede.TIPI[sede.tipo] }}</span> <span class="conteggio">{{ voci|length }}</span></th></tr>
@@ -77,7 +77,7 @@
       </td>
     </tr>
     <tr class="riga-dettagli" id="dett-{{ m.id }}" hidden><td colspan="6"><div class="dettagli-lavoro">
-      <div>{% if m.ddt %}Arrivata il {{ m.arrivo_at|data('%d/%m') }} con DDT <a href="{{ url_for('main.ddt_dettaglio', ddt_id=m.ddt.id) }}">{{ m.ddt.sigla }}</a>{% else %}Dal fornitore dal {{ m.arrivo_at|data('%d/%m') }} (senza DDT){% endif %}{% if m.lavorazione_note_fine %} · {{ m.lavorazione_note_fine }}{% endif %}</div>
+      <div>{% if m.ddt %}Arrivata il {{ m.arrivo_at|data('%d/%m') }} con DDT <a href="{{ url_for('main.ddt_dettaglio', ddt_id=m.ddt.id) }}">{{ m.ddt.sigla }}</a>{% else %}Dal partner dal {{ m.arrivo_at|data('%d/%m') }} (senza DDT){% endif %}{% if m.lavorazione_note_fine %} · {{ m.lavorazione_note_fine }}{% endif %}</div>
       {{ sollecito_lavoro(m, qui) }}
       {% if not m.lavorazione_completata_at %}{{ cambia_stima(m, qui) }}{% endif %}
       {% if m.lavorazione_completata_at %}{{ rientro_lavoro(v, m, pulsante=False) if v.movimento_predisposto else '' }}{{ annulla(annullabile(v.id, 'lavorazione_completata', m.ddt_id), 'Annulla completamento', qui) }}{% endif %}
@@ -88,7 +88,7 @@
 </table>
 <p class="vuoto" id="righe-nessuna" hidden>Nessuna auto con questa ricerca.</p>
 {% else %}
-<div class="vuoto">{{ i('chiave') }}{% if stato %}Nessuna auto {{ {'corso': 'in tempo', 'ritardo': 'in ritardo', 'finita': 'da ritirare'}[stato] }}.<br><a class="piccolo" href="{{ url_for('main.lavorazioni', tipologia=tl) }}">Vedi tutte</a>{% else %}Nessuna auto presso fornitori.{% endif %}</div>
+<div class="vuoto">{{ i('chiave') }}{% if stato %}Nessuna auto {{ {'corso': 'in tempo', 'ritardo': 'in ritardo', 'finita': 'da ritirare'}[stato] }}.<br><a class="piccolo" href="{{ url_for('main.lavorazioni', tipologia=tl) }}">Vedi tutte</a>{% else %}Nessuna auto presso partner.{% endif %}</div>
 {% endif %}
 {% endif %}
 {% endblock %}
