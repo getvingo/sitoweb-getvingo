@@ -5985,7 +5985,7 @@ class TestConsole8Dicembre(TestConsoleGetvingo):
                 pag = r.get_data(as_text=True)
                 pezzi = pag.split('class="bl-menu"')[1].split("</nav>")[0]
                 if 'cs-sottomenu' in pag:
-                    pezzi += pag.split('class="cs-schede cs-sottomenu"')[1].split("</nav>")[0]
+                    pezzi += pag.split('class="cs-schede cs-sottomenu')[1].split("</nav>")[0]
                 for link in _re2.findall(r'href="(/piattaforma/[^"#]*)"', pezzi):
                     da_vedere.append(link.replace("&amp;", "&"))
             self.assertGreater(len(visti), 3, mansione)

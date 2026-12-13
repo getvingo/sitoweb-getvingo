@@ -1730,3 +1730,37 @@ dialog.cs-foglio-account .foglio-testa p { margin: var(--sp-1) 0 0; }
 @media (max-width: 420px) {
   .scelta-tipo.scelta-tipo-3 label { flex-direction: column; gap: 4px; padding-top: var(--sp-2); padding-bottom: var(--sp-2); font-size: 14px; }
 }
+
+/* 13/12/2026, richiesta dell'utente: dashboard amministratore più chiara dal telefono */
+@media (max-width: 1023px) {
+  /* periodo su una riga che scorre di lato, "Personalizzato" sotto */
+  .periodo-segmenti { display: flex; flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .periodo-segmenti::-webkit-scrollbar { display: none; }
+  .periodo-segmenti > a { flex: none; white-space: nowrap; }
+  /* filtri dei dealer ripiegati */
+  .cs-filtri-det > summary { list-style: none; display: inline-flex; align-items: center; gap: var(--sp-2); cursor: pointer; }
+  .cs-filtri-det > summary::-webkit-details-marker { display: none; }
+  .cs-filtri-det[open] > summary { margin-bottom: var(--sp-2); }
+  .cs-filtri-det .cs-filtri-stat { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
+  .cs-filtri-det .cs-filtri-stat-t { display: none; }
+  .cs-filtri-det .cs-filtro, .cs-filtri-det select { width: 100%; min-width: 0; }
+  /* grafici a barre: meno etichette sotto */
+  .cs-barra small.fitto { visibility: hidden; }
+}
+@media (min-width: 1024px) { .cs-filtri-det > summary { display: none; } }
+@media (max-width: 759px) {
+  /* tabelle della console a carte: prima colonna come titolo, le altre "etichetta · valore" */
+  .tabella-scorre:has(> .cs-carte-tel) { overflow: visible; margin: 0; }
+  table.cs-carte-tel, .cs-carte-tel tbody, .cs-carte-tel tr, .cs-carte-tel td { display: block; width: auto; min-width: 0 !important; }
+  .cs-carte-tel thead { display: none; }
+  .cs-carte-tel tr { padding: var(--sp-3) 0; border-bottom: .5px solid var(--ios-separatore); }
+  .cs-carte-tel tr:last-child { border-bottom: 0; }
+  .cs-carte-tel td { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-3);
+    padding: 3px 0 !important; border: 0 !important; text-align: right; white-space: normal; }
+  .cs-carte-tel td::before { content: attr(data-e); color: var(--ios-testo-2); font-weight: 400; text-align: left; flex: none; max-width: 55%; }
+  .cs-carte-tel td:first-child { display: block; text-align: left; font-size: 17px; margin-bottom: var(--sp-1); }
+  .cs-carte-tel td:first-child::before { content: none; }
+  .cs-carte-tel td:empty { display: none; }
+}
+.cs-filtri-chiusi .cs-filtri-det > summary { display: none !important; }
+@media (max-width: 1023px) { .cs-filtri-det { margin-bottom: var(--sp-3); } }

@@ -19,7 +19,8 @@
     {% for v in valori %}
     <span class="cs-barra" title="{{ etichette[loop.index0] }}: {{ v }}{{ unita }}">
       <i style="height:{{ (100 * v / massimo)|round(1) if massimo else 0 }}%"></i>
-      <small>{{ etichette[loop.index0].split(' ')[0] if (loop.index0 % passo == 0 or loop.last) else '' }}</small>
+      {% set passo_tel = [passo, ((valori|length + 4) // 5)]|max %}
+      <small class="{{ 'fitto' if not (loop.index0 % passo_tel == 0 or loop.last) }}">{{ etichette[loop.index0].split(' ')[0] if (loop.index0 % passo == 0 or loop.last) else '' }}</small>
     </span>
     {% endfor %}
   </div>
@@ -45,6 +46,9 @@
 {# 03/12/2026, richiesta dell'utente: statistiche filtrabili per dimensione del dealer, zona, numero di luoghi, tipo e
    pacchetto. f = filtri scelti, opz = console.opzioni_filtri, quanti = dealer che li rispettano, totale = tutti i clienti #}
 {% macro filtri_dealer(f, opz, quanti, totale, base, togli, nascosti) %}
+{# 13/12/2026: dal telefono i filtri dei dealer stanno ripiegati in "Filtra i dealer" (app.js li chiude) #}
+<details class="cs-filtri-det" open data-chiudi-al-telefono>
+<summary class="solo-telefono btn piccolo">{{ i('filtro', 's') }} Filtra i dealer{% if f.values()|select|list %} · {{ f.values()|select|list|length }}{% endif %}</summary>
 <form class="cs-filtri-stat" method="get" action="{{ base }}" aria-label="Filtra i dealer">
   {% for k, v in nascosti.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
   <span class="cs-filtri-stat-t">{{ i('filtro', 's') }} Dealer</span>
@@ -63,6 +67,7 @@
   <a class="btn piccolo" href="{{ togli }}">✕ Togli i filtri</a>
   {% endif %}
 </form>
+</details>
 {% endmacro %}
 
 {# 04/12/2026: una domanda al dealer, precisa (vendite.DOMANDE): etichetta con il periodo, unità, aiuto con esempio e cosa
@@ -82,7 +87,8 @@
 {% macro sottomenu(sezione, attiva) %}
 {% set voci = sottomenu_voci(sezione) %}
 {% if voci|length > 1 %}
-<nav class="cs-schede cs-sottomenu" aria-label="Sottomenu">
+{# 13/12/2026: dal telefono, se resta una voce sola, il sottomenu non serve #}
+<nav class="cs-schede cs-sottomenu{{ ' solo-computer' if voci|rejectattr(4)|list|length <= 1 }}" aria-label="Sottomenu">
   {% for k, nome, url, n, pc in voci %}
   <a href="{{ url }}" class="{{ 'attivo' if k == attiva }} {{ 'solo-computer' if pc }}" {{ 'aria-current=page' if k == attiva }}>{{ nome }}{% if n %}<span class="cs-sottomenu-n">{{ n }}</span>{% endif %}</a>
   {% endfor %}

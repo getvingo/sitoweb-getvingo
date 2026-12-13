@@ -221,10 +221,11 @@ SEZIONE_DI = {
 
 # 12/12/2026, richiesta dell'utente: dal telefono la dashboard amministratore ha solo il necessario (dealer, account,
 # proposte, rate, profilo). Queste pagine dal telefono dicono "si usa dal computer" e spariscono dai menu.
-CONSOLE_SOLO_PC = {"nuova", "analisi", "mappa", "analisi_proposta", "report_dealer", "piani", "piano", "piano_nuovo",
-                   "prova_demo", "demo_clienti", "comunicazioni", "sistema", "registro", "glossario", "team", "tipologie",
+# 13/12/2026, richiesta dell'utente: dal telefono tornano Analisi e la Demo Getvingo (non le demo dei clienti né i test)
+CONSOLE_SOLO_PC = {"nuova", "mappa", "analisi_proposta", "report_dealer", "piani", "piano", "piano_nuovo",
+                   "demo_clienti", "comunicazioni", "sistema", "registro", "glossario", "team", "tipologie",
                    "stock_fee_csv", "incassi_csv"}
-SCHEDE_SOLO_PC = {"prezzo", "analisi", "rete", "funzioni"}  # schede del dealer che dal telefono non compaiono
+SCHEDE_SOLO_PC = {"prezzo", "rete", "funzioni"}  # schede del dealer che dal telefono non compaiono
 
 
 def console_solo_pc(endpoint, scheda=None):
@@ -232,6 +233,8 @@ def console_solo_pc(endpoint, scheda=None):
     if not (endpoint or "").startswith("piattaforma."):
         return False
     if ep == "incassi" and request.args.get("scheda") == "fee":
+        return True
+    if ep == "prova_demo" and request.args.get("scheda") == "test":
         return True
     return ep in CONSOLE_SOLO_PC
 
@@ -265,7 +268,8 @@ def sottomenu_voci(sezione):
     for chiave, nome, ep, par in SOTTOMENU.get(sezione, []):
         if not console.puo_pagina(u, "piattaforma." + ep)[0]:
             continue
-        pc = ep in CONSOLE_SOLO_PC or (ep == "incassi" and par.get("scheda") == "fee")
+        pc = ep in CONSOLE_SOLO_PC or (ep == "incassi" and par.get("scheda") == "fee") or \
+            (ep == "prova_demo" and par.get("scheda") == "test")
         out.append((chiave, nome, url_for("piattaforma." + ep, **par), conta.get(chiave), pc))
     return out
 

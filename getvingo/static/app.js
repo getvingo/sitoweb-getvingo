@@ -1193,3 +1193,33 @@
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && d.open) d.open = false; });
 })();
+
+/* 13/12/2026, richiesta dell'utente: dashboard amministratore più chiara dal telefono. I filtri dei dealer partono
+   ripiegati (aperti se ce n'è uno attivo) e le tabelle della console diventano carte con l'etichetta di ogni dato. */
+(function () {
+  if (window.innerWidth >= 1024) return;
+  document.querySelectorAll('details[data-chiudi-al-telefono]').forEach(function (d) {
+    if (!d.closest('.cs-filtri-chiusi') && !d.querySelector('.cs-filtro.attivo')) d.open = false;
+  });
+  document.querySelectorAll('table.cs-tabella:not(.ap-carte):not(.cs-tabella-mansioni)').forEach(function (t) {
+    var nomi = [].map.call(t.querySelectorAll('thead th'), function (th) { return th.textContent.trim(); });
+    if (!nomi.length) return;
+    t.classList.add('cs-carte-tel');
+    t.querySelectorAll('tbody tr').forEach(function (tr) {
+      var col = 0;
+      [].forEach.call(tr.children, function (td) {
+        if (!td.hasAttribute('data-e') && nomi[col]) td.setAttribute('data-e', nomi[col]);
+        col += td.colSpan || 1;
+      });
+    });
+  });
+})();
+
+/* 13/12/2026: nelle strisce che scorrono di lato (schede del dealer, periodo) la voce scelta si vede subito */
+(function () {
+  document.querySelectorAll('.cs-schede, .periodo-segmenti').forEach(function (n) {
+    var a = n.querySelector('.attivo');
+    if (!a || n.scrollWidth <= n.clientWidth) return;
+    n.scrollLeft = Math.max(0, a.offsetLeft - (n.clientWidth - a.offsetWidth) / 2);
+  });
+})();
