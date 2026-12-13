@@ -1709,12 +1709,11 @@ dialog.cs-foglio-account .foglio-testa p { margin: var(--sp-1) 0 0; }
 .bl-marchio .bl-marchio-icona { display: none; }
 @media (min-width: 1024px) {
   .bl-testa { margin-right: 0; }
-  .bl-riduci { display: flex; align-items: center; gap: var(--sp-3); width: 100%; height: auto; min-height: 40px;
-    margin-top: auto; padding: 0 var(--sp-3); border-radius: var(--ios-r-comando); font: inherit; font-size: 14px;
-    color: var(--ios-testo-2); text-align: left; }
+  /* 13/12/2026 sera: solo un piccolo pulsante con l'icona, come prima (il nome compare nel fumetto) */
+  .bl-riduci { display: inline-grid; place-items: center; width: 40px; height: 40px; margin-top: auto; margin-left: var(--sp-1);
+    padding: 0; align-self: flex-start; }
   .bl-riduci + .bl-utente { margin-top: var(--sp-1); }
-  html.barra-ridotta .bl-riduci { justify-content: center; padding: 0; }
-  html.barra-ridotta .bl-riduci > span { display: none; }
+  html.barra-ridotta .bl-riduci { align-self: center; margin-left: 0; }
   html.barra-ridotta .bl-riduci .icona { transform: scaleX(-1); }
   html.barra-ridotta .bl-marchio { display: flex !important; justify-content: center; }
   html.barra-ridotta .bl-marchio .logo-tema { display: none; }

@@ -1130,7 +1130,6 @@
     var r = d.classList.contains('barra-ridotta');
     b.setAttribute('aria-pressed', r ? 'true' : 'false');
     b.setAttribute('aria-label', r ? 'Allarga la barra' : 'Riduci la barra');
-    var t = b.querySelector('span'); if (t) t.textContent = r ? 'Allarga la barra' : 'Riduci la barra';
   }
   b.addEventListener('click', function () {
     var r = d.classList.toggle('barra-ridotta');
