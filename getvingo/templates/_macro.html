@@ -430,7 +430,7 @@
   <p class="indirizzo-esito" data-esito role="status"></p>
   <div class="ind-mappa-box" data-mappa-box hidden>
     <div class="indirizzo-mappa" data-mappa aria-label="Mappa: trascina il segnaposto sul punto esatto"></div>
-    <small class="tenue">Trascina il segnaposto (o tocca la mappa) sul punto esatto, per esempio l'ingresso: cambia solo la posizione, non l'indirizzo scritto.{{ '' if config.GOOGLE_MAPS_KEY else ' Ricerca © OpenStreetMap.' }}</small>
+    <small class="tenue">Tocca la mappa sul punto giusto: senza indirizzo lo compila da lì. Con l'indirizzo già scritto trascina il segnaposto sul punto esatto (per esempio l'ingresso): cambia solo la posizione.{{ '' if config.GOOGLE_MAPS_KEY else ' Ricerca © OpenStreetMap.' }}</small>
   </div>
 </fieldset>
 {% endmacro %}

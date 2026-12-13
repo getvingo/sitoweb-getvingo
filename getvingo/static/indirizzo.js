@@ -192,19 +192,39 @@
       if (fuoco) c(fuoco).focus();
     }
 
-    // ---- mappa: compare quando c'è un punto
-    function punto(la, lo, centra) {
-      lat.value = la != null && la !== '' ? Number(la).toFixed(6) : '';
-      lon.value = lo != null && lo !== '' ? Number(lo).toFixed(6) : '';
-      if (!lat.value) { if (segnaposto && mappa) { mappa.removeLayer(segnaposto); segnaposto = null; } return; }
+    // ---- mappa: 14/12/2026, richiesta dell'utente: sempre visibile dall'inizio (prima compariva solo con un punto).
+    // Senza indirizzo mostra la zona (sede legale o centro), scelto il comune ci vola sopra; toccandola si compila
+    // l'indirizzo da quel punto
+    function apriMappa(la, lo, zoom) {
       mappaBox.hidden = false;
-      caricaLeaflet().then(function () {
+      return caricaLeaflet().then(function () {
         if (!mappa) {
-          mappa = L.map(box.querySelector('[data-mappa]'), { zoomControl: true, scrollWheelZoom: false }).setView([la, lo], 18);
+          mappa = L.map(box.querySelector('[data-mappa]'), { zoomControl: true, scrollWheelZoom: false }).setView([la, lo], zoom);
           if (window.GetvingoMappa) GetvingoMappa.sfondo(mappa);
           mappa.on('click', function (e) { spostato(e.latlng.lat, e.latlng.lng); });
         }
         mappa.invalidateSize();
+        // in un modulo nascosto (foglio, scheda chiusa) la mappa si ridisegna quando diventa visibile
+        if (!mappa._getvingoVista && window.IntersectionObserver) {
+          mappa._getvingoVista = true;
+          new IntersectionObserver(function (v) { if (v[0].isIntersecting) mappa.invalidateSize(); })
+            .observe(box.querySelector('[data-mappa]'));
+        }
+        return mappa;
+      });
+    }
+    function vaiAlComune(d) {
+      if (!d) return;
+      apriMappa(d.centro[0], d.centro[1], 14).then(function (m) {
+        if (d.riquadro) m.fitBounds([[d.riquadro[3], d.riquadro[0]], [d.riquadro[1], d.riquadro[2]]], { maxZoom: 16 });
+        else m.setView(d.centro, 14);
+      });
+    }
+    function punto(la, lo, centra) {
+      lat.value = la != null && la !== '' ? Number(la).toFixed(6) : '';
+      lon.value = lo != null && lo !== '' ? Number(lo).toFixed(6) : '';
+      if (!lat.value) { if (segnaposto && mappa) { mappa.removeLayer(segnaposto); segnaposto = null; } return; }
+      apriMappa(la, lo, 18).then(function () {
         if (!segnaposto) {
           segnaposto = L.marker([la, lo], { draggable: true }).addTo(mappa);
           segnaposto.on('dragend', function () { var p = segnaposto.getLatLng(); spostato(p.lat, p.lng); });
@@ -304,6 +324,7 @@
       function (v) {
         campoComune.value = v.titolo; comuneScelto = v.dati;
         stato('');
+        if (!lat.value) vaiAlComune(v.dati);
         campo.focus();
         if (campo.value.trim().length >= 2) tVia.cerca();
       },
@@ -412,6 +433,8 @@
     });
     ['cap', 'provincia'].forEach(function (n) { c(n).addEventListener('input', aggiornaScheda); });
 
+    // ---- mappa subito visibile: sul punto salvato o sulla zona di riferimento
+    if (!(lat.value && lon.value)) { var r0 = riferimento(); apriMappa(r0[0], r0[1], window.GETVINGO_CENTRO_INDIRIZZI ? 13 : 10); }
     // ---- stato iniziale: indirizzo già salvato → scheda e mappa; incompleto → campi aperti
     if (c('indirizzo').value.trim() || c('comune').value.trim()) {
       mostra('scelto');
