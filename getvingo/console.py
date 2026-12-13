@@ -1022,7 +1022,7 @@ GLOSSARIO = [
         ("Ufficio logistica", "Oggi \"Backoffice\": organizza spostamenti, DDT da ritirare, rientri dai partner e solleciti."),
         ("Consegnatore", "Oggi \"Consegne\": sposta le auto tra sedi e partner e le consegna al cliente."),
         ("Preparatore", "Prepara l'auto alla consegna: controllo, preparazione, lavaggio."),
-        ("Venditore", "Vende le auto: vede le sue vetture e quelle libere, fissa le consegne dei suoi clienti."),
+        ("Venditore", "Vende le auto: vede i suoi veicoli e quelli liberi, fissa le consegne dei suoi clienti."),
         ("Responsabile vendite", "Oggi \"Responsabile commerciale\": segue i venditori, le consegne e le statistiche."),
     ]),
     ("Persone di Getvingo", [

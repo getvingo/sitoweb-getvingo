@@ -15,7 +15,7 @@
 {% set elenco = aperti if vista == 'aperti' else risolti %}
 {% if elenco %}
 <div class="stock-cerca"><div class="ricerca">{{ i('cerca') }}<input id="cerca-righe" autocomplete="off" placeholder="Cerca: auto, telaio, zona, chi l'ha segnalato…" aria-label="Cerca tra i danni"></div></div>
-<table class="tabella-stock tabella-danni" style="margin-top:12px">
+<table class="tabella-stock tabella-danni" style="margin-top:var(--sp-3)">
   <colgroup><col class="c-auto"><col class="c-danno"><col class="c-dove"><col class="c-stato"><col class="c-azione"></colgroup>
   <thead><tr><th>Auto</th><th>Danno</th><th>Dove e quando</th><th>Stato</th><th><span class="nascosto">Azioni</span></th></tr></thead>
   <tbody class="gruppo-stock">

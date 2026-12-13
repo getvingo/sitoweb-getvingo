@@ -125,10 +125,10 @@
 
 {# ---------------- Azioni principali, una alla volta ---------------- #}
 {% if puo_presa %}
-<form method="post" action="{{ url_for('main.ddt_presa_in_carico', ddt_id=d.id) }}" id="presa" data-una-volta data-gps-obbligatorio style="margin-top:18px">
+<form method="post" action="{{ url_for('main.ddt_presa_in_carico', ddt_id=d.id) }}" id="presa" data-una-volta data-gps-obbligatorio style="margin-top:var(--sp-4)">
   {{ csrf_input() }}{{ gps() }}
   <div class="scheda">
-    <h3 style="margin-bottom:12px">{{ i('camion', 's') }} Presa in carico</h3>
+    <h3 style="margin-bottom:var(--sp-3)">{{ i('camion', 's') }} Presa in carico</h3>
     {% if m.assegnato_a %}<input type="hidden" name="conducente" value="{{ m.assegnato_a.nome }}">
     <p class="tenue piccolo" style="margin-top:0">Ritiro assegnato a <b>{{ m.assegnato_a.nome }}</b>: si prende in carico vicino all'auto (entro 200 m da {{ m.da_sede.nome if m.da_sede else 'la partenza' }}).</p>
     {% else %}<label class="campo"><span>Chi sposta il mezzo</span><input name="conducente" value="{{ nome_suggerito }}" required maxlength="120"></label>{% endif %}
@@ -144,18 +144,18 @@
   </div>
 </form>
 {% elif m.stato == 'predisposto' and m.assegnato_a %}
-<p class="scheda" style="margin-top:18px">{{ i('utente', 's') }} Ritiro assegnato a <b>{{ m.assegnato_a.nome }}</b>: solo questa persona può prenderlo in carico, vicino all'auto (entro 200 m da {{ m.da_sede.nome if m.da_sede else 'la partenza' }}).</p>
+<p class="scheda" style="margin-top:var(--sp-4)">{{ i('utente', 's') }} Ritiro assegnato a <b>{{ m.assegnato_a.nome }}</b>: solo questa persona può prenderlo in carico, vicino all'auto (entro 200 m da {{ m.da_sede.nome if m.da_sede else 'la partenza' }}).</p>
 {% endif %}
 
 {% if puo_arrivo %}
 {% if not m.lavorazione %}{{ lavorazione_da_indicare(d, lavorazioni) }}{% endif %}
 {{ form_arrivo(d, m, raggio, 'arrivo') }}
 {% elif m.stato == 'aperto' and m.a_sede and m.a_sede.tipo == 'propria' and not g.utente.interno %}
-<p class="scheda" style="margin-top:16px">{{ i('sede', 's') }} <b>La ricezione la conferma {{ g.utente.organizzazione.nome }}</b> a {{ m.a_sede.nome }}: consegna l'auto al personale della sede, che conferma l'arrivo dal suo account.</p>
+<p class="scheda" style="margin-top:var(--sp-4)">{{ i('sede', 's') }} <b>La ricezione la conferma {{ g.utente.organizzazione.nome }}</b> a {{ m.a_sede.nome }}: consegna l'auto al personale della sede, che conferma l'arrivo dal suo account.</p>
 {% endif %}
 
 {% if puo_lavorazione %}
-<form method="post" action="{{ url_for('main.ddt_lavorazione_completata', ddt_id=d.id) }}" data-una-volta data-gps-obbligatorio style="margin-top:18px">
+<form method="post" action="{{ url_for('main.ddt_lavorazione_completata', ddt_id=d.id) }}" data-una-volta data-gps-obbligatorio style="margin-top:var(--sp-4)">
   {{ csrf_input() }}<input type="hidden" name="lat"><input type="hidden" name="lon">
   <label class="campo"><span>Note di fine lavorazione <span class="tenue">(facoltative)</span></span><input name="note" maxlength="300" placeholder="Es. sostituito paraurti, pronta al ritiro"></label>
   <label class="spunta"><input type="checkbox" name="rientro" value="1" checked>
@@ -192,7 +192,7 @@
   <li><span class="punto arrivo"></span>
     <b>Ricezione confermata da {{ m.arrivo_utente.nome if m.arrivo_utente else '—' }}</b>{% if m.arrivo_per_conto %} <span class="tenue piccolo">(per conto del destinatario)</span>{% endif %}
     <div class="tenue piccolo">{{ m.arrivo_at|data }}{% if m.arrivo_sede %} · a {{ m.arrivo_sede.nome }}{% endif %}</div>
-    {% if m.note_arrivo %}<div class="piccolo" style="margin-top:4px">“{{ m.note_arrivo }}”</div>{% endif %}
+    {% if m.note_arrivo %}<div class="piccolo" style="margin-top:var(--sp-1)">“{{ m.note_arrivo }}”</div>{% endif %}
     {{ annulla(annullabile(m.veicolo_id, 'arrivo', d.id), 'Annulla arrivo', url_for('main.ddt_dettaglio', ddt_id=d.id)) }}</li>
     {% if not d.multiplo and m.lavorazione_completata_at %}
     <li><span class="punto arrivo"></span><b>Lavorazione completata da {{ m.lavorazione_completata_da.nome }}</b>
@@ -224,7 +224,7 @@
     <a class="btn piccolo" href="{{ url_for('main.ddt_copia_archivio', ddt_id=d.id, riga_id=x.id) }}" target="_blank" rel="noopener">{{ i('doc', 's') }} Apri</a></li>
   {% endfor %}
 </ul>
-<div class="azioni" style="margin-top:8px">
+<div class="azioni" style="margin-top:var(--sp-2)">
   {% if copie.verificate %}<span class="tenue piccolo">{{ copie.righe|selectattr(1, 'equalto', 'integra')|list|length }} di {{ copie.righe|length }} integre · verificato adesso</span>
   {% else %}<a class="btn piccolo" href="{{ url_for('main.ddt_dettaglio', ddt_id=d.id, verifica=1) }}#archivio">{{ i('check', 's') }} Verifica le copie</a>{% endif %}
 </div>
@@ -234,14 +234,14 @@
 {% endif %}
 
 {% if false %}{# 22/11/2026: il ritiro non scade, niente da rinnovare #}
-<form method="post" action="{{ url_for('main.ddt_rinnova', ddt_id=d.id) }}" class="azioni" style="margin-top:6px">
+<form method="post" action="{{ url_for('main.ddt_rinnova', ddt_id=d.id) }}" class="azioni" style="margin-top:var(--sp-2)">
   {{ csrf_input() }}<input type="hidden" name="ore" value="24">
   <button class="btn piccolo">{{ i('orologio', 's') }} Rinnova ritiro di 24 ore</button>
 </form>
 {% endif %}
 
 {% if puo_annullare %}
-<details class="ripiega zona-pericolo" style="margin-top:24px">
+<details class="ripiega zona-pericolo" style="margin-top:var(--sp-6)">
   <summary>Elimina questo DDT</summary>
   <form method="post" action="{{ url_for('main.ddt_annulla', ddt_id=d.id) }}" class="scheda" data-una-volta
         onsubmit="return confirm('Eliminare il DDT {{ d.sigla }}? Sparisce del tutto, anche dall\'archivio, e non si può recuperare.')">

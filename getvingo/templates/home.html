@@ -59,7 +59,7 @@
 {# ======================= COMPUTER: HOME DEI GESTORI (e dal telefono per l'amministratore, se sceglie Dashboard) ======================= #}
 <div class="y-home {{ 'y-home-tel' if dashboard_tel else 'solo-computer' }}">
   <header class="y-testa">
-    <div><span class="y-data">{{ data_lunga }} · aggiornato alle {{ ora.strftime('%H:%M') }}</span><h1>Home</h1></div>
+    <div><h1>Home</h1></div>{# 13/12/2026 sera, richiesta dell'utente: tolte data e "aggiornato alle" #}
     <div class="y-testa-dx">
       <form method="get" class="y-sede">
         <input type="hidden" name="periodo" value="{{ periodo }}">
@@ -99,7 +99,7 @@
       <p class="y-vuoto y-bordo-alto">{{ i('check', 's') }} Nessuna attività urgente{{ ' per te' if solo_mie_fare }}.</p>
       {% else %}
       <div class="y-scorre"><table class="y-tab y-fare y-elenco">
-        <thead><tr><th>Vettura</th><th>Cosa succede</th><th>Azione</th></tr></thead>
+        <thead><tr><th>Veicolo</th><th>Cosa succede</th><th>Azione</th></tr></thead>
         {% for chiave, titolo, icona, voci in da_fare if voci %}
         <tbody>
           <tr class="y-fascia fascia-{{ chiave }}"><th colspan="3">{{ i(icona, 's') }} {{ titolo }} <span>{{ voci|length }}</span></th></tr>
@@ -122,7 +122,7 @@
   {% if funzione('calendario') %}
   {% set primo, ultimo = calendario[0][0], calendario[-1][0] %}
   <section class="y-box">
-    <div class="y-box-testa"><div><h2>Calendario della settimana</h2><span>Quando le vetture saranno pronte: fine lavori dai fornitori{{ ' e preparazioni in sede' if funzione('preparazione') }} · sabato e domenica scorrendo di lato</span></div>
+    <div class="y-box-testa"><div><h2>Calendario della settimana</h2><span>Quando i veicoli saranno pronti: fine lavori dai fornitori{{ ' e preparazioni in sede' if funzione('preparazione') }} · sabato e domenica scorrendo di lato</span></div>
       <div class="y-frecce">{% if funzione('calendario') %}<a class="btn piccolo" href="{{ url_for('main.calendario_completo') }}">{{ i('orologio', 's') }} Calendario completo</a>{% endif %}<a href="{{ url_for('main.home', dal=(primo - timedelta(days=7)).isoformat(), periodo=periodo, sede=sede_id) }}" aria-label="Settimana precedente">‹</a>
         <b>{{ primo.day }}{{ ' ' ~ mesi[primo.month - 1] if primo.month != ultimo.month }}–{{ ultimo.day }} {{ mesi[ultimo.month - 1] }}</b>
         <a href="{{ url_for('main.home', dal=(primo + timedelta(days=7)).isoformat(), periodo=periodo, sede=sede_id) }}" aria-label="Settimana successiva">›</a></div></div>
@@ -132,14 +132,14 @@
         <div class="y-cal-g {{ 'y-oggi-g' if d == ora.date() }}"><div class="y-cal-t"><b>{{ 'Oggi' if d == ora.date() else giorni_brevi[d.weekday()] }} {{ d.day }}</b><small>{{ ev|length }}</small></div>
           {% for e in ev %}
           <a class="y-ev {{ 'p-consegna' if e.tipo == 'consegna' else e.tipo }}{{ ' ritardo' if e.stato == 'ritardo' }}" href="{{ e.url }}">{{ logo_marca(e.v.marca, 22) }}
-            <span><b>{{ {'lavorazione': 'Fine lavorazione', 'preparazione': 'Vettura pronta alla consegna', 'consegna': 'Consegna al cliente'}[e.tipo] }}{{ ' · in ritardo' if e.stato == 'ritardo' }}</b><span>{{ e.v.descrizione }}</span>
+            <span><b>{{ {'lavorazione': 'Fine lavorazione', 'preparazione': 'Pronto per la consegna', 'consegna': 'Consegna al cliente'}[e.tipo] }}{{ ' · in ritardo' if e.stato == 'ritardo' }}</b><span>{{ e.v.descrizione }}</span>
               <small>{% if e.tipo == 'consegna' %}{{ e.cosa }}{% elif e.tipo == 'lavorazione' %}{{ e.cosa.split(' · ')[1] if ' · ' in e.cosa else e.cosa }}{% else %}{{ e.v.preparazione_attiva.prossima_fase|lower if e.v.preparazione_attiva else 'pronta' }}{% endif %} · {{ e.ora }}</small></span></a>
           {% else %}<span class="y-cal-vuoto">Niente in scadenza</span>{% endfor %}
         </div>
         {% endfor %}
       </div></div>
-      <div class="y-legenda"><span><i class="forn"></i>Fine lavorazione</span>{% if funzione('preparazione') %}<span><i class="prep"></i>Vettura pronta alla consegna</span>{% endif %}{% if g.utente.puo('fissare_consegne') and funzione('consegne') %}<span><i class="p-consegna"></i>Consegna al cliente</span>{% endif %}</div>
-      <p class="spiega"><b>Fine lavorazione</b> = la vettura sarà pronta dal fornitore. {% if funzione('preparazione') %}<b>Vettura pronta alla consegna</b> = finita la preparazione in sede.{% endif %}{% if g.utente.puo('fissare_consegne') and funzione('consegne') %} <b>Consegna al cliente</b> = appuntamento fissato in Consegne.{% endif %}</p>
+      <div class="y-legenda"><span><i class="forn"></i>Fine lavorazione</span>{% if funzione('preparazione') %}<span><i class="prep"></i>Pronto per la consegna</span>{% endif %}{% if g.utente.puo('fissare_consegne') and funzione('consegne') %}<span><i class="p-consegna"></i>Consegna al cliente</span>{% endif %}</div>
+      <p class="spiega"><b>Fine lavorazione</b> = il veicolo sarà pronto dal fornitore. {% if funzione('preparazione') %}<b>Pronto per la consegna</b> = finita la preparazione in sede.{% endif %}{% if g.utente.puo('fissare_consegne') and funzione('consegne') %} <b>Consegna al cliente</b> = appuntamento fissato in Consegne.{% endif %}</p>
     </div>
   </section>
   {% endif %}
@@ -152,7 +152,7 @@
     {% if funzione('preparazione') %}<div class="y-num"><span class="y-num-t">Preparazioni di oggi</span>
       <span class="y-num-n">{{ giornata.prep.totale }} <small>preparazioni da finire oggi</small></span>{{ barra3(giornata.prep) }}</div>{% endif %}
     <div class="y-num"><span class="y-num-t">Lavorazioni che finiscono nei prossimi 3 giorni</span>
-      <span class="y-num-n">{{ giornata.lav.totale }} <small>vetture da ritirare dai fornitori</small></span>
+      <span class="y-num-n">{{ giornata.lav.totale }} <small>{{ 'veicolo' if giornata.lav.totale == 1 else 'veicoli' }} da ritirare dai fornitori</small></span>
       <div class="y-legenda">{% for g_, n in giornata.lav.giorni %}<span><b>{{ n }}</b> {{ g_ }}</span>{% endfor %}
         {% if giornata.lav.ritardo %}<span class="y-att">{{ giornata.lav.ritardo }} già in ritardo</span>{% endif %}</div></div>
   </div>
@@ -171,7 +171,7 @@
         </div>
       </div></div>
     <div class="y-scorre"><table class="y-tab y-elenco">
-      <thead><tr><th>Ora</th><th>Attività</th><th>Vettura</th><th>Da → a</th><th>Chi</th><th>Stato</th></tr></thead>
+      <thead><tr><th>Ora</th><th>Attività</th><th>Veicolo</th><th>Da → a</th><th>Chi</th><th>Stato</th></tr></thead>
       <tbody>
       {% for x in agenda %}
       <tr data-href="{{ x.url }}" tabindex="0">
@@ -192,13 +192,13 @@
   <div class="y-due">
     <section class="y-box">
       {% set in_sede = piazzali|sum(attribute='n') %}
-      <div class="y-box-testa"><div><h2>Stock e piazzali</h2><span class="dato">{{ n_attivi }} vetture in carico · {{ in_sede }} nelle vostre sedi</span></div>
+      <div class="y-box-testa"><div><h2>Stock e piazzali</h2><span class="dato">{{ n_attivi }} {{ 'veicolo' if n_attivi == 1 else 'veicoli' }} in carico · {{ in_sede }} nelle vostre sedi</span></div>
         <a class="btn piccolo" href="{{ url_for('main.piazzale') }}">{{ i('pin', 's') }} Apri la mappa</a></div>
       {% for p in piazzali %}
       <div class="y-piazzale">
-        <div class="y-piazzale-t"><b>{{ p.sede.nome }}</b><span>{% if p.posti %}{{ p.n }} su {{ p.posti }} posti{% else %}{{ p.n }} {{ 'vettura' if p.n == 1 else 'vetture' }}{% endif %}</span></div>
+        <div class="y-piazzale-t"><b>{{ p.sede.nome }}</b><span>{% if p.posti %}{{ p.n }} su {{ p.posti }} posti{% else %}{{ p.n }} {{ 'veicolo' if p.n == 1 else 'veicoli' }}{% endif %}</span></div>
         {% if p.posti %}
-        <div class="y-riga-pz"><span>Vetture presenti</span><span><b>{{ p.n }}</b> <span class="tenue">vetture su {{ p.posti }} posti ·</span> <b class="{{ 'y-att' if p.pct > 90 }}">{{ p.pct }}%</b></span></div>
+        <div class="y-riga-pz"><span>Veicoli presenti</span><span><b>{{ p.n }}</b> <span class="tenue">veicoli su {{ p.posti }} posti ·</span> <b class="{{ 'y-att' if p.pct > 90 }}">{{ p.pct }}%</b></span></div>
         <div class="y-riempi"><span class="{{ 'att' if p.pct > 90 }}" style="width:{{ [p.pct, 100]|min }}%"></span></div>
         {% elif g.utente.ruolo == 'admin' %}<div class="y-riga-pz"><span class="tenue">Posti non indicati</span><a class="btn piccolo" href="{{ url_for('admin.sede', sede_id=p.sede.id) }}">Indica i posti</a></div>{% endif %}
       </div>

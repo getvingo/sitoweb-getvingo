@@ -183,7 +183,7 @@
             </select>
             <small>Solo questa persona potrà prenderla in carico, qui da voi (entro 200 m)</small></label>
           <button class="btn primario pieno">{{ i('doc') }} Prepara il DDT di rientro</button>
-          <p class="tenue piccolo" style="margin:8px 0 0">Il DDT nasce subito con vettore e conducente scelti; chi la riporta tocca l'adesivo, firma e parte.</p>
+          <p class="tenue piccolo" style="margin:var(--sp-2) 0 0">Il DDT nasce subito con vettore e conducente scelti; chi la riporta tocca l'adesivo, firma e parte.</p>
         </form>
       </details>
       {% endif %}
@@ -208,7 +208,7 @@
             <small>Solo questa persona potrà prenderla in carico, qui da voi (entro 200 m)</small></label>
           <p class="avviso errore" data-gps-errore hidden></p>
           <button class="btn primario pieno">{{ i('pin') }} Conferma: lavori conclusi</button>
-          <p class="tenue piccolo" style="margin:8px 0 0">Si conferma vicino all'auto: il telefono controlla la posizione (entro 200 m da {{ sede.nome }}) e la aggiorna.</p>
+          <p class="tenue piccolo" style="margin:var(--sp-2) 0 0">Si conferma vicino all'auto: il telefono controlla la posizione (entro 200 m da {{ sede.nome }}) e la aggiorna.</p>
         </form>
       </details>
     {% endif %}

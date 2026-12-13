@@ -10,17 +10,7 @@
   <p class="descrizione-pagina">Tutte le auto finché non sono consegnate al cliente: in sede, {{ 'in preparazione, pronte, ' if funzione('preparazione') }}dai fornitori o in viaggio, con la posizione sulla mappa.</p></div>
   {% if not g.utente.venditore %}<a class="btn piccolo primario" href="{{ url_for('main.nuova_auto') }}">+ Nuova auto</a>{% endif %}</div>
 
-{# 22/11/2026: stock per marca (spostato dalla Home): in carico per marca, con in sede · in preparazione · dai
-   fornitori · in viaggio; toccando una marca si filtra l'elenco #}
-{% if marche %}
-<div class="v-marche" aria-label="Stock per marca">
-  {% for r in marche %}
-  <a class="v-marca {{ 'attivo' if f.marca == r.marca }}" href="{{ url_for('main.piazzale', marca='' if f.marca == r.marca else r.marca) }}">
-    {{ logo_marca(r.marca, 32) }}<span class="v-marca-testo"><b>{{ r.marca }}</b><small>{% set parti = [] %}{% if r.sede %}{% set _ = parti.append(r.sede ~ ' in sede') %}{% endif %}{% if r.preparazione %}{% set _ = parti.append(r.preparazione ~ ' in prep.') %}{% endif %}{% if r.fornitori %}{% set _ = parti.append(r.fornitori ~ ' dai forn.') %}{% endif %}{% if r.viaggio %}{% set _ = parti.append(r.viaggio ~ ' in viaggio') %}{% endif %}{{ parti|join(' · ') }}</small></span><em>{{ r.totale }}</em></a>
-  {% endfor %}
-</div>
-{% endif %}
-
+{# 13/12/2026 sera, richiesta dell'utente: tolta la striscia dello stock per marca (si filtra dai Filtri) #}
 {# 13/11/2026: una ricerca che capisce tutto (filtra mentre si scrive) e pochi filtri in un pannello chiuso #}
 <form class="stock-cerca">
   <div class="ricerca">{{ i('cerca') }}<input name="q" value="{{ f.q }}" id="cerca-stock" autocomplete="off"
@@ -47,14 +37,14 @@
 <aside class="stock-mappa">
 {% if piazzali %}
 <div id="mappa-piazzale"></div>
-<p class="tenue piccolo" id="mappa-aiuto" style="margin:-8px 0 14px">Tocca una sede per vedere come sono disposte le auto.</p>
+<p class="tenue piccolo" id="mappa-aiuto" style="margin:-8px 0 var(--sp-4)">Tocca una sede per vedere come sono disposte le auto.</p>
 {% else %}
 <div class="mappa-vuota">{{ i('pin') }}
   <p><b>La mappa compare appena i piazzali hanno la loro posizione.</b>
   {% if g.utente.ruolo == 'admin' %}Apri <a href="{{ url_for('admin.sedi') }}">Gestione → Sedi e piazzali</a> e per ognuno verifica l'indirizzo sulla mappa.{% else %}Chiedi all'amministratore di completare gli indirizzi in Gestione.{% endif %}
   Le auto compaiono al primo tocco dell'adesivo.</p></div>
 {% endif %}
-{% if piazzali and senza_posizione %}<p class="tenue piccolo" style="margin:-6px 0 14px">{{ senza_posizione }} {{ 'piazzale non è' if senza_posizione == 1 else 'piazzali non sono' }} sulla mappa: manca la posizione{% if g.utente.ruolo == 'admin' %} (<a href="{{ url_for('admin.sedi') }}">completa</a>){% endif %}.</p>{% endif %}
+{% if piazzali and senza_posizione %}<p class="tenue piccolo" style="margin:-6px 0 var(--sp-4)">{{ senza_posizione }} {{ 'piazzale non è' if senza_posizione == 1 else 'piazzali non sono' }} sulla mappa: manca la posizione{% if g.utente.ruolo == 'admin' %} (<a href="{{ url_for('admin.sedi') }}">completa</a>){% endif %}.</p>{% endif %}
 </aside>
 <div class="stock-elenco">
 {# Elenco a righe (13/11/2026): una riga per auto, il colore della fase sul bordo e sulla pillola dello stato #}
@@ -64,7 +54,7 @@
   <thead><tr><th>Veicolo</th><th>Targa · telaio</th><th>Stato</th><th>Da quando</th><th>Mappa</th></tr></thead>
   {% for gr in gruppi %}
   <tbody class="gruppo-stock" data-zona="{{ gr.chiave }}">
-    <tr class="riga-gruppo {{ 'gruppo-fuori' if gr.fuori }}"><th colspan="5">{{ i(gr.icona, 's') }} {{ gr.titolo }} <span class="numero-gruppo">· {{ gr.voci|length }}</span>{% if gr.chiave == 'fuori' %} <small class="tenue">Restano in stock: nessun DDT su questi telai finché lo spostamento non è regolarizzato.</small>{% endif %}</th></tr>
+    <tr class="riga-gruppo {{ 'gruppo-fuori' if gr.fuori }}"><th colspan="5">{{ i(gr.icona, 's') }} {{ gr.titolo }} <span class="numero-gruppo">· {{ gr.voci|length }}</span></th></tr>
     {% for v in gr.voci %}{% set k, etichetta = v.stato_per(g.utente) %}{% set dett = dettaglio_riga(v) %}
     <tr class="riga-stock {{ k }} {{ 'con-danno' if v.danni_aperti }}" id="auto-{{ v.id }}" data-sede="{{ v.sede_id or '' }}"
         data-url="{{ url_for('main.veicolo', veicolo_id=v.id) }}" data-id="{{ v.id }}"
@@ -76,7 +66,8 @@
       <td class="cella-stato"><div class="stato-in-linea"><span class="pillola-stato"><i aria-hidden="true"></i>{{ etichetta }}</span>
         {% if v.danni_aperti %}<a class="badge danno con-icona lampeggia" href="{{ url_for('main.danno', danno_id=v.danni_aperti[0].id, torna=url_for('main.piazzale')) }}">{{ i('attenzione', 's') }}Danno</a>{% endif %}
         {% if dett %}<small class="{{ 'testo-ritardo' if 'ritardo' in dett }}">{{ dett }}</small>{% endif %}
-        {% if v.fuori_posto %}<small class="testo-fuori-posto" title="Ultima posizione rilevata lontana da {{ v.sede.nome }}">{{ i('attenzione', 's') }} Spostata senza DDT · a {{ metri(v.fuori_posto) }} da {{ v.sede.nome }} · <a href="{{ url_for('main.regolarizza', veicolo_id=v.id) }}">Regolarizza</a></small>{% endif %}</div></td>
+        {# 13/12/2026 sera, richiesta dell'utente: nell'elenco solo l'avviso "DDT"; il problema si spiega nella scheda #}
+        {% if v.fuori_posto %}<a class="badge alert-ddt con-icona" href="{{ url_for('main.veicolo', veicolo_id=v.id) }}" title="DDT bloccati: apri la scheda per sapere perché">{{ i('attenzione', 's') }}DDT</a>{% endif %}</div></td>
       <td class="cella-da">{{ (v.stato_dal|da_tempo)|replace('da ', '') if v.stato_dal else '—' }}</td>
       <td class="cella-mappa">{% if v.lat is not none %}<button type="button" class="btn-icona" data-sulla-mappa="{{ v.id }}" title="Mostra sulla mappa" aria-label="Mostra {{ v.descrizione }} sulla mappa">{{ i('pin', 's') }}</button>{% endif %}</td>
     </tr>

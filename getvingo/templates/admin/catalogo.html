@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macro.html" import i, indietro, csrf_input %}
+{% from "_macro.html" import i, indietro, csrf_input, nav_operativita %}
 {% block titolo %}Catalogo delle vetture · Getvingo{# 16/11/2026: loghi aggiornati delle marche del catalogo (stessa fonte di Gestione → Loghi delle marche: hanno la precedenza) #}
 <section class="scheda" id="loghi">
   <h2>Loghi delle marche</h2>
@@ -16,7 +16,7 @@
     <div class="voce riga-marchio">
       {% if l.url %}<span class="logo-marca"><img src="{{ l.url }}" alt="{{ marca }}"></span>{% else %}<span class="logo-marca sigla">{{ marca|iniziali }}</span>{% endif %}
       <div class="corpo"><h3>{{ marca }}</h3>
-        <span class="badge {{ 'chiuso' if l.ufficiale else 'multiplo' }}" style="margin-top:4px">{{ l.nome_fonte }}</span></div>
+        <span class="badge {{ 'chiuso' if l.ufficiale else 'multiplo' }}" style="margin-top:var(--sp-1)">{{ l.nome_fonte }}</span></div>
       <form method="post" action="{{ url_for('admin.marchi_auto') }}" enctype="multipart/form-data" class="carica-marchio">
         {{ csrf_input() }}<input type="hidden" name="marca" value="{{ marca }}"><input type="hidden" name="torna" value="catalogo">
         <label class="btn piccolo">{{ i('carica', 's') }} {{ 'Sostituisci' if l.fonte == 'caricato' else 'Carica logo' }}
@@ -32,8 +32,9 @@
 {# Catalogo delle vetture (15/11/2026, uniforma.leggi_file_catalogo): la base per correggere marca, modello e versione
    al salvataggio e per le opzioni proposte quando si carica un'auto #}
 <div class="titolo-pagina"><div>{{ indietro(url_for('admin.indice')) }}<div class="sopratitolo">Gestione · Operatività</div>
-  <h1>Catalogo delle vetture</h1>
+  <h1>Catalogo dei veicoli</h1>
   <p class="descrizione-pagina">Marche, modelli e versioni scritti come li volete. Quando si carica o si modifica un'auto, quello che corrisponde al catalogo prende la sua scrittura e le versioni del catalogo sono le prime proposte.</p></div></div>
+{{ nav_operativita('catalogo') }}
 
 <form method="post" enctype="multipart/form-data" class="scheda" data-una-volta>
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
@@ -73,7 +74,7 @@
   {% endif %}
 </section>
 
-<details class="ripiega zona-pericolo" style="margin-top:24px">
+<details class="ripiega zona-pericolo" style="margin-top:var(--sp-6)">
   <summary>Svuota il catalogo</summary>
   <form method="post" onsubmit="return confirm('Svuotare il catalogo? Le auto restano come sono.')">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="svuota">
@@ -82,7 +83,7 @@
   </form>
 </details>
 {% else %}
-<div class="vuoto" style="margin-top:14px">{{ i('doc') }}Catalogo vuoto: finché non carichi un file valgono le regole di scrittura e le versioni già usate.</div>
+<div class="vuoto" style="margin-top:var(--sp-4)">{{ i('doc') }}Catalogo vuoto: finché non carichi un file valgono le regole di scrittura e le versioni già usate.</div>
 {% endif %}
 {# 16/11/2026: loghi aggiornati delle marche del catalogo (stessa fonte di Gestione → Loghi delle marche: hanno la precedenza) #}
 <section class="scheda" id="loghi">
@@ -100,7 +101,7 @@
     <div class="voce riga-marchio">
       {% if l.url %}<span class="logo-marca"><img src="{{ l.url }}" alt="{{ marca }}"></span>{% else %}<span class="logo-marca sigla">{{ marca|iniziali }}</span>{% endif %}
       <div class="corpo"><h3>{{ marca }}</h3>
-        <span class="badge {{ 'chiuso' if l.ufficiale else 'multiplo' }}" style="margin-top:4px">{{ l.nome_fonte }}</span></div>
+        <span class="badge {{ 'chiuso' if l.ufficiale else 'multiplo' }}" style="margin-top:var(--sp-1)">{{ l.nome_fonte }}</span></div>
       <form method="post" action="{{ url_for('admin.marchi_auto') }}" enctype="multipart/form-data" class="carica-marchio">
         {{ csrf_input() }}<input type="hidden" name="marca" value="{{ marca }}"><input type="hidden" name="torna" value="catalogo">
         <label class="btn piccolo">{{ i('carica', 's') }} {{ 'Sostituisci' if l.fonte == 'caricato' else 'Carica logo' }}

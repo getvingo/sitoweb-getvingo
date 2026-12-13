@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i, logo_marca, badge_condizione, csrf_input %}
-{% block titolo %}{{ 'Le mie vetture' if vista == 'mie' else 'Vetture libere' }} · Getvingo{% endblock %}
+{% block titolo %}{{ 'I miei veicoli' if vista == 'mie' else 'Veicoli liberi' }} · Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {# 23/11/2026, richiesta dell'utente: il venditore vede solo le sue vetture o quelle libere da vendere; niente
    movimentazioni né gestione dello stock. Per ogni auto: a che punto è e quando sarà pronta, la consegna fissata. #}
 {% macro righe(elenco, libere=False) %}
 <div class="y-scorre"><table class="y-tab vend-tab y-elenco">
-  <thead><tr><th scope="col">Vettura</th><th scope="col">A che punto è</th><th scope="col">Cliente</th><th scope="col">Consegna</th><th scope="col"></th></tr></thead>
+  <thead><tr><th scope="col">Veicolo</th><th scope="col">A che punto è</th><th scope="col">Cliente</th><th scope="col">Consegna</th><th scope="col"></th></tr></thead>
   <tbody>
   {% for v in elenco %}
   <tr data-href="{{ url_for('main.veicolo', veicolo_id=v.id) }}" tabindex="0">
@@ -22,7 +22,7 @@
       {% else %}<a class="btn piccolo" href="{{ url_for('main.veicolo', veicolo_id=v.id) }}">Apri</a>{% endif %}</td>
   </tr>
   {% else %}
-  <tr><td colspan="5" class="y-vuoto">{{ 'Nessuna vettura libera.' if libere else 'Nessuna vettura a tuo nome: prendi una vettura libera con “È mia”.' }}</td></tr>
+  <tr><td colspan="5" class="y-vuoto">{{ 'Nessun veicolo libero.' if libere else 'Nessun veicolo a tuo nome: prendine uno libero con “È mia”.' }}</td></tr>
   {% endfor %}
   </tbody></table></div>
 {% endmacro %}
@@ -30,8 +30,8 @@
 {% block contenuto %}
 <div class="titolo-pagina"><div>
   <div class="sopratitolo">{{ g.utente.nome }} · venditore</div>
-  <h1>{{ 'Le mie vetture' if vista == 'mie' else 'Vetture libere' }}</h1>
-  <p class="descrizione-pagina">{{ 'Le vetture abbinate a te: a che punto sono, quando saranno pronte e quando si consegnano.' if vista == 'mie' else 'Le vetture che nessun venditore ha ancora preso: con “È mia” passano tra le tue.' }}</p>
+  <h1>{{ 'I miei veicoli' if vista == 'mie' else 'Veicoli liberi' }}</h1>
+  <p class="descrizione-pagina">{{ 'I veicoli abbinati a te: a che punto sono, quando saranno pronti e quando si consegnano.' if vista == 'mie' else 'I veicoli che nessun venditore ha ancora preso: con “È mia” passano tra i tuoi.' }}</p>
 </div></div>
 
 {# 24/11/2026: niente selettore Le mie / Libere: le vetture libere si aprono dal menu a sinistra #}
@@ -53,14 +53,14 @@
 </section>
 {% endif %}
 <section class="y-box">
-  <div class="y-box-testa"><div><h2>Le tue vetture</h2><span class="dato">{{ mie|length }} da consegnare</span></div></div>
+  <div class="y-box-testa"><div><h2>I tuoi veicoli</h2><span class="dato">{{ mie|length }} da consegnare</span></div></div>
   {{ righe(mie) }}
 </section>
 <section class="y-box">
-  <div class="y-box-testa"><div><h2>Chi ha fatto cosa</h2><span>Oggi, solo sulle tue vetture</span></div></div>
+  <div class="y-box-testa"><div><h2>Chi ha fatto cosa</h2><span>Oggi, solo sui tuoi veicoli</span></div></div>
   <ol class="y-registro">
     {% for r in registro %}<li><span class="y-mono">{{ r.at.strftime('%H:%M') }}</span><a href="{{ r.url }}"><b>{{ r.chi }}</b> {{ r.frase }}</a></li>
-    {% else %}<li class="y-vuoto y-una-riga">Ancora niente oggi sulle tue vetture.</li>{% endfor %}
+    {% else %}<li class="y-vuoto y-una-riga">Ancora niente oggi sui tuoi veicoli.</li>{% endfor %}
   </ol>
 </section>
 {% if consegnate %}
@@ -71,7 +71,7 @@
 {% endif %}
 {% else %}
 <section class="y-box">
-  <div class="y-box-testa"><div><h2>Vetture libere</h2><span class="dato">{{ libere|length }} vetture senza venditore</span></div></div>
+  <div class="y-box-testa"><div><h2>Veicoli liberi</h2><span class="dato">{{ libere|length }} senza venditore</span></div></div>
   {{ righe(libere, libere=True) }}
 </section>
 {% endif %}

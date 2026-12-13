@@ -51,13 +51,13 @@
 <section class="scheda pannello" id="pannello-prepara" hidden>
   <button type="button" class="chiudi-freccia" data-chiudi="pannello-prepara" aria-label="Chiudi">{{ i('freccia-su', 's') }} Chiudi</button>
   <h3>{{ i('brilla', 's') }} Metti in preparazione</h3>
-  <p class="tenue piccolo" style="margin:4px 0 12px">Per un'auto venduta che non deve andare dai fornitori. Indica entro quando deve essere pronta: compare nel calendario e in Panoramica.</p>
+  <p class="tenue piccolo" style="margin:var(--sp-1) 0 var(--sp-3)">Per un'auto venduta che non deve andare dai fornitori. Indica entro quando deve essere pronta: compare nel calendario e in Panoramica.</p>
   <form method="post" id="form-prepara" data-una-volta>
     <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="torna" value="{{ url_for('main.preparazione') }}">
-    <label class="campo" style="margin-bottom:6px"><span>Telaio · ultime 8 cifre</span>
+    <label class="campo" style="margin-bottom:var(--sp-2)"><span>Telaio · ultime 8 cifre</span>
       <div class="ricerca">{{ i('cerca') }}<input id="cerca-prepara" placeholder="Es. RT006789" autocomplete="off" autocapitalize="characters"
         spellcheck="false" maxlength="17" aria-label="Cerca l'auto per telaio"></div></label>
-    <p class="tenue piccolo" id="aiuto-prepara" style="margin:0 0 8px">Scrivi le ultime cifre del telaio: bastano le ultime 8.</p>
+    <p class="tenue piccolo" id="aiuto-prepara" style="margin:0 0 var(--sp-2)">Scrivi le ultime cifre del telaio: bastano le ultime 8.</p>
     <div class="lista" id="risultati-prepara">
       {% for v in da_preparare %}
       <label class="spunta scelta-auto" data-vin="{{ v.vin }}" hidden>

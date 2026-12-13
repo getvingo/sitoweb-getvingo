@@ -2691,8 +2691,9 @@ class TestAnagraficaEDDT(Base):
         esterne = self.c.get("/admin/sedi?gruppo=esterne").get_data(as_text=True)
         self.assertIn("Sede A", proprie)
         self.assertNotIn("<h3>Carrozzeria Nuova", proprie)
-        for testo in ("Partner lavorazioni", "Esposizioni", "Clienti", "Carrozzeria Nuova", "Mario Rossi"):
+        for testo in ("Partner lavorazioni", "Clienti", "Carrozzeria Nuova", "Mario Rossi"):
             self.assertIn(testo, esterne)
+        self.assertNotIn("<h2>Esposizioni</h2>", esterne)  # 13/12/2026 sera: le sezioni vuote non compaiono
         self.assertNotIn(">Sede A<", esterne)
 
     def test_sede_legale_creata_dai_dati_aziendali(self):
@@ -2926,7 +2927,7 @@ class TestNovitaAdmin(Base):
         self.assertIn('value="concessionario"', esterne)
         self.assertIn('value="rivenditore"', esterne)
         self.assertIn("<h2>Concessionari</h2>", esterne)
-        self.assertIn("<h2>Rivenditori</h2>", esterne)
+        self.assertNotIn("<h2>Rivenditori</h2>", esterne)  # 13/12/2026 sera: nessun rivenditore, sezione nascosta
 
     def test_preparazione_in_tempo(self):
         with self.app.app_context():
@@ -3904,7 +3905,7 @@ class TestTelefonoEssenziale(Base):
         for testo in ("Fornitori esterni", "Stock per marca"):
             self.assertNotIn(testo, home)
         self.assertIn("Carrozzeria B", self.c.get("/analisi").get_data(as_text=True))
-        self.assertIn("Stock per marca", self.c.get("/stock").get_data(as_text=True))
+        self.assertNotIn("Stock per marca", self.c.get("/stock").get_data(as_text=True))  # 13/12/2026 sera: tolto
 
     def test_admin_gestisce_gli_account_dal_telefono(self):
         pagina = self.c.get("/admin/aziende").get_data(as_text=True)
@@ -4660,7 +4661,7 @@ class TestVetturePova(Base):
     def test_carica_e_svuota(self):
         vid = self.abbina()  # un'auto vera già presente: resta
         r = self.c.post("/admin/prova", follow_redirects=True)
-        self.assertIn("Vetture di prova caricate", r.get_data(as_text=True))
+        self.assertIn("Veicoli di prova caricati", r.get_data(as_text=True))
         with self.app.app_context():
             self.assertGreater(Veicolo.query.count(), 30)
             self.assertEqual(Veicolo.query.filter(Veicolo.stato == "consegnato").count(), 4)
@@ -4719,7 +4720,7 @@ class TestStatisticheEVediCome(Base):
         home = self.c.get("/").get_data(as_text=True)
         self.assertNotIn("Stock per marca", home)       # spostato in Vetture
         self.assertNotIn("Fornitori esterni", home)     # spostato in Statistiche
-        self.assertIn("v-marche", self.c.get("/stock").get_data(as_text=True))
+        self.assertNotIn("v-marche", self.c.get("/stock").get_data(as_text=True))  # 13/12/2026 sera: tolto
 
     def test_vedi_come_e_torna(self):
         r = self.c.post("/admin/vedi-come/venditore", follow_redirects=True)
@@ -4797,7 +4798,7 @@ class TestUtenzeEOrari(Base):
         # la sua pagina: niente riquadri di movimentazioni, chi ha fatto cosa solo sulle sue vetture
         home = self.c.get("/").get_data(as_text=True)
         self.assertNotIn("Movimentazioni di oggi", home)
-        self.assertIn("solo sulle tue vetture", home)
+        self.assertIn("solo sui tuoi veicoli", home)
 
 
 class TestRichieste23Novembre(Base):
@@ -6475,7 +6476,7 @@ class TestAccountEMansioniDallaConsole(TestConsoleGetvingo):
         self.c.post("/piattaforma/1/tipologia/consegne", data={"azione": "rinomina", "nome": "Piazzalista"})
         pag = self.c.get("/piattaforma/cliente/1?scheda=utenze").get_data(as_text=True)
         self.assertIn("Piazzalista", pag)
-        self.assertIn("Per Getvingo: Consegne", pag)
+        self.assertNotIn("Per Getvingo", pag)  # 13/12/2026 sera: i ruoli non sono più "sottocategorie"
         with self.app.app_context():
             self.assertEqual(Utente.query.filter_by(email="autista@t.it").execution_options(
                 tutte_le_organizzazioni=True).one().ruolo, "consegne")
@@ -6488,7 +6489,7 @@ class TestAccountEMansioniDallaConsole(TestConsoleGetvingo):
         self.c.post("/piattaforma/1/tipologia/venditore", data={"azione": "togli"})
         with self.app.app_context():
             self.assertNotIn("venditore", funzioni.ruoli_attivi(db.session.get(Organizzazione, 1)))
-        self.assertIn("Rimetti una tipologia di Getvingo", self.c.get("/piattaforma/cliente/1?scheda=utenze").get_data(as_text=True))
+        self.assertIn("Rimetti un ruolo", self.c.get("/piattaforma/cliente/1?scheda=utenze").get_data(as_text=True))
         self.c.post("/piattaforma/1/tipologia/venditore", data={"azione": "aggiungi"})
         with self.app.app_context():
             self.assertIsNone(funzioni.ruoli_attivi(db.session.get(Organizzazione, 1)))
@@ -6585,7 +6586,7 @@ class TestTipologieInPiuEAccount(Base):
             uid = u.id
         pag = self.c.get("/piattaforma/cliente/1?scheda=utenze").get_data(as_text=True)
         for testo in ("Dipendenti di", "cs-account-gruppo\">Partner lavorazioni", "Lavaggio", "Addetto al lavaggio",
-                      "Crea una tipologia in più", 'name="tipo_account"', 'name="qualifica"', 'name="sede_lavoro_id"'):
+                      "Nuovo ruolo solo per", 'name="tipo_account"', 'name="qualifica"', 'name="sede_lavoro_id"'):
             self.assertIn(testo, pag)
         self.assertNotIn('name="telefono"', pag)
         self.assertIn("Lavaggio", self.c.get("/piattaforma/cliente/1?scheda=funzioni&mansione=t1").get_data(as_text=True))

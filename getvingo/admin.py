@@ -22,10 +22,35 @@ def _testo(campo):
     return request.form.get(campo, "").strip()
 
 
+def _conta_parole(n, uno, tanti):
+    return f"{n} {uno if n == 1 else tanti}"
+
+
 @bp.route("/")
 @ruolo_richiesto("admin")
 def indice():
-    return render_template("admin/indice.html")
+    """13/12/2026 sera, richiesta dell'utente: Gestione · Operatività ridisegnata. Ogni voce mostra a colpo d'occhio
+    com'è messa (quanti luoghi, cosa manca, adesivi liberi, auto da uniformare)."""
+    luoghi = [x for x in Sede.query.all() if not x.eliminata and x.attiva]
+    proprie = [x for x in luoghi if x.tipo == "propria"]
+    esterne = [x for x in luoghi if x.tipo != "propria"]
+    tag = Tag.query.all()
+    vettori = Vettore.query.filter_by(attivo=True).all()
+    stato = {
+        "sedi": {"n": len(proprie), "testo": _conta_parole(sum(1 for x in proprie if not x.e_piazzale), "sede", "sedi") + " · "
+                 + _conta_parole(sum(1 for x in proprie if x.e_piazzale), "piazzale", "piazzali"),
+                 "manca": sum(1 for x in proprie if x.lat is None or not x.cap)},
+        "esterne": {"n": len(esterne), "testo": _conta_parole(sum(1 for x in esterne if x.esterna), "partner", "partner") + " · "
+                    + _conta_parole(sum(1 for x in esterne if not x.esterna), "cliente o esposizione", "clienti ed esposizioni"),
+                    "manca": sum(1 for x in esterne if x.lat is None or not x.cap or (x.societa and not x.e_secondaria_partner
+                                                                                    and (not x.piva or not x.codice_fiscale)))},
+        "vettori": {"n": len(vettori), "testo": f"{len(vettori)} {'attivo' if len(vettori) == 1 else 'attivi'}",
+                    "manca": sum(1 for v in vettori if not v.proprio and (not v.piva or not v.comune))},
+        "tag": {"n": len(tag), "testo": f"{sum(1 for t in tag if t.veicolo_id)} su un'auto · "
+                f"{sum(1 for t in tag if not t.veicolo_id and not t.trasferito_at and not t.ultimo_veicolo_id and not t.primo_abbinamento_at)} liberi",
+                "manca": 0},
+    }
+    return render_template("admin/indice.html", stato=stato)
 
 
 @bp.route("/marchi", methods=["GET", "POST"])
@@ -173,6 +198,13 @@ def _luogo_dal_modulo(s):
     tipo = request.form.get("tipo") if request.form.get("tipo") in Sede.TIPI else (s.tipo or "altro")
     if s.sede_legale:
         tipo = "propria"  # la sede legale resta della concessionaria
+    elif tipo != "propria" and request.form.get("struttura") == "principale":
+        s.sede_rif_id = None  # 13/12/2026 sera: scelta "Nuova destinazione", non più sede secondaria
+    elif tipo != "propria" and request.form.get("principale_id", type=int):
+        # 13/12/2026 sera: la sede secondaria prende il tipo del suo partner (nel modulo se ne chiedono solo nome e indirizzo)
+        rif = next((x for x in partner_principali(esclusa=s) if x.id == request.form.get("principale_id", type=int)), None)
+        if rif is not None:
+            tipo = rif.tipo
     s.nome, s.tipo = _testo("nome"), tipo
     anagrafica.leggi_indirizzo(s)
     if tipo in ("propria", "esposizione"):  # 22/11/2026: posti auto (Home: vetture su posti)
@@ -197,6 +229,9 @@ def partner_principali(esclusa=None):
 def _sede_partner(s, tipo):
     """13/12/2026, richiesta dell'utente: sede principale o secondaria di un partner lavorazioni (Sede.sede_rif)."""
     if tipo not in Sede.FORNITORI:
+        s.sede_rif_id = None
+        return None
+    if request.form.get("struttura") == "principale":
         s.sede_rif_id = None
         return None
     if "principale_id" not in request.form:
@@ -1028,9 +1063,9 @@ def carica_prova():
         return redirect(url_for("admin.indice"))
     except servizi.Vietato as e:
         db.session.rollback()
-        flash(f"Vetture di prova non caricate: {e}", "errore")
+        flash(f"Veicoli di prova non caricati: {e}", "errore")
         return redirect(url_for("admin.indice"))
-    flash(f"Vetture di prova caricate: {n} in carico in tutti gli stati, con DDT, lavorazioni, preparazioni, danni e "
+    flash(f"Veicoli di prova caricati: {n} in carico in tutti gli stati, con DDT, lavorazioni, preparazioni, danni e "
           "consegne. Partner, luoghi e vettore di prova hanno \"(prova)\" nel nome. Le togli con Svuota per un nuovo test.", "ok")
     return redirect(url_for("main.home", mie=0))
 

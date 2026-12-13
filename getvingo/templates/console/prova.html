@@ -24,15 +24,15 @@
   <div class="cs-demo-azioni">
     <a class="btn" href="{{ url_for('piattaforma.cliente', org_id=demo.id, scheda='funzioni') }}">{{ i('gestione', 's') }} Accendi o spegni funzioni</a>
     <form method="post" action="{{ url_for('piattaforma.prova_ripristina') }}" data-una-volta
-          onsubmit="return confirm('Riportare la demo come appena creata? Veicoli, DDT e adesivi della demo si cancellano (resta una copia di sicurezza) e si ricaricano le vetture di prova.')">
+          onsubmit="return confirm('Riportare la demo come appena creata? Veicoli, DDT e adesivi della demo si cancellano (resta una copia di sicurezza) e si ricaricano i veicoli di prova.')">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">
       <button class="btn">{{ i('freccia-su', 's') }} Ripristina la demo</button></form>
   </div>
-  <p class="ios-nota spiega">Ripristina: toglie quello che hai fatto nelle prove e ricarica una trentina di vetture in ogni stato, con DDT, lavorazioni, preparazioni, danni e consegne.</p>
+  <p class="ios-nota spiega">Ripristina: toglie quello che hai fatto nelle prove e ricarica una trentina di veicoli in ogni stato, con DDT, lavorazioni, preparazioni, danni e consegne.</p>
 </section>
 {% else %}
 <section class="scheda">
-  <div class="ios-vuoto">{{ i('auto') }}<b>La demo non c'è ancora</b><span>Nasce già con una trentina di vetture in ogni stato, con DDT, lavorazioni, preparazioni, danni e consegne.</span></div>
+  <div class="ios-vuoto">{{ i('auto') }}<b>La demo non c'è ancora</b><span>Nasce già con una trentina di veicoli in ogni stato, con DDT, lavorazioni, preparazioni, danni e consegne.</span></div>
   <form method="post" action="{{ url_for('piattaforma.prova_nuova') }}" class="cs-azioni-campi" data-una-volta>
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     <button class="btn primario">{{ i('piu', 's') }} Crea la demo</button>

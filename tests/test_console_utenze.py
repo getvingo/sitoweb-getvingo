@@ -20,7 +20,7 @@ class TestConsoleUtenze(TestConsoleGetvingo):
             self.assertTrue(p["statistiche"])
             self.assertTrue(p["predisporre"])
         pag = self.c.get("/piattaforma/tipologie").get_data(as_text=True)
-        self.assertIn("Nome e permessi di Ufficio logistica", pag)
+        self.assertIn("Ufficio logistica", pag); self.assertIn("Cambia nome e permessi", pag)
         # accesa per il dealer: i permessi arrivano con lei
         self.c.post("/piattaforma/1/tipologia-globale", data={"chiave": "g1"})
         with self.app.app_context():
@@ -71,6 +71,23 @@ class TestConsoleUtenze(TestConsoleGetvingo):
     def test_pulsante_riduci_fuori_dalla_barra(self):
         pag = self.c.get("/piattaforma/").get_data(as_text=True)
         self.assertLess(pag.index("</aside>"), pag.index("data-riduci-barra"))
+
+
+    def test_nuovo_ruolo_con_le_sezioni_che_vede(self):
+        # 13/12/2026 sera: ruolo nuovo a piacere, con le sezioni del portale che vede e non vede
+        self.c.post("/piattaforma/tipologie", data={"nome": "Piazzalista", "base": "consegne", "con_sezioni": "1",
+                                                    "sez_trova_auto": "1", "sez_danni": "1"})
+        with self.app.app_context():
+            voce = funzioni.tipologie_globali()["g1"]
+            self.assertEqual(voce["nome"], "Piazzalista")
+            self.assertIn("statistiche", voce["spente"]); self.assertNotIn("trova_auto", voce["spente"])
+        pag = self.c.get("/piattaforma/tipologie").get_data(as_text=True)
+        self.assertIn("Piazzalista", pag); self.assertIn("Nuovo ruolo", pag)
+
+    def test_nuovo_ruolo_per_i_partner(self):
+        self.c.post("/piattaforma/tipologie", data={"nome": "Lavaggista esterno", "chi": "partner", "base": "consegne"})
+        with self.app.app_context():
+            self.assertEqual(funzioni.tipologie_globali()["g1"]["base"], "fornitore")
 
 
 if __name__ == "__main__":

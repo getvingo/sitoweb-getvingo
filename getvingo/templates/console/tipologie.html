@@ -1,84 +1,115 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i %}
 {% from "console/_macro.html" import testa, sottomenu %}
-{% block titolo %}Tipologie di account · Console Getvingo{% endblock %}
+{% block titolo %}Ruoli e permessi · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
-{% macro scelta_permessi(attuali, base_perm) %}
-<fieldset class="gruppo-campi cs-permessi"><legend>Cosa può fare in più rispetto a tutti</legend>
+{# 13/12/2026 sera, richiesta dell'utente: ruoli nuovi "a piacimento", ognuno con cosa può e cosa non può fare; un
+   ruolo nuovo è un ruolo a sé (non "per Getvingo è come…"). La pagina iniziale e il menu partono da uno dei ruoli di
+   Getvingo (Utente.ruolo = base, così le statistiche restano confrontabili), le autorizzazioni e le sezioni si
+   scelgono una per una #}
+{% macro cosa_puo(attuali, spente) %}
+<fieldset class="gruppo-campi cs-permessi"><legend>Cosa può fare</legend>
   <input type="hidden" name="con_permessi" value="1">
-  <p class="tenue piccolo" style="margin:0">Tutti gli account vedono le auto, toccano l'adesivo, spostano col DDT, confermano gli arrivi e segnalano i danni. Qui le attività in più.</p>
+  <p class="tenue piccolo cs-permessi-nota">Sempre, per tutti: vedere le auto, toccare l'adesivo, spostarle con il DDT, confermare gli arrivi, segnalare i danni.</p>
   {% for chiave, nome, descr, funzione in autorizzazioni %}
   <label class="spunta cs-permesso"><input type="checkbox" name="perm_{{ chiave }}" value="1" data-perm="{{ chiave }}" {{ 'checked' if attuali.get(chiave) }}>
-    <span><b>{{ nome }}</b><small>{{ descr }}{% if base_perm and attuali.get(chiave) != base_perm.get(chiave) %} · diverso dalla tipologia di base{% endif %}</small></span></label>
+    <span><b>{{ nome }}</b><small>{{ descr }}</small></span></label>
   {% endfor %}
+</fieldset>
+<fieldset class="gruppo-campi cs-permessi"><legend>Sezioni che vede</legend>
+  <input type="hidden" name="con_sezioni" value="1">
+  <p class="tenue piccolo cs-permessi-nota">Togli la spunta alle sezioni che questo ruolo non deve vedere. Contano solo quelle comprese nel pacchetto del dealer.</p>
+  <div class="cs-sezioni-ruolo">
+  {% for chiave, nome in sezioni %}
+  <label class="spunta"><input type="checkbox" name="sez_{{ chiave }}" value="1" {{ 'checked' if chiave not in spente }}> {{ nome }}</label>
+  {% endfor %}
+  </div>
 </fieldset>
 {% endmacro %}
 {% block contenuto %}
-{{ testa('Impostazioni', 'Tipologie di account', 'Tipologie nuove valide per tutti i dealer. Un dealer le ha solo quando le accendi dalla sua scheda Utenze; per Getvingo contano come la tipologia su cui si basano.') }}
+{{ testa('Impostazioni', 'Ruoli e permessi', 'I ruoli che puoi dare agli account dei dealer. Oltre a quelli di Getvingo ne crei quanti vuoi, ognuno con cosa può fare e cosa vede; un dealer li ha quando li accendi dalla sua scheda Utenze.') }}
 {{ sottomenu('impostazioni', 'tipologie') }}
 
-<div class="cs-due cs-due-larga">
+<div class="cs-ruoli-azioni"><a class="btn primario" href="#nuovo-ruolo">{{ i('piu', 's') }} Nuovo ruolo</a></div>
+
 <section>
-  <h3 class="ios-sezione">Tipologie di Getvingo · {{ voci|length }}</h3>
+  <h3 class="ios-sezione">Ruoli creati da te · {{ voci|length }}</h3>
   {% if voci %}
-  <div class="ios-gruppo">
-    {% for k, v in voci.items() %}
-    <div class="ios-riga cs-tipologia">
-      <span class="ios-testo"><b>{{ v.nome }}</b>
-        <small>Per Getvingo: {{ base[v.base] }} · {% if accesa[k] %}accesa per {{ accesa[k]|map(attribute='nome')|join(', ') }}{% else %}non ancora accesa per nessun dealer{% endif %}</small>
-        {% if v.base != 'fornitore' %}<small>Può anche: {% for a in autorizzazioni if permessi[k].get(a[0]) %}{{ a[1]|lower }}{{ ', ' if not loop.last }}{% else %}solo le attività di tutti{% endfor %}</small>{% endif %}</span>
-      <form method="post" onsubmit="return confirm('Togliere {{ v.nome }} dall\'elenco? I dealer che l\'hanno accesa la tengono.')">
-        <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="togli"><input type="hidden" name="chiave" value="{{ k }}">
-        <button class="btn piccolo">Togli</button>
-      </form>
-    </div>
-    {# 13/12/2026, richiesta dell'utente: nome e permessi di ogni tipologia #}
-    <details class="ripiega cs-tipologia-modifica">
-      <summary>Nome e permessi di {{ v.nome }}</summary>
-      <form method="post" class="modulo">
-        <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="modifica"><input type="hidden" name="chiave" value="{{ k }}">
-        <label class="campo"><span>Nome</span><input name="nome" value="{{ v.nome }}" required maxlength="40"></label>
-        {% if v.base != 'fornitore' %}{{ scelta_permessi(permessi[k], di_base[v.base]) }}
-        <label class="spunta"><input type="checkbox" name="applica" value="1" {{ 'checked' if accesa[k] }}> Applica i permessi anche ai dealer che l'hanno già accesa{% if accesa[k] %} ({{ accesa[k]|length }}){% endif %}</label>{% endif %}
-        <div class="modulo-piede"><button class="btn primario">{{ i('check', 's') }} Salva</button></div>
-      </form>
-    </details>
+  <div class="cs-ruoli">
+    {% for k, v in voci.items() %}{% set partner = v.base == 'fornitore' %}
+    <article class="cs-ruolo {{ 'partner' if partner }}">
+      <header>
+        <span class="cs-ruolo-icona">{{ i('chiave' if partner else 'utente') }}</span>
+        <div><h4>{{ v.nome }}</h4>
+          <small>{{ 'Persona di un partner lavorazioni' if partner else 'Persona della concessionaria' }}{% if not partner %} · pagina iniziale: {{ (pagine_iniziali.get(v.base) or base[v.base]).split(':')[0] }}{% endif %}</small></div>
+      </header>
+      {% if not partner %}
+      <p class="cs-ruolo-puo"><b>Può:</b> {% for a in autorizzazioni if permessi[k].get(a[0]) %}{{ a[1][:1]|lower ~ a[1][1:] }}{{ ', ' if not loop.last }}{% else %}solo le attività di tutti{% endfor %}.
+        {% set spente = v.spente or [] %}{% set vede = sezioni|rejectattr(0, 'in', spente)|list %}
+        {% if spente and vede|length < spente|length %}<br><b>Vede solo:</b> {% for c, n in vede %}{{ n[:1]|lower ~ n[1:] }}{{ ', ' if not loop.last }}{% else %}nessuna sezione in più{% endfor %}.
+        {% elif spente %}<br><b>Non vede:</b> {% for c, n in sezioni if c in spente %}{{ n[:1]|lower ~ n[1:] }}{{ ', ' if not loop.last }}{% endfor %}.{% endif %}</p>
+      {% endif %}
+      <p class="tenue piccolo">{% if accesa[k] %}Acceso per {{ accesa[k]|map(attribute='nome')|join(', ') }}{% else %}Non ancora acceso per nessun dealer{% endif %}</p>
+      <details class="ripiega">
+        <summary>Cambia nome e permessi</summary>
+        <form method="post" class="modulo">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="modifica"><input type="hidden" name="chiave" value="{{ k }}">
+          <label class="campo"><span>Nome del ruolo</span><input name="nome" value="{{ v.nome }}" required maxlength="40"></label>
+          {% if not partner %}{{ cosa_puo(permessi[k], v.spente or []) }}
+          <label class="spunta"><input type="checkbox" name="applica" value="1" {{ 'checked' if accesa[k] }}> Vale anche per i dealer che l'hanno già acceso{% if accesa[k] %} ({{ accesa[k]|length }}){% endif %}</label>{% endif %}
+          <div class="modulo-piede"><button class="btn primario">{{ i('check', 's') }} Salva</button></div>
+        </form>
+        <form method="post" onsubmit="return confirm('Togliere il ruolo {{ v.nome }}? I dealer che l\'hanno acceso lo tengono.')" class="cs-ruolo-togli">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="togli"><input type="hidden" name="chiave" value="{{ k }}">
+          <button class="btn piccolo">Togli il ruolo</button>
+        </form>
+      </details>
+    </article>
     {% endfor %}
   </div>
   {% else %}
-  <div class="ios-vuoto"><b>Nessuna tipologia in più</b><span>Creane una qui a lato: poi la accendi per i dealer che la usano.</span></div>
+  <div class="ios-vuoto"><b>Nessun ruolo creato</b><span>Con «Nuovo ruolo» ne crei uno, con il nome e i permessi che vuoi.</span></div>
   {% endif %}
 </section>
 
-<section class="scheda cs-modulo-lato">
-  <h2>Nuova tipologia</h2>
+<section class="scheda cs-nuovo-ruolo" id="nuovo-ruolo">
+  <h2>{{ i('piu') }} Nuovo ruolo</h2>
   <form method="post" class="modulo">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <fieldset class="gruppo-campi"><legend>Chi è</legend>
-      <div class="campi-2">
-        <label class="campo largo"><span>Nome</span><input name="nome" required maxlength="40" placeholder="Es. Lavaggio" autocomplete="off"></label>
-        <label class="campo largo"><span>Per Getvingo è come</span>
-          <select name="base" data-base-permessi>{% for k, n in basi.items() %}<option value="{{ k }}" {{ 'selected' if k == 'preparatore' }}>{{ n }}</option>{% endfor %}</select></label>
-      </div>
-      <small class="tenue">La tipologia di base decide le statistiche e i permessi di partenza; qui sotto li cambi come vuoi.</small>
-    </fieldset>
-    <div data-permessi-nuova>{{ scelta_permessi(di_base['preparatore'], none) }}</div>
-    <div class="modulo-piede"><button class="btn primario">{{ i('piu', 's') }} Crea la tipologia</button></div>
+    <label class="campo"><span>Nome del ruolo</span><input name="nome" required maxlength="40" placeholder="Es. Lavaggio, Piazzalista, Officina interna" autocomplete="off"></label>
+    <div class="campo"><span>Chi lo usa</span>
+      <div class="scelta-tipo" role="radiogroup" aria-label="Chi lo usa">
+        <label><input type="radio" name="chi" value="concessionaria" checked data-chi> Persone della concessionaria</label>
+        <label><input type="radio" name="chi" value="partner" data-chi> Persone di un partner lavorazioni</label>
+      </div></div>
+    <div data-solo-concessionaria>
+      <label class="campo"><span>Pagina iniziale e menu</span>
+        <select name="base" data-base-permessi>{% for k, n in pagine_iniziali.items() %}<option value="{{ k }}" {{ 'selected' if k == 'backoffice' }}>{{ n }}</option>{% endfor %}</select>
+        <small class="tenue">Cosa trova appena entra. I permessi qui sotto partono da qui e li cambi come vuoi.</small></label>
+      {{ cosa_puo(di_base['backoffice'], []) }}
+    </div>
+    <p class="tenue piccolo" data-solo-partner hidden>Le persone dei partner vedono solo le auto che sono da loro: lavorazioni, arrivi, fine lavori e DDT di rientro.</p>
+    <div class="modulo-piede"><button class="btn primario">{{ i('piu', 's') }} Crea il ruolo</button></div>
   </form>
 </section>
-</div>
 {% endblock %}
 {% block script %}
 <script>
   (function () {
-    // 13/12/2026: scegliendo la tipologia di base i permessi partono dai suoi (poi si cambiano a mano)
+    // la pagina iniziale fa partire i permessi dai suoi (poi si cambiano a mano); "partner" non ha queste scelte
     var DI_BASE = {{ di_base|tojson }}, sel = document.querySelector('[data-base-permessi]');
-    var box = document.querySelector('[data-permessi-nuova]');
-    if (!sel || !box) return;
+    var conc = document.querySelector('[data-solo-concessionaria]'), part = document.querySelector('[data-solo-partner]');
+    if (!sel) return;
     sel.addEventListener('change', function () {
-      box.hidden = sel.value === 'fornitore';
       var p = DI_BASE[sel.value] || {};
-      box.querySelectorAll('[data-perm]').forEach(function (c) { c.checked = !!p[c.dataset.perm]; });
+      conc.querySelectorAll('[data-perm]').forEach(function (c) { c.checked = !!p[c.dataset.perm]; });
+    });
+    document.querySelectorAll('[data-chi]').forEach(function (r) {
+      r.addEventListener('change', function () {
+        var partner = document.querySelector('[data-chi]:checked').value === 'partner';
+        conc.hidden = partner; part.hidden = !partner;
+        conc.querySelectorAll('input, select').forEach(function (c) { c.disabled = partner; });
+      });
     });
   })();
 </script>

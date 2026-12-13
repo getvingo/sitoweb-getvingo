@@ -48,7 +48,7 @@ PAGINE_NON_VENDITORE = {
 def _limiti_del_venditore():
     u = g.get("utente")
     if u is not None and u.ruolo == "venditore" and (request.endpoint or "").split(".")[-1] in PAGINE_NON_VENDITORE:
-        abort(403, "Il venditore vede le sue vetture e quelle libere da vendere; movimentazioni, DDT, lavorazioni "
+        abort(403, "Il venditore vede i suoi veicoli e quelli liberi da vendere; movimentazioni, DDT, lavorazioni "
                    "e preparazioni le gestiscono le altre mansioni.")
 
 
@@ -390,7 +390,7 @@ REPARTI_DA_FARE = {"posizione": ("Senza DDT", "pin"), "viaggi": ("Viaggio", "cam
                    "preparazione": ("Preparazione", "brilla"), "consegna": ("Consegna", "bandiera")}
 
 
-def _da_fare_home(gruppi, attivi, per_veicolo=False):
+def _da_fare_home(gruppi, attivi, per_veicolo=False, ids=None):
     """"Da fare" della Home da computer (14/11/2026 sera): solo ciò che chiede un intervento, in tre fasce di
     urgenza (Adesso · Oggi · Prossimi giorni), una voce per auto (la più urgente) con l'azione da fare sulla riga.
     Le preparazioni regolari e le fini previste di oggi non ci sono: stanno in "Pronte oggi".
@@ -401,7 +401,11 @@ def _da_fare_home(gruppi, attivi, per_veicolo=False):
     ordine_fascia = {"adesso": 0, "oggi": 1, "prossimi": 2}
     voci = {}
 
+    from . import dashboard as _dash
+
     def aggiungi(reparto, fascia, etichetta, v, testo, url, azione=None, persone=(), ruoli=(), permesso=None):
+        if ids is not None and not _dash.della_sede(v, ids):
+            return  # 13/12/2026 sera: in Home scelta una sede, solo le sue auto
         if permesso and azione and g.utente.interno and not g.utente.puo(permesso):
             azione = ("Apri la scheda", url)  # 22/11/2026: chi non può farlo vede la voce, non il comando
         # 22/11/2026: "mia" per persona. 24/11/2026, richiesta dell'utente: anche per mansione quando il lavoro non
@@ -720,13 +724,15 @@ def home():
     from . import dashboard
     oggi = adesso().date()
     sede_id = request.args.get("sede", type=int)
-    attivi = dashboard.attive(sede_id)
+    # 13/12/2026 sera, richiesta dell'utente: scelta una sede (o un piazzale) TUTTA la Home mostra solo i suoi dati
+    ids = dashboard.sedi_filtro(sede_id)
+    attivi = dashboard.attive(ids)
     periodo = request.args.get("periodo") if request.args.get("periodo") in ("oggi", "domani", "7") else "oggi"
     # agenda: "amie" (Solo le mie / Tutte); "mie" resta al Da fare per urgenza in cima, come nella Home di prima
     mie_arg = request.args.get("amie")
     solo_mie = (mie_arg == "1") if mie_arg in ("0", "1") else g.utente.ruolo not in dashboard.RUOLI_TUTTO
     finestre = {"oggi": (oggi, oggi), "domani": (oggi + timedelta(days=1),) * 2, "7": (oggi, oggi + timedelta(days=6))}
-    agende = {k: dashboard.agenda(*d, sede_id=sede_id, solo_mie=solo_mie) for k, d in finestre.items()}
+    agende = {k: dashboard.agenda(*d, sede_id=ids, solo_mie=solo_mie) for k, d in finestre.items()}
     try:
         cal_dal = date.fromisoformat(request.args.get("dal", ""))
     except ValueError:
@@ -736,7 +742,8 @@ def home():
     cal_giorni = [cal_dal + timedelta(days=k) for k in range(7)]
     tipi_cal = ("preparazione", "lavorazione") + (("consegna",) if g.utente.puo("fissare_consegne") else ())
     # 24/11/2026 (controllo doppioni): i ritardi stanno solo in "Da fare", come dal telefono
-    eventi = [e for e in _eventi_calendario(cal_giorni[0], cal_giorni[-1], tipi_cal) if e["stato"] != "ritardo"]
+    eventi = [e for e in _eventi_calendario(cal_giorni[0], cal_giorni[-1], tipi_cal) if e["stato"] != "ritardo"
+              and dashboard.della_sede(e["v"], ids)]
     calendario = [(d, [e for e in eventi if e["data"] == d]) for d in cal_giorni]
     # 23/11/2026, richiesta dell'utente: dal telefono il calendario di lavorazioni e preparazioni per chi ne ha
     # diritto, e per Consegne (e chi fissa le consegne) anche le consegne fissate. Da oggi ai 6 giorni dopo.
@@ -744,15 +751,17 @@ def home():
     tipi_tel = ("preparazione", "lavorazione") + \
         (("consegna",) if g.utente.puo("fissare_consegne") else ())
     giorni_tel = [oggi + timedelta(days=k) for k in range(7)]
-    eventi_tel = [e for e in _eventi_calendario(giorni_tel[0], giorni_tel[-1], tipi_tel) if e["stato"] != "ritardo"]
+    eventi_tel = [e for e in _eventi_calendario(giorni_tel[0], giorni_tel[-1], tipi_tel) if e["stato"] != "ritardo"
+                  and dashboard.della_sede(e["v"], ids)]
     calendario_tel = [(d, [e for e in eventi_tel if e["data"] == d]) for d in giorni_tel]
     marche, n_marche = dashboard.stock_per_marca(attivi)
     # 22/11/2026 notte (scelta dell'utente): in cima urgenze e calendario come nella Home di prima (avviso danni,
     # Pronte oggi, Da fare per urgenza con il pulsante), sotto i dati della dashboard B1
     tutte, gruppi = _gruppi_home()
-    da_fare, totale_da_fare, mie_fare = _da_fare_home(gruppi, tutte)
-    danni = Danno.query.filter(Danno.risolto_at.is_(None), Danno.rimosso.is_(False)).order_by(Danno.segnalato_at.desc()).all()
-    pronte_oggi = [e for e in _eventi_calendario(oggi, oggi) if e["stato"] != "ritardo"]
+    da_fare, totale_da_fare, mie_fare = _da_fare_home(gruppi, tutte, ids=ids)
+    danni = [d for d in Danno.query.filter(Danno.risolto_at.is_(None), Danno.rimosso.is_(False)).order_by(Danno.segnalato_at.desc())
+             if dashboard.della_sede(d.veicolo, ids)]
+    pronte_oggi = [e for e in _eventi_calendario(oggi, oggi) if e["stato"] != "ritardo" and dashboard.della_sede(e["v"], ids)]
     # 04/12/2026, richiesta dell'utente: dal telefono l'amministratore sceglie "Per te" (Tocca e Da fare per te) o
     # "Dashboard" (la Home da computer, adattata allo schermo stretto); la scelta resta nella sessione
     admin_tel = g.utente.ruolo == "admin"
@@ -764,10 +773,10 @@ def home():
         REPARTI_DA_FARE=REPARTI_DA_FARE, danni=danni, pronte_oggi=pronte_oggi,
         ora=adesso(), data_lunga=dashboard.data_lunga(oggi), sede_id=sede_id,
         sedi=Sede.query.filter_by(attiva=True, tipo="propria").filter(Sede.sede_legale.isnot(True)).order_by(Sede.nome).all(),
-        giornata=dashboard.giornata(sede_id), marche=marche, n_marche=n_marche, n_attivi=len(attivi),
+        giornata=dashboard.giornata(ids), marche=marche, n_marche=n_marche, n_attivi=len(attivi),
         periodo=periodo, agenda=agende[periodo], conta_agenda={k: len(v) for k, v in agende.items()}, solo_mie=solo_mie,
         calendario=calendario, cal_dal=cal_dal, giorni_brevi=dashboard.GIORNI_BREVI, mesi=dashboard.MESI,
-        piazzali=dashboard.piazzali(attivi), registro=dashboard.registro_oggi(), fornitori=dashboard.fornitori_30(),
+        piazzali=dashboard.piazzali(attivi, ids), registro=dashboard.registro_oggi(ids=ids), fornitori=dashboard.fornitori_30(ids),
         compiti=dashboard.compiti_telefono(), timedelta=timedelta, calendario_tel=calendario_tel, tipi_tel=tipi_tel)
 
 
@@ -1302,13 +1311,18 @@ def _dati_mappa(risultati):
     auto = []
     for v in risultati:
         lat, lon, stimata = v.lat, v.lon, False
-        if lat is None and v.stato == "in_sede" and v.sede is not None and v.sede.lat is not None:
-            lat, lon, stimata = v.sede.lat, v.sede.lon, True
+        fuori = bool(v.fuori_posto)
+        # 13/12/2026 sera, richiesta dell'utente: spostata senza DDT → sulla mappa solo l'ultima posizione regolare
+        # (il suo luogo), non il punto del GPS (03/12: un'auto abbinata con la posizione approssimativa finiva a
+        # chilometri dal piazzale e non si vedeva più)
+        if (lat is None or fuori) and v.stato == "in_sede" and v.sede is not None and v.sede.lat is not None:
+            lat, lon, stimata = v.sede.lat, v.sede.lon, not fuori
         if lat is None:
             continue
         auto.append({"lat": lat, "lon": lon, "fase": v.fase, "stato": Veicolo.FASI[v.fase], "sede": v.sede_id,
                      "titolo": v.descrizione,
-                     "sotto": (v.targa or "VIN …" + v.vin[-8:]) + (" · posizione del luogo, non ancora la sua" if stimata else ""),
+                     "sotto": (v.targa or "VIN …" + v.vin[-8:]) + (" · posizione del luogo, non ancora la sua" if stimata else "")
+                              + (" · spostata senza DDT: ultima posizione regolare, da regolarizzare" if fuori else ""),
                      "url": url_for("main.veicolo", veicolo_id=v.id), "trova": url_for("main.trova", veicolo_id=v.id),
                      "id": v.id})
     # tutti i piazzali con la posizione, anche vuoti, più i luoghi dove ci sono auto ferme
@@ -1367,7 +1381,7 @@ def piazzale():
     # 13/12/2026: prima le sedi della concessionaria, poi i luoghi fuori sede (esposizioni, conto visione…)
     sedi_proprie = sorted({v.sede for v in risultati if _zona_stock(v).startswith("sede-")},
                           key=lambda x: (x.tipo != "propria", x.nome))
-    gruppi = [{"chiave": "fuori", "titolo": "Fuori sede · spostate senza DDT", "icona": "attenzione",
+    gruppi = [{"chiave": "fuori", "titolo": "DDT da regolarizzare", "icona": "attenzione",
                "voci": per_zona["fuori"], "fuori": True}] if "fuori" in per_zona else []
     gruppi += [{"chiave": f"sede-{sd.id}", "titolo": sd.nome + ("" if sd.tipo == "propria" else " · fuori sede"),
                 "icona": "piazzale" if sd.tipo == "propria" else "pin", "fuori": sd.tipo != "propria",
@@ -3562,9 +3576,9 @@ def prendi_vettura(veicolo_id):
         abort(403)
     if request.form.get("azione") == "lascia" and v.venditore_id == g.utente.id:
         v.venditore_id = None
-        flash(f"{v.descrizione} è di nuovo tra le vetture libere.", "ok")
+        flash(f"{v.descrizione} è di nuovo tra i veicoli liberi.", "ok")
     elif v.venditore_id is None:
         v.venditore_id = g.utente.id
-        flash(f"{v.descrizione} ora è tra le tue vetture.", "ok")
+        flash(f"{v.descrizione} ora è tra i tuoi veicoli.", "ok")
     db.session.commit()
     return redirect(request.form.get("torna") or url_for("main.veicolo", veicolo_id=v.id))

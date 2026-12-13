@@ -58,13 +58,13 @@
   <button class="primario" onclick="window.print()">Stampa o salva in PDF</button>
 </div>
 {% if st.fuori_scala %}<div class="comandi" style="display:block;text-align:left;color:#C2410C"><b>Prima di stampare, controlla questi dati:</b>
-  <ul style="margin:6px 0 0;padding-left:18px">{% for a in st.fuori_scala %}<li>{{ a }}</li>{% endfor %}</ul></div>{% endif %}
+  <ul style="margin:var(--sp-2) 0 0;padding-left:18px">{% for a in st.fuori_scala %}<li>{{ a }}</li>{% endfor %}</ul></div>{% endif %}
 <main class="foglio">
   <header class="testa">
     <div>
       <p class="sopra">Report del tempo risparmiato</p>
       <h1>{{ p.nome }}</h1>
-      <div style="color:#6E6E73;margin-top:4px">{{ {'concessionaria': 'Concessionaria', 'rivenditore': 'Rivenditore'}.get(p.tipo_cliente or 'concessionaria') }}{{ ' · ' ~ p.comune if p.comune }}{{ ' (' ~ p.provincia ~ ')' if p.provincia }}{{ ' · ' ~ p.marchi if p.marchi }}</div>
+      <div style="color:#6E6E73;margin-top:var(--sp-1)">{{ {'concessionaria': 'Concessionaria', 'rivenditore': 'Rivenditore'}.get(p.tipo_cliente or 'concessionaria') }}{{ ' · ' ~ p.comune if p.comune }}{{ ' (' ~ p.provincia ~ ')' if p.provincia }}{{ ' · ' ~ p.marchi if p.marchi }}</div>
     </div>
     <div class="meta"><img src="{{ url_for('static', filename='logo.svg') }}" alt="getvingo"><br>{{ oggi.strftime('%d/%m/%Y') }}<br>a cura di {{ autore }}</div>
   </header>
@@ -119,7 +119,7 @@
     <div><b>{{ n(V.rende, 1) if V.rende else '—' }}×</b><span>il valore del tempo risparmiato sul costo</span></div>
     <div><b>{{ n(V.netto_anno) }} €</b><span>il primo anno, tolti attivazione, stock iniziale e canoni{{ (' · in pari dal mese ' ~ V.pareggio) if V.pareggio }}</span></div>
   </div>
-  {% if V.attesa %}<p style="margin-top:14px">Ogni mese senza Getvingo vale circa <b>{{ n(V.attesa) }} €</b> di tempo che si potrebbe dedicare a vendere e consegnare.</p>{% endif %}
+  {% if V.attesa %}<p style="margin-top:var(--sp-4)">Ogni mese senza Getvingo vale circa <b>{{ n(V.attesa) }} €</b> di tempo che si potrebbe dedicare a vendere e consegnare.</p>{% endif %}
   {% endif %}
 
   <p class="nota">Come è calcolato: le volte al mese vengono dai numeri che ci avete dato{{ ' (dove mancavano abbiamo usato valori prudenti)' if st.proposti }}, con 21 giorni lavorativi al mese; i minuti di oggi e con Getvingo sono indicati per ogni attività; un'ora di lavoro vale {{ n(st.dati.costo_ora) }} €. Il primo anno tiene conto dell'avvio (il primo mese si risparmia la metà, il secondo l'80%) e degli adesivi per tutti i veicoli in stock. È una stima, non un impegno contrattuale.</p>

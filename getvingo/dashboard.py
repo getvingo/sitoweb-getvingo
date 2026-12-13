@@ -34,10 +34,43 @@ def data_lunga(d):
     return f"{GIORNI[d.weekday()].capitalize()} {d.day} {MESI[d.month - 1]} {d.year}"
 
 
+def sedi_filtro(sede_id):
+    """13/12/2026 sera, richiesta dell'utente: in Home, scelta una sede, si vedono solo i dati di quella sede (e dei suoi
+    piazzali) o di quel piazzale. None = tutte le sedi; altrimenti l'insieme degli id."""
+    if not sede_id:
+        return None
+    ids = {sede_id}
+    ids |= {s.id for s in Sede.query.filter(Sede.sede_rif_id == sede_id, Sede.tipo == "propria")}
+    return frozenset(ids)
+
+
+def della_sede(v, ids):
+    """L'auto riguarda la sede scelta: è lì, è in viaggio da o verso lì, è da un partner partita da lì, si consegna lì."""
+    if ids is None:
+        return True
+    if v is None:
+        return False
+    if isinstance(ids, int):
+        ids = {ids}
+    if v.sede_id in ids or v.consegna_sede_id in ids:
+        return True
+    m = v.movimento_aperto
+    if m is not None and (m.da_sede_id in ids or m.a_sede_id in ids):
+        return True
+    if v.fase in ("lavorazione", "da_ritirare"):
+        arrivo = v.ultimo_arrivo
+        return arrivo is not None and arrivo.da_sede_id in ids
+    return False
+
+
+def _ids(sede_id):
+    return {sede_id} if isinstance(sede_id, int) else sede_id
+
+
 def attive(sede_id=None):
+    ids = _ids(sede_id)
     q = Veicolo.query.filter(Veicolo.stato != "consegnato")
-    return [v for v in q.all() if not sede_id or v.sede_id == sede_id
-            or (v.movimento_aperto and sede_id in (v.movimento_aperto.da_sede_id, v.movimento_aperto.a_sede_id))]
+    return [v for v in q.all() if della_sede(v, ids)]
 
 
 def _stati():
@@ -137,8 +170,10 @@ def agenda(dal, al, sede_id=None, solo_mie=False):
     io, ruolo = g.utente.id, g.utente.ruolo
     voci = []
 
+    ids = _ids(sede_id)
+
     def tiene(m):
-        return not sede_id or sede_id in (m.da_sede_id, m.a_sede_id)
+        return not ids or m.da_sede_id in ids or m.a_sede_id in ids
 
     movimenti = (Movimento.query.join(Ddt, Movimento.ddt_id == Ddt.id).filter(Ddt.annullato_at.is_(None))
                  .filter(((Movimento.partenza_at >= inizio) & (Movimento.partenza_at < fine))
@@ -182,7 +217,7 @@ def agenda(dal, al, sede_id=None, solo_mie=False):
     # consegne al cliente confermate (senza DDT verso il cliente: la consegna in sede)
     for v in Veicolo.query.filter(Veicolo.stato == "consegnato", Veicolo.consegnato_at >= inizio,
                                   Veicolo.consegnato_at < fine).all():
-        if v.trasferita_a or (sede_id and v.sede_id != sede_id):
+        if v.trasferita_a or not della_sede(v, ids):
             continue
         if solo_mie and v.venditore_id != io:
             continue
@@ -193,7 +228,7 @@ def agenda(dal, al, sede_id=None, solo_mie=False):
     for p in (Preparazione.query.filter(Preparazione.pronta_entro_at >= inizio, Preparazione.pronta_entro_at < fine).all()
               if funzioni.del_dealer("preparazione") else []):  # 12/12/2026: niente preparazioni se il dealer non le ha
         v = p.veicolo
-        if sede_id and v.sede_id != sede_id:
+        if not della_sede(v, ids):
             continue
         if solo_mie and v.venditore_id != io and not any(f.utente_id == io for f in p.fasi):
             continue
@@ -229,7 +264,7 @@ def giornata(sede_id=None):
         for v, m in elenco:
             if not (m and m.con_lavorazione) or m.lavorazione_completata_at or not m.lavorazione_prevista_at:
                 continue
-            if sede_id and v.sede_id != sede_id:
+            if not della_sede(v, _ids(sede_id)):
                 continue
             if m.giorni_ritardo:
                 ritardo += 1
@@ -265,11 +300,14 @@ def stock_per_marca(veicoli, quante=6):
     return righe[:quante], len(righe)
 
 
-def piazzali(veicoli):
-    """Sedi e piazzali della concessionaria (ed esposizioni con auto): vetture presenti e posti."""
+def piazzali(veicoli, ids=None):
+    """Sedi e piazzali della concessionaria (ed esposizioni con auto): vetture presenti e posti. ids: solo la sede
+    scelta in Home e i suoi piazzali (13/12/2026 sera)."""
     presenti = Counter(v.sede_id for v in veicoli if v.stato == "in_sede" and v.sede_id)
     out = []
     for s in Sede.query.filter_by(attiva=True).order_by(Sede.nome).all():
+        if ids is not None and s.id not in ids:
+            continue
         if s.tipo != "propria" and not (s.tipo == "esposizione" and presenti.get(s.id)):
             continue
         if s.sede_legale:  # la sede legale è un indirizzo, non un piazzale (scelta dell'utente 22/11/2026)
@@ -302,19 +340,23 @@ def _frase(a):
     }.get(a.tipo, a.nome if hasattr(a, "nome") else a.tipo)
 
 
-def registro_oggi(quante=8):
+def registro_oggi(quante=8, ids=None):
     dal, _ = _giorno(adesso().date())
     q = Azione.query.filter(Azione.at >= dal, Azione.ripristinata_at.is_(None))
     if g.utente.venditore:  # 23/11/2026 sera: solo le attività sulle sue vetture
         q = q.filter(Azione.veicolo_id.in_(db.session.query(Veicolo.id).filter(Veicolo.venditore_id == g.utente.id)))
-    azioni = q.order_by(Azione.at.desc()).limit(quante).all()
+    if ids is not None:  # 13/12/2026 sera: solo le auto della sede scelta in Home
+        azioni = [a for a in q.order_by(Azione.at.desc()).limit(200) if della_sede(db.session.get(Veicolo, a.veicolo_id), ids)][:quante]
+    else:
+        azioni = q.order_by(Azione.at.desc()).limit(quante).all()
     return [{"at": a.at, "chi": a.utente.nome if a.utente else "—", "frase": _frase(a),
              "url": url_for("main.veicolo", veicolo_id=a.veicolo_id)} for a in azioni]
 
 
-def fornitori_30():
+def fornitori_30(ids=None):
     """Fornitori esterni, ultimi 30 giorni: auto da loro ora, lavori finiti, finiti entro la fine prevista,
-    ritardo medio (giorni lavorativi oltre la fine prevista), in ritardo ora."""
+    ritardo medio (giorni lavorativi oltre la fine prevista), in ritardo ora. ids: solo le auto partite dalla sede
+    scelta in Home (13/12/2026 sera)."""
     dal = adesso() - timedelta(days=30)
     righe = {}
 
@@ -324,12 +366,16 @@ def fornitori_30():
     for sede, elenco in servizi.presso_fornitori():
         r = riga(sede)
         for v, m in elenco:
+            if ids is not None and not della_sede(v, ids):
+                continue
             r["ora"] += 1
             if m and m.con_lavorazione and not m.lavorazione_completata_at and m.giorni_ritardo:
                 r["ritardo_ora"] += 1
     finiti = Movimento.query.filter(Movimento.lavorazione_completata_at >= dal).all()
     for m in finiti:
         if not m.con_lavorazione or not m.lavorazione_prevista_at:
+            continue
+        if ids is not None and m.da_sede_id not in ids:
             continue
         r = riga(m.sede_arrivo_effettiva)
         r["finiti"] += 1
@@ -343,6 +389,8 @@ def fornitori_30():
         r["pct"] = round(100 * r["entro"] / r["finiti"]) if r["finiti"] else None
         r["ritardo_medio"] = (sum(r["ritardi"]) / len(r["ritardi"])) if r["ritardi"] else None
         out.append(r)
+    if ids is not None:
+        out = [r for r in out if r["ora"] or r["finiti"]]
     out.sort(key=lambda r: (-r["ora"], -r["finiti"], r["nome"]))
     return out
 

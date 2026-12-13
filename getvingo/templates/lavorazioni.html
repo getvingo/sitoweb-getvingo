@@ -42,7 +42,7 @@
 <p class="legenda-calendario"><span class="ev fine_prevista">Da finire</span> <span class="ev ritardo">In ritardo</span> <span class="ev lavoro_finita">Finita</span></p>
 {{ calendario_mese(calendario, url_for('main.lavorazioni', stato=st, lavorazione=tp, tipologia=tl, modo='calendario', mese=calendario.prec),
                    url_for('main.lavorazioni', stato=st, lavorazione=tp, tipologia=tl, modo='calendario', mese=calendario.succ), tipi_evento) }}
-<p class="tenue piccolo" style="margin-top:8px">Per spostare una fine prevista: nell'elenco, “Cambia la fine prevista” sulla carta dell'auto.</p>
+<p class="tenue piccolo" style="margin-top:var(--sp-2)">Per spostare una fine prevista: nell'elenco, “Cambia la fine prevista” sulla carta dell'auto.</p>
 {% else %}
 {# Elenco a righe (13/11/2026): una riga per auto, colore dello stato sul bordo e sulla pillola, un'azione
    sola (quella che serve adesso); le altre nella riga che si apre con "⋯" #}

@@ -12,5 +12,5 @@
   <p><b>A chi.</b> Solo alle persone della tua azienda e ai fornitori coinvolti in uno spostamento (es. la carrozzeria che riceve l'auto vede il DDT). Nessun dato viene venduto o usato per pubblicità.</p>
   <p><b>I tuoi diritti.</b> Puoi chiedere di vedere, correggere o cancellare i tuoi dati, o opporti al trattamento, scrivendo all'amministratore della tua azienda. Puoi anche rivolgerti al Garante per la protezione dei dati personali (garanteprivacy.it).</p>
 </div>
-<p style="margin-top:16px"><a class="btn torna-indietro" href="{{ url_for('main.home') if g.utente else url_for('auth.login') }}">{{ i('indietro', 's') }} Torna al portale</a></p>
+<p style="margin-top:var(--sp-4)"><a class="btn torna-indietro" href="{{ url_for('main.home') if g.utente else url_for('auth.login') }}">{{ i('indietro', 's') }} Torna al portale</a></p>
 {% endblock %}

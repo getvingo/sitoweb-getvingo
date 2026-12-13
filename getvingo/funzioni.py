@@ -52,13 +52,13 @@ CATALOGO = [
      "Caricamento delle anagrafiche delle auto da file CSV.", "carica",
      ("admin.importa",)),
     ("catalogo", "Strumenti", "Catalogo e uniforma dati",
-     "Catalogo delle vetture, loghi dal catalogo e correzione dei dati già caricati.", "archivio",
+     "Catalogo dei veicoli, loghi dal catalogo e correzione dei dati già caricati.", "archivio",
      ("admin.catalogo", "admin.catalogo_loghi", "admin.uniforma_auto")),
     ("adesivi_telefono", "Strumenti", "Scrivi adesivi dal telefono",
      "Scrittura degli adesivi NFC da Android e link da scrivere con iPhone.", "nfc",
      ("admin.scrivi_adesivi", "admin.registra_adesivo", "admin.adesivi_iphone")),
     ("strumenti_test", "Strumenti", "Strumenti per i test",
-     "Vedi il portale come…, firme facoltative, vetture di prova e Svuota.", "gestione",
+     "Vedi il portale come…, firme facoltative, veicoli di prova e Svuota.", "gestione",
      ("admin.vedi_come", "admin.firme_facoltative", "admin.carica_prova", "admin.svuota")),
 ]
 CHIAVI = [c[0] for c in CATALOGO]
@@ -164,14 +164,26 @@ def extra(org):
 
 
 def ordine_tipologie(org):
-    """Chiavi di tutte le tipologie: quelle di Getvingo, ognuna seguita dalle sue tipologie in più."""
+    """Chiavi di tutte le tipologie: prima quelle di Getvingo, poi i ruoli nuovi. 13/12/2026 sera, richiesta
+    dell'utente: un ruolo nuovo è un ruolo a sé, non una "sottocategoria" messa sotto la sua base; i ruoli dei
+    partner restano in fondo, dopo il Partner lavorazioni."""
     from .models import Utente
     piu = extra(org)
-    out = []
-    for ruolo in Utente.RUOLI:
-        out.append(ruolo)
-        out += [k for k, v in piu.items() if v["base"] == ruolo]
-    return out
+    interni = [r for r in Utente.RUOLI if r != "fornitore"]
+    return (interni + [k for k, v in piu.items() if v["base"] != "fornitore"]
+            + ["fornitore"] + [k for k, v in piu.items() if v["base"] == "fornitore"])
+
+
+# 13/12/2026 sera, richiesta dell'utente: ruoli nuovi "a piacimento", con cosa possono e non possono fare. Oltre alle
+# autorizzazioni, le sezioni del portale che il ruolo vede (le altre si spengono solo per lui, come in «Cosa può fare»)
+SEZIONI_RUOLO = ["lavorazioni", "preparazione", "consegne", "danni", "ddt_multiplo", "trasferimento", "trova_auto",
+                 "calendario", "statistiche", "file", "assistente_ia"]
+# pagina iniziale e menu di un ruolo nuovo: per Getvingo è la sua tipologia di base (statistiche uguali per tutti)
+PAGINE_INIZIALI = {"backoffice": "Ufficio: DDT, ritiri, lavorazioni e dati delle auto",
+                   "consegne": "Spostamenti: tocca l'adesivo, ritiri e consegne",
+                   "preparatore": "Preparazione delle auto per la consegna",
+                   "venditore": "Vendite: i suoi veicoli e quelli liberi",
+                   "resp_commerciale": "Coordinamento di vendite e consegne"}
 
 
 def base_di(chiave, org=None):
@@ -211,7 +223,7 @@ def crea_tipologia(org, base, nome, chi):
     chiave = f"t{n}"
     piu[chiave] = {"nome": nome, "base": base}
     dati["storia"].append({"quando": adesso().strftime("%d/%m/%Y %H:%M"), "chi": chi, "funzione": "tipologia:" + chiave,
-                           "accesa": True, "testo": f"Nuova tipologia {nome} (per Getvingo: {nome_ruolo(base, org)})"})
+                           "accesa": True, "testo": f"Nuovo ruolo {nome} (pagina iniziale come {nome_ruolo(base, org)})"})
     dati["storia"] = dati["storia"][-STORIA_MAX:]
     org.funzioni = json.dumps(dati, ensure_ascii=False)
     g.pop("_mansioni", None)
@@ -229,7 +241,7 @@ def tipologie_globali():
             and v.get("base") != "admin" and (v.get("nome") or "").strip()}
 
 
-def crea_globale(base, nome, permessi_scelti=None):
+def crea_globale(base, nome, permessi_scelti=None, spente=None):
     """13/12/2026, richiesta dell'utente: ogni tipologia di Getvingo ha anche i suoi permessi (permessi_scelti =
     {azione: bool}); valgono per ogni dealer che la accende (copiati in attiva_globale)."""
     from . import console
@@ -244,6 +256,8 @@ def crea_globale(base, nome, permessi_scelti=None):
     voci[chiave] = {"nome": nome, "base": base}
     if permessi_scelti is not None:
         voci[chiave]["permessi"] = _solo_diversi(base, permessi_scelti)
+    if spente is not None:
+        voci[chiave]["spente"] = sorted(k for k in spente if k in SEZIONI_RUOLO)
     org.impostazioni = json.dumps(dati, ensure_ascii=False)
     return chiave
 
@@ -264,7 +278,7 @@ def permessi_globale(chiave):
     return out
 
 
-def modifica_globale(chiave, nome=None, permessi_scelti=None, applica_ai_dealer=False, chi=""):
+def modifica_globale(chiave, nome=None, permessi_scelti=None, applica_ai_dealer=False, chi="", spente=None):
     """Rinomina e/o cambia i permessi di una tipologia di Getvingo. Con applica_ai_dealer i dealer che l'hanno già
     accesa prendono i permessi nuovi (altrimenti tengono i loro). Ritorna i dealer aggiornati."""
     from . import console
@@ -278,12 +292,20 @@ def modifica_globale(chiave, nome=None, permessi_scelti=None, applica_ai_dealer=
         voce["nome"] = nome
     if permessi_scelti is not None:
         voce["permessi"] = _solo_diversi(voce["base"], permessi_scelti)
+    if spente is not None:
+        voce["spente"] = sorted(k for k in spente if k in SEZIONI_RUOLO)
     org.impostazioni = json.dumps(dati, ensure_ascii=False)
     aggiornati = []
-    if applica_ai_dealer and permessi_scelti is not None:
+    if applica_ai_dealer and (permessi_scelti is not None or spente is not None):
         for o in Organizzazione.query.filter(Organizzazione.piattaforma.isnot(True)):
             if chiave in extra(o):
-                imposta_permessi(o, chiave, permessi_globale(chiave), chi)
+                if permessi_scelti is not None:
+                    imposta_permessi(o, chiave, permessi_globale(chiave), chi)
+                if spente is not None:
+                    m = mansioni(o).get(chiave)
+                    if m is not None:
+                        altre = [k for k in m["spente"] if k not in SEZIONI_RUOLO]
+                        imposta_mansioni(o, {chiave: {"nome": m["nome"], "max": m["max"], "spente": sorted(altre + voce["spente"])}}, chi)
                 aggiornati.append(o)
     return aggiornati
 
@@ -310,6 +332,8 @@ def attiva_globale(org, chiave, chi):
     piu[chiave] = {"nome": voce["nome"], "base": voce["base"], "globale": True}
     if voce.get("permessi"):  # 13/12/2026: i permessi decisi per la tipologia di Getvingo
         dati.setdefault("ruoli", {}).setdefault(chiave, {})["permessi"] = dict(voce["permessi"])
+    if voce.get("spente"):  # 13/12/2026 sera: le sezioni che il ruolo non vede
+        dati.setdefault("ruoli", {}).setdefault(chiave, {})["spente"] = list(voce["spente"])
     dati["storia"].append({"quando": adesso().strftime("%d/%m/%Y %H:%M"), "chi": chi, "funzione": "tipologia:" + chiave,
                            "accesa": True, "testo": f"Tipologia di Getvingo {voce['nome']} accesa"})
     dati["storia"] = dati["storia"][-STORIA_MAX:]
@@ -532,7 +556,7 @@ NOMI_AUT = {a[0]: a[1] for a in AUTORIZZAZIONI}
 DESCR_RUOLI = {
     "admin": "Tutto, compresa la Gestione del portale del dealer.",
     "backoffice": "Ufficio: DDT, ritiri, lavorazioni dei partner, dati delle auto.",
-    "venditore": "Le sue vetture e quelle libere da vendere, note e consegne.",
+    "venditore": "I suoi veicoli e quelli liberi da vendere, note e consegne.",
     "consegne": "Sposta le auto con il DDT, ritiri e consegne al cliente.",
     "preparatore": "Prepara le auto per la consegna e verifica i danni.",
     "resp_commerciale": "Coordina vendite e consegne, vede le statistiche.",

@@ -116,9 +116,9 @@
     {% endfor %}
     {% elif g.utente.venditore %}
     {# 23/11/2026: il venditore vede le sue vetture, quelle libere e le sue consegne #}
-    <a href="{{ url_for('main.home') }}" class="{{ 'attivo' if ep == 'main.home' }}">{{ i('home') }}<span>Le mie vetture</span></a>
+    <a href="{{ url_for('main.home') }}" class="{{ 'attivo' if ep == 'main.home' }}">{{ i('home') }}<span>I miei veicoli</span></a>
     <a href="{{ url_for('main.piazzale') }}" class="{{ 'attivo' if ep in ('main.piazzale', 'main.cerca', 'main.veicolo') and request.args.get('vista') != 'libere' }}">{{ i('pin') }}<span>Veicoli in stock</span></a>
-    <a href="{{ url_for('main.piazzale', vista='libere') }}" class="{{ 'attivo' if ep == 'main.piazzale' and request.args.get('vista') == 'libere' }}">{{ i('auto') }}<span>Vetture libere</span></a>
+    <a href="{{ url_for('main.piazzale', vista='libere') }}" class="{{ 'attivo' if ep == 'main.piazzale' and request.args.get('vista') == 'libere' }}">{{ i('auto') }}<span>Veicoli liberi</span></a>
     {% if funzione('consegne') %}<a href="{{ url_for('main.consegne') }}" class="{{ 'attivo' if ep == 'main.consegne' }}">{{ i('bandiera') }}<span>Consegne</span></a>{% endif %}
     {# 23/11/2026 sera: i DDT delle sue auto vendute e delle movimentazioni fatte da lui #}
     <a href="{{ url_for('main.archivio_ddt') }}" class="{{ 'attivo' if ep.startswith('main.ddt') or ep == 'main.archivio_ddt' }}">{{ i('doc') }}<span>DDT</span></a>
@@ -142,7 +142,7 @@
   {% if g.utente.interno and not console %}
   <span class="bl-linea" role="separator"></span>
   <div class="bl-stati">
-    <span class="bl-titolo">Vetture per stato</span>
+    <span class="bl-titolo">Veicoli per stato</span>
     {% for s in stati_vetture() %}
     <a href="{{ s.url }}" class="bl-stato st-{{ s.chiave }}"><span class="bl-pallino" aria-hidden="true"></span>
       <span class="bl-stato-t"><b>{{ s.nome }}</b><small>{{ s.nota }}</small></span><span class="bl-n">{{ s.n if s.n is not none else '' }}</span></a>
@@ -190,7 +190,7 @@
       {% endif %}
       {% if g.utente.interno and funzione('danni') and not console %}<a href="{{ url_for('main.danni') }}" class="{{ 'attivo' if ep in ('main.danni', 'main.nuovo_danno', 'main.danno') }}">{{ i('attenzione', 's') }} Danni{% if danni_aperti_n %} <span class="nav-conta" aria-label="{{ danni_aperti_n }} da verificare">{{ danni_aperti_n }}</span>{% endif %}</a>{% endif %}
     </nav>
-    <div style="display:flex;align-items:center;gap:10px">
+    <div style="display:flex;align-items:center;gap:var(--sp-2)">
     <details class="menu-utente">
       <summary aria-label="Menu utente"><span class="avatar">{{ g.utente.nome|iniziali }}</span></summary>
       <div class="menu-tendina">

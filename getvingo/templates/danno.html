@@ -7,7 +7,7 @@
   {% if d.aperto %}<span class="badge danno">Da verificare</span>{% else %}<span class="badge chiuso">Risolto</span>{% endif %}
 </div>
 
-<a class="voce" href="{{ url_for('main.veicolo', veicolo_id=d.veicolo_id) }}" style="margin-bottom:14px">
+<a class="voce" href="{{ url_for('main.veicolo', veicolo_id=d.veicolo_id) }}" style="margin-bottom:var(--sp-4)">
   <span class="tondo {{ 'danno' if d.aperto }}">{{ i('auto') }}</span>
   <div class="corpo"><h3>{{ d.veicolo.descrizione }}{{ condizione(d.veicolo) }}{{ targa(d.veicolo) }}</h3><div class="tenue piccolo">{{ d.veicolo.vin|vin }}</div></div>
   {{ i('chevron') }}
@@ -47,7 +47,7 @@
       <input type="file" data-foto-input accept="image/*" capture="environment" multiple hidden>
     </label>
     <div class="anteprime" data-foto-anteprime></div>
-    <p class="tenue piccolo" data-foto-stato style="margin:6px 0 14px">Obbligatoria: almeno una foto che mostri il danno riparato (o che non c'era).</p>
+    <p class="tenue piccolo" data-foto-stato style="margin:var(--sp-2) 0 var(--sp-4)">Obbligatoria: almeno una foto che mostri il danno riparato (o che non c'era).</p>
     <label class="campo" style="margin:0"><span>Nota <span class="tenue">(facoltativa)</span></span>
       <input name="nota" maxlength="300" placeholder="Es. riparato in carrozzeria, era già presente…"></label>
   </div>

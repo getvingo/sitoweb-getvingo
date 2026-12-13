@@ -12,7 +12,7 @@
   <div class="cs-cliente-titolo">
     <div class="sopratitolo">{{ org.nome }} · Account</div>
     <h1>{{ u.nome }}</h1>
-    <p>{{ m.nome }}{% if m.nome != m.nome_base or m.extra %} <span class="tenue">(per Getvingo: {{ m.nome_base }})</span>{% endif %}
+    <p>{{ m.nome }}
       {% if u.qualifica %} · {{ u.qualifica }}{% endif %}{% if u.ruolo == 'fornitore' and u.sede %} · {{ u.sede.nome }}{% elif u.sede_lavoro %} · {{ u.sede_lavoro.nome }}{% endif %} ·
       {% if not u.attivo %}<span class="ios-badge grigio">Disattivato</span>{% elif u.invito_in_attesa %}<span class="ios-badge arancio">Invito in attesa</span>{% else %}<span class="tenue">ultimo accesso {{ u.ultimo_accesso_at|da_quanto if u.ultimo_accesso_at else 'mai' }}</span>{% endif %}</p>
   </div>

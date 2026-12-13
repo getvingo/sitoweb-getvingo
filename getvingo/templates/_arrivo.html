@@ -3,10 +3,10 @@
 {# Lavorazione lasciata da indicare alla partenza col tocco: va completata prima della chiusura #}
 {% macro lavorazione_da_indicare(d, lavorazioni, da='') %}
 {% if not g.utente.interno %}
-<p class="scheda bordo-da-fare" style="margin-top:16px">{{ i('chiave', 's') }} <b>Lavorazione non ancora indicata.</b>
+<p class="scheda bordo-da-fare" style="margin-top:var(--sp-4)">{{ i('chiave', 's') }} <b>Lavorazione non ancora indicata.</b>
   La indica la concessionaria: finché manca il DDT non si chiude. Chiedi a {{ g.utente.organizzazione.nome }} di completarla.</p>
 {% else %}
-<form method="post" action="{{ url_for('main.ddt_lavorazione', ddt_id=d.id) }}" data-una-volta class="scheda bordo-da-fare" style="margin-top:16px">
+<form method="post" action="{{ url_for('main.ddt_lavorazione', ddt_id=d.id) }}" data-una-volta class="scheda bordo-da-fare" style="margin-top:var(--sp-4)">
   {{ csrf_input() }}<input type="hidden" name="da" value="{{ da }}">
   <h3 style="margin-top:0">{{ i('chiave', 's') }} Lavorazione da indicare</h3>
   <p class="tenue piccolo">Senza lavorazione il DDT non si chiude all'arrivo.</p>

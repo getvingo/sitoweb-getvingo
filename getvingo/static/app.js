@@ -1,28 +1,36 @@
 // 13/12/2026, richiesta dell'utente: per proseguire serve la posizione ESATTA, non quella approssimativa
-// (iPhone con "Posizione esatta" spenta, Android con la sola rete: errori di chilometri). Si ascolta il GPS
-// finché il raggio dichiarato dal telefono scende sotto PRECISIONE_MAX metri (stesso valore di
-// servizi.PRECISIONE_MAX_M, che il server ricontrolla); dopo 25 secondi senza, errore con codice 4.
-window.GETVINGO_PRECISIONE_MAX = 50;
+// (iPhone con "Posizione esatta" spenta, Android con la sola rete: errori di chilometri). Poi, stesso giorno:
+// "la posizione con la precisione maggiore possibile, altrimenti la localizzazione nel piazzale non serve".
+// Si ascolta il GPS e si tiene la lettura migliore: a GETVINGO_PRECISIONE_OTTIMA m (o meno) si chiude subito;
+// sotto GETVINGO_PRECISIONE_MAX m (stesso valore di servizi.PRECISIONE_MAX_M, che il server ricontrolla) si
+// aspetta ancora qualche secondo perché il GPS affina; dopo 30 secondi senza, errore con codice 4.
+window.GETVINGO_PRECISIONE_MAX = 20;
+window.GETVINGO_PRECISIONE_OTTIMA = 5;
 window.getvingoPosizioneEsatta = function (ok, ko, avanza) {
   if (!navigator.geolocation) { ko({ code: 2 }); return; }
-  var migliore = null, finito = false, id = null, timer = null;
+  var migliore = null, finito = false, id = null, timer = null, affina = null;
   var fine = function (esito, dato) {
     if (finito) return;
     finito = true;
     if (id !== null) navigator.geolocation.clearWatch(id);
-    clearTimeout(timer);
+    clearTimeout(timer); clearTimeout(affina);
     esito(dato);
   };
   id = navigator.geolocation.watchPosition(function (p) {
-    if (!migliore || p.coords.accuracy < migliore.coords.accuracy) migliore = p;
-    if (p.coords.accuracy <= window.GETVINGO_PRECISIONE_MAX) fine(ok, p);
-    else if (avanza) avanza(Math.round(p.coords.accuracy));
+    if (!migliore || p.coords.accuracy <= migliore.coords.accuracy) migliore = p;
+    var acc = migliore.coords.accuracy;
+    if (acc <= window.GETVINGO_PRECISIONE_OTTIMA) return fine(ok, migliore);
+    if (acc <= window.GETVINGO_PRECISIONE_MAX && affina === null) {
+      affina = setTimeout(function () { fine(ok, migliore); }, 4000);  // buona: ancora 4 secondi per affinarla
+    }
+    if (avanza) avanza(Math.round(acc), acc <= window.GETVINGO_PRECISIONE_MAX);
   }, function (e) {
     if (e.code === 1 || !migliore) fine(ko, e);  // negata (o nessuna lettura): inutile aspettare
-  }, { enableHighAccuracy: true, maximumAge: 0, timeout: 25000 });
+  }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
   timer = setTimeout(function () {
+    if (migliore && migliore.coords.accuracy <= window.GETVINGO_PRECISIONE_MAX) return fine(ok, migliore);
     fine(ko, migliore ? { code: 4, precisione: Math.round(migliore.coords.accuracy) } : { code: 3 });
-  }, 25000);
+  }, 30000);
 };
 window.getvingoMotivoPosizione = function (e, verbo) {
   verbo = verbo || 'proseguire';
@@ -35,6 +43,10 @@ window.getvingoMotivoPosizione = function (e, verbo) {
            2: 'Posizione non disponibile: attiva il GPS / la localizzazione del telefono.',
            3: 'Il GPS non ha risposto in tempo: spostati all’aperto e riprova.' }[e && e.code] ||
          'Posizione non disponibile: attiva il GPS / la localizzazione del telefono.';
+};
+window.getvingoTestoAvanza = function (acc) {
+  return acc <= window.GETVINGO_PRECISIONE_MAX ? 'Posizione ±' + acc + ' m: la affino ancora un momento…'
+    : 'Posizione ancora approssimativa (±' + acc + ' m): aspetto il GPS preciso (entro ' + window.GETVINGO_PRECISIONE_MAX + ' m)…';
 };
 window.getvingoScriviPrecisione = function (form, p) {
   var acc = form.querySelector('input[name=acc]');
@@ -57,6 +69,32 @@ window.getvingoScriviPrecisione = function (form, p) {
       box.querySelector('[data-piva-facoltativa]').hidden = tipo !== 'cliente';
     };
     form.querySelectorAll('[name=tipo]').forEach(function (el) { el.addEventListener('change', aggiorna); });
+    aggiorna();
+  });
+
+  // 13/12/2026 sera, richiesta dell'utente: sede secondaria di un partner → solo partner, nome e indirizzo.
+  // Tipo, dati fiscali e firma (data-solo-principale) spariscono e non si inviano; il tipo segue il partner scelto
+  document.querySelectorAll('[data-struttura]').forEach(function (box) {
+    var form = box.closest('form'), scelta = box.querySelector('select[name=principale_id]');
+    var aggiorna = function () {
+      var r = box.querySelector('[name=struttura]:checked'), sec = !!r && r.value === 'secondaria';
+      form.querySelectorAll('[data-solo-principale]').forEach(function (el) {
+        el.hidden = sec;
+        el.querySelectorAll('input, select, textarea').forEach(function (c) { if (c.name !== 'tipo') c.disabled = sec; });
+      });
+      form.querySelectorAll('[data-solo-secondaria]').forEach(function (el) {
+        el.hidden = !sec;
+        el.querySelectorAll('input, select, textarea').forEach(function (c) { c.disabled = !sec; });
+      });
+      scelta.required = sec;
+      var opz = scelta.options[scelta.selectedIndex];
+      if (sec && opz && opz.dataset.tipo) {
+        var t = form.querySelector('[name=tipo][value="' + opz.dataset.tipo + '"]');
+        if (t) { t.checked = true; t.dispatchEvent(new Event('change', { bubbles: true })); }
+      }
+    };
+    box.querySelectorAll('[name=struttura]').forEach(function (el) { el.addEventListener('change', aggiorna); });
+    scelta.addEventListener('change', aggiorna);
     aggiorna();
   });
 
@@ -220,7 +258,7 @@ window.getvingoScriviPrecisione = function (form, p) {
         if (bottone) bottone.classList.remove('in-corso');
         if (errore) { errore.textContent = window.getvingoMotivoPosizione(err, 'confermare'); errore.hidden = false; }
       }, function (acc) {
-        if (errore) { errore.textContent = 'Posizione ancora approssimativa (±' + acc + ' m), aspetto quella esatta…'; errore.hidden = false; }
+        if (errore) { errore.textContent = window.getvingoTestoAvanza(acc); errore.hidden = false; }
       });
     });
   });

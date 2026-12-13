@@ -239,7 +239,7 @@
     <div class="auto-breve-vin con-impronta">{{ v.impronta|impronta(20) }}{{ v.vin|vin }}{% if v.targa %} <span class="targa">{{ v.targa }}</span>{% endif %}</div>
     {% if stato %}<div class="auto-breve-stato"><i aria-hidden="true"></i>{{ testo }}{% if v.sede and v.stato == 'in_sede' %} · {{ v.sede.nome }}{% endif %}</div>
     {{ dettaglio_stato(v, collegato=not dati) }}
-    {% set d = v.fuori_posto %}{% if d %}<div class="auto-breve-fuori">{{ i('attenzione', 's') }}<span><b>Spostata senza DDT</b> · ultima posizione a {{ metri(d) }} da {{ v.sede.nome }}: {{ indirizzo_posizione(v) }}</span></div>{% endif %}{% endif %}
+    {% set d = v.fuori_posto %}{% if d %}<div class="auto-breve-fuori">{{ i('attenzione', 's') }}<span><b>Spostata senza DDT</b> · ultima posizione regolare {{ v.sede.nome }} · da regolarizzare</span></div>{% endif %}{% endif %}
   </div>
 </{{ 'a' if dati else 'section' }}>
 {% endmacro %}

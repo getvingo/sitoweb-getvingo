@@ -45,7 +45,7 @@
   {% endif %}
 
   <div id="ricerca-telaio" hidden>
-    <div class="ricerca" style="margin-top:12px">{{ i('cerca') }}<input id="cerca-telaio" placeholder="Ultime cifre del telaio" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Cerca per telaio"></div>
+    <div class="ricerca" style="margin-top:var(--sp-3)">{{ i('cerca') }}<input id="cerca-telaio" placeholder="Ultime cifre del telaio" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Cerca per telaio"></div>
     <p class="tenue piccolo" id="aiuto-ricerca">Scrivi almeno 3 caratteri del telaio.</p>
     {% for sede, auto in per_sede %}
     <div class="lista risultati" data-sede="{{ sede.id }}">
@@ -58,14 +58,14 @@
     </div>
     {% endfor %}
   </div>
-  {% if raccolta %}<button type="button" class="btn-link piccolo" id="metodo-telaio" style="margin-top:10px">{{ i('cerca', 's') }} Cerca invece per telaio</button>{% endif %}
+  {% if raccolta %}<button type="button" class="btn-link piccolo" id="metodo-telaio" style="margin-top:var(--sp-2)">{{ i('cerca', 's') }} Cerca invece per telaio</button>{% endif %}
   <p class="tenue piccolo" id="poche-auto" hidden></p>
 
   <h2>3 · Trasporto</h2>
   <div class="scheda">
     {{ campi_movimento(valori, gruppi_sedi, causali, lavorazioni, vettori, nomi_utenti,
                        etichetta_conducente="Responsabile dello spostamento") }}
-    <p class="tenue piccolo" style="margin:-6px 0 12px">Chi si incarica del trasporto di tutte le auto e firma il DDT, anche se a guidarle sono più persone.</p>
+    <p class="tenue piccolo" style="margin:-6px 0 var(--sp-3)">Chi si incarica del trasporto di tutte le auto e firma il DDT, anche se a guidarle sono più persone.</p>
     {{ firma_dal_vivo('Firma del responsabile dello spostamento', '', none, (g.utente.sede.nome if g.utente.sede else g.utente.organizzazione.nome)) }}
   </div>
   <div class="barra-azione">
@@ -193,7 +193,7 @@
               }).then(function () { location.reload(); });
             }, function (err) {
               stato.textContent = window.getvingoMotivoPosizione(err, 'aggiungere l\u2019auto') + ' Poi ritocca l\u2019adesivo.';
-            }, function (acc) { stato.textContent = 'Posizione ancora approssimativa (±' + acc + ' m), aspetto quella esatta…'; });
+            }, function (acc) { stato.textContent = window.getvingoTestoAvanza(acc); });
           };
         }).catch(function () {
           stato.innerHTML = '';

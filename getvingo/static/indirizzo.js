@@ -1,102 +1,384 @@
-// Indirizzo verificato sulla mappa (macro campi_indirizzo): la via si cerca da sola (OpenStreetMap),
-// CAP, provincia e stato si compilano; toccando la mappa o "Sono qui" si compila tutto dal punto.
-// Se la via non esiste: contorno rosso e il modulo non parte (anche il server rifiuta senza coordinate).
+// Indirizzo (macro campi_indirizzo). 13/12/2026 sera, richiesta dell'utente: rifatto da capo, "quello di prima non
+// funziona". Ricerca in due passi con i suggerimenti mentre si scrive: 1 il comune, 2 via e civico (o il nome del
+// luogo) cercati solo dentro quel comune (Photon/OpenStreetMap, fatto apposta per i suggerimenti; Google Places per
+// la via se c'è la chiave). In una riga sola "Via Roma 12 Treviso" dava vie di altri comuni della provincia di
+// Treviso. Scelto un suggerimento si compilano via, civico, CAP,
+// comune, provincia, stato e il punto; poi la scheda dell'indirizzo con la mappa per spostare il segnaposto sul punto
+// esatto. "Scrivi a mano" / "Correggi a mano" aprono i campi: scritti a mano, l'indirizzo si verifica sulla mappa
+// (OpenStreetMap). Senza punto sulla mappa il modulo non parte (e il server rifiuta).
 (function () {
   var blocchi = document.querySelectorAll('[data-indirizzo]');
   if (!blocchi.length) return;
   var NOMINATIM = 'https://nominatim.openstreetmap.org/';
-  var leaflet = new Promise(function (ok) {
-    if (window.L) return ok();
-    var css = document.createElement('link'); css.rel = 'stylesheet';
-    css.href = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(css);
-    var js = document.createElement('script'); js.src = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';
-    js.onload = ok; document.head.appendChild(js);
-  });
+  var PHOTON = 'https://photon.komoot.io/';
+  var CENTRO = [45.67, 12.24];  // senza altri riferimenti i suggerimenti partono dal Veneto
+  var leaflet = null;
+  function caricaLeaflet() {
+    if (leaflet) return leaflet;
+    leaflet = new Promise(function (ok) {
+      if (window.L) return ok();
+      var css = document.createElement('link'); css.rel = 'stylesheet';
+      css.href = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(css);
+      var js = document.createElement('script'); js.src = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';
+      js.onload = ok; document.head.appendChild(js);
+    });
+    return leaflet;
+  }
+  var google = window.GetvingoMappa && GetvingoMappa.google;
+
+  // ---- testo: via e civico
+  // "Via Roma, n. 12/a" → strada "Via Roma", civico "12/A" (anche 12 bis, snc). Il numero deve stare in fondo:
+  // "Via 4 Novembre" non ha civico.
+  function separa(via) {
+    var v = (via || '').replace(/\s+/g, ' ').trim();
+    if (/[\s,]s\.?\s?n\.?\s?c\.?$/i.test(v)) return { strada: v.replace(/[\s,]+s\.?\s?n\.?\s?c\.?$/i, ''), civico: 'snc' };
+    var m = v.match(/^(.*?\D)[\s,]+(?:n(?:r|um(?:ero)?)?\s?[.°º]?\s*)?(\d+)\s*(?:\/?\s*([a-z])|\s+(bis|ter|quater))?$/i);
+    if (!m) return { strada: v, civico: '' };
+    return { strada: m[1].replace(/[\s,]+$/, ''), civico: m[2] + (m[3] ? '/' + m[3].toUpperCase() : m[4] ? ' ' + m[4].toLowerCase() : '') };
+  }
+  function numero(civ) { return ((civ || '').split(/[;,]/)[0].match(/\d+/) || [''])[0]; }
+  function semplice(t) { return (t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\(.*?\)/g, '').replace(/[^a-z0-9]/g, ''); }
+  // civico scritto nella ricerca ma assente nel risultato: il numero che non fa parte del nome della via
+  function civicoDallaRicerca(q, strada) {
+    var nella = (strada || '').match(/\d+/g) || [];
+    var m = (q || '').match(/\b(\d+)\s*(?:\/?\s*([a-z])\b|\s+(bis|ter)\b)?/gi) || [];
+    for (var i = 0; i < m.length; i++) {
+      var n = numero(m[i]);
+      if (n && nella.indexOf(n) < 0 && !/^\d{5}$/.test(m[i].trim())) return separa('x ' + m[i].trim()).civico || n;
+    }
+    return '';
+  }
+  function provinciaOsm(a) { return (a['ISO3166-2-lvl6'] || '').replace(/^IT-/, ''); }
+  function comuneOsm(a) { return a.municipality || a.city || a.town || a.village || ''; }
+  function italia(stato) { return !stato || /^(italia|italy|it)$/i.test(stato); }
+
+  // ---- fornitori dei suggerimenti: ognuno restituisce [{titolo, sotto, prendi() → Promise(dati)}]
+  // dati = {via, civico, comune, cap, provincia, stato, lat, lon, nome}
+  function reverseOsm(la, lo) {
+    return fetch(NOMINATIM + 'reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=it&lat=' + la + '&lon=' + lo)
+      .then(function (r) { return r.json(); }).then(function (d) { return (d && d.address) || {}; });
+  }
+  function comuneDi(p) { return p.city || p.town || p.village || p.locality || p.district || ''; }
+  // passo 1: i comuni (in Italia prima, poi gli altri), con il loro riquadro per cercare la via solo lì dentro
+  function suggerimentiComuni(q, rif) {
+    var par = new URLSearchParams({ q: q, limit: 10, layer: 'city', lat: rif[0], lon: rif[1] });
+    return fetch(PHOTON + 'api/?' + par).then(function (r) { return r.json(); }).then(function (d) {
+      var visti = {}, ris = [];
+      (d.features || []).forEach(function (f) {
+        var p = f.properties || {}, c = f.geometry && f.geometry.coordinates;
+        if (!p.name || !c || p.osm_value === 'hamlet') return;
+        var chiave = semplice(p.name + (p.county || '') + (p.country || ''));
+        if (visti[chiave]) return;
+        visti[chiave] = 1;
+        ris.push({ titolo: p.name, sotto: [p.county && semplice(p.county) !== semplice(p.name) ? 'provincia di ' + p.county : '',
+                                          p.state, p.country && !italia(p.country) ? p.country : ''].filter(Boolean).join(' · '),
+                   italia: p.countrycode === 'IT', dati: { nome: p.name, stato: p.country || 'Italia', centro: [c[1], c[0]],
+                   riquadro: p.extent || null } });
+      });
+      // all'estero solo i nomi che iniziano davvero con quello scritto (niente "Sulewana" per "susegana")
+      ris = ris.filter(function (r) { return r.italia || semplice(r.titolo).indexOf(semplice(q)) === 0; });
+      ris.sort(function (a, b) { return (b.italia ? 1 : 0) - (a.italia ? 1 : 0); });
+      return ris.slice(0, 8).map(function (r) { r.prendi = function () { return Promise.resolve(r.dati); }; return r; });
+    });
+  }
+  // passo 2: via e civico (o un luogo) nel comune scelto: dentro il suo riquadro e solo se è proprio di quel comune
+  function suggerimentiPhoton(q, rif, comune) {
+    var par = new URLSearchParams({ q: q, limit: 15 });
+    if (comune && comune.riquadro) par.set('bbox', [comune.riquadro[0], comune.riquadro[3], comune.riquadro[2], comune.riquadro[1]].join(','));
+    else { par.set('lat', rif[0]); par.set('lon', rif[1]); par.set('zoom', 13); par.set('location_bias_scale', 0.1); }
+    return fetch(PHOTON + 'api/?' + par).then(function (r) { return r.json(); }).then(function (d) {
+      var visti = {};
+      return (d.features || []).map(function (f) {
+        var p = f.properties || {}, c = f.geometry && f.geometry.coordinates;
+        var strada = p.street || (p.osm_key === 'highway' ? p.name : '');
+        if (!strada || !c) return null;
+        // nel riquadro del comune entrano pezzi dei comuni vicini e le frazioni (che OpenStreetMap scrive come città):
+        // si tengono tutti, prima quelli che dicono il nome del comune; il comune vero lo dà poi il punto scelto
+        var delComune = !comune || !comune.nome || [p.city, p.town, p.village, p.locality, p.district]
+          .some(function (x) { return x && semplice(x) === semplice(comune.nome); });
+        if (comune && comune.nome && !comune.riquadro && !delComune) return null;
+        var poi = p.name && p.osm_key !== 'highway' && p.osm_key !== 'place' && p.osm_key !== 'building'
+          && semplice(p.name).indexOf(semplice(strada)) !== 0;
+        var nomeComune = delComune && comune && comune.nome ? comune.nome : comuneDi(p);
+        var civico = p.housenumber ? (separa('x ' + p.housenumber.split(/[;,]/)[0]).civico || p.housenumber) : '';
+        var scritto = civico || civicoDallaRicerca(q, strada);  // il civico scritto, se OpenStreetMap non ce l'ha
+        var titolo = poi ? p.name : (strada + (scritto ? ' ' + scritto : ''));
+        var frazione = p.district && semplice(p.district) !== semplice(nomeComune) ? p.district : '';
+        var sotto = [poi ? strada + (civico ? ' ' + civico : '') : '', [p.postcode, frazione ? frazione + ' (' + nomeComune + ')' : nomeComune].filter(Boolean).join(' ')]
+          .filter(Boolean).join(' · ');
+        var chiave = semplice(titolo + sotto);
+        if (visti[chiave]) return null;
+        visti[chiave] = 1;
+        return { titolo: titolo, sotto: sotto, primo: delComune, prendi: function () {
+          var dati = { via: strada, civico: civico || civicoDallaRicerca(q, strada), comune: nomeComune, cap: p.postcode || '',
+                       provincia: '', stato: p.country || (comune && comune.stato) || 'Italia', lat: c[1], lon: c[0],
+                       nome: poi ? p.name : '', civico_trovato: !!civico };
+          // la sigla della provincia (e il CAP se manca) li dà OpenStreetMap dal punto
+          return reverseOsm(c[1], c[0]).then(function (a) {
+            dati.provincia = provinciaOsm(a);
+            if (!dati.cap) dati.cap = a.postcode || '';
+            dati.comune = comuneOsm(a) || dati.comune;  // il comune vero del punto (non la frazione)
+            return dati;
+          }).catch(function () { return dati; });
+        } };
+      }).filter(Boolean).sort(function (a, b) { return (b.primo ? 1 : 0) - (a.primo ? 1 : 0); }).slice(0, 8);
+    });
+  }
+  var sessioneG = null;
+  function suggerimentiGoogle(q, rif, comune) {
+    sessioneG = sessioneG || (Date.now().toString(36) + Math.random().toString(36).slice(2));
+    if (comune && comune.nome) q = q + ', ' + comune.nome;
+    return fetch('https://places.googleapis.com/v1/places:autocomplete', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': GetvingoMappa.chiave },
+      body: JSON.stringify({ input: q, languageCode: 'it', regionCode: 'IT', sessionToken: sessioneG,
+        locationBias: { circle: { center: { latitude: rif[0], longitude: rif[1] }, radius: 50000 } } })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      return (d.suggestions || []).map(function (s) {
+        var pp = s.placePrediction; if (!pp) return null;
+        var sf = pp.structuredFormat || {};
+        return { titolo: (sf.mainText && sf.mainText.text) || pp.text.text, sotto: (sf.secondaryText && sf.secondaryText.text) || '',
+          prendi: function () {
+            var token = sessioneG; sessioneG = null;
+            return fetch('https://places.googleapis.com/v1/places/' + pp.placeId + '?languageCode=it&sessionToken=' + token, {
+              headers: { 'X-Goog-Api-Key': GetvingoMappa.chiave,
+                         'X-Goog-FieldMask': 'displayName,addressComponents,location,types' }
+            }).then(function (r) { return r.json(); }).then(function (p) {
+              var t = {}, breve = {};
+              (p.addressComponents || []).forEach(function (x) { (x.types || []).forEach(function (ty) { t[ty] = x.longText; breve[ty] = x.shortText; }); });
+              var tipi = p.types || [], indirizzo = tipi.indexOf('street_address') >= 0 || tipi.indexOf('route') >= 0 || tipi.indexOf('premise') >= 0;
+              return { via: t.route || '', civico: t.street_number || civicoDallaRicerca(q, t.route), civico_trovato: !!t.street_number,
+                       comune: t.administrative_area_level_3 || t.locality || '', cap: t.postal_code || '',
+                       provincia: breve.administrative_area_level_2 || '', stato: t.country || 'Italia',
+                       lat: p.location.latitude, lon: p.location.longitude,
+                       nome: !indirizzo && p.displayName ? p.displayName.text : '' };
+            });
+          } };
+      }).filter(Boolean);
+    });
+  }
 
   blocchi.forEach(function (box) {
     var form = box.closest('form');
     var c = function (n) { return box.querySelector('[data-campo=' + n + ']'); };
     var lat = box.querySelector('[name=lat]'), lon = box.querySelector('[name=lon]');
-    var esito = box.querySelector('[data-esito]');
-    var obbligatorio = box.hasAttribute('data-obbligatorio');
-    var mappa = null, segnaposto = null, timer = null, ultima = '';
+    var esito = box.querySelector('[data-esito]'), obbligatorio = box.hasAttribute('data-obbligatorio');
+    var ricerca = box.querySelector('[data-ricerca]'), campo = box.querySelector('[data-cerca]');
+    var lista = box.querySelector('[data-risultati]'), scelto = box.querySelector('[data-scelto]');
+    var campi = box.querySelector('[data-campi]'), mappaBox = box.querySelector('[data-mappa-box]');
+    var campoNome = form && (form.querySelector('[name=nome]:not([disabled])') || form.querySelector('[name=nuova_destinazione]') ||
+                             form.querySelector('[name=ragione_sociale]'));
+    var mappa = null, segnaposto = null, giro = 0, verificaTimer = null;
 
-    function stato(testo, tipo) {
-      esito.textContent = testo || '';
-      esito.className = 'indirizzo-esito ' + (tipo || '');
-      c('indirizzo').classList.toggle('campo-errore', tipo === 'errore');
+    function stato(testo, tipo) { esito.textContent = testo || ''; esito.className = 'indirizzo-esito ' + (tipo || ''); }
+    function riferimento() {
+      if (lat.value && lon.value) return [Number(lat.value), Number(lon.value)];
+      if (mappa) { var m = mappa.getCenter(); return [m.lat, m.lng]; }
+      return window.GETVINGO_CENTRO_INDIRIZZI || CENTRO;
     }
-    function verificato(la, lo) {
-      lat.value = la ? Number(la).toFixed(6) : ''; lon.value = lo ? Number(lo).toFixed(6) : '';
-      if (!la && segnaposto && mappa) { mappa.removeLayer(segnaposto); segnaposto = null; }
-      if (!la || !mappa) return;
-      if (!segnaposto) {
-        segnaposto = L.marker([la, lo], { draggable: true }).addTo(mappa);
-        segnaposto.on('dragend', function () { var p = segnaposto.getLatLng(); daPunto(p.lat, p.lng); });
-      } else segnaposto.setLatLng([la, lo]);
-      mappa.setView([la, lo], Math.max(mappa.getZoom(), 17));
+    function viaIntera() { return (c('indirizzo').value.trim() + ' ' + c('civico').value.trim()).trim(); }
+    function aggiornaScheda() {
+      var v = viaIntera(), prov = c('provincia').value.trim(), st = c('stato').value.trim();
+      box.querySelector('[data-riga1]').textContent = v || 'Indirizzo da completare';
+      box.querySelector('[data-riga2]').textContent = [c('cap').value.trim(), c('comune').value.trim()].filter(Boolean).join(' ')
+        + (prov ? ' (' + prov + ')' : '') + (st && !italia(st) ? ' · ' + st : '');
     }
-    function provincia(a) { return (a['ISO3166-2-lvl6'] || '').replace(/^IT-/, ''); }
-    function comuneDi(a) { return a.municipality || a.city || a.town || a.village || ''; }
-    // "Via Roma, n. 12/a" → strada "Via Roma", civico "12/A" (anche 12 bis, snc). Il numero deve stare in fondo:
-    // "Via 4 Novembre" non ha civico.
-    function separa(via) {
-      var v = (via || '').replace(/\s+/g, ' ').trim();
-      if (/[\s,]s\.?\s?n\.?\s?c\.?$/i.test(v)) return { strada: v.replace(/[\s,]+s\.?\s?n\.?\s?c\.?$/i, ''), civico: 'snc' };
-      var m = v.match(/^(.*?\D)[\s,]+(?:n(?:r|um(?:ero)?)?\s?[.°º]?\s*)?(\d+)\s*(?:\/?\s*([a-z])|\s+(bis|ter|quater))?$/i);
-      if (!m) return { strada: v, civico: '' };
-      return { strada: m[1].replace(/[\s,]+$/, ''), civico: m[2] + (m[3] ? '/' + m[3].toUpperCase() : m[4] ? ' ' + m[4].toLowerCase() : '') };
+    function mostra(parte) {  // 'ricerca' | 'scelto'
+      ricerca.hidden = parte !== 'ricerca';
+      scelto.hidden = parte !== 'scelto';
+      if (parte === 'scelto') aggiornaScheda();
     }
-    function numero(civ) { return ((civ || '').split(/[;,]/)[0].match(/\d+/) || [''])[0]; }  // 12/A, "12;14" → 12
-    function semplice(t) { return (t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\(.*?\)/g, '').replace(/[^a-z0-9]/g, ''); }
+    function apriCampi(fuoco) {
+      campi.hidden = false;
+      if (fuoco) c(fuoco).focus();
+    }
+
+    // ---- mappa: compare quando c'è un punto
+    function punto(la, lo, centra) {
+      lat.value = la != null && la !== '' ? Number(la).toFixed(6) : '';
+      lon.value = lo != null && lo !== '' ? Number(lo).toFixed(6) : '';
+      if (!lat.value) { if (segnaposto && mappa) { mappa.removeLayer(segnaposto); segnaposto = null; } return; }
+      mappaBox.hidden = false;
+      caricaLeaflet().then(function () {
+        if (!mappa) {
+          mappa = L.map(box.querySelector('[data-mappa]'), { zoomControl: true, scrollWheelZoom: false }).setView([la, lo], 18);
+          if (window.GetvingoMappa) GetvingoMappa.sfondo(mappa);
+          mappa.on('click', function (e) { spostato(e.latlng.lat, e.latlng.lng); });
+        }
+        mappa.invalidateSize();
+        if (!segnaposto) {
+          segnaposto = L.marker([la, lo], { draggable: true }).addTo(mappa);
+          segnaposto.on('dragend', function () { var p = segnaposto.getLatLng(); spostato(p.lat, p.lng); });
+        } else segnaposto.setLatLng([la, lo]);
+        if (centra !== false) mappa.setView([la, lo], Math.max(mappa.getZoom(), 18));
+      });
+    }
+    function spostato(la, lo) {
+      if (viaIntera() && c('comune').value.trim()) {
+        punto(la, lo, false);
+        return stato('Punto spostato ✓ · l’indirizzo scritto resta quello', 'ok');
+      }
+      daPosizione(la, lo);
+    }
+
+    // ---- compila da un risultato
+    function compila(d) {
+      c('indirizzo').value = d.via || ''; c('civico').value = d.civico || '';
+      c('comune').value = d.comune || ''; c('cap').value = d.cap || '';
+      c('provincia').value = d.provincia || ''; c('stato').value = d.stato || 'Italia';
+      if (campoNome && !campoNome.value.trim() && d.nome) campoNome.value = d.nome;
+      punto(d.lat, d.lon);
+      mostra('scelto');
+      var manca = [];
+      if (!d.via) manca.push('la via');
+      if (!d.civico) manca.push('il numero civico (snc se non c’è)');
+      if (!d.cap) manca.push('il CAP');
+      if (italia(d.stato) && !d.provincia) manca.push('la provincia');
+      if (manca.length) {
+        apriCampi(!d.via ? 'indirizzo' : !d.civico ? 'civico' : !d.cap ? 'cap' : 'provincia');
+        return stato('Quasi fatto: manca ' + manca.join(', ') + '.', 'errore');
+      }
+      campi.hidden = true;
+      stato(d.civico && d.civico_trovato === false && d.civico !== 'snc'
+        ? 'Indirizzo trovato ✓ · il civico ' + d.civico + ' non è sulla mappa: sposta il segnaposto sul numero giusto se serve'
+        : 'Indirizzo trovato ✓', 'ok');
+    }
+    function daPosizione(la, lo) {
+      stato('Leggo l’indirizzo del punto…');
+      reverseOsm(la, lo).then(function (a) {
+        if (!a.road) { punto(la, lo, false); return stato('Qui non c’è una via: avvicina il segnaposto alla strada o scrivi l’indirizzo.', 'errore'); }
+        var civ = a.house_number ? separa('x ' + a.house_number.split(/[;,]/)[0]).civico || a.house_number : '';
+        compila({ via: a.road, civico: civ, civico_trovato: !!civ, comune: comuneOsm(a), cap: a.postcode || '',
+                  provincia: provinciaOsm(a), stato: a.country || 'Italia', lat: la, lon: lo });
+      }).catch(function () { stato('Lettura non riuscita: riprova.', 'errore'); });
+    }
+
+    // ---- suggerimenti mentre si scrive: una tendina per campo (comune, via)
+    function tendina(input, ul, carica, quando, vuoto) {
+      var t = { voci: [], attiva: -1, giro: 0, timer: null };
+      t.chiudi = function () { ul.hidden = true; ul.innerHTML = ''; t.voci = []; t.attiva = -1; input.setAttribute('aria-expanded', 'false'); };
+      function evidenzia(n) {
+        t.attiva = n;
+        ul.querySelectorAll('[role=option]').forEach(function (el, i) { el.classList.toggle('attiva', i === n); el.setAttribute('aria-selected', i === n); });
+      }
+      function scegli(n) { var v = t.voci[n]; if (!v) return; t.chiudi(); quando(v); }
+      t.cerca = function () {
+        var q = input.value.trim(), mio = ++t.giro;
+        if (q.length < 2) return t.chiudi();
+        carica(q).then(function (ris) {
+          if (mio !== t.giro) return;  // nel frattempo si è scritto altro
+          t.riprova = false; t.voci = ris; ul.innerHTML = ''; t.attiva = -1;
+          if (!ris.length) { ul.innerHTML = vuoto; var am = ul.querySelector('[data-a-mano-lista]'); if (am) am.addEventListener('click', aMano); }
+          ris.forEach(function (r, i) {
+            var li = document.createElement('li'); li.setAttribute('role', 'option'); li.className = 'ind-voce';
+            var b = document.createElement('b'); b.textContent = r.titolo; li.appendChild(b);
+            if (r.sotto) { var s2 = document.createElement('small'); s2.textContent = r.sotto; li.appendChild(s2); }
+            li.addEventListener('mousedown', function (e) { e.preventDefault(); });  // il campo non perde il fuoco
+            li.addEventListener('click', function () { scegli(i); });
+            ul.appendChild(li);
+          });
+          if (r0(ris) && ris.fonte) { var g = document.createElement('li'); g.className = 'ind-fonte'; g.textContent = ris.fonte; ul.appendChild(g); }
+          ul.hidden = false; input.setAttribute('aria-expanded', 'true');
+        }).catch(function () {
+          if (mio !== t.giro) return;
+          if (!t.riprova) { t.riprova = true; return setTimeout(function () { if (mio === t.giro) t.cerca(); }, 700); }  // una seconda volta da solo
+          t.riprova = false;
+          ul.hidden = false; ul.innerHTML = '<li class="ind-vuoto">Ricerca non riuscita: controlla la connessione e riprova.</li>';
+        });
+      };
+      function r0(l) { return l && l.length; }
+      input.addEventListener('input', function () { clearTimeout(t.timer); t.timer = setTimeout(t.cerca, 250); });
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowDown' && t.voci.length) { e.preventDefault(); evidenzia((t.attiva + 1) % t.voci.length); }
+        else if (e.key === 'ArrowUp' && t.voci.length) { e.preventDefault(); evidenzia((t.attiva - 1 + t.voci.length) % t.voci.length); }
+        else if (e.key === 'Enter') { e.preventDefault(); if (t.voci.length) scegli(t.attiva >= 0 ? t.attiva : 0); else { clearTimeout(t.timer); t.cerca(); } }
+        else if (e.key === 'Escape') t.chiudi();
+      });
+      input.addEventListener('blur', function () { setTimeout(t.chiudi, 150); });
+      return t;
+    }
+
+    // passo 1: il comune
+    var campoComune = box.querySelector('[data-cerca-comune]'), comuneScelto = null;
+    var tComune = tendina(campoComune, box.querySelector('[data-risultati-comune]'),
+      function (q) { return suggerimentiComuni(q, riferimento()); },
+      function (v) {
+        campoComune.value = v.titolo; comuneScelto = v.dati;
+        stato('');
+        campo.focus();
+        if (campo.value.trim().length >= 2) tVia.cerca();
+      },
+      '<li class="ind-vuoto">Comune non trovato: controlla come è scritto.</li>');
+    campoComune.addEventListener('input', function () { comuneScelto = null; });
+    // comune scritto ma non scelto dalla tendina (o già salvato): lo si cerca per nome
+    function comuneDaNome() {
+      var nome = campoComune.value.trim();
+      if (comuneScelto || !nome) return Promise.resolve(comuneScelto);
+      return suggerimentiComuni(nome, riferimento()).then(function (ris) {
+        var giusto = ris.filter(function (r) { return semplice(r.titolo) === semplice(nome); })[0];
+        comuneScelto = giusto ? giusto.dati : null;
+        return comuneScelto;
+      }).catch(function () { return null; });
+    }
+
+    // passo 2: via e civico (o il nome del luogo) nel comune
+    var tVia = tendina(campo, lista,
+      function (q) {
+        return comuneDaNome().then(function (com) {
+          return (google ? suggerimentiGoogle(q, com ? com.centro : riferimento(), com)
+                         : suggerimentiPhoton(q, com ? com.centro : riferimento(), com)).then(function (ris) {
+            if (google) ris.fonte = 'Suggerimenti di Google';
+            return ris;
+          });
+        });
+      },
+      function (v) {
+        campo.value = '';
+        stato('Compilo l’indirizzo…');
+        v.prendi().then(compila).catch(function () { stato('Non riesco a leggere questo indirizzo: riprova o scrivilo a mano.', 'errore'); });
+      },
+      '<li class="ind-vuoto">Nessuna via trovata' + ' in questo comune: controlla come è scritta, oppure <button type="button" data-a-mano-lista>scrivila a mano</button>.</li>');
+    campo.addEventListener('focus', function () {
+      if (!campoComune.value.trim()) stato('Scrivi prima il comune: la via si cerca lì dentro.', '');
+    });
+    function chiudiLista() { tVia.chiudi(); tComune.chiudi(); }
+
+    // ---- pulsanti
+    function aMano() {
+      chiudiLista();
+      var q = campo.value.trim();
+      if (q && !c('indirizzo').value.trim()) { var p = separa(q); c('indirizzo').value = p.strada; c('civico').value = p.civico; }
+      if (campoComune.value.trim() && !c('comune').value.trim()) c('comune').value = campoComune.value.trim();
+      mostra('scelto'); apriCampi(c('indirizzo').value ? 'comune' : 'indirizzo');
+      stato('Scrivi i dati: l’indirizzo si cerca sulla mappa da solo.', '');
+    }
+    box.querySelector('[data-a-mano]').addEventListener('click', aMano);
+    box.querySelector('[data-correggi]').addEventListener('click', function () { apriCampi('indirizzo'); });
+    box.querySelector('[data-cambia]').addEventListener('click', function () {
+      mostra('ricerca'); campi.hidden = true; stato('');
+      if (c('comune').value.trim()) { if (semplice(campoComune.value) !== semplice(c('comune').value)) comuneScelto = null;
+                                      campoComune.value = c('comune').value.trim(); campo.focus(); }
+      else campoComune.focus();
+    });
+    box.querySelector('[data-sono-qui]').addEventListener('click', function () {
+      if (!navigator.geolocation) return stato('Questo browser non dà la posizione.', 'errore');
+      stato('Rilevo la posizione…');
+      navigator.geolocation.getCurrentPosition(function (p) { daPosizione(p.coords.latitude, p.coords.longitude); },
+        function (e) { stato(e.code === 1 ? 'Hai negato la posizione: consentila nel browser e riprova.' : 'Posizione non disponibile.', 'errore'); },
+        { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+    });
+
+    // ---- scritto a mano: si verifica sulla mappa (OpenStreetMap, solo risultati del comune scritto)
     function stessoComune(a, comune) {
       var c0 = semplice(comune);
       return [a.municipality, a.city, a.town, a.village, a.hamlet, a.suburb].some(function (x) { return x && semplice(x) === c0; });
     }
-    // Via e civico in due campi (13/11/2026): per cercare e per il server si uniscono ("Via Roma 12/A")
-    function civicoPulito() {
-      var t = c('civico').value.trim();
-      return t ? (separa('x ' + t).civico || t) : '';
-    }
-    function viaIntera() { return (c('indirizzo').value.trim() + ' ' + civicoPulito()).trim(); }
-    function scriviVia(testo) {
-      var p = separa(testo);
-      c('indirizzo').value = p.strada;
-      if (p.civico) c('civico').value = p.civico;
-    }
-    function compila(a, sovrascrivi) {
-      var imposta = function (n, v) { if (v && (sovrascrivi || !c(n).value)) c(n).value = v; };
-      imposta('comune', comuneDi(a)); imposta('cap', a.postcode); imposta('provincia', provincia(a));
-      imposta('stato', a.country);
-    }
-    function cerca() {
-      var via = viaIntera(), comune = c('comune').value.trim();
-      if (!c('indirizzo').value.trim() || !comune) return;
-      var chiave = via + '|' + comune + '|' + c('stato').value;
-      if (chiave === ultima) return;
-      ultima = chiave;
-      stato('Cerco l’indirizzo…');
-      if (GetvingoMappa.google) {
-        return cercaGoogle(via + ', ' + comune + ', ' + (c('stato').value || 'Italia'), null, true).then(function (ris) {
-          var r = ris[0];
-          if (!r || !r.via) { verificato(null); return stato('Via non trovata a ' + comune + ': controlla come è scritta, oppure tocca il punto sulla mappa.', 'errore'); }
-          if (r.comune && semplice(r.comune) !== semplice(comune)) {
-            verificato(null); return stato('Via non trovata a ' + comune + ': controlla come è scritta, oppure tocca il punto sulla mappa.', 'errore');
-          }
-          c('cap').value = r.cap || c('cap').value;
-          c('provincia').value = r.provincia || c('provincia').value; c('stato').value = r.stato || c('stato').value;
-          verificato(r.lat, r.lon);
-          var pg = separa(via), ng = numero(pg.civico);
-          stato(!pg.civico ? 'Via trovata · scrivi il numero civico (snc se non c’è)' : (numero(separa(r.via).civico) === ng || pg.civico === 'snc') ? 'Indirizzo trovato ✓' :
-                'Via trovata ✓ · il civico ' + pg.civico + ' non è sulla mappa: il punto è sulla via, spostalo sul numero giusto se serve', 'ok');
-        }).catch(function () { ultima = ''; stato('Ricerca non riuscita: riprova o tocca il punto sulla mappa.', 'errore'); });
-      }
-      // OpenStreetMap legge "Treviso" anche come provincia e restituisce la stessa via di un altro comune
-      // (Via Roma 12 a Castelfranco): si tengono solo i risultati del comune scritto. Prima con il civico,
-      // poi la sola via; il comune scritto non si sovrascrive mai.
-      var parti = separa(via), num = numero(parti.civico);
-      var tentativi = [num ? num + ' ' + parti.strada : '', parti.strada, via]
-        .filter(function (t, i, l) { return t && l.indexOf(t) === i; });
+    function verifica() {
+      var via = c('indirizzo').value.trim(), civ = c('civico').value.trim(), comune = c('comune').value.trim();
+      aggiornaScheda();
+      if (!via || !comune) return;
+      var mio = ++giro, num = numero(civ);
+      stato('Cerco l’indirizzo sulla mappa…');
+      var tentativi = [num ? num + ' ' + via : '', via].filter(Boolean);
       function prova(i) {
         if (i >= tentativi.length) return Promise.resolve(null);
         var q = new URLSearchParams({ format: 'jsonv2', addressdetails: 1, limit: 10, 'accept-language': 'it',
@@ -108,187 +390,46 @@
         });
       }
       prova(0).then(function (r) {
-        if (chiave !== ultima) return;  // nel frattempo l'indirizzo è cambiato
-        if (!r) {
-          verificato(null);
-          return stato('Via non trovata a ' + comune + ': controlla come è scritta, oppure tocca il punto sulla mappa.', 'errore');
-        }
-        var a = r.address, trovato = num && numero(a.house_number) === num;
-        ['cap', 'provincia', 'stato'].forEach(function (n) {
-          var v = n === 'cap' ? a.postcode : n === 'provincia' ? provincia(a) : a.country;
-          if (v) c(n).value = v;
-        });
-        // via scritta come sulla mappa e civico in forma pulita (12/A), se non la si sta ancora scrivendo
-        if (document.activeElement !== c('indirizzo') && document.activeElement !== c('civico')) {
-          scriviVia(a.road + (parti.civico ? ' ' + parti.civico : ''));
-          ultima = viaIntera() + '|' + c('comune').value + '|' + c('stato').value;
-        }
-        verificato(r.lat, r.lon);
-        if (!parti.civico) return stato('Via trovata · scrivi il numero civico (snc se non c’è)', 'ok');
-        stato(trovato || parti.civico === 'snc' ? 'Indirizzo trovato ✓' :
-              'Via trovata ✓ · il civico ' + parti.civico + ' non è sulla mappa: il punto è sulla via, spostalo sul numero giusto se serve', 'ok');
-      }).catch(function () { ultima = ''; stato('Ricerca non riuscita: riprova o tocca il punto sulla mappa.', 'errore'); });
+        if (mio !== giro) return;
+        if (!r) { punto(null); return stato('Via non trovata a ' + comune + ': controlla come è scritta, oppure sposta il segnaposto sul punto.', 'errore'); }
+        var a = r.address;
+        if (!c('cap').value.trim() && a.postcode) c('cap').value = a.postcode;
+        if (!c('provincia').value.trim() && provinciaOsm(a)) c('provincia').value = provinciaOsm(a);
+        aggiornaScheda();
+        punto(r.lat, r.lon);
+        if (!civ) return stato('Via trovata · scrivi il numero civico (snc se non c’è)', 'ok');
+        stato(numero(a.house_number) === num || civ === 'snc' ? 'Indirizzo trovato ✓' :
+              'Via trovata ✓ · il civico ' + civ + ' non è sulla mappa: sposta il segnaposto sul numero giusto se serve', 'ok');
+      }).catch(function () { stato('Verifica non riuscita: riprova.', 'errore'); });
     }
-    function daPunto(la, lo) {
-      if (c('indirizzo').value.trim() && c('comune').value.trim()) {
-        // indirizzo già scritto: si corregge solo il punto sulla mappa, via e civico restano quelli
-        verificato(la, lo);
-        c('indirizzo').classList.remove('campo-errore');
-        return stato('Punto aggiornato ✓ · via e civico restano quelli scritti', 'ok');
-      }
-      stato('Leggo l’indirizzo del punto…');
-      fetch(NOMINATIM + 'reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=it&lat=' + la + '&lon=' + lo)
-        .then(function (r) { return r.json(); }).then(function (d) {
-          var a = d && d.address;
-          if (!a || !a.road) return stato('Qui non c’è una via: tocca più vicino alla strada.', 'errore');
-          var civ = a.house_number ? separa('x ' + a.house_number.split(/[;,]/)[0]).civico || a.house_number : '';
-          scriviVia(a.road + (civ ? ' ' + civ : ''));
-          compila(a, true);
-          ultima = viaIntera() + '|' + c('comune').value + '|' + c('stato').value;
-          verificato(la, lo);
-          stato(a.house_number ? 'Indirizzo compilato dal punto ✓' : 'Via compilata dal punto ✓ · aggiungi il numero civico', 'ok');
-        }).catch(function () { stato('Lettura non riuscita: riprova.', 'errore'); });
-    }
-
-    // ---- "Cerca un luogo": nome di un'azienda o indirizzo; scelto un risultato si compila tutto
-    var cercaIn = box.querySelector('[data-cerca]'), lista = box.querySelector('[data-risultati]');
-    var campoNome = form && (form.querySelector('[name=nome]') || form.querySelector('[name=nuova_destinazione]') ||
-                             form.querySelector('[name=ragione_sociale]'));
-    function riempi(r) {
-      lista.hidden = true; lista.innerHTML = '';
-      c('civico').value = ''; scriviVia(r.via); c('comune').value = r.comune || c('comune').value;
-      c('cap').value = r.cap || ''; c('provincia').value = r.provincia || ''; c('stato').value = r.stato || 'Italia';
-      if (campoNome && !campoNome.value.trim() && r.nome) campoNome.value = r.nome;
-      ultima = viaIntera() + '|' + c('comune').value + '|' + c('stato').value;
-      verificato(r.lat, r.lon);
-      stato(r.via ? 'Luogo trovato ✓ · controlla i dati' + (/\d/.test(r.via) ? '' : ' e aggiungi il civico') : 'Luogo trovato: scrivi via e civico', r.via ? 'ok' : 'errore');
-    }
-    function componenti(comp) {
-      var t = {}, breve = {};
-      (comp || []).forEach(function (x) { (x.types || []).forEach(function (ty) { t[ty] = x.longText; breve[ty] = x.shortText; }); });
-      return { via: [t.route, t.street_number].filter(Boolean).join(' '), cap: t.postal_code,
-               comune: t.administrative_area_level_3 || t.locality, provincia: breve.administrative_area_level_2, stato: t.country };
-    }
-    // punto da cui cercare i luoghi più vicini: segnaposto, poi la zona della mappa guardata, poi il telefono
-    var mappaMossa = false;
-    function riferimento() {
-      if (segnaposto) { var p = segnaposto.getLatLng(); return Promise.resolve([p.lat, p.lng]); }
-      if (mappa && mappaMossa) { var c0 = mappa.getCenter(); return Promise.resolve([c0.lat, c0.lng]); }
-      return new Promise(function (ok) {
-        if (!navigator.geolocation) return ok(mappa ? [mappa.getCenter().lat, mappa.getCenter().lng] : null);
-        navigator.geolocation.getCurrentPosition(function (p) { ok([p.coords.latitude, p.coords.longitude]); },
-          function () { ok(mappa ? [mappa.getCenter().lat, mappa.getCenter().lng] : null); },
-          { enableHighAccuracy: false, timeout: 6000, maximumAge: 600000 });
-      });
-    }
-    function km(a, b) {
-      var r = Math.PI / 180, dLa = (b[0] - a[0]) * r, dLo = (b[1] - a[1]) * r;
-      var h = Math.sin(dLa / 2) * Math.sin(dLa / 2) + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLo / 2) * Math.sin(dLo / 2);
-      return 12742 * Math.asin(Math.sqrt(h));
-    }
-    function cercaGoogle(q, rif, perVerifica) {
-      var corpo = { textQuery: q, languageCode: 'it', regionCode: 'IT', maxResultCount: perVerifica ? 1 : 20 };
-      if (rif && !perVerifica) corpo.locationBias = { circle: { center: { latitude: rif[0], longitude: rif[1] }, radius: 50000 } };
-      return fetch('https://places.googleapis.com/v1/places:searchText', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': GetvingoMappa.chiave,
-          'X-Goog-FieldMask': 'places.displayName,places.formattedAddress,places.addressComponents,places.location' },
-        body: JSON.stringify(corpo)
-      }).then(function (r) { return r.json(); }).then(function (d) {
-        return (d.places || []).map(function (p) {
-          var a = componenti(p.addressComponents);
-          a.nome = p.displayName && p.displayName.text; a.testo = p.formattedAddress;
-          a.lat = p.location.latitude; a.lon = p.location.longitude; return a;
-        });
-      });
-    }
-    function cercaOsm(q, rif) {
-      // prima solo nella zona intorno al punto di riferimento (circa 40 km); se lì c'è poco, ovunque
-      function chiedi(zona) {
-        var parametri = { format: 'jsonv2', addressdetails: 1, limit: 20, 'accept-language': 'it', q: q };
-        if (zona) {
-          parametri.viewbox = [rif[1] - 0.5, rif[0] + 0.35, rif[1] + 0.5, rif[0] - 0.35].join(',');
-          parametri.bounded = 1;
-        }
-        return fetch(NOMINATIM + 'search?' + new URLSearchParams(parametri)).then(function (r) { return r.json(); });
-      }
-      return (rif ? chiedi(true) : Promise.resolve([])).then(function (vicini) {
-        return vicini.length >= 3 ? vicini : chiedi(false).then(function (altri) { return vicini.concat(altri); });
-      }).then(function (ris) {
-        var visti = {};
-        return ris.filter(function (r) { return !visti[r.place_id] && (visti[r.place_id] = 1); }).map(function (r) {
-          var a = r.address || {};
-          return { nome: r.name, testo: r.display_name, via: [a.road, a.house_number].filter(Boolean).join(' '),
-                   cap: a.postcode, comune: comuneDi(a), provincia: provincia(a), stato: a.country, lat: r.lat, lon: r.lon };
-        });
-      });
-    }
-    function cercaLuogo() {
-      var q = cercaIn.value.trim();
-      if (q.length < 3) return;
-      lista.hidden = false; lista.innerHTML = '<li class="tenue">Cerco i luoghi più vicini…</li>';
-      var rif = null;
-      riferimento().then(function (p) {
-        rif = p;
-        return GetvingoMappa.google ? cercaGoogle(q, rif) : cercaOsm(q, rif);
-      }).then(function (ris) {
-        lista.innerHTML = '';
-        if (!ris.length) { lista.innerHTML = '<li class="tenue">Nessun luogo trovato: prova con altre parole o con il comune.</li>'; return; }
-        if (rif) {  // dal più vicino al più lontano
-          ris.forEach(function (r) { r.km = km(rif, [Number(r.lat), Number(r.lon)]); });
-          ris.sort(function (a, b) { return a.km - b.km; });
-        }
-        ris.slice(0, 10).forEach(function (r) {
-          var li = document.createElement('li'), b = document.createElement('button');
-          b.type = 'button'; b.className = 'risultato-luogo';
-          var t = document.createElement('b'); t.textContent = r.nome || r.via; b.appendChild(t);
-          var s2 = document.createElement('span');
-          s2.textContent = (r.km != null ? (r.km < 1 ? Math.round(r.km * 1000) + ' m' : r.km.toFixed(1).replace('.', ',') + ' km') + ' · ' : '') + r.testo;
-          b.appendChild(s2);
-          b.addEventListener('click', function () { riempi(r); });
-          li.appendChild(b); lista.appendChild(li);
-        });
-      }).catch(function () { lista.innerHTML = '<li class="tenue">Ricerca non riuscita: riprova.</li>'; });
-    }
-    if (cercaIn) {
-      box.querySelector('[data-cerca-vai]').addEventListener('click', cercaLuogo);
-      cercaIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); cercaLuogo(); } });
-    }
-
-    leaflet.then(function () {
-      var div = box.querySelector('[data-mappa]');
-      mappa = L.map(div, { zoomControl: true, scrollWheelZoom: false }).setView([45.67, 12.24], 9);
-      GetvingoMappa.sfondo(mappa);
-      mappa.on('click', function (e) { daPunto(e.latlng.lat, e.latlng.lng); });
-      mappa.on('dragend zoomend', function () { mappaMossa = true; });
-      if (lat.value && lon.value) { verificato(lat.value, lon.value); stato('Indirizzo sulla mappa ✓', 'ok'); }
-      else if (c('indirizzo').value && c('comune').value) cerca();
-    });
-
-    // civico scritto nel campo della via ("Via Roma 12"): passa da solo nel suo campo
     c('indirizzo').addEventListener('blur', function () {
       var p = separa(c('indirizzo').value);
       if (p.civico && !c('civico').value.trim()) { c('indirizzo').value = p.strada; c('civico').value = p.civico; }
     });
-    c('civico').addEventListener('blur', function () { var t = civicoPulito(); if (t) c('civico').value = t; });
+    c('civico').addEventListener('blur', function () { var t = c('civico').value.trim(); if (t) c('civico').value = separa('x ' + t).civico || t; });
     ['indirizzo', 'civico', 'comune', 'stato'].forEach(function (n) {
-      c(n).addEventListener('input', function () {
-        verificato(null); stato('');
-        clearTimeout(timer); timer = setTimeout(cerca, 1200);  // una ricerca quando si smette di scrivere
-      });
-      c(n).addEventListener('change', function () { clearTimeout(timer); cerca(); });
+      c(n).addEventListener('input', function () { clearTimeout(verificaTimer); verificaTimer = setTimeout(verifica, 900); });
     });
-    box.querySelector('[data-sono-qui]').addEventListener('click', function () {
-      if (!navigator.geolocation) return stato('Questo browser non dà la posizione.', 'errore');
-      stato('Rilevo la posizione…');
-      navigator.geolocation.getCurrentPosition(function (p) { daPunto(p.coords.latitude, p.coords.longitude); },
-        function (e) { stato(e.code === 1 ? 'Hai negato la posizione: consentila nel browser e riprova.' : 'Posizione non disponibile.', 'errore'); },
-        { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
-    });
+    ['cap', 'provincia'].forEach(function (n) { c(n).addEventListener('input', aggiornaScheda); });
+
+    // ---- stato iniziale: indirizzo già salvato → scheda e mappa; incompleto → campi aperti
+    if (c('indirizzo').value.trim() || c('comune').value.trim()) {
+      mostra('scelto');
+      if (lat.value && lon.value) punto(lat.value, lon.value);
+      if (!lat.value || !c('cap').value.trim() || !c('comune').value.trim()) {
+        apriCampi();
+        if (!lat.value) verifica();
+      }
+    }
+
     if (form) form.addEventListener('submit', function (e) {
       var vuoto = !c('indirizzo').value.trim() && !c('comune').value.trim();
-      if (lat.value || (!obbligatorio && vuoto)) return;
+      if (lat.value && (!obbligatorio || (c('indirizzo').value.trim() && c('civico').value.trim() && c('comune').value.trim()))) return;
+      if (!obbligatorio && vuoto) return;
       e.preventDefault(); e.stopImmediatePropagation();
-      if (!esito.classList.contains('errore')) stato('Indirizzo da verificare: controlla via e comune, oppure tocca il punto sulla mappa.', 'errore');
+      if (vuoto) { mostra('ricerca'); stato('Cerca l’indirizzo e scegli un suggerimento.', 'errore'); campo.focus(); }
+      else if (!lat.value) { mostra('scelto'); apriCampi(); stato('Indirizzo da verificare: controlla via e comune, oppure sposta il segnaposto sul punto.', 'errore'); }
+      else { mostra('scelto'); apriCampi(c('civico').value.trim() ? 'comune' : 'civico'); stato('Completa l’indirizzo: via, civico (snc se non c’è) e comune.', 'errore'); }
       box.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }, true);
   });

@@ -26,7 +26,7 @@ def gia_caricate():
 def carica(admin):
     """Aggiunge le vetture di prova alla concessionaria attiva. admin = chi lo chiede (fa da personale interno)."""
     if gia_caricate():
-        raise GiaCaricate("Le vetture di prova ci sono già: per ricaricarle prima svuota il portale.")
+        raise GiaCaricate("I veicoli di prova ci sono già: per ricaricarle prima svuota il portale.")
     org = db.session.get(Organizzazione, g.org_id)
     if not org.sigla:
         org.sigla = servizi.genera_sigla(org.nome)

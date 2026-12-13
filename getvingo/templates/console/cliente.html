@@ -181,7 +181,7 @@
 {# 12/12/2026, richiesta dell'utente: account divisi per tipologia; la riga intera apre la pagina dell'account con
    tutte le sue impostazioni; tipologie da aggiungere, togliere e rinominare (solo il nome che vede il dealer).
    12/12/2026 notte: dipendenti della concessionaria e partner lavorazioni separati, tipologie in più create dal gestore #}
-<p class="descrizione-pagina">Le persone che usano il portale di {{ org.nome }}: prima i dipendenti della concessionaria, poi l'ecosistema dei partner lavorazioni, divisi per tipologia. Tocca una riga per vedere e cambiare tutto dell'account. Le tipologie si rinominano e se ne creano di nuove (es. due Preparatore, uno per il lavaggio e uno per l'elettronica): per Getvingo ognuna conta come la sua tipologia di base, così le statistiche restano uguali per tutti i dealer.</p>
+<p class="descrizione-pagina">Le persone che usano il portale di {{ org.nome }}: prima i dipendenti della concessionaria, poi l'ecosistema dei partner lavorazioni, divisi per tipologia. Tocca una riga per vedere e cambiare tutto dell'account. I ruoli si rinominano e se ne creano di nuovi, ognuno con i suoi permessi.</p>
 <div class="cs-account-testa">
   <p class="cs-account-conta"><b>{{ utenti|selectattr('attivo')|list|length }}</b> account attivi · {{ (tipologie + tipologie_partner)|selectattr(1)|list|length }} tipologie</p>
   <div class="cs-account-azioni">
@@ -240,7 +240,7 @@
         {% for k, nome in scelta.items() %}
         {% set posti = mansioni[k].max %}{% set pieno = posti and conta_ruoli.get(k, 0) >= posti %}
         <label class="cs-tipo-opz {{ 'pieno' if pieno }}"><input type="radio" name="ruolo" value="{{ k }}" required {{ 'checked' if k == (nuovo_ruolo if nuovo_ruolo in scelta else 'backoffice') and not pieno }} {{ 'disabled' if pieno }}>
-          <span><b>{{ nome }}</b><small>{% if mansioni[k].extra %}Tipologia in più, come {{ mansioni[k].nome_base }} con le sue autorizzazioni.{% else %}{{ descr_ruoli.get(k, '') }}{% endif %}</small>
+          <span><b>{{ nome }}</b><small>{% if mansioni[k].extra %}Ruolo creato da Getvingo, con i suoi permessi.{% else %}{{ descr_ruoli.get(k, '') }}{% endif %}</small>
             <small class="cs-posti">{{ conta_ruoli.get(k, 0) }}{% if posti %} di {{ posti }}{% endif %} account{{ ' · completo' if pieno }}</small></span></label>
         {% endfor %}
       </div>
@@ -295,7 +295,7 @@
   <div class="cs-tipo-testa">
     <div>
       <h3>{{ mm.nome }} <span class="cs-tipo-n">{{ conta_ruoli.get(ruolo, 0) }}{% if mm.max %} di {{ mm.max }}{% endif %}</span></h3>
-      {% if mm.nome != mm.nome_base or mm.extra or not compresa %}<small class="tenue">{% if mm.extra %}Tipologia in più · {% endif %}{% if mm.nome != mm.nome_base or mm.extra %}Per Getvingo: {{ mm.nome_base }}{% endif %}{% if not compresa %}{{ ' · ' if mm.nome != mm.nome_base }}<span class="ios-badge arancio">tolta: non si creano account nuovi</span>{% endif %}</small>{% endif %}
+      {% if mm.extra or not compresa %}<small class="tenue">{% if mm.extra %}Ruolo nuovo{% endif %}{% if not compresa %}{{ ' · ' if mm.extra }}<span class="ios-badge arancio">tolto: non si creano account nuovi</span>{% endif %}</small>{% endif %}
     </div>
     <div class="cs-tipo-azioni">
       <a class="btn piccolo" href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='funzioni', mansione=ruolo) }}">Cosa può fare</a>
@@ -306,7 +306,7 @@
             <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="rinomina">
             <label class="campo"><span>Nome per {{ org.nome }}</span><input name="nome" value="{{ mm.nome if mm.extra or mm.nome != mm.nome_base else '' }}" placeholder="{{ mm.nome_base }}" maxlength="40" {{ 'required' if mm.extra }}></label>
             <button class="btn piccolo primario">Rinomina</button>
-            <small class="tenue">{% if not mm.extra %}Vuoto = {{ mm.nome_base }}. {% endif %}Per Getvingo resta {{ mm.nome_base }}.</small>
+            {% if not mm.extra %}<small class="tenue">Vuoto = {{ mm.nome_base }}.</small>{% endif %}
           </form>
           {% if ruolo != 'admin' and compresa %}
           <form method="post" action="{{ url_for('piattaforma.tipologia', org_id=org.id, ruolo=ruolo) }}"
@@ -385,7 +385,7 @@
   <div class="cs-tipo-testa">
     <div>
       <h3>{{ mm.nome }} <span class="cs-tipo-n">{{ conta_ruoli.get(ruolo, 0) }}{% if mm.max %} di {{ mm.max }}{% endif %}</span></h3>
-      <small class="tenue">Tipologia dei partner{% if mm.extra or mm.nome != mm.nome_base %} · per Getvingo: {{ mm.nome_base }}{% endif %}{% if not compresa %} · <span class="ios-badge arancio">tolta: non si creano account nuovi</span>{% endif %}</small>
+      <small class="tenue">Ruolo dei partner{% if mm.extra %} · ruolo nuovo{% endif %}{% if not compresa %} · <span class="ios-badge arancio">tolto: non si creano account nuovi</span>{% endif %}</small>
     </div>
     <div class="cs-tipo-azioni">
       <a class="btn piccolo" href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='funzioni', mansione=ruolo) }}">Cosa può fare</a>
@@ -412,47 +412,47 @@
 </div>
 
 <div class="cs-blocco-utenze cs-blocco-tip">
-<div class="cs-blocco-testa"><span class="cs-blocco-icona">{{ i('gestione') }}</span><div><h2 class="cs-account-gruppo">Tipologie di {{ org.nome }}</h2>
-<p class="ios-nota cs-account-gruppo-nota">Crea tipologie in più, accendi quelle di Getvingo, rimetti quelle tolte. I permessi di ognuna si cambiano da «Cosa può fare».</p></div></div>
+<div class="cs-blocco-testa"><span class="cs-blocco-icona">{{ i('gestione') }}</span><div><h2 class="cs-account-gruppo">Ruoli di {{ org.nome }}</h2>
+<p class="ios-nota cs-account-gruppo-nota">Crea un ruolo nuovo, accendi quelli creati in Impostazioni, rimetti quelli tolti. I permessi di ognuno si cambiano da «Cosa può fare».</p></div></div>
 <section class="cs-tipo" id="nuova-tipologia">
-  <div class="cs-tipo-testa"><div><h3>Crea una tipologia in più</h3>
-    <small class="tenue">Parte con le autorizzazioni della tipologia di base; poi le cambi da «Cosa può fare».{% if basi_fuori %} Non compaiono come base {{ basi_fuori|join(', ') }}: non sono nel pacchetto del dealer.{% endif %}</small></div></div>
+  <div class="cs-tipo-testa"><div><h3>Nuovo ruolo solo per {{ org.nome }}</h3>
+    <small class="tenue">Scegli il nome e la pagina iniziale; poi decidi cosa può fare da «Cosa può fare». Per un ruolo da usare con più dealer: Impostazioni → <a href="{{ url_for('piattaforma.tipologie') }}#nuovo-ruolo">Nuovo ruolo</a>.</small></div></div>
   <form method="post" action="{{ url_for('piattaforma.tipologia_nuova', org_id=org.id) }}" class="scheda cs-nuova-tipologia">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     <label class="campo"><span>Nome</span><input name="nome" required maxlength="40" placeholder="Es. Lavaggio" autocomplete="off"></label>
-    <label class="campo"><span>Per Getvingo è come</span>
+    <label class="campo"><span>Pagina iniziale e menu come</span>
       <select name="base">{% for k, nome in basi_nuove.items() %}<option value="{{ k }}" {{ 'selected' if k == 'preparatore' }}>{{ nome }}</option>{% endfor %}</select></label>
-    <button class="btn primario" {{ 'disabled' if not basi_nuove }}>{{ i('piu', 's') }} Crea la tipologia</button>
+    <button class="btn primario" {{ 'disabled' if not basi_nuove }}>{{ i('piu', 's') }} Crea il ruolo</button>
   </form>
 </section>
 
 <section class="cs-tipo" id="tipologie-getvingo">
-  <div class="cs-tipo-testa"><div><h3>Tipologie di Getvingo</h3>
-    <small class="tenue">Valgono per tutti i dealer, ma {{ org.nome }} le ha solo se le accendi. Si creano in Impostazioni → <a href="{{ url_for('piattaforma.tipologie') }}">Tipologie di account</a>.</small></div></div>
+  <div class="cs-tipo-testa"><div><h3>Ruoli creati in Impostazioni</h3>
+    <small class="tenue">Valgono per tutti i dealer, ma {{ org.nome }} li ha solo se li accendi. Si creano in Impostazioni → <a href="{{ url_for('piattaforma.tipologie') }}">Ruoli e permessi</a>.</small></div></div>
   {% if globali_spente %}
   <div class="ios-gruppo">
     {% for k, v in globali_spente.items() %}
     <form method="post" action="{{ url_for('piattaforma.tipologia_globale', org_id=org.id) }}" class="ios-riga">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="chiave" value="{{ k }}">
-      <span class="ios-testo"><b>{{ v.nome }}</b><small>Per Getvingo: {{ basi_nuove[v.base] }}</small></span>
+      <span class="ios-testo"><b>{{ v.nome }}</b><small>{{ 'Per le persone dei partner' if v.base == 'fornitore' else 'Pagina iniziale: ' ~ basi_nuove[v.base] }}</small></span>
       <button class="btn piccolo">{{ i('piu', 's') }} Accendi</button>
     </form>
     {% endfor %}
   </div>
   {% else %}
-  <p class="tenue piccolo">Nessuna da accendere: {{ 'sono già tutte accese.' if tipologie_globali_n else 'non ne hai ancora create.' }}</p>
+  <p class="tenue piccolo">Nessuno da accendere: {{ 'sono già tutti accesi.' if tipologie_globali_n else 'non ne hai ancora creati.' }}</p>
   {% endif %}
 </section>
 
 {% if fuori %}
 <section class="cs-tipo">
-  <div class="cs-tipo-testa"><div><h3>Rimetti una tipologia di Getvingo</h3>
-    <small class="tenue">Tipologie di Getvingo che {{ org.nome }} oggi non ha (non comprese nel pacchetto o tolte).</small></div></div>
+  <div class="cs-tipo-testa"><div><h3>Rimetti un ruolo</h3>
+    <small class="tenue">Ruoli che {{ org.nome }} oggi non ha (non compresi nel pacchetto o tolti).</small></div></div>
   <div class="ios-gruppo">
     {% for ruolo, compresa, elenco in fuori %}
     <form method="post" action="{{ url_for('piattaforma.tipologia', org_id=org.id, ruolo=ruolo) }}" class="ios-riga">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="aggiungi">
-      <span class="ios-testo"><b>{{ mansioni[ruolo].nome }}</b>{% if mansioni[ruolo].nome != mansioni[ruolo].nome_base %}<small>Per Getvingo: {{ mansioni[ruolo].nome_base }}</small>{% endif %}</span>
+      <span class="ios-testo"><b>{{ mansioni[ruolo].nome }}</b></span>
       <button class="btn piccolo">{{ i('piu', 's') }} Aggiungi</button>
     </form>
     {% endfor %}
@@ -522,7 +522,7 @@
 {% else %}
 <div class="ff-testa">
   <div><h2>{{ m.nome }}</h2>
-    <p>{% if m.extra %}Tipologia in più · per Getvingo: {{ m.nome_base }} · {% endif %}{{ conta_ruoli.get(mansione, 0) }} account attivi{% if m.max %} su {{ m.max }}{% endif %}{% if not compresa %} · <span class="ios-badge arancio">non compresa nel pacchetto</span>{% endif %}</p></div>
+    <p>{% if m.extra %}Ruolo nuovo · {% endif %}{{ conta_ruoli.get(mansione, 0) }} account attivi{% if m.max %} su {{ m.max }}{% endif %}{% if not compresa %} · <span class="ios-badge arancio">non compresa nel pacchetto</span>{% endif %}</p></div>
 </div>
 <div class="cs-due cs-due-larga">
 <div>

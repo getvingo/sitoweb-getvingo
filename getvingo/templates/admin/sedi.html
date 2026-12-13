@@ -1,37 +1,46 @@
 {% extends "base.html" %}
-{% from "_macro.html" import i, indietro, campi_indirizzo, campi_fiscali, sede_o_piazzale, sede_partner %}
+{% from "_macro.html" import i, indietro, campi_indirizzo, campi_fiscali, sede_o_piazzale, sede_partner, nav_operativita %}
 {% block titolo %}{{ titolo }} · Getvingo{% endblock %}
 {% block contenuto %}
 <div class="titolo-pagina"><div>{{ indietro(url_for('admin.indice')) }}<div class="sopratitolo">Gestione · Operatività</div><h1>{{ titolo }}</h1>
   <p class="descrizione-pagina">{{ descrizione }} L'indirizzo si verifica sulla mappa: dice sempre dov'è il luogo e serve a chiudere i DDT all'arrivo.</p></div></div>
+{{ nav_operativita(('esterne' if gruppo == 'esterne' else 'sedi')) }}
 
-<nav class="interruttore schede-luoghi" aria-label="Tipo di luoghi">
-  <a href="{{ url_for('admin.sedi', gruppo='proprie') }}" class="{{ 'attivo' if gruppo == 'proprie' }}">{{ i('piazzale', 's') }} Sedi e piazzali</a>
-  <a href="{{ url_for('admin.sedi', gruppo='esterne') }}" class="{{ 'attivo' if gruppo == 'esterne' }}">{{ i('chiave', 's') }} Destinazioni esterne</a>
-</nav>
 
 <details class="ripiega" {{ 'open' if aperto }}><summary>+ Aggiungi {{ 'una sede o un piazzale' if gruppo == 'proprie' else 'una destinazione esterna' }}</summary>
-<form method="post" class="scheda modulo" style="margin-bottom:16px" data-una-volta>
+<form method="post" class="scheda modulo" style="margin-bottom:var(--sp-4)" data-una-volta>
   <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="gruppo" value="{{ gruppo }}">
+  {% if gruppo == 'proprie' %}
   <fieldset class="gruppo-campi">
-  <legend>{{ 'Il luogo' if gruppo == 'proprie' else 'Chi è' }}</legend>
-  <label class="campo"><span>{{ 'Nome' if gruppo == 'proprie' else 'Nome / ragione sociale' }}</span><input name="nome" value="{{ nuova.nome if nuova and nuova.nome else '' }}" required placeholder="{{ 'Es. Piazzale Villorba' if gruppo == 'proprie' else 'Es. Carrozzeria Rossi S.n.c.' }}"></label>
-  {% if gruppo == 'proprie' %}{{ sede_o_piazzale(nuova, principali) }}
+  <legend>Il luogo</legend>
+  {{ sede_o_piazzale(nuova, principali) }}
+  <label class="campo"><span>Nome</span><input name="nome" value="{{ nuova.nome if nuova and nuova.nome else '' }}" required placeholder="Es. Piazzale Villorba"></label>
   <label class="campo"><span>Posti auto <span class="tenue">(facoltativo)</span></span>
-    <input name="posti" type="number" min="1" max="100000" inputmode="numeric" placeholder="Es. 600" style="max-width:200px"></label>{% endif %}
+    <input name="posti" type="number" min="1" max="100000" inputmode="numeric" placeholder="Es. 600" style="max-width:200px"></label>
+  <input type="hidden" name="tipo" value="{{ tipi|first }}">
+  </fieldset>
+  {% else %}
+  {# 13/12/2026 sera, richiesta dell'utente: ordine delle domande. 1 che cosa (nuova o sede secondaria di un partner),
+     2 che tipo, 3 nome, 4 indirizzo, 5 dati fiscali; la sede secondaria si ferma a nome e indirizzo #}
+  <fieldset class="gruppo-campi">
+  <legend>Che cosa aggiungi</legend>
+  {{ sede_partner(nuova, partner_principali) }}
   {% if tipi|length > 1 %}
+  <div class="campo" data-solo-principale><span>Tipo</span>
   <div class="scelta-tipo scelta-tipo-luogo" role="radiogroup" aria-label="Tipo">
     {% for k, n in tipi.items() %}<label><input type="radio" name="tipo" value="{{ k }}" {{ 'checked' if (nuova.tipo if nuova else 'carrozzeria') == k }}> {{ n.split(' (')[0] }}</label>{% endfor %}
-  </div>
+  </div></div>
   {% else %}<input type="hidden" name="tipo" value="{{ tipi|first }}">{% endif %}
-  {% if gruppo == 'esterne' %}{{ sede_partner(nuova, partner_principali) }}{% endif %}
+  <label class="campo"><span data-solo-principale>Nome / ragione sociale</span><span data-solo-secondaria hidden>Nome della sede</span>
+    <input name="nome" value="{{ nuova.nome if nuova and nuova.nome else '' }}" required placeholder="Es. Carrozzeria Rossi S.n.c."></label>
   </fieldset>
+  {% endif %}
   <fieldset class="gruppo-campi">
   <legend>Indirizzo</legend>
   {{ campi_indirizzo(nuova) }}
   </fieldset>
   {% if gruppo == 'esterne' %}
-  <fieldset class="gruppo-campi">
+  <fieldset class="gruppo-campi" data-solo-principale>
   <legend>Dati fiscali</legend>
   {{ campi_fiscali(nuova, per_tipo=True) }}
   </fieldset>
@@ -40,7 +49,9 @@
 </form>
 </details>
 
-{% for titolo_sezione, luoghi in sezioni %}
+{# 13/12/2026 sera: le sezioni vuote non occupano spazio #}
+{% set piene = sezioni|selectattr(1)|list %}
+{% for titolo_sezione, luoghi in (piene or sezioni[:1]) %}
   {% if titolo_sezione %}<h2>{{ titolo_sezione }}</h2>{% endif %}
   <div class="lista">
   {% for s in luoghi %}

@@ -135,7 +135,7 @@
 {% macro immagine_firma(dato, etichetta, nota='') %}
 <div class="firma-box">
   {% if dato %}<img src="{{ dato }}" alt="Firma {{ etichetta }}">{% else %}<span class="tenue piccolo">—</span>{% endif %}
-  <div class="etichetta" style="margin:6px 0 0">{{ etichetta }}</div>
+  <div class="etichetta" style="margin:var(--sp-2) 0 0">{{ etichetta }}</div>
   {% if nota %}<div class="tenue piccolo">{{ nota }}</div>{% endif %}
 </div>
 {% endmacro %}
@@ -368,37 +368,70 @@
 {# Indirizzo completo come sui DDT (via e civico, CAP, comune, provincia, stato) verificato sulla mappa:
    la via si cerca da sola, oppure si tocca il punto sulla mappa / "Sono qui". Se la via non esiste il campo
    diventa rosso e il modulo non parte. o = oggetto con i valori attuali (o None) #}
+{# 13/12/2026 sera, richiesta dell'utente: inserimento dell'indirizzo rifatto da capo (quello di prima "non funziona").
+   Ricerca in due passi con i suggerimenti mentre si scrive: il comune, poi via e civico (o il nome del luogo) dentro
+   quel comune; scelto un suggerimento si compila tutto (via, civico, CAP, comune, provincia, stato e il punto sulla mappa) e compare la
+   scheda dell'indirizzo con la mappa per spostare il segnaposto sul punto esatto. I campi restano correggibili a mano
+   ("Correggi a mano"). Al server arrivano gli stessi campi di prima (anagrafica.leggi_indirizzo). indirizzo.js #}
 {% macro campi_indirizzo(o=None, etichetta='Indirizzo', obbligatorio=True) %}
-<fieldset class="indirizzo" data-indirizzo {{ 'data-obbligatorio' if obbligatorio }}>
+{% set via_civico = ((o.indirizzo or '')|separa_via) if o else ('', '') %}
+{% set ha = o is not none and o.indirizzo %}
+<fieldset class="indirizzo ind-nuovo" data-indirizzo {{ 'data-obbligatorio' if obbligatorio }}>
   <legend>{{ etichetta }}</legend>
-  <div class="cerca-luogo">
-    <label class="campo"><span>Cerca un luogo {{ 'su Google Maps' if config.GOOGLE_MAPS_KEY else 'sulla mappa' }}</span>
-      <span class="cerca-riga"><input type="search" data-cerca placeholder="Es. Carrozzeria Rossi Ponzano, oppure Via Roma 12 Treviso" autocomplete="off" enterkeyhint="search">
-      <button type="button" class="btn piccolo" data-cerca-vai>{{ i('cerca', 's') }} Cerca</button></span></label>
-    <ul class="risultati-luogo" data-risultati hidden></ul>
+  <div class="ind-ricerca" data-ricerca {{ 'hidden' if ha }}>
+    {# due passi: prima il comune, poi la via cercata solo dentro quel comune (in una riga sola "Treviso" si
+       confondeva con la provincia e uscivano vie di altri comuni) #}
+    <div class="ind-passi">
+      <div class="ind-passo ind-passo-comune">
+        <span class="ind-etichetta"><i>1</i> Comune</span>
+        <div class="ind-campo-cerca">{{ i('sede', 's') }}
+          <input type="search" data-cerca-comune value="{{ (o.comune or '') if o else '' }}" placeholder="Es. Treviso" autocomplete="off" autocorrect="off"
+                 spellcheck="false" enterkeyhint="next" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-label="Comune"></div>
+        <ul class="ind-suggerimenti" data-risultati-comune role="listbox" hidden></ul>
+      </div>
+      <div class="ind-passo ind-passo-via">
+        <span class="ind-etichetta"><i>2</i> Via e numero civico <small>(o il nome del luogo)</small></span>
+        <div class="ind-campo-cerca">{{ i('cerca', 's') }}
+          <input type="search" data-cerca placeholder="Es. Via Roma 12" autocomplete="off" autocorrect="off"
+                 spellcheck="false" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-label="Via e numero civico"></div>
+        <ul class="ind-suggerimenti" data-risultati role="listbox" hidden></ul>
+      </div>
+    </div>
+    <div class="ind-azioni">
+      <button type="button" class="btn piccolo" data-sono-qui>{{ i('pin', 's') }} Usa la mia posizione</button>
+      <button type="button" class="btn piccolo btn-testo" data-a-mano>{{ i('matita', 's') }} Scrivi a mano</button>
+    </div>
   </div>
-  {# via e civico in due campi (13/11/2026); sul server tornano un solo indirizzo ("Via Roma 12/A", anagrafica.leggi_indirizzo) #}
-  {% set via_civico = ((o.indirizzo or '')|separa_via) if o else ('', '') %}
-  <div class="riga-via">
-    <label class="campo"><span>Via</span>
-      <input name="via" value="{{ via_civico[0] }}" {{ 'required' if obbligatorio }} autocomplete="address-line1" placeholder="Es. Via Roma" data-campo="indirizzo"></label>
-    <label class="campo"><span>Civico</span>
-      <input name="civico" value="{{ via_civico[1] }}" {{ 'required' if obbligatorio }} maxlength="12" autocomplete="off" placeholder="12/A o snc" data-campo="civico"></label>
+  <div class="ind-scelto" data-scelto {{ '' if ha else 'hidden' }}>
+    <span class="ind-pin">{{ i('pin') }}</span>
+    <div class="ind-testo"><b data-riga1>{{ o.indirizzo if ha else '' }}</b>
+      <small data-riga2>{% if ha %}{{ ((o.cap or '') ~ ' ' ~ (o.comune or ''))|trim }}{{ (' (' ~ o.provincia ~ ')') if o.provincia }}{{ (' · ' ~ o.stato) if o.stato and o.stato|lower != 'italia' }}{% endif %}</small></div>
+    <div class="ind-scelto-azioni">
+      <button type="button" class="btn piccolo btn-testo" data-correggi>Correggi a mano</button>
+      <button type="button" class="btn piccolo" data-cambia>Cambia</button>
+    </div>
   </div>
-  <div class="griglia-indirizzo">
-    <label class="campo"><span>Comune</span><input name="comune" value="{{ (o.comune or '') if o else '' }}" {{ 'required' if obbligatorio }} data-campo="comune"></label>
-    <label class="campo"><span>CAP</span><input name="cap" value="{{ (o.cap or '') if o else '' }}" inputmode="numeric" maxlength="10" data-campo="cap"></label>
-    <label class="campo"><span>Provincia</span><input name="provincia" value="{{ (o.provincia or '') if o else '' }}" maxlength="4" autocapitalize="characters" placeholder="TV" data-campo="provincia"></label>
-    <label class="campo"><span>Stato</span><input name="stato" value="{{ (o.stato if o else '') or 'Italia' }}" data-campo="stato"></label>
+  <div class="ind-campi" data-campi hidden>
+    <div class="riga-via">
+      <label class="campo"><span>Via</span>
+        <input name="via" value="{{ via_civico[0] }}" autocomplete="address-line1" placeholder="Es. Via Roma" data-campo="indirizzo"></label>
+      <label class="campo"><span>Civico</span>
+        <input name="civico" value="{{ via_civico[1] }}" maxlength="12" autocomplete="off" placeholder="12/A o snc" data-campo="civico"></label>
+    </div>
+    <div class="griglia-indirizzo">
+      <label class="campo"><span>Comune</span><input name="comune" value="{{ (o.comune or '') if o else '' }}" data-campo="comune"></label>
+      <label class="campo"><span>CAP</span><input name="cap" value="{{ (o.cap or '') if o else '' }}" inputmode="numeric" maxlength="10" data-campo="cap"></label>
+      <label class="campo"><span>Provincia</span><input name="provincia" value="{{ (o.provincia or '') if o else '' }}" maxlength="4" autocapitalize="characters" placeholder="TV" data-campo="provincia"></label>
+      <label class="campo"><span>Stato</span><input name="stato" value="{{ (o.stato if o else '') or 'Italia' }}" data-campo="stato"></label>
+    </div>
   </div>
   <input type="hidden" name="lat" value="{{ o.lat if o and o.lat is not none else '' }}">
   <input type="hidden" name="lon" value="{{ o.lon if o and o.lon is not none else '' }}">
-  <div class="indirizzo-azioni">
-    <button type="button" class="btn piccolo" data-sono-qui>{{ i('pin', 's') }} Sono qui</button>
-    <span class="indirizzo-esito" data-esito role="status"></span>
+  <p class="indirizzo-esito" data-esito role="status"></p>
+  <div class="ind-mappa-box" data-mappa-box hidden>
+    <div class="indirizzo-mappa" data-mappa aria-label="Mappa: trascina il segnaposto sul punto esatto"></div>
+    <small class="tenue">Trascina il segnaposto (o tocca la mappa) sul punto esatto, per esempio l'ingresso: cambia solo la posizione, non l'indirizzo scritto.{{ '' if config.GOOGLE_MAPS_KEY else ' Ricerca © OpenStreetMap.' }}</small>
   </div>
-  <div class="indirizzo-mappa" data-mappa aria-label="Mappa: tocca il punto per compilare l'indirizzo"></div>
-  <small class="tenue">Tocca la mappa o trascina il segnaposto sul punto esatto: se via e civico sono già scritti restano quelli, cambia solo la posizione.{{ '' if config.GOOGLE_MAPS_KEY else ' Ricerca © OpenStreetMap.' }}</small>
 </fieldset>
 {% endmacro %}
 
@@ -495,17 +528,26 @@
 {% endmacro %}
 
 {# 13/12/2026, richiesta dell'utente: un partner lavorazioni può avere sedi secondarie (Sede.sede_rif): stessi account,
-   stessa azienda (P. IVA e firma ereditate se mancano), indirizzo suo. Vale solo per carrozzeria, officina,
-   allestitore e altro fornitore #}
+   stessa azienda (P. IVA e firma della principale), indirizzo suo. Vale solo per carrozzeria, officina, allestitore e
+   altro fornitore. 13/12 sera: è la PRIMA domanda del modulo; scelta "sede secondaria" si chiedono solo il partner,
+   il nome e l'indirizzo (data-solo-principale nasconde tipo, dati fiscali e firma; app.js) #}
 {% macro sede_partner(s, partner_principali) %}
 {% set escluse = [s.id] if s is not none and s.id else [] %}
-{% if partner_principali|rejectattr('id', 'in', escluse)|list and not (s is not none and s.secondarie) %}
-<label class="campo"><span>Sede del partner</span>
-  <select name="principale_id">
-    <option value="">Sede principale (un'azienda a sé)</option>
-    {% for x in partner_principali if x.id not in escluse %}<option value="{{ x.id }}" {{ 'selected' if s is not none and s.sede_rif_id == x.id }}>Sede secondaria di {{ x.nome }}{{ (' · ' ~ x.comune) if x.comune }}</option>{% endfor %}
-  </select>
-  <small class="tenue">Solo per i partner lavorazioni. Una sede secondaria usa gli stessi account del partner, con il suo indirizzo; P. IVA, codice fiscale e firma, se non li scrivi, sono quelli della sede principale.</small></label>
+{% set scelte = partner_principali|rejectattr('id', 'in', escluse)|list %}
+{% if scelte and not (s is not none and s.secondarie) %}
+{% set secondaria = s is not none and s.sede_rif_id and s.tipo in s.FORNITORI %}
+<div class="struttura-partner" data-struttura>
+  <div class="scelta-tipo scelta-tipo-luogo" role="radiogroup" aria-label="Che cosa aggiungi">
+    <label><input type="radio" name="struttura" value="principale" {{ 'checked' if not secondaria }}> Nuova destinazione</label>
+    <label><input type="radio" name="struttura" value="secondaria" {{ 'checked' if secondaria }}> Sede secondaria di un partner</label>
+  </div>
+  <label class="campo" data-solo-secondaria {{ 'hidden' if not secondaria }}><span>Partner</span>
+    <select name="principale_id">
+      <option value="">Scegli il partner…</option>
+      {% for x in scelte %}<option value="{{ x.id }}" data-tipo="{{ x.tipo }}" {{ 'selected' if s is not none and s.sede_rif_id == x.id }}>{{ x.nome }}{{ (' · ' ~ x.comune) if x.comune }}</option>{% endfor %}
+    </select>
+    <small class="tenue">Stessi account del partner e stessi dati fiscali e firma: della sede secondaria servono solo nome e indirizzo.</small></label>
+</div>
 {% endif %}
 {% endmacro %}
 
@@ -516,12 +558,14 @@
 {% endmacro %}
 
 {# 12/12/2026, richiesta dell'utente: se l'ultima posizione GPS è lontana dal luogo indicato l'auto è stata spostata
-   senza DDT: avviso e, al posto dell'indirizzo del luogo, quello dell'ultima posizione rilevata (Veicolo.fuori_posto) #}
+   senza DDT (Veicolo.fuori_posto). 13/12/2026 sera, richiesta dell'utente: come posizione si indica SOLO l'ultima
+   regolare (il luogo dell'ultimo DDT o abbinamento) con il segno "da regolarizzare"; la via letta dal GPS non è
+   una posizione valida e compare solo nella pagina Regolarizza #}
 {% macro metri(d) %}{{ (d ~ ' m') if d < 1000 else ('%.1f'|format(d / 1000)).replace('.', ',') ~ ' km' }}{% endmacro %}
 {% macro indirizzo_posizione(v) %}<span class="indirizzo-posizione" {% if not v.posizione_indirizzo %}data-indirizzo-posizione="{{ url_for('main.api_indirizzo_posizione', veicolo_id=v.id) }}" data-lat="{{ v.lat }}" data-lon="{{ v.lon }}"{% endif %}>{{ v.posizione_indirizzo or 'indirizzo in lettura…' }}</span>{% endmacro %}
-{% macro dove_scritto(v) %}{% if v.fuori_posto %}{{ indirizzo_posizione(v) }}{% elif v.sede and v.sede.dove %}{{ v.sede.dove }}{% endif %}{% endmacro %}
+{% macro dove_scritto(v) %}{% if v.sede and v.sede.dove %}{{ v.sede.dove }}{% endif %}{% if v.fuori_posto %} <span class="badge-da-regolarizzare" title="Ultima posizione regolare: l'auto è stata spostata senza DDT">{{ i('attenzione', 's') }} da regolarizzare</span>{% endif %}{% endmacro %}
 {% macro avviso_fuori_posto(v) %}{% set d = v.fuori_posto %}{% if d %}
-<div class="avviso-fuori-posto" role="status">{{ i('attenzione', 's') }}<span><b>Spostata senza DDT</b> · l'ultima posizione rilevata{% if v.posizione_at %} ({{ v.posizione_at|data('%d/%m %H:%M') }}){% endif %} è a {{ metri(d) }} da {{ v.sede.nome }}: {{ indirizzo_posizione(v) }}.
+<div class="avviso-fuori-posto" role="status">{{ i('attenzione', 's') }}<span><b>Spostata senza DDT</b> · la posizione indicata è l'ultima regolare, <b>{{ v.sede.nome }}</b>: un tocco{% if v.posizione_at %} del {{ v.posizione_at|data('%d/%m %H:%M') }}{% endif %} l'ha trovata a {{ metri(d) }} da lì.
   Nessun DDT su questo telaio finché non è regolarizzato. <a href="{{ url_for('main.regolarizza', veicolo_id=v.id) }}"><b>Regolarizza ›</b></a></span></div>
 {% endif %}{% endmacro %}
 
@@ -529,3 +573,21 @@
    logo, marca e modello, Nuovo/Usato, targa e ultime cifre del telaio #}
 {% macro auto_in_riga(v, altre=0) %}<div class="y-auto auto-in-riga">{{ marchio(v) }}<div><b>{{ v.descrizione }}{% if altre %} <span class="tenue">+ {{ altre }} auto</span>{% endif %}</b>
   <small class="etichette-auto">{{ badge_condizione(v) }}{% if v.targa %} <span class="targa-chip">{{ v.targa }}</span>{% endif %} <span class="vin">…{{ v.vin[-8:] }}</span></small></div></div>{% endmacro %}
+
+
+{# 13/12/2026 sera, richiesta dell'utente: Gestione · Operatività ridisegnata. Le pagine della sezione hanno in testa
+   la stessa barra con tutte le voci: si passa dall'una all'altra senza tornare a Gestione #}
+{% macro nav_operativita(attiva) %}
+{% set voci = [
+  ('sedi', url_for('admin.sedi', gruppo='proprie'), 'piazzale', 'Sedi e piazzali', ''),
+  ('esterne', url_for('admin.sedi', gruppo='esterne'), 'chiave', 'Destinazioni esterne', ''),
+  ('vettori', url_for('admin.vettori'), 'camion', 'Vettori', ''),
+  ('tag', url_for('admin.tag'), 'nfc', 'Adesivi NFC', ''),
+  ('importa', url_for('admin.importa'), 'carica', 'Import', 'import_gestionale'),
+  ('catalogo', url_for('admin.catalogo'), 'doc', 'Catalogo', 'catalogo'),
+  ('uniforma', url_for('admin.uniforma_auto'), 'matita', 'Uniforma', 'catalogo'),
+] %}
+<nav class="nav-operativita" aria-label="Operatività">
+  {% for k, url, icona, nome, f in voci if funzione(f) %}<a href="{{ url }}" class="{{ 'attivo' if k == attiva }}" {{ 'aria-current=page' if k == attiva }}>{{ i(icona, 's') }}<span>{{ nome }}</span></a>{% endfor %}
+</nav>
+{% endmacro %}

@@ -6,7 +6,7 @@
 <div class="titolo-pagina"><div>{{ indietro(url_for('admin.azienda'), 'Dati aziendali') }}<div class="sopratitolo">Gestione · Dati aziendali</div><h1>Giorni di chiusura</h1>
   <p class="descrizione-pagina">Il calendario delle preparazioni salta i giorni chiusi: lì non si fissa nessuna preparazione. Sabato, domenica e feste nazionali sono già esclusi: qui si aggiungono patrono, ferie e ponti.</p></div></div>
 
-<form method="post" class="scheda modulo" style="margin-bottom:16px" data-una-volta>
+<form method="post" class="scheda modulo" style="margin-bottom:var(--sp-4)" data-una-volta>
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
   <h3>Aggiungi una chiusura</h3>
   <fieldset class="gruppo-campi">
@@ -33,7 +33,7 @@
 {% endfor %}
 </div>
 
-<details class="ripiega" style="margin-top:16px"><summary>Feste nazionali dei prossimi 12 mesi ({{ feste|length }})</summary>
+<details class="ripiega" style="margin-top:var(--sp-4)"><summary>Feste nazionali dei prossimi 12 mesi ({{ feste|length }})</summary>
   <ul class="tappe">{% for giorno, nome in feste %}<li><b>{{ nome }}</b><span>{{ giorno|data('%d/%m/%Y') }}</span></li>{% endfor %}</ul>
 </details>
 {% endblock %}

@@ -29,6 +29,13 @@ class TestPosizioneEsatta(Base):
         r = self.c.post("/t/ABCD2345", data={**SEDE_A, "acc": ""})
         self.assertEqual(r.status_code, 200)
 
+    def test_oltre_20_metri_non_vale(self):
+        # 13/12/2026 sera: la posizione più precisa possibile, al massimo 20 m
+        r = self.c.post("/t/ABCD2345", data={**SEDE_A, "acc": "30"})
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("entro 20 m", r.get_data(as_text=True))
+        self.assertEqual(self.c.post("/t/ABCD2345", data={**SEDE_A, "acc": "20"}).status_code, 302)
+
     def test_precisione_salvata_sull_evento(self):
         vid = self.abbina()
         self.c.post("/t/ABCD2345", data={**SEDE_A, "acc": "12"})
@@ -76,11 +83,25 @@ class TestSpostataSenzaDdt(Base):
         self.assertIn("Regolarizza lo spostamento", r)
         self.assertNotIn("Dove la porti?", r)
 
+    def test_si_indica_solo_l_ultima_posizione_regolare(self):
+        # 13/12/2026 sera: niente via letta dal GPS, il luogo regolare con "da regolarizzare"; sulla mappa sta lì
+        self.entra("ufficio")
+        r = self.c.get(f"/veicolo/{self.vid}").get_data(as_text=True)
+        self.assertIn("da regolarizzare", r)
+        self.assertNotIn("data-indirizzo-posizione", r)
+        from getvingo import routes
+        with self.app.test_request_context():
+            with self.app.app_context():
+                v = db.session.get(Veicolo, self.vid)
+                auto, _ = routes._dati_mappa([v])
+                self.assertEqual((auto[0]["lat"], auto[0]["lon"]), (v.sede.lat, v.sede.lon))
+                self.assertIn("da regolarizzare", auto[0]["sotto"])
+
     def test_stock_le_segnala_in_cima(self):
         self.entra("ufficio")
         r = self.c.get("/stock").get_data(as_text=True)
-        self.assertIn("Fuori sede · spostate senza DDT", r)
-        self.assertLess(r.index("Fuori sede · spostate senza DDT"), r.index("Golf"))
+        self.assertIn("DDT da regolarizzare", r)
+        self.assertLess(r.index("DDT da regolarizzare"), r.index("Golf"))
 
     def _regolarizza(self, **extra):
         with self.app.app_context():
@@ -168,6 +189,21 @@ class TestSedeSecondariaPartner(Base):
         r = self.c.get("/").get_data(as_text=True)
         self.assertIn("Golf", r)
 
+    def test_secondaria_prende_il_tipo_del_partner_e_torna_principale(self):
+        r = self.c.post("/admin/sedi", data={"gruppo": "esterne", "struttura": "secondaria", "nome": "Officina D · Villorba",
+                                             "tipo": "carrozzeria", "principale_id": str(self._id(Sede, nome="Officina D")),
+                                             "via": "Via Roma", "civico": "3", "cap": "31020", "comune": "Villorba",
+                                             "provincia": "TV", "stato": "Italia", "lat": "45.7", "lon": "12.2"})
+        self.assertEqual(r.status_code, 302)  # senza dati fiscali: sono quelli del partner
+        sid = self._id(Sede, nome="Officina D · Villorba")
+        with self.app.app_context():
+            self.assertEqual(db.session.get(Sede, sid).tipo, "officina")
+        self.c.post(f"/admin/sedi/{sid}", data={"struttura": "principale", "nome": "Officina D · Villorba", "tipo": "officina",
+                                                "via": "Via Roma", "civico": "3", "cap": "31020", "comune": "Villorba",
+                                                "provincia": "TV", "stato": "Italia", "lat": "45.7", "lon": "12.2", **FISCALI})
+        with self.app.app_context():
+            self.assertIsNone(db.session.get(Sede, sid).sede_rif_id)
+
     def test_una_secondaria_non_ha_secondarie(self):
         r = self.c.post(f"/admin/sedi/{self.carr}", data={"nome": "Carrozzeria B", "tipo": "carrozzeria",
                                                          "principale_id": str(self._id(Sede, nome="Officina D")),
@@ -176,6 +212,26 @@ class TestSedeSecondariaPartner(Base):
                                                          **FISCALI})
         with self.app.app_context():
             self.assertIsNone(db.session.get(Sede, self.carr).sede_rif_id)
+
+
+class TestHomePerSede(Base):
+    """13/12/2026 sera: in Home, scelta una sede, solo i dati di quella sede (e dei suoi piazzali)."""
+    def test_scelta_una_sede_si_vede_solo_lei(self):
+        from getvingo import dashboard
+        vid = self.abbina()
+        with self.app.app_context():
+            a = Sede.query.filter_by(nome="Sede A").first()
+            e = Sede(nome="Sede E", tipo="propria", lat=45.5, lon=12.5)
+            p = Sede(nome="Piazzale A2", tipo="propria", lat=45.0, lon=12.0, sede_rif_id=a.id)
+            db.session.add_all([e, p]); db.session.commit()
+            v = db.session.get(Veicolo, vid)
+            self.assertIsNone(dashboard.sedi_filtro(None))
+            self.assertEqual(dashboard.sedi_filtro(a.id), frozenset({a.id, p.id}))
+            self.assertTrue(dashboard.della_sede(v, dashboard.sedi_filtro(a.id)))
+            self.assertFalse(dashboard.della_sede(v, dashboard.sedi_filtro(e.id)))
+            eid, aid = e.id, a.id
+        self.assertEqual(self.c.get(f"/?sede={aid}").status_code, 200)
+        self.assertEqual(self.c.get(f"/?sede={eid}").status_code, 200)
 
 
 if __name__ == "__main__":

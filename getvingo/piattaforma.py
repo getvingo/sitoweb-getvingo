@@ -251,7 +251,7 @@ SOTTOMENU = {
              ("clienti", "Demo per i clienti", "demo_clienti", {}),
              ("test", "Dealer di test", "prova_demo", {"scheda": "test"})],
     "impostazioni": [("profilo", "Il mio profilo", "profilo", {}), ("sicurezza", "Sicurezza", "sicurezza", {}),
-                     ("team", "Team Getvingo", "team", {}), ("tipologie", "Tipologie di account", "tipologie", {}),
+                     ("team", "Team Getvingo", "team", {}), ("tipologie", "Ruoli e permessi", "tipologie", {}),
                      ("glossario", "Glossario", "glossario", {}),
                      ("sistema", "Stato del sistema", "sistema", {}), ("registro", "Registro", "registro", {})],
 }
@@ -298,6 +298,9 @@ def menu_console():
     dealer = []
     if puo("dealer"):  # 13/12/2026, richiesta dell'utente: "Nuovo dealer" sempre a portata nella barra
         dealer.append(voce("Nuovo dealer", "nuova", "piu", ep == "nuova"))
+    if console.puo_pagina(u, "piattaforma.tipologie")[0]:
+        # 13/12/2026 sera, richiesta dell'utente: un pulsante per creare ruoli nuovi a piacimento
+        dealer.append(voce("Nuovo ruolo", "tipologie", "utente", ep == "tipologie", _anchor="nuovo-ruolo"))
     if puo("dealer"):
         dealer += [voce("In prova", "clienti", "orologio", fase == "prova", conta.get("prova"), fase="prova"),
                    voce("Attivi e a rischio", "clienti", "sede", fase == "attivi", conta.get("attivi"),
@@ -1176,7 +1179,7 @@ def tipologia(org_id, ruolo):
         if funzioni.rinomina_tipologia(org, ruolo, request.form.get("nome", ""), _chi()):
             nuovo_nome = funzioni.mansioni(org)[ruolo]["nome"]
             console.registra(f"Tipologia «{vecchio}» → «{nuovo_nome}»", org.id)
-            flash(f"{vecchio} ora si chiama {nuovo_nome}. Per Getvingo resta {m['nome_base']}.", "ok")
+            flash(f"{vecchio} ora si chiama {nuovo_nome}: permessi e pagina iniziale non cambiano.", "ok")
     elif m["extra"] and azione == "togli":
         n = funzioni.posti_mansione(org, ruolo)[0]
         if n:
@@ -1195,7 +1198,7 @@ def tipologia(org_id, ruolo):
                                                    "spente": m["spente"]}}, _chi()):
             nuovo_nome = funzioni.mansioni(org)[ruolo]["nome"]
             console.registra(f"Tipologia {m['nome_base']}: «{vecchio}» → «{nuovo_nome}»", org.id)
-            flash(f"{vecchio} ora si chiama {nuovo_nome} per {org.nome}. Per Getvingo resta {m['nome_base']}.", "ok")
+            flash(f"{vecchio} ora si chiama {nuovo_nome} per {org.nome}: permessi e pagina iniziale non cambiano.", "ok")
     elif azione in ("togli", "aggiungi") and ruolo != "admin":
         attivi = funzioni.ruoli_attivi(org)
         comprese = set(Utente.RUOLI) if attivi is None else set(attivi)
@@ -1322,7 +1325,8 @@ def tipologie():
             scelti = ({a[0]: request.form.get(f"perm_{a[0]}") == "1" for a in funzioni.AUTORIZZAZIONI}
                       if request.form.get("con_permessi") and voce["base"] != "fornitore" else None)
             aggiornati = funzioni.modifica_globale(chiave, request.form.get("nome"), scelti,
-                                                   request.form.get("applica") == "1", g.utente.nome)
+                                                   request.form.get("applica") == "1", g.utente.nome,
+                                                   spente=_sezioni_spente() if voce["base"] != "fornitore" else None)
             console.registra(f"Tipologia di Getvingo {voce['nome']}: nome e permessi aggiornati"
                              + (f" anche per {len(aggiornati)} dealer" if aggiornati else ""))
             db.session.commit()
@@ -1330,8 +1334,10 @@ def tipologie():
                                           if aggiornati else "."), "ok")
             return redirect(url_for("piattaforma.tipologie"))
         base, nome = request.form.get("base"), (request.form.get("nome") or "").strip()
+        if request.form.get("chi") == "partner":  # 13/12/2026 sera: ruolo nuovo per le persone dei partner
+            base = "fornitore"
         if base not in Utente.RUOLI or base == "admin" or not nome:
-            flash("Scrivi il nome e scegli su quale tipologia di Getvingo si basa.", "errore")
+            flash("Scrivi il nome del ruolo e scegli la sua pagina iniziale.", "errore")
             return redirect(url_for("piattaforma.tipologie"))
         nomi = {v["nome"].lower() for v in funzioni.tipologie_globali().values()} | \
             {n.lower() for n in Utente.RUOLI.values()}
@@ -1340,19 +1346,29 @@ def tipologie():
             return redirect(url_for("piattaforma.tipologie"))
         funzioni.crea_globale(base, nome, {a[0]: request.form.get(f"perm_{a[0]}") == "1"
                                            for a in funzioni.AUTORIZZAZIONI}
-                              if base != "fornitore" and request.form.get("con_permessi") else None)
-        console.registra(f"Nuova tipologia di Getvingo {nome} (come {Utente.RUOLI[base]})")
+                              if base != "fornitore" and request.form.get("con_permessi") else None,
+                              spente=_sezioni_spente() if base != "fornitore" else None)
+        console.registra(f"Nuovo ruolo {nome} (pagina iniziale: {Utente.RUOLI[base]})")
         db.session.commit()
-        flash(f"Tipologia {nome} creata. Accendila per i dealer che la usano dalla loro scheda Utenze.", "ok")
+        flash(f"Ruolo {nome} creato. Accendilo per i dealer che lo usano dalla loro scheda Utenze.", "ok")
         return redirect(url_for("piattaforma.tipologie"))
     voci = funzioni.tipologie_globali()
     dealer = console.clienti()
     accesa = {k: [o for o in dealer if k in funzioni.extra(o)] for k in voci}
     return render_template("console/tipologie.html", voci=voci, accesa=accesa, base=Utente.RUOLI,
+                           sezioni=[(k, funzioni.NOMI[k]) for k in funzioni.SEZIONI_RUOLO],
+                           pagine_iniziali=funzioni.PAGINE_INIZIALI,
                            basi={r: n for r, n in Utente.RUOLI.items() if r != "admin"},
                            autorizzazioni=funzioni.AUTORIZZAZIONI,
                            permessi={k: funzioni.permessi_globale(k) for k in voci},
                            di_base={r: funzioni.permessi_di_base(r) for r in Utente.RUOLI})
+
+
+def _sezioni_spente():
+    """13/12/2026 sera: sezioni del portale che il ruolo nuovo NON vede (spunte tolte). None se il modulo non le ha."""
+    if not request.form.get("con_sezioni"):
+        return None
+    return [k for k in funzioni.SEZIONI_RUOLO if request.form.get(f"sez_{k}") != "1"]
 
 
 @bp.route("/<int:org_id>/tipologia-globale", methods=["POST"])
@@ -1761,12 +1777,12 @@ def prova_ripristina():
     except Exception as e:  # noqa: BLE001 — la demo resta vuota, si riprova
         db.session.rollback()
         current_app.logger.exception("Vetture di prova non ricaricate nella demo %s", demo_id)
-        flash(f"Demo svuotata, vetture di prova non ricaricate: {e}", "errore")
+        flash(f"Demo svuotata, veicoli di prova non ricaricati: {e}", "errore")
     g.org_id = mia
     console.registra(f"Demo GETVINGO ripristinata con {n} vetture", demo_id)
     db.session.commit()
     if n:
-        flash(f"Demo GETVINGO ripristinata: {n} vetture in ogni stato, DDT ripartiti dal n. 1.", "ok")
+        flash(f"Demo GETVINGO ripristinata: {n} veicoli in ogni stato, DDT ripartiti dal n. 1.", "ok")
     return redirect(url_for("piattaforma.prova_demo"))
 
 
@@ -1810,12 +1826,12 @@ def prova_nuova():
     except Exception as e:  # noqa: BLE001 — la demo resta, senza vetture
         db.session.rollback()
         current_app.logger.exception("Vetture di prova non caricate in %s", org_id)
-        flash(f"Demo creata, vetture di prova non caricate: {e}", "errore")
+        flash(f"Demo creata, veicoli di prova non caricati: {e}", "errore")
     org = db.session.get(Organizzazione, org_id)
     g.org_id = mia
     console.registra("Creata la Demo GETVINGO" + (f" con {n} vetture" if n else ""), org.id)
     db.session.commit()
-    flash(f"{org.nome} pronta{f' con {n} vetture in ogni stato' if n else ''}: aprila da qui.", "ok")
+    flash(f"{org.nome} pronta{f' con {n} veicoli in ogni stato' if n else ''}: aprila da qui.", "ok")
     return redirect(url_for("piattaforma.prova_demo"))
 
 

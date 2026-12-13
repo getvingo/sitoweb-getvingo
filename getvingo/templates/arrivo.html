@@ -43,7 +43,7 @@
   {{ stima(m) }}
 </section>
 
-{% if d.multiplo %}<p class="tenue piccolo" style="margin-top:10px">DDT multiplo: viaggia insieme ad altre {{ d.movimenti|length - 1 }} auto ({% for x in d.movimenti if x.id != m.id %}{{ x.veicolo.modello or x.veicolo.descrizione }} …{{ x.veicolo.vin[-8:] }}{{ ', ' if not loop.last }}{% endfor %})</p>{% endif %}
+{% if d.multiplo %}<p class="tenue piccolo" style="margin-top:var(--sp-2)">DDT multiplo: viaggia insieme ad altre {{ d.movimenti|length - 1 }} auto ({% for x in d.movimenti if x.id != m.id %}{{ x.veicolo.modello or x.veicolo.descrizione }} …{{ x.veicolo.vin[-8:] }}{{ ', ' if not loop.last }}{% endfor %})</p>{% endif %}
 
 <div class="viaggio-dati">
   <div><small>{{ 'Responsabile' if d.multiplo else 'Conducente' }}</small><b>{{ m.conducente or '—' }}</b></div>
@@ -55,12 +55,12 @@
   <div class="largo"><small>Emesso</small><b>{{ d.emesso_at|data('%d/%m/%Y alle %H:%M') }} da {{ d.creato_da.nome }}</b></div>
 </div>
 
-{% if tocchi_viaggio(m)|length > 1 %}<h3 class="foglio-titolo" style="margin-top:16px">Tocchi del viaggio</h3>{{ tocchi(m) }}{% endif %}
+{% if tocchi_viaggio(m)|length > 1 %}<h3 class="foglio-titolo" style="margin-top:var(--sp-4)">Tocchi del viaggio</h3>{{ tocchi(m) }}{% endif %}
 <div class="viaggio-azioni">{{ azioni_ddt(d) }}</div>
-<a class="btn-link piccolo" href="{{ url_for('main.ddt_dettaglio', ddt_id=d.id) }}" style="display:inline-block;margin-top:10px">Apri il DDT completo (firme, cronologia, modifiche)</a>
+<a class="btn-link piccolo" href="{{ url_for('main.ddt_dettaglio', ddt_id=d.id) }}" style="display:inline-block;margin-top:var(--sp-2)">Apri il DDT completo (firme, cronologia, modifiche)</a>
 
 {% if m.stato == 'aperto' and m.a_sede and m.a_sede.tipo == 'propria' and not g.utente.interno %}
-<p class="scheda" style="margin-top:16px">{{ i('sede', 's') }} <b>La ricezione la conferma {{ g.utente.organizzazione.nome }}</b> a {{ m.a_sede.nome }}: consegna l'auto al personale della sede, che conferma l'arrivo dal suo account.</p>
+<p class="scheda" style="margin-top:var(--sp-4)">{{ i('sede', 's') }} <b>La ricezione la conferma {{ g.utente.organizzazione.nome }}</b> a {{ m.a_sede.nome }}: consegna l'auto al personale della sede, che conferma l'arrivo dal suo account.</p>
 {% endif %}
 {% endif %}
 {% endblock %}

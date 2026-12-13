@@ -9,20 +9,20 @@
 {% block contenuto %}
 {# Pagine dedicate della barra laterale (22/11/2026, routes.stato_vetture, dashboard.in_viaggio / da_ritirare / consegnate) #}
 <div class="y-home">
-<div class="titolo-pagina"><div><div class="sopratitolo">Vetture per stato</div><h1>{{ titolo }}</h1><p class="descrizione-pagina">{{ descrizione }}</p></div></div>
+<div class="titolo-pagina"><div><div class="sopratitolo">Veicoli per stato</div><h1>{{ titolo }}</h1><p class="descrizione-pagina">{{ descrizione }}</p></div></div>
 
 {% macro vettura(v) %}{{ auto_in_riga(v) }}{% endmacro %}
 
 {% if chiave == 'in-viaggio' %}
 <div class="y-tre">
-  <div class="y-num"><span class="y-num-t">Su strada adesso</span><span class="y-num-n">{{ righe|length }}<small>{{ 'vettura con DDT aperto' if righe|length == 1 else 'vetture con DDT aperto' }}</small></span></div>
+  <div class="y-num"><span class="y-num-t">Su strada adesso</span><span class="y-num-n">{{ righe|length }}<small>{{ 'veicolo con DDT aperto' if righe|length == 1 else 'veicoli con DDT aperto' }}</small></span></div>
   {% set rit = righe|selectattr('ritardo_min')|list %}
   <div class="y-num"><span class="y-num-t">In ritardo</span><span class="y-num-n {{ 'y-att' if rit }}">{{ rit|length }}<small>oltre un'ora dopo l'arrivo previsto</small></span></div>
 </div>
 <section class="y-box">
   <div class="y-box-testa"><div><h2>Viaggi in corso</h2><span>Prima i ritardi, poi in ordine di partenza</span></div></div>
   <div class="y-scorre"><table class="y-tab y-elenco fase-{{ chiave }}">
-    <thead><tr><th>Vettura</th><th>DDT</th><th>Da → a</th><th>Chi la porta</th><th>Partita</th><th>Arrivo</th><th></th></tr></thead>
+    <thead><tr><th>Veicolo</th><th>DDT</th><th>Da → a</th><th>Chi la porta</th><th>Partita</th><th>Arrivo</th><th></th></tr></thead>
     <tbody>
     {% for r in righe %}{% set m = r.m %}
     <tr data-href="{{ url_for('main.ddt_dettaglio', ddt_id=m.ddt_id) }}" tabindex="0">
@@ -35,21 +35,21 @@
           {% else %}<span class="y-mono">{{ r.atteso.strftime('%H:%M') }}</span><small>previsto{{ '' if r.stimato else ' · riferimento 2 h' }}</small>{% endif %}</td>
       <td class="y-azione"><a class="btn piccolo" href="{{ url_for('main.ddt_dettaglio', ddt_id=m.ddt_id) }}">Apri il DDT</a></td>
     </tr>
-    {% else %}<tr><td colspan="7" class="y-vuoto">Nessuna vettura in viaggio adesso.</td></tr>{% endfor %}
+    {% else %}<tr><td colspan="7" class="y-vuoto">Nessun veicolo in viaggio adesso.</td></tr>{% endfor %}
     </tbody></table></div>
 </section>
 
 {% elif chiave == 'da-ritirare' %}
 {% set scaduti = righe|selectattr('scaduto')|list %}{% set senza = righe|rejectattr('ddt')|list %}
 <div class="y-tre">
-  <div class="y-num"><span class="y-num-t">Da ritirare</span><span class="y-num-n">{{ righe|length }}<small>{{ 'vettura' if righe|length == 1 else 'vetture' }} pronte da riportare</small></span></div>
+  <div class="y-num"><span class="y-num-t">Da ritirare</span><span class="y-num-n">{{ righe|length }}<small>{{ 'veicolo pronto' if righe|length == 1 else 'veicoli pronti' }} da riportare</small></span></div>
   <div class="y-num"><span class="y-num-t">Senza DDT di rientro</span><span class="y-num-n {{ 'y-att' if senza }}">{{ senza|length }}<small>lavoro finito, rientro da predisporre</small></span></div>
   <div class="y-num"><span class="y-num-t">In ritardo</span><span class="y-num-n {{ 'y-att' if scaduti }}">{{ scaduti|length }}<small>oltre l'orario di ritiro indicato</small></span></div>
 </div>
 <section class="y-box">
   <div class="y-box-testa"><div><h2>Da riportare</h2><span>Prima i ritiri in ritardo e quelli senza DDT di rientro</span></div></div>
   <div class="y-scorre"><table class="y-tab y-elenco fase-{{ chiave }}">
-    <thead><tr><th>Vettura</th><th>Dove si trova</th><th>DDT di ritiro</th><th>Chi la ritira</th><th>Entro</th><th></th></tr></thead>
+    <thead><tr><th>Veicolo</th><th>Dove si trova</th><th>DDT di ritiro</th><th>Chi la ritira</th><th>Entro</th><th></th></tr></thead>
     <tbody>
     {% for r in righe %}
     <tr data-href="{{ r.url }}" tabindex="0">
@@ -60,7 +60,7 @@
       <td>{% if r.entro %}{% if r.scaduto %}<span class="y-etichetta y-et-adesso">In ritardo</span><small>entro il {{ r.entro.strftime('%d/%m %H:%M') }}</small>{% else %}<span class="y-mono">{{ r.entro.strftime('%d/%m %H:%M') }}</span>{% endif %}{% else %}—{% endif %}</td>
       <td class="y-azione"><a class="btn piccolo" href="{{ r.url }}">{{ 'Apri il DDT' if r.ddt else 'Predisponi rientro' }}</a></td>
     </tr>
-    {% else %}<tr><td colspan="6" class="y-vuoto">Nessuna vettura da ritirare.</td></tr>{% endfor %}
+    {% else %}<tr><td colspan="6" class="y-vuoto">Nessun veicolo da ritirare.</td></tr>{% endfor %}
     </tbody></table></div>
 </section>
 
@@ -77,7 +77,7 @@
 <section class="y-box">
   <div class="y-box-testa"><div><h2>Consegnate · {{ calendario.titolo }}</h2><span class="dato">{{ righe|length }} {{ 'consegna' if righe|length == 1 else 'consegne' }} nel mese</span></div></div>
   <div class="y-scorre"><table class="y-tab y-elenco fase-{{ chiave }}">
-    <thead><tr><th>Vettura</th><th>Consegnata</th><th>Sede</th><th>Cliente · venditore</th><th></th></tr></thead>
+    <thead><tr><th>Veicolo</th><th>Consegnata</th><th>Sede</th><th>Cliente · venditore</th><th></th></tr></thead>
     <tbody>
     {% for v in righe %}
     <tr data-href="{{ url_for('main.veicolo', veicolo_id=v.id) }}" tabindex="0">

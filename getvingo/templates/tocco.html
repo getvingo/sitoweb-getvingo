@@ -2,7 +2,7 @@
 {% from "_macro.html" import i, csrf_input %}
 {% block titolo %}Posizione · Getvingo{% endblock %}
 {% block contenuto %}
-<div class="arrivo-hero" style="margin-top:12px">
+<div class="arrivo-hero" style="margin-top:var(--sp-3)">
   <span class="tondo in_viaggio" id="tocco-icona">{{ i('pin') }}</span>
   {% if tag.veicolo %}<div class="sopratitolo">{{ tag.veicolo.descrizione }}{{ condizione(tag.veicolo) }}</div>{% endif %}
   <h1 id="tocco-titolo">Rilevo la posizione…</h1>
@@ -11,7 +11,7 @@
 <form method="post" id="form-tocco">
   {{ csrf_input() }}<input type="hidden" name="lat"><input type="hidden" name="lon"><input type="hidden" name="acc">
 </form>
-<div id="tocco-errore" {{ '' if errore else 'hidden' }} style="margin-top:16px">
+<div id="tocco-errore" {{ '' if errore else 'hidden' }} style="margin-top:var(--sp-4)">
   <div class="avviso errore">{{ i('attenzione') }}<span id="tocco-motivo">{% if imprecisa %}Posizione approssimativa (±{{ imprecisa }} m): per proseguire serve quella esatta, entro {{ precisione_max }} m.{% else %}Senza la posizione non si può proseguire.{% endif %}</span></div>
   <p class="tenue piccolo">Su iPhone: Impostazioni → Privacy → Localizzazione → Safari → “Mentre usi l'app”, e la posizione precisa attiva.
     Su Android: tocca il lucchetto vicino all'indirizzo → Autorizzazioni → Posizione → Consenti, e in Impostazioni → Posizione attiva “Precisione della posizione”.</p>
@@ -30,10 +30,10 @@
       window.getvingoPosizioneEsatta(function (p) {
         form.lat.value = p.coords.latitude; form.lon.value = p.coords.longitude;
         form.acc.value = Math.round(p.coords.accuracy);
-        titolo.textContent = 'Posizione rilevata';
+        titolo.textContent = 'Posizione rilevata · ±' + Math.round(p.coords.accuracy) + ' m';
         form.submit();
       }, mostra, function (acc) {
-        testo.textContent = 'Posizione ancora approssimativa (±' + acc + ' m): aspetto quella esatta…';
+        testo.textContent = window.getvingoTestoAvanza(acc);
       });
     }
     function mostra(e) {

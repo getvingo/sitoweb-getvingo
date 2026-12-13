@@ -927,7 +927,7 @@ RAGGIO_ARRIVO_M = 200
 # 13/12/2026, richiesta dell'utente: si prosegue solo con la posizione esatta. Il telefono dichiara il raggio
 # d'errore (coords.accuracy): oltre questi metri è la posizione approssimativa (rete, "Posizione esatta" spenta)
 # e non vale. Stesso numero di GETVINGO_PRECISIONE_MAX in app.js.
-PRECISIONE_MAX_M = 50
+PRECISIONE_MAX_M = 20
 
 
 def posizione_esatta(precisione):

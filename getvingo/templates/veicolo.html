@@ -20,7 +20,7 @@
 {% set con_emissione = puo_emettere and not predisposto %}
 {% set btn_danno = v.stato not in ('consegnato', 'in_viaggio') %}
   {% if g.utente.interno and not v.condizione %}
-  <form method="post" action="{{ url_for('main.modifica_dati_auto', veicolo_id=v.id) }}" class="azioni condizione-mancante" style="margin:0 0 12px" data-una-volta>
+  <form method="post" action="{{ url_for('main.modifica_dati_auto', veicolo_id=v.id) }}" class="azioni condizione-mancante" style="margin:0 0 var(--sp-3)" data-una-volta>
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     <span class="piccolo" style="font-weight:650">Nuova, usata o importata? <span class="tenue" style="font-weight:500">(si indica una volta sola; km per usate e importate)</span></span>
     <input name="km" inputmode="numeric" maxlength="9" autocomplete="off" placeholder="Km" aria-label="Km" class="km-breve">
@@ -114,14 +114,14 @@
 {% endif %}
 
 {% if puo_lavorazione %}
-<form method="post" action="{{ url_for('main.lavorazione_completata', mov_id=ultimo.id) }}" data-una-volta data-gps-obbligatorio class="scheda" style="margin-bottom:12px">
+<form method="post" action="{{ url_for('main.lavorazione_completata', mov_id=ultimo.id) }}" data-una-volta data-gps-obbligatorio class="scheda" style="margin-bottom:var(--sp-3)">
   {{ csrf_input() }}<input type="hidden" name="lat"><input type="hidden" name="lon"><input type="hidden" name="torna" value="{{ url_for('main.veicolo', veicolo_id=v.id) }}">
   <label class="campo"><span>Note di fine lavorazione <span class="tenue">(facoltative)</span></span><input name="note" maxlength="300"></label>
   <label class="spunta"><input type="checkbox" name="rientro" value="1" checked>
     <span>Prepara subito il DDT di rientro verso <b>{{ ultimo.da_sede.nome if ultimo.da_sede else 'la concessionaria' }}</b>: chi viene a ritirare dovrà solo toccare l'adesivo, firmare e partire.</span></label>
   <p class="avviso errore" data-gps-errore hidden></p>
   <button class="btn primario pieno">{{ i('check') }} Lavorazione completata</button>
-  <p class="tenue piccolo" style="margin:8px 0 0">Si conferma vicino all'auto: il telefono controlla la posizione (entro 200 m) e la aggiorna.</p>
+  <p class="tenue piccolo" style="margin:var(--sp-2) 0 0">Si conferma vicino all'auto: il telefono controlla la posizione (entro 200 m) e la aggiorna.</p>
 </form>
 {% endif %}
 
@@ -168,7 +168,7 @@
   {% if p.fasi %}<div class="blocco-azioni">{{ annulla(annullabile(v.id, 'preparazione_fase', prep_id=p.id), 'Annulla “' ~ p.fasi_fatte[-1].nome ~ '”', url_for('main.veicolo', veicolo_id=v.id)) }}</div>{% endif %}
 </section>
 {% elif (v.da_consegnare or v.fase == 'consegnato') and ultima_prep %}
-<div class="scheda tempi-auto" style="margin-bottom:12px">
+<div class="scheda tempi-auto" style="margin-bottom:var(--sp-3)">
   <h3>{{ i('cronometro', 's') }} {{ 'Tempi della preparazione' if not ultima_prep.riepilogo.esterni is not none else 'Tempi di lavorazione e preparazione' }}</h3>
   {{ riepilogo_lavorazione(ultima_prep) }}
   {{ tappe_preparazione(ultima_prep) }}
@@ -205,7 +205,7 @@
   {% endif %}
 
   {% if v.fase == 'pronta' and g.utente.puo('consegnare') %}
-  <details class="ripiega" {{ 'open' if not v.consegna_sede }} style="margin:12px 0 0">
+  <details class="ripiega" {{ 'open' if not v.consegna_sede }} style="margin:var(--sp-3) 0 0">
     <summary>{{ i('bandiera', 's') }} {{ 'Cambia la sede di consegna' if v.consegna_sede else 'Indica la sede di consegna' }}</summary>
     <form method="post" action="{{ url_for('main.sede_consegna', veicolo_id=v.id) }}" data-una-volta>
       {{ csrf_input() }}
@@ -218,12 +218,12 @@
   {% endif %}
 
   {% if puo_ultimo_ddt %}
-  <form method="post" action="{{ url_for('main.partenza', veicolo_id=v.id) }}" data-una-volta style="margin-top:14px">
+  <form method="post" action="{{ url_for('main.partenza', veicolo_id=v.id) }}" data-una-volta style="margin-top:var(--sp-4)">
     {{ csrf_input() }}{{ gps() }}
     <input type="hidden" name="a_sede_id" value="{{ v.consegna_sede_id }}">
     <input type="hidden" name="causale" value="Trasferimento interno">
     <input type="hidden" name="lavorazione" value="Nessuna (solo trasferimento)">
-    <p class="avviso info" style="font-weight:500;margin-bottom:12px">{{ i('doc') }}<span><b>Ultimo DDT:</b> porta l'auto da {{ v.sede.nome }} a {{ v.consegna_sede.nome }}. All'arrivo potrai segnarla consegnata.</span></p>
+    <p class="avviso info" style="font-weight:500;margin-bottom:var(--sp-3)">{{ i('doc') }}<span><b>Ultimo DDT:</b> porta l'auto da {{ v.sede.nome }} a {{ v.consegna_sede.nome }}. All'arrivo potrai segnarla consegnata.</span></p>
     <div class="griglia-2">
       <label class="campo"><span>Chi sposta il mezzo</span><input name="conducente" list="nomi-utenti" maxlength="120" required value="{{ valori.conducente or '' }}" placeholder="Nome e cognome">
         <datalist id="nomi-utenti">{% for n in nomi_utenti %}<option value="{{ n }}">{% endfor %}</datalist></label>
@@ -244,7 +244,7 @@
     </div>
   </form>
   {% elif puo_consegnare %}
-  <form method="post" action="{{ url_for('main.consegna', veicolo_id=v.id) }}" data-una-volta data-gps-obbligatorio style="margin-top:14px"
+  <form method="post" action="{{ url_for('main.consegna', veicolo_id=v.id) }}" data-una-volta data-gps-obbligatorio style="margin-top:var(--sp-4)"
         onsubmit="return !!this.dataset.posizione || confirm('Confermi che {{ v.descrizione }} è stata consegnata al cliente? Passerà in archivio “Consegnate”.')">
     {{ csrf_input() }}<input type="hidden" name="lat"><input type="hidden" name="lon">
     <p class="avviso errore" data-gps-errore hidden></p>
@@ -332,7 +332,7 @@
     {% set parti_nota = [v.cliente_nome or '', ('venditore ' ~ v.venditore.nome) if v.venditore else '', ('venduta il ' ~ v.venduta_il.strftime('%d/%m/%Y')) if v.venduta_il else '']|select|list %}
     {% if parti_nota %}<span class="note-riassunto">{{ parti_nota|join(' · ') }}</span>{% endif %}</summary>
   {% if not g.utente.puo('note_interne') %}
-  <p class="tenue piccolo" style="margin:10px 0 0">{{ v.note_interne or 'Nessuna nota.' }}<br>Le note interne le scrivono backoffice, venditori, responsabile commerciale e amministratore.</p>
+  <p class="tenue piccolo" style="margin:var(--sp-2) 0 0">{{ v.note_interne or 'Nessuna nota.' }}<br>Le note interne le scrivono backoffice, venditori, responsabile commerciale e amministratore.</p>
   {% else %}
   <form method="post" action="{{ url_for('main.note_interne', veicolo_id=v.id) }}" data-una-volta>
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
@@ -361,7 +361,7 @@
    configurati in Getvingo); l'auto si toglie dallo stock solo dopo il DDT in uscita verso di lui (servizi.ddt_uscita_dealer) #}
 {% if g.utente.ruolo == 'admin' and not v.trasferita_a and funzione('trasferimento') %}{% set m_usc, dealer_usc = uscita_dealer %}
 {% if dealer_usc %}
-<div class="scheda pila" id="trasferisci" style="margin-top:14px">
+<div class="scheda pila" id="trasferisci" style="margin-top:var(--sp-4)">
   <p style="margin:0"><b>Trasferimento a {{ dealer_usc.nome }}</b></p>
   <p class="tenue piccolo" style="margin:0">DDT <a href="{{ url_for('main.ddt_dettaglio', ddt_id=m_usc.ddt.id) }}">{{ m_usc.ddt.sigla }}</a> in uscita verso {{ m_usc.a_sede.nome }} · {{ 'in viaggio' if m_usc.stato == 'aperto' else 'arrivato' }}. {{ dealer_usc.nome }} riceve i dati dell'auto e l'adesivo; DDT e storico restano a voi.</p>
   <form method="post" action="{{ url_for('main.trasferisci_veicolo', veicolo_id=v.id) }}" data-una-volta
@@ -371,7 +371,7 @@
   </form>
 </div>
 {% elif v.stato != 'consegnato' %}
-<details class="ripiega" id="trasferisci" style="margin-top:14px">
+<details class="ripiega" id="trasferisci" style="margin-top:var(--sp-4)">
   <summary>{{ i('auto', 's') }} Trasferisci a un altro dealer Getvingo</summary>
   <form method="post" action="{{ url_for('main.trasferisci_veicolo', veicolo_id=v.id) }}" class="scheda pila" id="trasf-modulo">
     {{ csrf_input() }}
@@ -388,10 +388,10 @@
 </div>
 </div>
 
-{% if v.trasferita_a %}<div class="avviso" style="margin-top:24px">{{ i('auto') }}<span>Trasferita a <b>{{ v.trasferita_a }}</b> il {{ v.consegnato_at|data('%d/%m/%Y') }}.</span></div>{% endif %}
+{% if v.trasferita_a %}<div class="avviso" style="margin-top:var(--sp-6)">{{ i('auto') }}<span>Trasferita a <b>{{ v.trasferita_a }}</b> il {{ v.consegnato_at|data('%d/%m/%Y') }}.</span></div>{% endif %}
 {% if g.utente.ruolo == 'admin' %}{% set n_ddt = v.movimenti|selectattr('ddt')|list|length %}
 {% if not n_ddt or config.DEMO %}
-<details class="ripiega zona-pericolo" style="margin-top:24px">
+<details class="ripiega zona-pericolo" style="margin-top:var(--sp-6)">
   <summary>Elimina questa auto</summary>
   <form method="post" action="{{ url_for('main.elimina_veicolo', veicolo_id=v.id) }}" class="scheda" data-una-volta
         onsubmit="return confirm('Eliminare definitivamente {{ v.descrizione }}?')">

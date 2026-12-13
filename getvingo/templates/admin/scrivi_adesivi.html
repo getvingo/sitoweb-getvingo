@@ -18,7 +18,7 @@
 <div class="scheda pila" id="sa-box" hidden>
   <div class="arrivo-hero" style="margin:0">
     <span class="tondo in_viaggio" id="sa-tondo">{{ i('nfc') }}</span>
-    <h2 id="sa-titolo" style="margin:8px 0 4px">Pronto per iniziare</h2>
+    <h2 id="sa-titolo" style="margin:var(--sp-2) 0 var(--sp-1)">Pronto per iniziare</h2>
     <p class="tenue" id="sa-testo">Tocca “Inizia” e appoggia il retro del telefono sul primo adesivo.</p>
   </div>
   <button type="button" class="btn primario" id="sa-inizia">{{ i('nfc', 's') }} Inizia a scrivere</button>
@@ -26,13 +26,13 @@
     <small class="tenue" style="display:block">Così nessuno può più cambiare o copiare il link dell'adesivo. Spegnilo solo per gli adesivi di prova.</small></label>
 </div>
 
-<section class="scheda" id="sa-fatti-box" hidden style="margin-top:16px">
+<section class="scheda" id="sa-fatti-box" hidden style="margin-top:var(--sp-4)">
   <h3>Scritti adesso</h3>
   <ul class="sa-elenco" id="sa-fatti"></ul>
 </section>
 
 {% if recenti %}
-<section class="scheda" style="margin-top:16px">
+<section class="scheda" style="margin-top:var(--sp-4)">
   <h3>Ultimi scritti dal telefono</h3>
   <ul class="sa-elenco">
   {% for t in recenti %}
@@ -42,7 +42,7 @@
 </section>
 {% endif %}
 
-<details class="scheda" style="margin-top:16px"><summary class="tenue piccolo">Come funziona</summary>
+<details class="scheda" style="margin-top:var(--sp-4)"><summary class="tenue piccolo">Come funziona</summary>
   <ul class="tenue piccolo">
     <li>È l'unico modo di preparare gli adesivi: su ognuno va <code>{{ base }}/t?uid=</code> seguito dal suo numero di serie, letto dal telefono.</li>
     <li>Vanno bene tutti gli adesivi NFC scrivibili (NTAG213/215/216, Ultralight…), anche nuovi e vuoti.</li>

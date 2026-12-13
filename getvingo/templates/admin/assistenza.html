@@ -11,7 +11,7 @@
   <div class="assistenza-riga">
     <span class="assistenza-icona">{{ i('chiave') }}</span>
     <div>
-      <h3 style="margin:0 0 4px">{{ 'Assistenza consentita' if org.assistenza_consentita else 'Assistenza non consentita' }}</h3>
+      <h3 style="margin:0 0 var(--sp-1)">{{ 'Assistenza consentita' if org.assistenza_consentita else 'Assistenza non consentita' }}</h3>
       <p class="tenue piccolo" style="margin:0">
         {% if org.assistenza_consentita %}L'assistenza Getvingo può entrare come amministratore: vede e modifica i dati, e ogni sua modifica resta firmata “Supporto Getvingo”.{% if org.assistenza_cambiata_at %} Attiva dal {{ org.assistenza_cambiata_at|data('%d/%m/%Y alle %H:%M') }}.{% endif %}
         {% else %}L'assistenza Getvingo non può entrare. Attivala solo quando vi serve aiuto, e spegnila quando avete finito.{% endif %}
@@ -19,10 +19,10 @@
     </div>
   </div>
   {% if g.utente.supporto %}
-  <p class="avviso info" style="margin:12px 0 0">{{ i('attenzione') }}<span>Lo può cambiare solo un amministratore della concessionaria.</span></p>
+  <p class="avviso info" style="margin:var(--sp-3) 0 0">{{ i('attenzione') }}<span>Lo può cambiare solo un amministratore della concessionaria.</span></p>
   {% else %}
   <input type="hidden" name="consenti" value="{{ '0' if org.assistenza_consentita else '1' }}">
-  <button class="btn {{ '' if org.assistenza_consentita else 'primario' }} pieno" style="margin-top:14px">
+  <button class="btn {{ '' if org.assistenza_consentita else 'primario' }} pieno" style="margin-top:var(--sp-4)">
     {{ i('chiave', 's') }} {{ 'Togli il consenso' if org.assistenza_consentita else 'Consenti l’assistenza Getvingo' }}</button>
   {% endif %}
 </form>

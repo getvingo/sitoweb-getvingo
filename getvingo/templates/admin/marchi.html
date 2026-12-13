@@ -12,7 +12,7 @@
   <div class="voce riga-marchio">
     {% if m.url %}<span class="logo-marca"><img src="{{ m.url }}" alt="{{ m.marca }}"></span>{% else %}<span class="logo-marca sigla">{{ m.marca|iniziali }}</span>{% endif %}
     <div class="corpo"><h3>{{ m.marca }}</h3>
-      <span class="badge {{ "chiuso" if m.ufficiale else "multiplo" }}" style="margin-top:4px">{{ m.nome_fonte }}</span></div>
+      <span class="badge {{ "chiuso" if m.ufficiale else "multiplo" }}" style="margin-top:var(--sp-1)">{{ m.nome_fonte }}</span></div>
     <form method="post" enctype="multipart/form-data" class="carica-marchio">
       {{ csrf_input() }}<input type="hidden" name="marca" value="{{ m.marca }}">
       <label class="btn piccolo">{{ i('carica', 's') }} {{ 'Sostituisci' if m.fonte == 'caricato' else 'Carica ufficiale' }}
@@ -24,5 +24,5 @@
   <div class="vuoto">{{ i('auto') }}Nessuna marca ancora: i loghi compaiono qui quando entrano le prime auto.</div>
 {% endfor %}
 </div>
-<p class="tenue piccolo" style="margin-top:14px">Formati: SVG (consigliato), PNG, WebP o JPG, massimo 1 MB. Le marche nuove ricevono intanto un logo dal catalogo aperto, segnato come non ufficiale.</p>
+<p class="tenue piccolo" style="margin-top:var(--sp-4)">Formati: SVG (consigliato), PNG, WebP o JPG, massimo 1 MB. Le marche nuove ricevono intanto un logo dal catalogo aperto, segnato come non ufficiale.</p>
 {% endblock %}
