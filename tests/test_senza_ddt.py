@@ -170,7 +170,9 @@ class TestSedeSecondariaPartner(Base):
             carr = Utente.query.filter_by(email="carr@t.it").one()
             self.assertEqual(carr.sedi_ids, {self.carr, self.sec})
             self.assertTrue(servizi.account_del_luogo(sec, carr))
-        self.assertIn("Sede secondaria di Carrozzeria B", self.c.get("/admin/sedi?gruppo=esterne").get_data(as_text=True))
+        pag = self.c.get("/admin/sedi?gruppo=esterne").get_data(as_text=True)
+        # 14/12/2026: la sede secondaria sta nel riquadro del suo partner, insieme agli account
+        self.assertIn("luogo-secondaria", pag); self.assertIn("valgono per tutte le 2 sedi", pag)
         self.assertIn("Carrozzeria B · Treviso", self.c.get(f"/admin/aziende/fornitore/{self.carr}").get_data(as_text=True))
 
     def test_il_partner_vede_le_auto_nella_sede_secondaria(self):

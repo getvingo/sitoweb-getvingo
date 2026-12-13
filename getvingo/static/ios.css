@@ -1954,3 +1954,25 @@ body:not(.con-barra) .bl-riduci { display: none !important; }
   html.barra-ridotta .barra-laterale .bl-riduci { align-self: center; margin: auto 0 0 !important; }
 }
 .portami-cerco { opacity: .6; pointer-events: none; }
+
+/* 14/12/2026, richiesta dell'utente: destinazioni esterne della stessa organizzazione raggruppate, con gli account */
+.luoghi-gruppi { display: grid; gap: var(--sp-4); }
+.luogo-gruppo { border: 1px solid var(--ios-separatore); border-radius: var(--ios-r-carta, 16px); background: var(--ios-superficie);
+  overflow: hidden; }
+.luogo-gruppo > .voce, .luogo-secondaria > .voce { border-radius: 0 !important; box-shadow: none !important; margin: 0 !important;
+  border: 0 !important; background: transparent !important; }
+.luogo-secondaria { border-top: 1px solid var(--ios-separatore); padding-left: var(--sp-8); position: relative; }
+.luogo-secondaria::before { content: ""; position: absolute; left: var(--sp-5); top: 0; bottom: 50%; width: var(--sp-2);
+  border-left: 2px solid var(--ios-separatore); border-bottom: 2px solid var(--ios-separatore); border-bottom-left-radius: 6px; }
+.luogo-account { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4);
+  border-top: 1px solid var(--ios-separatore); background: var(--ios-riempimento, rgba(120,120,128,.08)); }
+.luogo-account-t { display: inline-flex; align-items: center; gap: var(--sp-1); margin-right: var(--sp-2); font-size: 13px;
+  font-weight: 600; color: var(--ios-testo-2); }
+.luogo-persona { display: grid; padding: var(--sp-1) var(--sp-3); border-radius: 10px; background: var(--ios-superficie);
+  border: 1px solid var(--ios-separatore); text-decoration: none; color: inherit; line-height: 1.3; }
+.luogo-persona b { font-size: 13px; } .luogo-persona small { font-size: 12px; color: var(--ios-testo-2); }
+.luogo-persona.spento { opacity: .55; }
+.luogo-persona:hover { border-color: var(--ios-tinta); }
+.luogo-persona-nuova { display: inline-flex; align-items: center; gap: var(--sp-1); min-height: 32px; padding: 0 var(--sp-3);
+  border-radius: 10px; font-size: 13px; font-weight: 600; color: var(--ios-tinta); text-decoration: none; }
+.luogo-persona-nuova:hover { background: color-mix(in srgb, var(--ios-tinta) 10%, transparent); }

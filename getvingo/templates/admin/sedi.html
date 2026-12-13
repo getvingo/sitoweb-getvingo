@@ -1,6 +1,18 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i, indietro, campi_indirizzo, campi_fiscali, sede_o_piazzale, sede_partner, nav_operativita %}
 {% block titolo %}{{ titolo }} · Getvingo{% endblock %}
+{% macro voce_luogo(s) %}
+    <a class="voce {{ '' if s.attiva else 'spento' }}" href="{{ url_for('admin.sede', sede_id=s.id) }}">
+  <span class="tondo-piccolo">{{ i('piazzale' if s.tipo == 'propria' else ('chiave' if s.esterna else ('brilla' if s.tipo == 'esposizione' else 'utente')), 's') }}</span>
+  <div class="corpo"><h3>{{ s.nome }}{% if s.sede_legale %} <span class="badge chiuso">Sede legale</span>{% elif s.tipo == 'propria' %} <span class="badge chiuso">{{ ('Piazzale' ~ ((' di ' ~ s.sede_rif.nome) if s.sede_rif and s.sede_rif.nome != s.nome else '')) if s.e_piazzale else 'Sede secondaria' }}</span>{% endif %}{% if s.e_secondaria_partner %} <span class="badge chiuso">Sede secondaria</span>{% endif %}{% if not s.attiva %} <span class="tenue piccolo">· disattivato</span>{% endif %}</h3>
+    <div class="tratta">{{ s.indirizzo_completo or 'Indirizzo mancante' }}</div>
+    <div class="tenue piccolo">{% if s.tipo != 'propria' %}{{ s.TIPI[s.tipo].split(' (')[0] }} · {% endif %}
+      {% if not s.comune or not s.cap %}<span class="stato-accesso attesa">Indirizzo da completare</span>{% elif s.lat is none %}<span class="stato-accesso attesa">Posizione mancante</span>{% else %}Posizione ✓{% endif %}
+      {% if s.societa and not s.e_secondaria_partner and (not s.piva or not s.codice_fiscale) %} · <span class="stato-accesso attesa">P. IVA / C.F. mancanti</span>{% endif %}
+      {% if s.esterna and not s.e_secondaria_partner %} · {{ 'firma ✓' if s.firma else 'firma mancante' }}{% endif %}</div></div>
+  {{ i('chevron') }}
+</a>
+{% endmacro %}
 {% block contenuto %}
 <div class="titolo-pagina"><div>{{ indietro(url_for('admin.indice'), 'Gestione') }}<div class="sopratitolo">Gestione · Operatività</div><h1>{{ titolo }}</h1>
   <p class="descrizione-pagina">{{ descrizione }} L'indirizzo si verifica sulla mappa: dice sempre dov'è il luogo e serve a chiudere i DDT all'arrivo.</p></div></div>
@@ -53,18 +65,25 @@
 {% set piene = sezioni|selectattr(1)|list %}
 {% for titolo_sezione, luoghi in (piene or sezioni[:1]) %}
   {% if titolo_sezione %}<h2>{{ titolo_sezione }}</h2>{% endif %}
-  <div class="lista">
-  {% for s in luoghi %}
-    <a class="voce {{ '' if s.attiva else 'spento' }}" href="{{ url_for('admin.sede', sede_id=s.id) }}">
-      <span class="tondo-piccolo">{{ i('piazzale' if s.tipo == 'propria' else ('chiave' if s.esterna else ('brilla' if s.tipo == 'esposizione' else 'utente')), 's') }}</span>
-      <div class="corpo"><h3>{{ s.nome }}{% if s.sede_legale %} <span class="badge chiuso">Sede legale</span>{% elif s.tipo == 'propria' %} <span class="badge chiuso">{{ ('Piazzale' ~ ((' di ' ~ s.sede_rif.nome) if s.sede_rif and s.sede_rif.nome != s.nome else '')) if s.e_piazzale else 'Sede secondaria' }}</span>{% endif %}{% if s.e_secondaria_partner %} <span class="badge chiuso">Sede secondaria di {{ s.sede_rif.nome }}</span>{% endif %}{% if not s.attiva %} <span class="tenue piccolo">· disattivato</span>{% endif %}</h3>
-        <div class="tratta">{{ s.indirizzo_completo or 'Indirizzo mancante' }}</div>
-        <div class="tenue piccolo">{% if s.tipo != 'propria' %}{{ s.TIPI[s.tipo].split(' (')[0] }} · {% endif %}
-          {% if not s.comune or not s.cap %}<span class="stato-accesso attesa">Indirizzo da completare</span>{% elif s.lat is none %}<span class="stato-accesso attesa">Posizione mancante</span>{% else %}Posizione ✓{% endif %}
-          {% if s.societa and not s.e_secondaria_partner and (not s.piva or not s.codice_fiscale) %} · <span class="stato-accesso attesa">P. IVA / C.F. mancanti</span>{% endif %}
-          {% if s.esterna %} · {{ 'firma ✓' if s.firma else 'firma mancante' }}{% endif %}</div></div>
-      {{ i('chevron') }}
-    </a>
+  {# 14/12/2026, richiesta dell'utente: le destinazioni della stessa organizzazione stanno insieme (sede principale e
+     sedi secondarie in un riquadro) e si vedono gli account collegati #}
+  {% set ids = luoghi|map(attribute='id')|list %}
+  <div class="lista luoghi-gruppi">
+  {% for s in luoghi if not (s.e_secondaria_partner and s.sede_rif_id in ids) %}
+    {% set sec = [] if s.tipo == 'propria' else s.secondarie %}
+    {% set account = s.utenti|selectattr('eliminato', 'false')|list if s.tipo != 'propria' else [] %}
+    {% if s.tipo != 'propria' and (sec or account or s.esterna) %}
+    <div class="luogo-gruppo">
+      {{ voce_luogo(s) }}
+      {% for x in sec %}<div class="luogo-secondaria">{{ voce_luogo(x) }}</div>{% endfor %}
+      <div class="luogo-account">
+        <span class="luogo-account-t">{{ i('utente', 's') }} {{ account|length if account else 'Nessun' }} account{% if sec %} · valgono per tutte le {{ sec|length + 1 }} sedi{% endif %}</span>
+        {% for u in account %}<a class="luogo-persona {{ '' if u.attivo else 'spento' }}" href="{{ url_for('admin.utente', utente_id=u.id) }}"><b>{{ u.nome }}</b><small>{{ u.email }}{% if u.invito_in_attesa %} · invito in attesa{% elif not u.attivo %} · disattivato{% endif %}</small></a>{% endfor %}
+        <a class="luogo-persona-nuova" href="{{ url_for('admin.gruppo_fornitore', sede_id=s.id) }}">{{ i('piu', 's') }} {{ 'Gestisci gli account' if account else 'Aggiungi un account' }}</a>
+        {% if s.esterna %}<a class="luogo-persona-nuova" href="{{ url_for('admin.sedi', gruppo='esterne', secondaria_di=s.id) }}">{{ i('piu', 's') }} Sede secondaria</a>{% endif %}
+      </div>
+    </div>
+    {% else %}{{ voce_luogo(s) }}{% endif %}
   {% else %}
     <div class="vuoto">Nessun luogo{{ ' in questa sezione' if titolo_sezione }}.</div>
   {% endfor %}
