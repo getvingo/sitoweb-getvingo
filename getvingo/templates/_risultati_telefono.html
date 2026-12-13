@@ -8,7 +8,7 @@
     <a href="{{ url_for('main.veicolo', veicolo_id=v.id) }}">{{ auto_breve(v) }}</a>
     {% if v.lat is not none and v.stato != 'consegnato' %}<div class="risultato-azioni">
       <button type="button" class="risultato-mappa" data-sulla-mappa="{{ v.id }}">{{ i('pin', 's') }} Vedi sulla mappa</button>
-      <a class="risultato-mappa" href="{{ url_for('main.trova', veicolo_id=v.id) }}">Trova l'auto ›</a>
+      <a class="risultato-mappa" href="{{ url_for('main.trova', veicolo_id=v.id) }}" data-portami data-lat="{{ v.lat }}" data-lon="{{ v.lon }}">Trova l'auto ›</a>
     </div>{% endif %}
   </div>
   {% else %}<p class="vuoto-telefono">Nessuna auto trovata con “{{ f.q }}”.</p>{% endfor %}

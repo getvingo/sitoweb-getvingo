@@ -3,7 +3,7 @@
 {% block titolo %}Danno · {{ d.veicolo.descrizione }} · Getvingo{% endblock %}
 {% block contenuto %}
 <div class="titolo-pagina">
-  <div><a class="btn torna-indietro" href="{{ torna }}" data-indietro>{{ i('indietro', 's') }} Indietro</a><h1>{{ d.zona }}</h1></div>
+  <div><a class="btn torna-indietro" href="{{ url_for('main.danni') if g.utente.interno else url_for('main.home') }}">{{ i('indietro', 's') }} {{ 'Danni' if g.utente.interno else 'Home' }}</a><h1>{{ d.zona }}</h1></div>
   {% if d.aperto %}<span class="badge danno">Da verificare</span>{% else %}<span class="badge chiuso">Risolto</span>{% endif %}
 </div>
 

@@ -4,7 +4,7 @@
 {% from "_macro.html" import i, csrf_input, indietro, metri, indirizzo_posizione %}
 {% block titolo %}Regolarizza lo spostamento · {{ v.descrizione }} · Getvingo{% endblock %}
 {% block contenuto %}
-{{ indietro(url_for('main.home'), 'Home') }}
+{{ indietro(url_for('main.veicolo', veicolo_id=v.id), v.descrizione) }}
 <div class="titolo-pagina"><div><div class="sopratitolo">{{ v.descrizione }} · …{{ v.vin[-8:] }}{% if v.targa %} · {{ v.targa }}{% endif %}</div>
   <h1>Regolarizza lo spostamento</h1></div></div>
 

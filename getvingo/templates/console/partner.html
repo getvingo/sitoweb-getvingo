@@ -5,7 +5,7 @@
 {% block contenuto %}
 {# 12/12/2026, richiesta dell'utente: partner lavorazioni del dealer creati e impostati dalla dashboard amministratore
    (piattaforma.partner), con i loro account #}
-{{ indietro(url_for('piattaforma.cliente', org_id=org.id, scheda='utenze') ~ '#ecosistema') }}
+{{ indietro(url_for('piattaforma.cliente', org_id=org.id, scheda='utenze') ~ '#ecosistema', org.nome) }}
 <header class="cs-cliente-testa">
   <span class="ios-avatar grande">{{ (s.nome or 'P')|iniziali }}</span>
   <div class="cs-cliente-titolo">

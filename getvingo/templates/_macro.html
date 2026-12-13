@@ -565,8 +565,9 @@
 {% macro indirizzo_posizione(v) %}<span class="indirizzo-posizione" {% if not v.posizione_indirizzo %}data-indirizzo-posizione="{{ url_for('main.api_indirizzo_posizione', veicolo_id=v.id) }}" data-lat="{{ v.lat }}" data-lon="{{ v.lon }}"{% endif %}>{{ v.posizione_indirizzo or 'indirizzo in lettura…' }}</span>{% endmacro %}
 {% macro dove_scritto(v) %}{% if v.sede and v.sede.dove %}{{ v.sede.dove }}{% endif %}{% if v.fuori_posto %} <span class="badge-da-regolarizzare" title="Ultima posizione regolare: l'auto è stata spostata senza DDT">{{ i('attenzione', 's') }} da regolarizzare</span>{% endif %}{% endmacro %}
 {% macro avviso_fuori_posto(v) %}{% set d = v.fuori_posto %}{% if d %}
-<div class="avviso-fuori-posto" role="status">{{ i('attenzione', 's') }}<span><b>Spostata senza DDT</b> · la posizione indicata è l'ultima regolare, <b>{{ v.sede.nome }}</b>: un tocco{% if v.posizione_at %} del {{ v.posizione_at|data('%d/%m %H:%M') }}{% endif %} l'ha trovata a {{ metri(d) }} da lì.
-  Nessun DDT su questo telaio finché non è regolarizzato. <a href="{{ url_for('main.regolarizza', veicolo_id=v.id) }}"><b>Regolarizza ›</b></a></span></div>
+<div class="avviso-fuori-posto" role="status">{{ i('attenzione', 's') }}<span><b>Spostata senza DDT</b><br>
+  Secondo l'ultimo DDT è a <b>{{ v.sede.nome }}</b>, ma {% if v.posizione_at %}il {{ v.posizione_at|data('%d/%m') }} alle {{ v.posizione_at|data('%H:%M') }} {% endif %}un tocco dell'adesivo l'ha trovata a <b>{{ metri(d) }}</b> da lì.<br>
+  Finché lo spostamento non è regolarizzato non si possono fare DDT per questo veicolo. <a href="{{ url_for('main.regolarizza', veicolo_id=v.id) }}"><b>Regolarizza lo spostamento ›</b></a></span></div>
 {% endif %}{% endmacro %}
 
 {# 12/12/2026, richiesta dell'utente: negli elenchi (Home, Vetture per stato) l'auto si scrive come nelle Preparazioni:

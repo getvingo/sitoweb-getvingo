@@ -5,7 +5,7 @@
 {# Anagrafica dell'auto (13/11/2026 notte): tutti i dati del mezzo, a righe "etichetta · valore" #}
 {% set k, stato = v.stato_per(g.utente) %}{% set pos = v.ultima_posizione %}{% set arrivo = v.ultimo_arrivo %}
 <div class="tocco dati-auto">
-  {{ indietro(torna if torna.startswith('/') and not torna.startswith('//') else url_for('main.veicolo', veicolo_id=v.id)) }}
+  {{ indietro(url_for('main.veicolo', veicolo_id=v.id), v.descrizione) }}
   <div class="dati-testa {{ k }}">{{ marchio(v) }}
     <div><small>{{ v.marca }}{% if v.anno %} · {{ v.anno }}{% endif %}</small><h1>{{ v.modello or v.descrizione }}</h1>
       {% if v.versione %}<div class="tenue">{{ v.versione }}</div>{% endif %}
@@ -66,7 +66,7 @@
   {% endif %}
 
   <div class="tocco-fondo">
-    {% if v.stato not in ('in_viaggio', 'consegnato') and v.lat is not none and funzione('trova_auto') %}<a class="btn btn-trova pieno" href="{{ url_for('main.trova', veicolo_id=v.id) }}">{{ i('pin') }} Trova l'auto</a>{% endif %}
+    {% if v.stato not in ('in_viaggio', 'consegnato') and v.lat is not none and funzione('trova_auto') %}<a class="btn btn-trova pieno" href="{{ url_for('main.trova', veicolo_id=v.id) }}" data-portami data-lat="{{ v.lat }}" data-lon="{{ v.lon }}">{{ i('pin') }} Trova l'auto</a>{% endif %}
     {% if g.utente.puo('modificare_auto') %}<a class="btn pieno solo-computer" href="{{ url_for('main.modifica_auto', veicolo_id=v.id) }}">{{ i('matita', 's') }} Modifica dati</a>{% endif %}
   </div>
 </div>

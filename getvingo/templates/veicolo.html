@@ -8,7 +8,7 @@
 {% block contenuto %}
 <div class="solo-telefono">{% include "_auto_telefono.html" %}</div>
 <div class="solo-computer">
-{{ indietro(url_for('main.piazzale') if g.utente.interno else url_for('main.home')) }}
+{{ indietro(url_for('main.piazzale') if g.utente.interno else url_for('main.home'), 'Veicoli in stock' if g.utente.interno else 'Home') }}
 <div class="scheda-auto-testa">
   {{ carta_auto(v, modificabile=g.utente.puo('modificare_auto')) }}
   {{ info_auto(v) }}
@@ -352,7 +352,7 @@
 {% if v.lat is not none and v.stato != 'consegnato' %}
 <h2>{{ i('pin') }} Sulla mappa</h2>
 <div id="mappa" data-lat="{{ v.lat }}" data-lon="{{ v.lon }}"></div>
-{% if v.sede and v.sede.esterna and v.stato == 'in_sede' and not stai_qui(v) %}<a class="btn pieno portami" href="https://www.google.com/maps/dir/?api=1&destination={{ v.lat }},{{ v.lon }}" target="_blank" rel="noopener">{{ i('pin') }} <span>Portami qui <span class="tenue piccolo portami-dove">Navigazione verso {{ v.sede.nome }}</span></span></a>{% endif %}
+{% if v.sede and v.sede.esterna and v.stato == 'in_sede' and not stai_qui(v) %}<a class="btn pieno portami" href="https://www.google.com/maps/dir/?api=1&destination={{ v.lat }},{{ v.lon }}" target="_blank" rel="noopener" data-portami data-trova="{{ url_for('main.trova', veicolo_id=v.id) if funzione('trova_auto') else '' }}" data-lat="{{ v.lat }}" data-lon="{{ v.lon }}">{{ i('pin') }} <span>Portami qui <span class="tenue piccolo portami-dove">Navigazione verso {{ v.sede.nome }}</span></span></a>{% endif %}
 {% endif %}
 
 

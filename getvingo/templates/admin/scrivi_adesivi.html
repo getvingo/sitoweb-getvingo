@@ -4,7 +4,7 @@
 {% block contenuto %}
 {# 25/11/2026, richiesta dell'utente: senza UID mirror né app. Da Android con Chrome (Web NFC) il telefono legge
    il numero di serie del chip e ci scrive il link unico già completo: {{ base }}/t?uid=<numero di serie> #}
-<div class="titolo-pagina"><div>{{ indietro(url_for('admin.tag')) }}<div class="sopratitolo">Gestione · Adesivi NFC</div><h1>Scrivi adesivi</h1>
+<div class="titolo-pagina"><div>{{ indietro(url_for('admin.tag'), 'Adesivi NFC') }}<div class="sopratitolo">Gestione · Adesivi NFC</div><h1>Scrivi adesivi</h1>
   <p class="descrizione">Appoggia gli adesivi uno dopo l'altro: Getvingo ci scrive da solo il link con il loro numero di serie. Da Android con Chrome o dall'app Getvingo per iPhone.</p></div></div>
 {% if link_locale %}
 <div class="avviso errore">{{ i('attenzione') }}<span>Stai aprendo il portale da questo computer ({{ base }}): gli adesivi scritti da qui funzionano solo qui.</span></div>

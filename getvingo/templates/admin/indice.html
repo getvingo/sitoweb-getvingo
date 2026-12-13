@@ -4,59 +4,43 @@
 {% block titolo %}Gestione · Getvingo{% endblock %}
 {% block contenuto %}
 <div class="titolo-pagina"><div><h1>Gestione</h1>
-  <p class="descrizione-pagina">Le impostazioni della concessionaria, divise per argomento: l'azienda, chi usa il portale, come si muovono le auto.</p></div></div>
-{% set gruppi = [
-  ('Azienda', 'sede', [
-    ('admin.azienda', 'doc', 'Dati aziendali', 'Ragione sociale, P. IVA e firma sui DDT · giorni di chiusura · loghi delle marche'),
-  ]),
-  ('Persone e accessi', 'utente', [
-    ('admin.aziende', 'utente', 'Utenti e partner', 'Chi usa il portale: concessionaria e partner lavorazioni, inviti'),
-    ('admin.assistenza', 'chiave', 'Assistenza Getvingo', 'Consenti o no l’accesso dell’assistenza e vedi ogni ingresso'),
-  ]),
-] %}
-<div class="gruppi-gestione">
-{% for titolo_gruppo, icona_gruppo, voci in gruppi %}
-  <section class="gruppo-gestione">
-    <h2>{{ i(icona_gruppo) }} {{ titolo_gruppo }}</h2>
-    <div class="menu-gestione">
-      {% set da_funzione = {'admin.importa': 'import_gestionale', 'admin.catalogo': 'catalogo', 'admin.uniforma_auto': 'catalogo'} %}
-      {% for ep, icona, titolo, testo in voci if funzione(da_funzione.get(ep, '')) %}
-      <a class="voce" href="{{ url_for(ep) }}">{{ i(icona) }}<div class="corpo"><h3>{{ titolo }}</h3><div class="tenue piccolo">{{ testo }}</div></div>{{ i('freccia', 's') }}</a>
-      {% endfor %}
-    </div>
-  </section>
-{% endfor %}
-</div>
-
-{# 13/12/2026 sera, richiesta dell'utente: Operatività ridisegnata. Tre blocchi (luoghi, trasporto e adesivi, dati delle
-   auto); ogni scheda dice com'è messa la voce: quanti sono e cosa manca. Dentro, la stessa barra in tutte le pagine #}
+  <p class="descrizione-pagina">Le impostazioni della concessionaria, divise per argomento. Ogni scheda dice com'è messa: in arancio quello che manca.</p></div></div>
+{# 14/12/2026, richiesta dell'utente "migliora menu gestione": tutte le voci con la stessa scheda (icona, nome, a cosa
+   serve, stato), in quattro gruppi nell'ordine in cui si configura il portale; gli strumenti per i test ripiegati in fondo #}
+{% if da_fare %}<p class="op-da-fare">{{ i('attenzione', 's') }} {{ da_fare }} {{ 'cosa da completare' if da_fare == 1 else 'cose da completare' }}: le trovi segnate in arancio qui sotto.</p>{% endif %}
 {% set blocchi = [
-  ('Luoghi', 'Dove stanno e dove vanno le auto', [
-    ('admin.sedi', {'gruppo': 'proprie'}, 'piazzale', 'Sedi e piazzali', 'Sede legale, sedi secondarie e piazzali', stato.sedi, ''),
-    ('admin.sedi', {'gruppo': 'esterne'}, 'chiave', 'Destinazioni esterne', 'Partner lavorazioni con le loro sedi, esposizioni, clienti', stato.esterne, ''),
+  ('Azienda e persone', 'Chi siete e chi usa il portale', [
+    ('admin.azienda', {}, 'doc', 'Dati aziendali', 'Ragione sociale, P. IVA, sede legale, firma e timbro sui DDT', stato.azienda, ''),
+    ('admin.aziende', {}, 'utente', 'Utenti e partner', 'Account dei dipendenti e dei partner lavorazioni, inviti', stato.utenti, ''),
+    ('admin.chiusure', {}, 'orologio', 'Giorni di chiusura', 'Festività e chiusure: non contano nei tempi', stato.chiusure, ''),
+    ('admin.assistenza', {}, 'chiave', 'Assistenza Getvingo', 'Consenti o no l’accesso dell’assistenza e vedi ogni ingresso', stato.assistenza, ''),
   ]),
-  ('Trasporto e adesivi', 'Chi porta le auto e come si riconoscono', [
+  ('Luoghi', 'Dove stanno e dove vanno i veicoli', [
+    ('admin.sedi', {'gruppo': 'proprie'}, 'piazzale', 'Sedi e piazzali', 'Sede legale, sedi secondarie e piazzali', stato.sedi, ''),
+    ('admin.sedi', {'gruppo': 'esterne'}, 'pin', 'Destinazioni esterne', 'Partner lavorazioni con le loro sedi, esposizioni, clienti', stato.esterne, ''),
+  ]),
+  ('Trasporto e adesivi', 'Chi porta i veicoli e come si riconoscono', [
     ('admin.vettori', {}, 'camion', 'Vettori', 'Chi esegue il trasporto, stampato sul DDT', stato.vettori, ''),
     ('admin.tag', {}, 'nfc', 'Adesivi NFC', 'Scrivi gli adesivi da Android e il loro registro', stato.tag, ''),
   ]),
-  ('Dati delle auto', 'Come entrano e come sono scritte', [
-    ('admin.importa', {}, 'carica', 'Import dal gestionale', 'Carica le auto da file CSV', none, 'import_gestionale'),
-    ('admin.catalogo', {}, 'doc', 'Catalogo dei veicoli', 'Marche, modelli, versioni e loghi', none, 'catalogo'),
+  ('Dati dei veicoli', 'Come entrano e come sono scritti', [
+    ('admin.importa', {}, 'carica', 'Import dal gestionale', 'Carica i veicoli da file CSV', none, 'import_gestionale'),
+    ('admin.catalogo', {}, 'auto', 'Catalogo dei veicoli', 'Marche, modelli, versioni e loghi', none, 'catalogo'),
+    ('admin.marchi_auto', {}, 'foto', 'Loghi delle marche', 'I loghi ufficiali delle case', none, ''),
     ('admin.uniforma_auto', {}, 'matita', 'Uniforma i dati', 'Marca, modello, versione e colore scritti allo stesso modo', none, 'catalogo'),
   ]),
 ] %}
 <section class="operativita">
-  <h2>{{ i('camion') }} Operatività</h2>
   <div class="op-blocchi">
   {% for titolo_b, sotto_b, voci in blocchi %}
     <div class="op-blocco">
-      <div class="op-blocco-testa"><h3>{{ titolo_b }}</h3><small>{{ sotto_b }}</small></div>
+      <div class="op-blocco-testa"><h2>{{ titolo_b }}</h2><small>{{ sotto_b }}</small></div>
       <div class="op-schede">
       {% for ep, arg, icona, titolo, testo, st, f in voci if funzione(f) %}
-        <a class="op-scheda" href="{{ url_for(ep, **arg) }}">
+        <a class="op-scheda{{ ' op-manca' if st and st.manca }}" href="{{ url_for(ep, **arg) }}">
           <span class="op-icona">{{ i(icona) }}</span>
           <span class="op-corpo"><b>{{ titolo }}</b><small>{{ testo }}</small>
-            {% if st %}<span class="op-stato"><span class="op-n">{{ st.n }}</span> {{ st.testo }}{% if st.manca %} · <em>{{ st.manca }} da completare</em>{% endif %}</span>{% endif %}</span>
+            {% if st %}<span class="op-stato">{{ st.testo }}{% if st.manca %} · <em>{{ 'da completare' if st.n is none else st.manca ~ ' da completare' }}</em>{% endif %}</span>{% endif %}</span>
           {{ i('chevron', 's') }}
         </a>
       {% endfor %}
@@ -67,8 +51,8 @@
 </section>
 {# 22/11/2026: in fondo, separato, lo svuotamento per ripartire con un test #}
 {% if funzione('strumenti_test') %}
-<div class="zona-pericolo-gestione" id="test" style="margin-top:var(--sp-8);padding-top:var(--sp-4);border-top:1px dashed var(--bordo-forte)">
-  <h2>Strumenti per i test</h2>
+<details class="zona-pericolo-gestione op-test" id="test">
+  <summary><h2>{{ i('gestione') }} Strumenti per i test</h2><small>Firme facoltative, vedi il portale come…, veicoli di prova, svuota</small></summary>
   {% set facoltative = firme_facoltative() %}
   <form method="post" action="{{ url_for('admin.firme_facoltative') }}" class="scheda" style="display:flex;align-items:center;gap:var(--sp-4);flex-wrap:wrap;margin-bottom:var(--sp-4)">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="attive" value="{{ '0' if facoltative else '1' }}">
@@ -93,6 +77,6 @@
     <a class="btn" style="color:var(--danno-scuro)" href="{{ url_for('admin.svuota') }}">{{ i('attenzione', 's') }} Svuota per un nuovo test</a>
   </div>
   <p class="tenue piccolo" style="margin-top:var(--sp-2)">I veicoli di prova si aggiungono a quelle che ci sono (niente viene cancellato); "Svuota" toglie auto, DDT, adesivi e tutto ciò che è "(prova)".</p>
-</div>
+</details>
 {% endif %}
 {% endblock %}

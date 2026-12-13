@@ -2,7 +2,7 @@
 {% from "_macro.html" import i, indietro %}
 {% block titolo %}Il mio profilo · Getvingo{% endblock %}
 {% block contenuto %}
-{{ indietro(url_for('main.home')) }}
+{{ indietro(url_for('main.home'), 'Home') }}
 <div class="titolo-pagina"><div><h1>Il mio profilo</h1>
   <p class="descrizione-pagina">Tutto quello che riguarda te: chi sei nel portale, come sposti le auto e la tua password.</p></div></div>
 

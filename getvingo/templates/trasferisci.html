@@ -4,7 +4,7 @@
 {% block contenuto %}
 {# Dealer scelto dalla ricerca per nome (22/11/2026, routes.trasferisci_veicolo): con il DDT in uscita verso di lui
    il pulsante "Togli dallo stock e trasferisci", senza DDT cosa manca #}
-<div class="titolo-pagina"><div>{{ indietro(url_for('main.veicolo', veicolo_id=v.id)) }}<div class="sopratitolo">{{ v.descrizione }} · {{ v.vin }}</div><h1>Trasferire a {{ org.nome }}?</h1></div></div>
+<div class="titolo-pagina"><div>{{ indietro(url_for('main.veicolo', veicolo_id=v.id), v.descrizione) }}<div class="sopratitolo">{{ v.descrizione }} · {{ v.vin }}</div><h1>Trasferire a {{ org.nome }}?</h1></div></div>
 <div class="scheda pila" style="max-width:640px">
   {% if uscita %}
   <p style="margin:0">DDT <a href="{{ url_for('main.ddt_dettaglio', ddt_id=uscita.ddt.id) }}">{{ uscita.ddt.sigla }}</a> in uscita verso {{ uscita.a_sede.nome }} · {{ 'in viaggio' if uscita.stato == 'aperto' else 'arrivato' }}.</p>

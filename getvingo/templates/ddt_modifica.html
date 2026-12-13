@@ -3,7 +3,7 @@
 {% block titolo %}Modifica DDT {{ d.sigla }} · Getvingo{% endblock %}
 {% block contenuto %}
 <div class="titolo-pagina">
-  <div>{{ indietro(url_for('main.ddt_dettaglio', ddt_id=d.id)) }}<h1>Modifica DDT</h1></div>
+  <div>{{ indietro(url_for('main.ddt_dettaglio', ddt_id=d.id), 'DDT ' ~ d.sigla) }}<h1>Modifica DDT</h1></div>
 </div>
 <p class="tenue piccolo">Veicolo, numero e data di emissione non si possono cambiare. Ogni modifica resta registrata
   con il tuo nome nello storico del DDT, qui nel portale; il PDF mostra sempre i dati aggiornati.</p>

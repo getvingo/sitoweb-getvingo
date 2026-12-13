@@ -2,7 +2,7 @@
 {% from "_macro.html" import i, firma_pad, campo_timbro, indietro, campi_indirizzo, campi_fiscali, sede_o_piazzale, sede_partner %}
 {% block titolo %}{{ s.nome }} · Getvingo{% endblock %}
 {% block contenuto %}
-<div class="titolo-pagina"><div>{{ indietro(url_for('admin.sedi', gruppo=gruppo)) }}<div class="sopratitolo">{{ 'Sedi e piazzali' if gruppo == 'proprie' else 'Destinazioni esterne' }}</div><h1>{{ s.nome }}</h1></div></div>
+<div class="titolo-pagina"><div>{{ indietro(url_for('admin.sedi', gruppo=gruppo), 'Sedi e piazzali' if gruppo == 'proprie' else 'Destinazioni esterne') }}<div class="sopratitolo">{{ 'Sedi e piazzali' if gruppo == 'proprie' else 'Destinazioni esterne' }}</div><h1>{{ s.nome }}</h1></div></div>
 <form method="post" class="scheda modulo" data-una-volta>
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
   <fieldset class="gruppo-campi">

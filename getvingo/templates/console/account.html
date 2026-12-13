@@ -6,7 +6,7 @@
 {% block contenuto %}
 {# 12/12/2026, richieste dell'utente: dalla dashboard amministratore si modifica ogni account del dealer e tutte le sue
    impostazioni stanno in questa pagina, che si apre toccando la riga (piattaforma.utente_modifica) #}
-{{ indietro(url_for('piattaforma.cliente', org_id=org.id, scheda='utenze') ~ '#tipo-' ~ tipo_u) }}
+{{ indietro(url_for('piattaforma.cliente', org_id=org.id, scheda='utenze') ~ '#tipo-' ~ tipo_u, org.nome) }}
 <header class="cs-cliente-testa">
   <span class="ios-avatar grande">{{ u.nome|iniziali }}</span>
   <div class="cs-cliente-titolo">

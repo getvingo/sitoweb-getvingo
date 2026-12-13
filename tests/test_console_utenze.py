@@ -68,9 +68,11 @@ class TestConsoleUtenze(TestConsoleGetvingo):
         self.assertIn('cs-blocco-par', pag)
         self.assertLess(pag.index('id="dipendenti"'), pag.index('id="ecosistema"'))
 
-    def test_pulsante_riduci_fuori_dalla_barra(self):
+    def test_pulsante_riduci_sopra_il_profilo(self):
+        # 14/12/2026: dentro la barra, appena sopra il profilo
         pag = self.c.get("/piattaforma/").get_data(as_text=True)
-        self.assertLess(pag.index("</aside>"), pag.index("data-riduci-barra"))
+        self.assertLess(pag.index("data-riduci-barra"), pag.index('<details class="bl-utente">'))
+        self.assertLess(pag.index('<details class="bl-utente">'), pag.index("</aside>"))
 
 
     def test_nuovo_ruolo_con_le_sezioni_che_vede(self):

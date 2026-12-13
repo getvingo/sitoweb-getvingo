@@ -2515,12 +2515,13 @@ class TestProfiloEGestione(Base):
         self.assertNotIn('name="ragione_sociale"', gruppo)
         self.assertIn("/admin/azienda", gruppo)
         # chiusure e loghi tornano ai dati aziendali
-        self.assertIn('href="/admin/azienda"', self.c.get("/admin/chiusure").get_data(as_text=True))
-        self.assertIn('href="/admin/azienda"', self.c.get("/admin/marchi").get_data(as_text=True))
+        # 14/12/2026: Indietro porta alla pagina superiore del menu: Gestione, dove ora stanno anche chiusure e loghi
+        self.assertIn('href="/admin/" data-indietro', self.c.get("/admin/chiusure").get_data(as_text=True))
+        self.assertIn('href="/admin/" data-indietro', self.c.get("/admin/marchi").get_data(as_text=True))
 
     def test_gestione_divisa_per_argomento(self):
         t = self.c.get("/admin/").get_data(as_text=True)
-        for gruppo in ("Azienda", "Persone e accessi", "Operatività"):
+        for gruppo in ("Azienda e persone", "Luoghi", "Trasporto e adesivi", "Dati dei veicoli", "Giorni di chiusura"):
             self.assertIn(gruppo, t)
         self.entra("ufficio")
         self.assertEqual(self.c.get("/admin/azienda").status_code, 403)

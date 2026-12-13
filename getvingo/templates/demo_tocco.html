@@ -2,7 +2,7 @@
 {% from "_macro.html" import i, indietro %}
 {% block titolo %}Simula tocco · Getvingo{% endblock %}
 {% block contenuto %}
-{{ indietro(url_for('main.home')) }}
+{{ indietro(url_for('main.home'), 'Home') }}
 <div class="titolo-pagina"><div><div class="sopratitolo">Demo</div><h1>Simula tocco NFC</h1>
   <p class="descrizione-pagina">Tocca un adesivo come se avvicinassi il telefono all'auto. Niente GPS: in demo si usa la posizione già nota.</p></div></div>
 <div class="destinazioni">

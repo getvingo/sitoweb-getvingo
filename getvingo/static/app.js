@@ -596,12 +596,8 @@ window.getvingoScriviPrecisione = function (form, p) {
       }, 0);
     });
   })();
-  // "Indietro": se si arriva da un'altra pagina del portale si torna lì, altrimenti si segue il link
-  document.querySelectorAll('[data-indietro]').forEach(function (a) {
-    a.addEventListener('click', function (e) {
-      if (document.referrer.indexOf(location.origin + '/') === 0 && history.length > 1) { e.preventDefault(); history.back(); }
-    });
-  });
+  // 14/12/2026, richiesta dell'utente: "Indietro" porta sempre alla pagina superiore del menu (il suo link),
+  // non alla pagina da cui si è arrivati: niente più history.back()
   var menu = document.querySelector('details.menu-utente');
   document.addEventListener('click', function (e) {  // il menu utente si chiude toccando fuori
     if (menu && menu.open && !menu.contains(e.target)) menu.open = false;
@@ -1222,7 +1218,9 @@ window.getvingoScriviPrecisione = function (form, p) {
     var n = nomeDi(a);
     if (n && !a.getAttribute('aria-label')) a.setAttribute('aria-label', n);
     a.removeAttribute('title');
-    a.addEventListener('mouseenter', function () { mostra(a); });
+    // 14/12/2026: con la barra ridotta il profilo apre il suo menu passandoci sopra: niente fumetto col nome
+    var profilo = a.matches('.bl-utente summary');
+    a.addEventListener('mouseenter', function () { if (!(profilo && d.classList.contains('barra-ridotta'))) mostra(a); });
     a.addEventListener('mouseleave', nascondi);
     a.addEventListener('focus', function () { mostra(a); });
     a.addEventListener('blur', nascondi);
@@ -1293,6 +1291,17 @@ window.getvingoScriviPrecisione = function (form, p) {
     if (d.open && t.parentNode !== d && !t.contains(e.target) && !d.contains(e.target)) d.open = false;
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && d.open) d.open = false; });
+
+  // 14/12/2026, richiesta dell'utente: con la barra ridotta, passando sopra il profilo si aprono le sue voci come
+  // toccandolo; si richiudono poco dopo che il mouse è uscito sia dal profilo sia dal menu
+  var chiudi = null;
+  function ridotta() { return document.documentElement.classList.contains('barra-ridotta') && window.innerWidth >= 1024; }
+  function resta() { clearTimeout(chiudi); }
+  function esci() { if (!ridotta()) return; clearTimeout(chiudi); chiudi = setTimeout(function () { d.open = false; }, 350); }
+  d.addEventListener('mouseenter', function () { if (!ridotta()) return; resta(); if (!d.open) d.open = true; });
+  d.addEventListener('mouseleave', esci);
+  t.addEventListener('mouseenter', resta);
+  t.addEventListener('mouseleave', esci);
 })();
 
 /* 13/12/2026, richiesta dell'utente: dashboard amministratore più chiara dal telefono. I filtri dei dealer partono
@@ -1322,5 +1331,42 @@ window.getvingoScriviPrecisione = function (form, p) {
     var a = n.querySelector('.attivo');
     if (!a || n.scrollWidth <= n.clientWidth) return;
     n.scrollLeft = Math.max(0, a.offsetLeft - (n.clientWidth - a.offsetWidth) / 2);
+  });
+})();
+
+/* 14/12/2026, richiesta dell'utente: "Portami qui" / "Trova l'auto" dal telefono. Prima si guarda quanto è lontana:
+   oltre 500 m si apre l'app delle mappe con il percorso in auto (Mappe su iPhone, Google Maps sugli altri); entro 500 m
+   si apre Trova l'auto, con freccia e distanza come «Dov'è» di Apple. Senza posizione si apre Trova l'auto. */
+(function () {
+  var LIMITE_M = 500;
+  function metri(a, b, c, d) {
+    var r = Math.PI / 180, x = Math.sin((c - a) * r / 2), y = Math.sin((d - b) * r / 2);
+    return 2 * 6371000 * Math.asin(Math.sqrt(x * x + Math.cos(a * r) * Math.cos(c * r) * y * y));
+  }
+  function iphone() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+  function percorso(lat, lon) {
+    return iphone() ? 'https://maps.apple.com/?daddr=' + lat + ',' + lon + '&dirflg=d'
+                    : 'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lon + '&travelmode=driving';
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[data-portami]');
+    if (!a || window.innerWidth >= 1024) return;
+    var lat = parseFloat(a.dataset.lat), lon = parseFloat(a.dataset.lon);
+    var trova = a.dataset.trova !== undefined ? a.dataset.trova : a.getAttribute('href');
+    if (isNaN(lat) || isNaN(lon) || !navigator.geolocation) return;
+    e.preventDefault();
+    if (a.dataset.cerco) return;
+    a.dataset.cerco = '1';
+    var testo = a.innerHTML;
+    a.classList.add('portami-cerco');
+    function vai(url, fuori) {
+      delete a.dataset.cerco; a.classList.remove('portami-cerco'); a.innerHTML = testo;
+      if (fuori) window.location.href = url; else window.location.assign(url);
+    }
+    navigator.geolocation.getCurrentPosition(function (p) {
+      var d = metri(p.coords.latitude, p.coords.longitude, lat, lon);
+      if (d > LIMITE_M || !trova) vai(percorso(lat, lon), true); else vai(trova);
+    }, function () { vai(trova || percorso(lat, lon), !trova); },
+    { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 });
   });
 })();

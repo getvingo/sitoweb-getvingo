@@ -50,7 +50,24 @@ def indice():
                 f"{sum(1 for t in tag if not t.veicolo_id and not t.trasferito_at and not t.ultimo_veicolo_id and not t.primo_abbinamento_at)} liberi",
                 "manca": 0},
     }
-    return render_template("admin/indice.html", stato=stato)
+    # 14/12/2026, richiesta dell'utente "migliora menu gestione": ogni voce ha lo stesso tipo di scheda con il suo stato
+    az = Azienda.query.first()
+    stato["azienda"] = {"n": None, "testo": (az.ragione_sociale if az else "Da compilare"),
+                        "manca": 0 if az and az.piva and az.cap and az.firma else 1}
+    persone = [u for u in Utente.query.filter_by(attivo=True) if not u.eliminato and not u.supporto]
+    interni = sum(1 for u in persone if u.ruolo != "fornitore")
+    attesa = sum(1 for u in persone if u.invito_in_attesa)
+    stato["utenti"] = {"n": len(persone), "testo": _conta_parole(interni, "dipendente", "dipendenti") + " · "
+                       + _conta_parole(len(persone) - interni, "account partner", "account partner")
+                       + (f" · {attesa} {'invito' if attesa == 1 else 'inviti'} in attesa" if attesa else ""), "manca": 0}
+    org = g.utente.organizzazione
+    stato["assistenza"] = {"n": None, "testo": "Accesso consentito" if org.assistenza_consentita else "Accesso non consentito",
+                           "manca": 0}
+    chiusi = GiornoChiuso.query.filter(GiornoChiuso.data >= adesso().date()).count()
+    stato["chiusure"] = {"n": None, "testo": _conta_parole(chiusi, "giorno di chiusura in arrivo", "giorni di chiusura in arrivo")
+                         if chiusi else "Nessun giorno di chiusura in arrivo", "manca": 0}
+    da_fare = sum(v["manca"] for v in stato.values())
+    return render_template("admin/indice.html", stato=stato, da_fare=da_fare)
 
 
 @bp.route("/marchi", methods=["GET", "POST"])

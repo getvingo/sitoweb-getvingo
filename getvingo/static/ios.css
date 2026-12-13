@@ -1868,27 +1868,33 @@ body:not(.con-barra) .bl-riduci { display: none !important; }
 @media (max-width: 600px) { .ind-scelto { flex-wrap: wrap; } .ind-scelto-azioni { width: 100%; justify-content: flex-start; } }
 
 /* 13/12/2026 sera: Gestione · Operatività ridisegnata (admin/indice.html, macro nav_operativita) */
-.operativita { margin-top: var(--sp-6, 28px); }
-.operativita > h2 { display: flex; align-items: center; gap: 8px; }
-.op-blocchi { display: grid; gap: 18px; }
-.op-blocco-testa { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 0 0 8px; }
-.op-blocco-testa h3 { margin: 0; font-size: 15px; font-weight: 600; color: var(--ios-testo-2, #6B7280); }
-.op-blocco-testa small { color: var(--ios-testo-3, #9CA3AF); }
-.op-schede { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
-.op-scheda { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 14px; text-decoration: none; color: inherit;
-  background: var(--ios-superficie, #fff); border: 1px solid var(--ios-separatore, #E5E7EB);
-  transition: border-color .15s, box-shadow .15s, transform .15s; }
-.op-scheda:hover { border-color: var(--ios-tinta, #0A84FF); box-shadow: 0 6px 18px rgba(0, 0, 0, .08); transform: translateY(-1px); }
+.operativita { margin-top: var(--sp-6); }
+.operativita > h2 { display: flex; align-items: center; gap: var(--sp-2); }
+.op-blocchi { display: grid; gap: var(--sp-8); }
+.op-blocco-testa { display: flex; align-items: baseline; gap: var(--sp-3); flex-wrap: wrap; margin: 0 0 var(--sp-3); }
+.op-blocco-testa h2, .op-blocco-testa h3 { margin: 0; font-size: 20px; font-weight: 700; color: var(--ios-testo); }
+.op-blocco-testa small { color: var(--ios-testo-2, #6B7280); font-size: 14px; }
+.op-schede { display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.op-scheda { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-4); border-radius: var(--ios-r-carta, 16px); text-decoration: none; color: inherit;
+  background: var(--ios-superficie); border: 1px solid var(--ios-separatore); transition: border-color .15s, box-shadow .15s, transform .15s; }
+.op-scheda:hover { border-color: var(--ios-tinta); box-shadow: 0 6px 18px rgba(0, 0, 0, .08); transform: translateY(-1px); }
+.op-scheda.op-manca { border-left: 4px solid var(--arancio, #F59E0B); }
 .op-icona { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; flex: none;
-  background: var(--ios-tinta-tenue, rgba(10, 132, 255, .12)); color: var(--ios-tinta, #0A84FF); }
+  background: color-mix(in srgb, var(--ios-tinta) 12%, transparent); color: var(--ios-tinta); }
 .op-icona .icona { width: 22px; height: 22px; }
-.op-corpo { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.op-corpo { flex: 1; min-width: 0; display: grid; gap: var(--sp-1); }
 .op-corpo b { font-size: 16px; }
 .op-corpo small { color: var(--ios-testo-2, #6B7280); font-size: 13px; }
-.op-stato { margin-top: 4px; font-size: 13px; color: var(--ios-testo, #111); }
-.op-n { display: inline-block; min-width: 22px; padding: 0 7px; border-radius: 999px; text-align: center; font-weight: 700;
-  background: var(--ios-riempimento, #F2F2F7); }
+.op-stato { margin-top: var(--sp-1); font-size: 13px; font-weight: 600; color: var(--ios-testo); }
 .op-stato em { font-style: normal; font-weight: 600; color: var(--arancio-testo, #9A5B00); }
+.op-da-fare { display: flex; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-6); padding: var(--sp-3) var(--sp-4);
+  border-radius: 12px; background: var(--arancio-tenue, #FFF4E5); color: var(--arancio-testo, #9A5B00); font-weight: 600; max-width: 760px; }
+.op-test { margin-top: var(--sp-12); border-top: 1px dashed var(--ios-separatore); padding-top: var(--sp-4); }
+.op-test > summary { display: flex; align-items: baseline; gap: var(--sp-3); flex-wrap: wrap; cursor: pointer; list-style: none; }
+.op-test > summary::-webkit-details-marker { display: none; }
+.op-test > summary h2 { display: flex; align-items: center; gap: var(--sp-2); margin: 0; font-size: 17px; color: var(--ios-testo-2); }
+.op-test > summary small { color: var(--ios-testo-3, #9CA3AF); }
+.op-test[open] > summary { margin-bottom: var(--sp-4); }
 .nav-operativita { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 18px; padding: 4px; border-radius: 12px;
   background: var(--ios-riempimento, #F2F2F7); scrollbar-width: none; }
 .nav-operativita::-webkit-scrollbar { display: none; }
@@ -1910,7 +1916,7 @@ body:not(.con-barra) .bl-riduci { display: none !important; }
   background: var(--ios-tinta, #0A84FF); color: #fff; }
 .ind-etichetta small { font-weight: 400; }
 /* 13/12/2026 sera: avviso "DDT" nell'elenco dello Stock (auto spostata senza DDT; spiegazione nella scheda) */
-.badge.alert-ddt { background: var(--arancio-tenue, #FFF4E5); color: var(--arancio-testo, #9A5B00); text-decoration: none; font-weight: 700; }
+.badge.alert-ddt { background: var(--danno-tenue, #FDE8EA); color: var(--danno-scuro, #B0101F); text-decoration: none; font-weight: 700; }
 .badge.alert-ddt .icona { width: 12px; height: 12px; }
 
 /* 13/12/2026 sera: Ruoli e permessi (console → Impostazioni). Carte dei ruoli in griglia, modulo del ruolo nuovo */
@@ -1938,3 +1944,13 @@ body:not(.con-barra) .bl-riduci { display: none !important; }
 .cs-permessi > legend + * { margin-top: var(--sp-1); }
 .cs-permessi .cs-permesso { margin: 0; }
 .cs-nuovo-ruolo fieldset.cs-permessi { margin-top: var(--sp-4); }
+
+/* 14/12/2026, richiesta dell'utente: Riduci la barra appena sopra il profilo, sul lato destro DENTRO la barra
+   (sostituisce il tondo a cavallo del bordo); con la barra ridotta sta al centro sopra l'avatar */
+@media (min-width: 1024px) {
+  .barra-laterale .bl-riduci { position: static; align-self: flex-end; margin: auto var(--sp-2) 0 0 !important;
+    width: 32px; height: 32px; border-radius: 50%; box-shadow: none; }
+  .barra-laterale .bl-riduci + .bl-utente { margin-top: 0; }
+  html.barra-ridotta .barra-laterale .bl-riduci { align-self: center; margin: auto 0 0 !important; }
+}
+.portami-cerco { opacity: .6; pointer-events: none; }

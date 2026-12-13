@@ -33,7 +33,7 @@
   <a class="btn pieno" href="{{ url_for('main.home') }}">{{ i('home', 's') }} Torna alla Home</a>
 </div>
 <div class="solo-computer">
-{{ indietro(url_for('main.archivio_ddt')) }}
+{{ indietro(url_for('main.archivio_ddt'), 'DDT') }}
 {# 14/11/2026 sera: intestazione come la scheda dell'auto. Sopra (scuro, bordo nel colore dello stato): numero,
    stato e azioni; sotto il percorso Da → A con le tre tappe su una linea (emesso, partito, arrivato) #}
 {% set k = d.stato[0] %}

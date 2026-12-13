@@ -4,7 +4,7 @@
 {% from "_auto.html" import in_viaggio_da, tocchi, stima, auto_breve %}
 {% block titolo %}In viaggio · DDT {{ d.sigla }} · Getvingo{% endblock %}
 {% block contenuto %}
-{{ indietro(url_for('main.home')) }}
+{{ indietro(url_for('main.home'), 'Home') }}
 {% if puo_arrivo %}
 {# Schermata come nella demo (12/11/2026): chi riceve vuole sapere che è l'auto giusta e confermare #}
 {% set vicino = distanza is not none and distanza <= raggio %}

@@ -4,7 +4,7 @@
 {% from "_macro.html" import i, csrf_input, gps, indietro, campi_movimento %}
 {% block titolo %}Predisponi DDT da ritirare · Getvingo{% endblock %}
 {% block contenuto %}
-{{ indietro(torna) }}
+{{ indietro(url_for('main.veicolo', veicolo_id=v.id), v.descrizione) }}
 <div class="titolo-pagina"><div><div class="sopratitolo">{{ v.descrizione }} · …{{ v.vin[-8:] }}</div><h1>Predisponi DDT da ritirare</h1></div></div>
 <section class="partenza-fissa">
   <span class="tondo-piccolo">{{ i('sede', 's') }}</span>

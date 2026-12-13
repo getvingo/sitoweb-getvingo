@@ -5,7 +5,7 @@
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
 {# 02/12/2026: scheda del Consulente Getvingo per un dealer da acquisire (piattaforma.vendita, vendite.py) #}
-{{ indietro(url_for('piattaforma.prospect')) }}
+{{ indietro(url_for('piattaforma.prospect'), 'Proposte') }}
 <header class="cs-cliente-testa">
   <span class="ios-avatar grande">{{ p.nome|iniziali }}</span>
   <div class="cs-cliente-titolo">

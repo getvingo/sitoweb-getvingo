@@ -9,7 +9,7 @@
 <script src="{{ url_for('static', filename='console-mappa.js', v=versione_statici) }}"></script>{% endif %}{% endblock %}
 {% block contenuto %}
 {# 02/12/2026: una pagina per ogni concessionaria e il suo ecosistema (piattaforma.cliente) #}
-{{ indietro(url_for('piattaforma.clienti', fase=fase or 'tutti')) }}
+{{ indietro(url_for('piattaforma.clienti', fase=fase or 'tutti'), 'Dealer') }}
 <header class="cs-cliente-testa">
   <span class="ios-avatar grande">{{ org.nome|iniziali }}</span>
   <div class="cs-cliente-titolo">

@@ -2,7 +2,7 @@
 {% from "_macro.html" import i, firma_pad, indietro, campi_indirizzo, campi_fiscali %}
 {% block titolo %}{{ vt.nome }} · Vettori{% endblock %}
 {% block contenuto %}
-<div class="titolo-pagina"><div>{{ indietro(url_for('admin.vettori')) }}<div class="sopratitolo">Vettori</div><h1>{{ vt.nome }}</h1></div></div>
+<div class="titolo-pagina"><div>{{ indietro(url_for('admin.vettori'), 'Vettori') }}<div class="sopratitolo">Vettori</div><h1>{{ vt.nome }}</h1></div></div>
 <form method="post" class="scheda modulo" data-una-volta>
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
   <fieldset class="gruppo-campi">
