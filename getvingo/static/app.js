@@ -1490,3 +1490,24 @@ window.getvingoScriviPrecisione = function (form, p) {
     }
   });
 })();
+
+// "Mostra tutte" (14/12/2026, rifacimento fase 3): negli elenchi lunghi si vedono le prime righe, le altre ([data-oltre])
+// compaiono toccando il pulsante della stessa sezione, che poi sparisce.
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-mostra-oltre]');
+  if (!b) return;
+  var box = b.closest('section, .y-box, .scheda') || document;
+  box.querySelectorAll('[data-oltre]').forEach(function (r) { r.hidden = false; r.removeAttribute('data-oltre'); });
+  b.remove();
+});
+
+/* Rifacimento fase 3: un indirizzo con #ancora apre il riquadro ripiegato che la contiene */
+(function () {
+  function apri() {
+    if (!location.hash || location.hash.length < 2) return;
+    var el; try { el = document.querySelector(location.hash); } catch (e) { return; }
+    for (var n = el; n; n = n.parentElement) if (n.tagName === 'DETAILS') n.open = true;
+  }
+  document.addEventListener('DOMContentLoaded', apri);
+  window.addEventListener('hashchange', apri);
+})();

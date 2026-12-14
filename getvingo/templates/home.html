@@ -164,7 +164,8 @@
       <thead><tr><th>Ora</th><th>Attività</th><th>Veicolo</th><th>Da → a</th><th>Chi</th><th>Stato</th></tr></thead>
       <tbody>
       {% for x in agenda %}
-      <tr data-href="{{ x.url }}" tabindex="0">
+      {# 14/12/2026, rifacimento fase 3: in vista le prime 8, le altre con "Mostra tutte" (la Home era lunga 3.600 px) #}
+      <tr data-href="{{ x.url }}" tabindex="0"{% if loop.index > 8 %} data-oltre hidden{% endif %}>
         <td><span class="y-ora">{% if x.at.date() != ora.date() or periodo == '7' %}{{ giorni_brevi[x.at.weekday()] }} {{ x.at.day }} · {% endif %}{{ x.at.strftime('%H:%M') }}</span><small>{{ x.quando }}</small></td>
         <td><b>{{ x.attivita }}</b>{% if x.ddt %}<small class="y-mono">DDT {{ x.ddt }}</small>{% endif %}{% if x.nota %}<small class="y-att">{{ x.nota|capitalize }}</small>{% endif %}</td>
         <td>{{ auto_in_riga(x.v, x.altre) }}</td>
@@ -176,6 +177,7 @@
       <tr><td colspan="6" class="y-vuoto">Nessuna movimentazione{{ ' o preparazione' if funzione('preparazione') }} {{ {'oggi': 'oggi', 'domani': 'domani', '7': 'nei prossimi 7 giorni'}[periodo] }}{{ ' per te' if solo_mie }}.</td></tr>
       {% endfor %}
       </tbody></table></div>
+    {% if agenda|length > 8 %}<button type="button" class="btn piccolo y-mostra-tutte" data-mostra-oltre>Mostra tutte · {{ agenda|length }}</button>{% endif %}
   </section>
 
   {# 5.5 Stock e piazzali + Chi ha fatto cosa #}
@@ -197,9 +199,10 @@
     <section class="y-box">
       <div class="y-box-testa"><div><h2>Chi ha fatto cosa</h2><span>Registro di oggi, in ordine di tempo</span></div></div>
       <ol class="y-registro">
-        {% for r in registro %}<li><span class="y-mono">{{ r.at.strftime('%H:%M') }}</span><a href="{{ r.url }}"><b>{{ r.chi }}</b> {{ r.frase }}</a></li>
+        {% for r in registro %}<li{% if loop.index > 8 %} data-oltre hidden{% endif %}><span class="y-mono">{{ r.at.strftime('%H:%M') }}</span><a href="{{ r.url }}"><b>{{ r.chi }}</b> {{ r.frase }}</a></li>
         {% else %}<li class="y-vuoto y-una-riga">Ancora niente oggi.</li>{% endfor %}
       </ol>
+      {% if registro|length > 8 %}<button type="button" class="btn piccolo y-mostra-tutte" data-mostra-oltre>Mostra tutto · {{ registro|length }}</button>{% endif %}
     </section>
   </div>
 

@@ -371,8 +371,8 @@
   </form>
 </div>
 {% elif v.stato != 'consegnato' %}
-<details class="ripiega" id="trasferisci" style="margin-top:var(--sp-4)">
-  <summary>{{ i('auto', 's') }} Trasferisci a un altro dealer Getvingo</summary>
+<details class="ripiega altre-azioni" id="trasferisci" style="margin-top:var(--sp-4)">
+  <summary>{{ i('auto', 's') }} Altre azioni · Trasferisci a un altro dealer Getvingo</summary>
   <form method="post" action="{{ url_for('main.trasferisci_veicolo', veicolo_id=v.id) }}" class="scheda pila" id="trasf-modulo">
     {{ csrf_input() }}
     <label class="campo" style="margin:0"><span>Nome della concessionaria</span>

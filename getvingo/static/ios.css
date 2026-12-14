@@ -2188,3 +2188,8 @@ dialog.palette::backdrop { background: rgba(0, 0, 0, .18); }
 @media (prefers-reduced-transparency: reduce) { dialog.palette { background: var(--lg-pieno) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; } }
 html.no-vetro dialog.palette { background: var(--lg-pieno) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 @media (prefers-reduced-motion: reduce) { dialog.palette[open] { animation: none; } .palette-scheletro i { animation: none; } }
+
+/* =====================================================================================================
+   11. DASHBOARD DEL DEALER (14/12/2026, rifacimento fase 3)
+   ===================================================================================================== */
+.y-mostra-tutte { display: flex; margin: var(--sp-3) auto var(--sp-4); }

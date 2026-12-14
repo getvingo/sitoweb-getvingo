@@ -210,7 +210,8 @@
 
 {# 09/12/2026, richiesta dell'utente: dal portale si vede e si verifica la copia fissa salvata in archivio #}
 {% if copie is not none %}
-<h2 class="ddt-titolo" id="archivio">{{ i('archivio', 's') }} Copie in archivio</h2>
+<details class="ripiega ddt-archivio" id="archivio"{% if copie.verificate %} open{% endif %}>
+<summary>{{ i('archivio', 's') }} Copie in archivio{% if copie.righe %} · {{ copie.righe|length }}{% endif %}</summary>
 <p class="spiega">A ogni cambio del DDT (emissione, firme, arrivo, modifiche, annullamento) si salva una copia PDF fissa,
   che non si sovrascrive mai, {{ 'su uno spazio esterno (S3/R2)' if copie.dove == 'S3' else 'sul disco del server' }}.
   "Verifica" rilegge ogni copia e controlla che sia identica a quella salvata (stessa impronta SHA-256).</p>
@@ -231,6 +232,7 @@
 {% else %}
 <p class="tenue piccolo">Ancora nessuna copia in archivio: si salva entro pochi secondi da ogni cambio. Se resta vuota, nella console premi "Archivia ora".</p>
 {% endif %}
+</details>
 {% endif %}
 
 {% if false %}{# 22/11/2026: il ritiro non scade, niente da rinnovare #}
