@@ -1,0 +1,13 @@
+Nuova richiesta di demo dalla pagina di accesso di Getvingo.
+
+Concessionaria: {{ p.nome }}
+Contatto: {{ p.contatto }}{% if p.comune %}
+Comune: {{ p.comune }}{% endif %}{% if p.auto_stimate %}
+Veicoli in stock: circa {{ p.auto_stimate }}{% endif %}{% if dati.messaggio %}
+
+Messaggio:
+{{ dati.messaggio }}{% endif %}
+
+La trovi in Proposte, come trattativa "Da contattare": {{ link }}
+-- 
+Getvingo · email automatica, non rispondere.

@@ -1,7 +1,9 @@
 {# Cornice delle pagine senza accesso (login, recupero password, scelta della password) #}
-{% macro cornice() %}
+{# 14/12/2026, rifacimento Liquid Glass fase 1: fondo con i verdi del marchio, scheda in vetro (stili in fondo a ios.css).
+   largo = moduli più lunghi (Richiedi una demo); demo = sotto la scheda "Non hai un account? Richiedi una demo" #}
+{% macro cornice(largo=False, demo=False) %}
 <div class="accesso">
-  <div style="width:100%;max-width:400px">
+  <div class="accesso-colonna{{ ' largo' if largo }}">
     <div class="marchio"><span class="logo-tema"><img class="logo-chiaro" src="{{ url_for('static', filename='logo.svg') }}" alt="Getvingo"><img class="logo-scuro" src="{{ url_for('static', filename='logo-negativo.svg') }}" alt="" aria-hidden="true"></span></div>
     <p class="payoff">Ogni auto, sempre al suo posto.</p>
     <div class="scheda">
@@ -10,7 +12,8 @@
       {% endfor %}
       {{ caller() }}
     </div>
-    <p class="payoff" style="margin:var(--sp-4) 0 0"><a href="{{ url_for('auth.privacy') }}" style="color:inherit;text-decoration:underline">Informativa privacy</a></p>
+    {% if demo %}<p class="accesso-demo">Non hai un account? <a href="{{ url_for('auth.richiedi_demo') }}">Richiedi una demo</a></p>{% endif %}
+    <p class="accesso-piede"><a href="{{ url_for('auth.privacy') }}">Informativa privacy</a></p>
   </div>
 </div>
 {% endmacro %}

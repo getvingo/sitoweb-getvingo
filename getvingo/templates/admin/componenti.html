@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i %}
+{% block titolo %}Catalogo dei componenti · Getvingo{% endblock %}
+{% block contenuto %}
+{# 14/12/2026, rifacimento Liquid Glass fase 1 (admin.componenti): un componente nuovo si aggiunge anche qui #}
+<a class="btn torna-indietro" href="{{ url_for('admin.indice') }}">{{ i('indietro', 's') }} Gestione</a>
+<div class="titolo-pagina">
+  <div><h1>Catalogo dei componenti</h1>
+  <p class="descrizione-pagina">Tutti i pezzi del portale in una pagina. Cambia il tema per controllarli in chiaro e in scuro.</p></div>
+  <div class="azioni-titolo">
+    <div class="ios-segmenti" role="radiogroup" aria-label="Tema">
+      <button type="button" role="radio" data-tema-scegli="auto">Automatico</button>
+      <button type="button" role="radio" data-tema-scegli="chiaro">Chiaro</button>
+      <button type="button" role="radio" data-tema-scegli="scuro">Scuro</button>
+    </div>
+  </div>
+</div>
+
+<section class="cat-sezione">
+  <h2>Colori</h2>
+  <div class="cat-griglia">
+    {% for nome, var in [('Fondo', '--ios-sfondo'), ('Superficie', '--ios-superficie'), ('Testo', '--ios-testo'), ('Testo secondario', '--ios-testo-2'),
+       ('Verde del marchio', '--ios-tinta'), ('Arancio · da fare', '--arancio'), ('Rosso · danni', '--danno'),
+       ('In viaggio', '--st-viaggio'), ('In lavorazione', '--st-lavoro'), ('Da ritirare', '--st-ritiro'), ('In preparazione', '--st-prep'), ('Pronta', '--st-pronta')] %}
+    <div class="cat-colore"><span style="background:var({{ var }})"></span><b>{{ nome }}</b><code>{{ var }}</code></div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="cat-sezione">
+  <h2>Tipografia</h2>
+  <div class="scheda cat-tipi">
+    <p style="font:700 var(--ios-t-grande)/1.1 var(--ios-font-titoli)">Titolo grande</p>
+    <p style="font:700 var(--ios-t-1)/1.2 var(--ios-font-titoli)">Titolo 1</p>
+    <p style="font:650 var(--ios-t-3)/1.25 var(--ios-font-titoli)">Titolo di sezione</p>
+    <p style="font:600 var(--ios-t-titolo)/1.3 var(--ios-font)">Titolo di riga</p>
+    <p style="font:400 var(--ios-t-corpo)/1.45 var(--ios-font)">Testo · Volkswagen Golf 8 eTSI in sede a Treviso</p>
+    <p class="tenue" style="font-size:var(--ios-t-nota)">Nota · aggiornato alle 10:24</p>
+    <p><span class="vin">WVWZZZCDZ<b>RW104999</b></span></p>
+  </div>
+</section>
+
+<section class="cat-sezione">
+  <h2>Vetro (solo sulle cornici)</h2>
+  <div class="cat-vetro">
+    <div class="cat-vetro-fondo" aria-hidden="true"></div>
+    <div class="cat-vetro-pezzi">
+      <div class="cat-lg regular">Regular · barre</div>
+      <div class="cat-lg spesso">Spesso · barra a schede, notifiche</div>
+      <div class="cat-lg clear">Clear · solo sopra mappe e foto</div>
+    </div>
+  </div>
+  <p class="tenue piccolo">Con "Riduci trasparenza" del telefono o del computer il vetro diventa pieno; con "Aumenta contrasto" i fili diventano netti.</p>
+</section>
+
+<section class="cat-sezione">
+  <h2>Pulsanti</h2>
+  <div class="scheda">
+    <div class="azioni"><button class="btn primario" type="button">Primario</button><button class="btn" type="button">Secondario</button>
+      <button class="btn-link" type="button">Terziario</button><button class="btn pericolo" type="button">Pericolo</button></div>
+    <div class="azioni" style="margin-top:var(--sp-3)"><button class="btn btn-predisponi" type="button">{{ i('ritiro', 's') }} Predisponi</button>
+      <button class="btn btn-prepara" type="button">{{ i('brilla', 's') }} Metti in preparazione</button>
+      <button class="btn btn-sollecito" type="button">Sollecita</button><button class="btn btn-danno" type="button">{{ i('attenzione', 's') }} Segnala danno</button></div>
+    <div class="azioni" style="margin-top:var(--sp-3)"><button class="btn piccolo" type="button">Piccolo · 44 px</button><button class="btn-icona" type="button" aria-label="Sulla mappa">{{ i('pin', 's') }}</button></div>
+    <button class="btn primario pieno" type="button" style="margin-top:var(--sp-3)">Azione principale · 56 px</button>
+  </div>
+</section>
+
+<section class="cat-sezione">
+  <h2>Campi e controlli</h2>
+  <div class="scheda cat-campi">
+    <label class="campo"><span>Campo</span><input placeholder="Scrivi qui"></label>
+    <label class="campo"><span>Scelta</span><select><option>Sede Treviso</option><option>Piazzale Villorba</option></select></label>
+    <label class="campo largo"><span>Note</span><textarea placeholder="Note dettabili"></textarea></label>
+    <div class="cat-riga"><span>Interruttore</span><input type="checkbox" class="ios-switch" role="switch" checked aria-label="Interruttore"></div>
+    <div class="cat-riga"><span>Segmentato</span>
+      <div class="ios-segmenti" role="radiogroup" aria-label="Esempio"><button type="button" role="radio" aria-checked="true" class="attivo">Tutti</button><button type="button" role="radio">Vetture</button><button type="button" role="radio">Commerciali</button></div></div>
+  </div>
+</section>
+
+<section class="cat-sezione">
+  <h2>Elenco raggruppato</h2>
+  <div class="ios-gruppo">
+    <a class="ios-riga" href="#"><span class="ios-icona">{{ i('sede', 's') }}</span><span style="flex:1">Sedi e piazzali</span><span class="tenue">3</span>{{ i('chevron', 's') }}</a>
+    <a class="ios-riga" href="#"><span class="ios-icona">{{ i('camion', 's') }}</span><span style="flex:1">Vettori</span><span class="tenue">2</span>{{ i('chevron', 's') }}</a>
+    <a class="ios-riga" href="#"><span class="ios-icona">{{ i('nfc', 's') }}</span><span style="flex:1">Adesivi NFC</span><span class="tenue">48</span>{{ i('chevron', 's') }}</a>
+  </div>
+</section>
+
+<section class="cat-sezione">
+  <h2>Stati, avvisi e vuoti</h2>
+  <div class="azioni">
+    {% for k, t, ic in [('in_viaggio', 'In viaggio', 'camion'), ('lavorazione', 'In lavorazione', 'chiave'), ('da_ritirare', 'Da ritirare', 'ritiro'),
+                        ('preparazione', 'In preparazione', 'brilla'), ('pronta', 'Pronta per la consegna', 'bandiera'), ('in_sede', 'In sede', 'sede')] %}
+    <span class="badge {{ k }} con-icona">{{ i(ic, 's') }}{{ t }}</span>
+    {% endfor %}
+  </div>
+  <div class="avviso ok" style="margin-top:var(--sp-4)">Salvato.</div>
+  <div class="avviso info">Il DDT parte quando confermi.</div>
+  <div class="avviso errore">Manca la firma del conducente.</div>
+  <div class="ios-vuoto">{{ i('auto') }}<b>Nessun veicolo</b><span>Tocca l'adesivo di un'auto nuova per metterla in stock.</span></div>
+  <div class="azioni" style="margin-top:var(--sp-4)">
+    <button class="btn" type="button" onclick="getvingoAvviso('Notifica di esempio', 'ok')">Mostra una notifica</button>
+    <button class="btn" type="button" onclick="getvingoAvviso('Qualcosa non è andato', 'errore')">Notifica di errore</button>
+    <button class="btn" type="button" onclick="document.getElementById('cat-foglio').showModal()">Apri un foglio</button>
+  </div>
+</section>
+
+<dialog class="foglio" id="cat-foglio" aria-labelledby="cat-foglio-t">
+  <div class="maniglia" aria-hidden="true"></div>
+  <h2 id="cat-foglio-t">Foglio di esempio</h2>
+  <p class="tenue">Sale dal basso sul telefono, al centro sul computer. Esc o il tocco fuori lo chiudono.</p>
+  <form method="dialog"><button class="btn primario pieno">Chiudi</button></form>
+</dialog>
+{% endblock %}

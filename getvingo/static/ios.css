@@ -63,7 +63,23 @@
   --ios-curva: cubic-bezier(.2, .8, .2, 1);
   --ios-curva-molla: cubic-bezier(.34, 1.36, .64, 1);
   --ios-breve: .16s; --ios-medio: .26s; --ios-lungo: .4s;
-  --ios-vetro: saturate(180%) blur(22px);
+  --ios-vetro: saturate(190%) blur(24px);
+
+  /* Liquid Glass (14/12/2026, rifacimento fase 1): il vetro sta solo sulle CORNICI (barre, barra a schede, fogli che
+     galleggiano, notifiche, segmentati fluttuanti); i contenuti (tabelle, VIN, DDT, moduli, menu del profilo) restano
+     su fondo pieno. regular = barre · spesso = capsule e notifiche · clear = solo sopra mappe e foto.
+     Riflesso speculare in alto + filo interno luminoso + ombra morbida. Spento con "riduci trasparenza" (in fondo). */
+  --lg-regular: rgba(250, 250, 252, .72);
+  --lg-spesso: rgba(255, 255, 255, .8);
+  --lg-clear: rgba(255, 255, 255, .4);
+  --lg-pieno: #FBFBFD;                      /* al posto del vetro: riduci trasparenza, browser senza sfocatura */
+  --lg-sfocatura: saturate(190%) blur(24px);
+  --lg-sfocatura-clear: saturate(170%) blur(14px);
+  --lg-riflesso: linear-gradient(180deg, rgba(255, 255, 255, .55) 0%, rgba(255, 255, 255, 0) 46%);
+  --lg-filo: inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 0 0 .5px rgba(255, 255, 255, .55);
+  --lg-ombra: 0 10px 30px rgba(0, 0, 0, .1), 0 1px 3px rgba(0, 0, 0, .06), 0 0 0 .5px rgba(0, 0, 0, .06);
+  --lg-testo-2: #48484A;                    /* testo secondario sopra il vetro: ≥ 4,5:1 anche con contenuti scuri sotto */
+  --ios-pressione: .97;                     /* pressione elastica di pulsanti e voci */
 
   /* i nomi già usati da style.css puntano ai token: un'unica fonte per tutto il portale */
   --superficie: var(--ios-sfondo); --fondo-pagina: var(--ios-sfondo); --carta: var(--ios-superficie);
@@ -100,6 +116,14 @@
   --ios-materiale-spesso: rgba(44, 44, 46, .82);
   --ios-filo-vetro: rgba(255, 255, 255, .1);
   --ios-velo: rgba(0, 0, 0, .55);
+  --lg-regular: rgba(28, 28, 30, .72);
+  --lg-spesso: rgba(44, 44, 46, .8);
+  --lg-clear: rgba(28, 28, 30, .38);
+  --lg-pieno: #1C1C1E;
+  --lg-riflesso: linear-gradient(180deg, rgba(255, 255, 255, .09) 0%, rgba(255, 255, 255, 0) 44%);
+  --lg-filo: inset 0 1px 0 rgba(255, 255, 255, .14), inset 0 0 0 .5px rgba(255, 255, 255, .08);
+  --lg-ombra: 0 12px 36px rgba(0, 0, 0, .55), 0 0 0 .5px rgba(255, 255, 255, .07);
+  --lg-testo-2: #D1D1D6;
   --ios-ombra-1: 0 0 0 .5px rgba(255, 255, 255, .06);
   --ios-ombra-2: 0 0 0 .5px rgba(255, 255, 255, .07);
   --ios-ombra-3: 0 16px 48px rgba(0, 0, 0, .6), 0 0 0 .5px rgba(255, 255, 255, .1);
@@ -145,8 +169,8 @@ html.tema-in-cambio, html.tema-in-cambio * { transition: background-color var(--
 /* ---------------------------------------------------------------- 3. COMPONENTI */
 
 /* Barra di navigazione (telefono): vetro sottile con un filo */
-.testata { background: var(--ios-materiale) !important; color: var(--ios-testo);
-  -webkit-backdrop-filter: var(--ios-vetro); backdrop-filter: var(--ios-vetro);
+.testata { background: var(--lg-riflesso), var(--lg-regular) !important; color: var(--ios-testo);
+  -webkit-backdrop-filter: var(--lg-sfocatura); backdrop-filter: var(--lg-sfocatura);
   border-bottom: .5px solid var(--ios-separatore); box-shadow: none; }
 .nav-alto a, .nav-alto button { border-radius: var(--ios-r-s); transition: background-color var(--ios-breve), color var(--ios-breve); }
 .nav-alto a.attivo { color: var(--ios-tinta); background: var(--ios-tinta-tenue); }
@@ -162,22 +186,30 @@ html.tema-in-cambio, html.tema-in-cambio * { transition: background-color var(--
 @media (max-width: 1023px) {
   .nav-basso { left: var(--sp-3); right: var(--sp-3); bottom: calc(var(--sp-2) + env(safe-area-inset-bottom));
     height: 64px !important; padding: 6px !important; gap: 4px; border-radius: 32px;
-    background: var(--ios-materiale-spesso) !important; border: .5px solid var(--ios-separatore) !important;
-    -webkit-backdrop-filter: var(--ios-vetro); backdrop-filter: var(--ios-vetro);
-    box-shadow: inset 0 1px 0 var(--ios-filo-vetro), 0 8px 30px rgba(0, 0, 0, .12), 0 1px 3px rgba(0, 0, 0, .06); }
+    background: var(--lg-riflesso), var(--lg-spesso) !important; border: 0 !important;
+    -webkit-backdrop-filter: var(--lg-sfocatura); backdrop-filter: var(--lg-sfocatura);
+    box-shadow: var(--lg-filo), var(--lg-ombra);
+    transition: height var(--ios-medio) var(--ios-curva), left var(--ios-medio) var(--ios-curva), right var(--ios-medio) var(--ios-curva); }
   .nav-basso a { border-radius: 26px; gap: 2px !important; font-size: 10.5px !important; font-weight: 600 !important;
-    color: var(--ios-testo-2) !important; transition: background-color var(--ios-medio) var(--ios-curva), color var(--ios-breve), transform .12s; }
+    color: var(--lg-testo-2) !important; transition: background-color var(--ios-medio) var(--ios-curva), color var(--ios-breve), transform .12s,
+    font-size var(--ios-medio) var(--ios-curva); }
   .nav-basso a .icona { width: 24px; height: 24px; }
   .nav-basso a.attivo { color: var(--ios-tinta) !important; background: var(--ios-tinta-tenue); }
   .nav-basso a.attivo::before { display: none !important; }
   .nav-basso a:active { transform: scale(.94); }
+  /* come iOS 26: scorrendo verso il basso la capsula si restringe (solo icone), tornando su si riapre (app.js "Barra mini") */
+  html.barra-mini .nav-basso { height: 52px !important; left: 22%; right: 22%; }
+  html.barra-mini .nav-basso a { font-size: 0 !important; gap: 0 !important; }
   main { padding-bottom: calc(64px + var(--sp-8) + env(safe-area-inset-bottom)) !important; }
 }
 
 /* Barra laterale (computer): come la barra laterale di macOS, voce attiva tinta */
 @media (min-width: 1024px) {
-  .barra-laterale { background: var(--ios-materiale) !important; border-right: .5px solid var(--ios-separatore) !important; }
-  .bl-menu a { transition: background-color var(--ios-breve), color var(--ios-breve); }
+  .barra-laterale { background: var(--lg-regular) !important; border-right: .5px solid var(--ios-separatore) !important;
+    -webkit-backdrop-filter: var(--lg-sfocatura); backdrop-filter: var(--lg-sfocatura); box-shadow: inset -1px 0 0 rgba(255, 255, 255, .5); }
+  :where([data-tema="scuro"]) .barra-laterale { box-shadow: inset -1px 0 0 rgba(255, 255, 255, .05); }
+  .bl-menu a { transition: background-color var(--ios-breve), color var(--ios-breve), transform var(--ios-breve) var(--ios-curva-molla); }
+  .bl-menu a:active { transform: scale(var(--ios-pressione)); }
   .bl-menu a.attivo { background: var(--ios-tinta-tenue) !important; color: var(--ios-tinta) !important; }
   .bl-menu a.attivo .icona { color: var(--ios-tinta); }
   .bl-menu a .icona { color: var(--ios-testo-2); }
@@ -343,6 +375,7 @@ dialog.foglio { background: var(--ios-superficie-alta); color: var(--ios-testo);
 dialog.foglio::backdrop { background: var(--ios-velo); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
 dialog.foglio[open] { animation: ios-foglio .42s var(--ios-curva-molla) !important; }
 dialog.foglio .maniglia { width: 36px; height: 5px; background: var(--ios-riempimento-2); }
+@media (max-width: 1023px) { dialog.foglio { border-radius: 28px 28px 0 0 !important; } }
 @media (min-width: 1024px) {
   dialog.foglio { border-radius: var(--ios-r-grande) !important; }
   dialog.foglio[open] { animation: ios-pop .3s var(--ios-curva-molla) !important; }
@@ -354,9 +387,9 @@ dialog.foglio .maniglia { width: 36px; height: 5px; background: var(--ios-riempi
 .ios-toast-pila { position: fixed; z-index: 300; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%);
   display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; width: max-content; max-width: calc(100vw - 32px); }
 @media (min-width: 1024px) { .ios-toast-pila { bottom: 32px; } }
-.ios-toast { padding: 11px 18px; border-radius: 999px; background: var(--ios-materiale-spesso); color: var(--ios-testo);
-  -webkit-backdrop-filter: var(--ios-vetro); backdrop-filter: var(--ios-vetro);
-  box-shadow: var(--ios-ombra-3); font: 600 15px var(--ios-font); opacity: 0; transform: translateY(12px) scale(.96);
+.ios-toast { padding: 11px 18px; border-radius: 999px; background: var(--lg-riflesso), var(--lg-spesso); color: var(--ios-testo);
+  -webkit-backdrop-filter: var(--lg-sfocatura); backdrop-filter: var(--lg-sfocatura);
+  box-shadow: var(--lg-filo), var(--lg-ombra); font: 600 15px var(--ios-font); opacity: 0; transform: translateY(12px) scale(.96);
   transition: opacity .25s var(--ios-curva), transform .35s var(--ios-curva-molla); }
 .ios-toast::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 10px; vertical-align: 1px;
   background: var(--ios-verde); }
@@ -580,7 +613,8 @@ a.cs-num:active { transform: scale(.98); }
 .cs-cliente-titolo p { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; }
 .cs-schede { display: flex; gap: 4px; padding: 4px; margin-bottom: var(--sp-6); background: var(--ios-riempimento); border-radius: 12px;
   overflow-x: auto; scrollbar-width: none; position: sticky; top: 8px; z-index: 5;
-  -webkit-backdrop-filter: var(--ios-vetro); backdrop-filter: var(--ios-vetro); }
+  background: var(--lg-riflesso), var(--lg-regular); box-shadow: var(--lg-filo), 0 4px 16px rgba(0, 0, 0, .06);
+  -webkit-backdrop-filter: var(--lg-sfocatura); backdrop-filter: var(--lg-sfocatura); }
 .cs-schede::-webkit-scrollbar { display: none; }
 .cs-schede a { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 36px; padding: 0 14px; border-radius: 9px;
   color: var(--ios-testo); font: 500 14px var(--ios-font); text-decoration: none; white-space: nowrap;
@@ -1233,6 +1267,18 @@ input[type=search]:focus, .ricerca input:focus, .trova input:focus, .y-cerca inp
 .stock-elenco .tabella-stock .cella-telaio { white-space: nowrap; }
 .stock-elenco .tabella-stock .cella-da { white-space: nowrap; }
 .tabella-stock .cella-mappa { text-align: center; padding-right: 16px !important; }
+/* 14/12/2026 (analisi del rifacimento, A2): accanto alla mappa l'elenco è largo ~560 px e cinque colonne non ci stanno
+   (lo stato restava a zero e i testi finivano uno sopra l'altro). Sotto i 760 px di elenco il telaio va sotto il nome. */
+.vin-in-auto { display: none; }
+.stock-elenco { container-type: inline-size; }
+@container (max-width: 760px) {
+  .stock-elenco .tabella-stock col.c-telaio { visibility: collapse; width: 0; }
+  .stock-elenco .tabella-stock col.c-auto { width: 42%; }
+  .stock-elenco .tabella-stock col.c-da { width: 84px; }
+  .stock-elenco .tabella-stock col.c-mappa { width: 56px; }
+  .stock-elenco .vin-in-auto { display: inline; font-size: var(--ios-t-didascalia); color: var(--ios-testo-2); white-space: nowrap; }
+  .stock-elenco .tabella-stock .cella-da { white-space: normal; }
+}
 .tabella-stock thead th:last-child { padding-right: 16px; }
 /* DDT da computer: numero e stato stretti quanto serve, lo spazio va a auto, tratta e conducente (prima "Piazzale Villo…" con Stato mezzo vuoto) */
 @media (min-width: 1024px) {
@@ -1775,7 +1821,8 @@ dialog.cs-foglio-account .foglio-testa p { margin: var(--sp-1) 0 0; }
 @media (min-width: 1024px) {
   .bl-riduci { position: fixed; z-index: 310; top: auto; bottom: 30px; left: calc(260px - 14px); width: 28px; height: 28px;
     margin: 0 !important; align-self: auto; border-radius: 50%; border: 1px solid var(--ios-separatore);
-    background: var(--ios-superficie); color: var(--ios-testo-2); box-shadow: 0 2px 8px rgba(0, 0, 0, .14);
+    background: var(--lg-riflesso), var(--lg-spesso); color: var(--ios-testo-2); box-shadow: var(--lg-filo), 0 2px 8px rgba(0, 0, 0, .14);
+    -webkit-backdrop-filter: var(--lg-sfocatura); backdrop-filter: var(--lg-sfocatura);
     transition: left var(--ios-medio, .3s) cubic-bezier(.2, .8, .2, 1), background-color var(--ios-breve, .15s); }
   .bl-riduci:hover { background: var(--ios-tinta); border-color: var(--ios-tinta); color: var(--ios-tinta-testo, #fff); }
   .bl-riduci .icona { width: 16px; height: 16px; }
@@ -1963,3 +2010,109 @@ body:not(.con-barra) .bl-riduci { display: none !important; }
 .cs-ruoli-attivi-elenco li.pieno .cs-ruolo-posti { color: var(--danno-scuro, #B0101F); font-weight: 600; }
 .cs-ruoli-fuori { margin: var(--sp-3) 0 0; font-size: 13px; color: var(--ios-testo-2); }
 .cs-ruoli-attivi-nota { padding: 0 !important; margin: 0; }
+
+
+/* =====================================================================================================
+   8. PAGINE DI ACCESSO IN LIQUID GLASS (14/12/2026, rifacimento fase 1): accesso, password dimenticata, scelta della
+   password, codice, Richiedi una demo. Fondo con i verdi del marchio sfumati, scheda in vetro spesso; i campi restano pieni.
+   ===================================================================================================== */
+.accesso { position: relative; isolation: isolate; overflow: hidden; min-height: 100svh; padding: var(--sp-8) var(--sp-5);
+  background:
+    radial-gradient(55% 45% at 12% 8%, rgba(0, 214, 143, .26), transparent 70%),
+    radial-gradient(50% 50% at 92% 88%, rgba(0, 122, 78, .22), transparent 72%),
+    radial-gradient(38% 36% at 88% 6%, rgba(10, 132, 255, .09), transparent 70%),
+    var(--ios-sfondo) !important; }
+:where([data-tema="scuro"]) .accesso { background:
+    radial-gradient(55% 45% at 12% 8%, rgba(0, 214, 143, .2), transparent 70%),
+    radial-gradient(50% 50% at 92% 88%, rgba(0, 122, 78, .3), transparent 72%),
+    radial-gradient(38% 36% at 88% 6%, rgba(10, 132, 255, .12), transparent 70%),
+    #05080A !important; }
+.accesso-colonna { width: 100%; max-width: 400px; }
+.accesso-colonna.largo { max-width: 520px; }
+.accesso .marchio { display: flex; justify-content: center; margin-bottom: var(--sp-3); }
+.accesso .marchio img { height: 40px; }
+.accesso .payoff { margin: 0 0 var(--sp-6) !important; text-align: center; color: var(--ios-testo-2) !important; font-size: var(--ios-t-sotto); }
+.accesso .scheda { padding: var(--sp-8) var(--sp-6) var(--sp-6) !important; border: 0 !important; border-radius: 28px !important;
+  background: var(--lg-riflesso), var(--lg-spesso) !important;
+  -webkit-backdrop-filter: var(--lg-sfocatura); backdrop-filter: var(--lg-sfocatura);
+  box-shadow: var(--lg-filo), var(--lg-ombra) !important; }
+.accesso form > .btn.pieno { margin-top: var(--sp-2); }
+.accesso .titolo-accesso { margin: 0 0 var(--sp-2); font-size: var(--ios-t-2); }
+.accesso .scheda > .tenue { margin: 0 0 var(--sp-6); }
+.accesso-demo { margin: var(--sp-6) 0 0; text-align: center; font-size: var(--ios-t-sotto); color: var(--ios-testo-2); }
+.accesso-demo a { font-weight: 600; color: var(--ios-tinta); }
+.accesso-piede { margin: var(--sp-4) 0 0; text-align: center; font-size: var(--ios-t-nota); }
+.accesso-piede a { color: var(--ios-testo-2); text-decoration: underline; text-underline-offset: 2px; }
+.accesso .campi-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--sp-3); margin: 0 !important; padding: 0 !important; }
+.accesso .campi-2 > .campo { margin-bottom: var(--sp-4); }
+@media (max-width: 480px) { .accesso .campi-2 { grid-template-columns: 1fr; } .accesso .scheda { padding: var(--sp-6) var(--sp-5) var(--sp-5) !important; } }
+.accesso .facoltativo { display: inline; margin: 0 0 0 4px; font-weight: 400; color: var(--ios-testo-3); font-size: var(--ios-t-didascalia); }
+.accesso .consenso { display: flex; gap: var(--sp-3); align-items: flex-start; margin: 0 0 var(--sp-6); font-size: var(--ios-t-nota);
+  line-height: 1.45; color: var(--ios-testo-2); }
+.accesso .consenso input { width: 22px; height: 22px; min-height: 0; flex: none; margin: 0; accent-color: var(--ios-tinta); }
+.campo-trappola { position: absolute !important; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.accesso-fatto { text-align: center; }
+.accesso-spunta { display: inline-grid; place-items: center; width: 56px; height: 56px; margin-bottom: var(--sp-4); border-radius: 50%;
+  background: var(--ios-tinta-tenue); color: var(--ios-tinta); }
+.accesso-spunta .icona { width: 28px; height: 28px; }
+.accesso .link-accesso { margin-top: var(--sp-4); }
+
+/* Catalogo dei componenti (/admin/componenti, 14/12/2026) */
+.cat-sezione { margin-bottom: var(--sp-12); }
+.cat-sezione > h2 { margin: 0 0 var(--sp-4); }
+.cat-griglia { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--sp-3); }
+.cat-colore { display: grid; grid-template-columns: 40px 1fr; gap: 2px var(--sp-3); align-items: center; padding: var(--sp-3);
+  background: var(--ios-superficie); border-radius: var(--ios-r-carta); box-shadow: var(--ios-ombra-1); }
+.cat-colore span { grid-row: span 2; width: 40px; height: 40px; border-radius: 10px; box-shadow: inset 0 0 0 .5px var(--ios-separatore); }
+.cat-colore b { font-size: var(--ios-t-nota); }
+.cat-colore code { font-size: var(--ios-t-didascalia); color: var(--ios-testo-2); }
+.cat-tipi p { margin: 0 0 var(--sp-3); }
+.cat-vetro { position: relative; overflow: hidden; border-radius: var(--ios-r-grande); min-height: 220px; margin-bottom: var(--sp-3); }
+.cat-vetro-fondo { position: absolute; inset: 0; background:
+  repeating-linear-gradient(45deg, rgba(0, 0, 0, .08) 0 12px, transparent 12px 24px),
+  linear-gradient(120deg, #00A86B, #11171D 55%, #0A84FF); }
+.cat-vetro-pezzi { position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--sp-4); padding: var(--sp-8); }
+.cat-lg { display: grid; place-items: center; min-height: 120px; padding: var(--sp-4); border-radius: var(--ios-r-grande); text-align: center;
+  font-weight: 600; color: var(--ios-testo); -webkit-backdrop-filter: var(--lg-sfocatura); backdrop-filter: var(--lg-sfocatura);
+  box-shadow: var(--lg-filo), var(--lg-ombra); }
+.cat-lg.regular { background: var(--lg-riflesso), var(--lg-regular); }
+.cat-lg.spesso { background: var(--lg-riflesso), var(--lg-spesso); }
+.cat-lg.clear { background: var(--lg-riflesso), var(--lg-clear); -webkit-backdrop-filter: var(--lg-sfocatura-clear); backdrop-filter: var(--lg-sfocatura-clear);
+  color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .4); }
+.cat-campi { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--sp-4); }
+.cat-campi .largo, .cat-campi .cat-riga { grid-column: 1 / -1; }
+.cat-riga { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); min-height: 52px; }
+@media (max-width: 760px) { .cat-campi { grid-template-columns: 1fr; } }
+
+/* =====================================================================================================
+   9. VETRO: PRESSIONE, ACCESSIBILITÀ E RIPIEGHI (14/12/2026, rifacimento Liquid Glass fase 1)
+   In fondo perché devono vincere su tutto. Un elemento in vetro nuovo va aggiunto agli elenchi di selettori qui sotto.
+   ===================================================================================================== */
+/* pressione elastica: pulsanti e voci si comprimono appena e tornano con la molla */
+.btn, .btn-icona, .nav-alto a, .ios-segmenti > *, .cs-schede a { transition-property: background-color, border-color, color, box-shadow, transform;
+  transition-duration: var(--ios-breve); transition-timing-function: var(--ios-curva-molla); }
+.btn:active, .btn-icona:active, .ios-segmenti > *:active, .cs-schede a:active { transform: scale(var(--ios-pressione)); }
+
+/* riduci trasparenza (impostazione del telefono o del computer) e html.no-vetro (modalità Esterno, fase 4): fondo pieno */
+@media (prefers-reduced-transparency: reduce) {
+  .testata, .nav-basso, .barra-laterale, .ios-toast, .cs-schede, .bl-riduci, .foglio-firma-testa, .accesso .scheda {
+    background: var(--lg-pieno) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  dialog.foglio::backdrop, .foglio-nfc { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}
+html.no-vetro :is(.testata, .nav-basso, .barra-laterale, .ios-toast, .cs-schede, .bl-riduci, .foglio-firma-testa, .accesso .scheda) {
+  background: var(--lg-pieno) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* browser senza sfocatura: quasi pieno, così il testo resta leggibile */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .testata, .nav-basso, .barra-laterale, .ios-toast, .cs-schede, .bl-riduci, .foglio-firma-testa, .accesso .scheda {
+    background: color-mix(in srgb, var(--lg-pieno) 96%, transparent) !important; }
+}
+/* contrasto aumentato: testi secondari più scuri, fili netti al posto dei riflessi */
+@media (prefers-contrast: more) {
+  :root { --ios-testo-2: #3A3A3C; --ios-separatore: rgba(60, 60, 67, .5); --lg-testo-2: #1D1D1F; --lg-riflesso: none; }
+  :where(html)[data-tema="scuro"] { --ios-testo-2: #D1D1D6; --ios-separatore: rgba(235, 235, 245, .4); --lg-testo-2: #FFFFFF; }
+  .testata, .nav-basso, .barra-laterale, .ios-toast, .cs-schede, .bl-riduci { border: 1px solid var(--ios-separatore-forte) !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn, .btn-icona, .nav-alto a, .ios-segmenti > *, .cs-schede a, .bl-menu a, .nav-basso, .nav-basso a { transition: none !important; }
+  .btn:active, .btn-icona:active, .ios-segmenti > *:active, .cs-schede a:active, .bl-menu a:active { transform: none !important; }
+}

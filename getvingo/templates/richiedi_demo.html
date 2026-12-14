@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i %}
+{% from "_accesso.html" import cornice %}
+{% block titolo %}Richiedi una demo · Getvingo{% endblock %}
+{% block corpo %}
+{# 14/12/2026, rifacimento fase 1: i dealer nuovi entrano con una demo e l'attivazione da Getvingo (auth.richiedi_demo) #}
+{% call cornice(largo=True) %}
+  {% if inviata %}
+    <div class="accesso-fatto" role="status">
+      <span class="accesso-spunta" aria-hidden="true">{{ i('check') }}</span>
+      <h1 class="titolo-accesso">Richiesta inviata</h1>
+      <p class="tenue">Grazie: ti ricontattiamo entro un giorno lavorativo per fissare la demo con i dati della tua concessionaria.</p>
+    </div>
+  {% else %}
+    <h1 class="titolo-accesso">Richiedi una demo</h1>
+    <p class="tenue">Ti mostriamo Getvingo con le tue sedi e i tuoi veicoli. Poi, se ti convince, attiviamo noi l'account.</p>
+    <form method="post" data-una-volta>
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label class="campo-trappola" aria-hidden="true">Sito <input type="text" name="sito" tabindex="-1" autocomplete="off"></label>
+      <label class="campo"><span>Concessionaria</span><input name="concessionaria" required maxlength="200" autocomplete="organization" value="{{ dati.concessionaria }}"></label>
+      <label class="campo"><span>Nome e cognome</span><input name="nome" required maxlength="80" autocomplete="name" value="{{ dati.nome }}"></label>
+      <div class="campi-2">
+        <label class="campo"><span>Email</span><input type="email" name="email" required maxlength="120" autocomplete="email" value="{{ dati.email }}"></label>
+        <label class="campo"><span>Telefono <small class="facoltativo">facoltativo</small></span><input type="tel" name="telefono" maxlength="40" autocomplete="tel" value="{{ dati.telefono }}"></label>
+      </div>
+      <div class="campi-2">
+        <label class="campo"><span>Comune <small class="facoltativo">facoltativo</small></span><input name="comune" maxlength="120" autocomplete="address-level2" value="{{ dati.comune }}"></label>
+        <label class="campo"><span>Veicoli in stock <small class="facoltativo">circa</small></span><input name="veicoli" inputmode="numeric" pattern="[0-9]*" maxlength="5" value="{{ dati.veicoli }}"></label>
+      </div>
+      <label class="campo"><span>Messaggio <small class="facoltativo">facoltativo</small></span><textarea name="messaggio" maxlength="2000" rows="3" placeholder="Es. quante sedi avete, cosa usate oggi per DDT e spostamenti">{{ dati.messaggio }}</textarea></label>
+      <label class="consenso"><input type="checkbox" name="consenso" value="1" required>
+        <span>Acconsento a essere ricontattato da Getvingo per questa richiesta (<a href="{{ url_for('auth.privacy') }}" target="_blank" rel="noopener">informativa privacy</a>).</span></label>
+      <button class="btn primario pieno">Invia la richiesta</button>
+    </form>
+  {% endif %}
+  <p class="link-accesso"><a class="btn torna-indietro" href="{{ url_for('main.home') }}">{{ i('indietro', 's') }} Torna all'accesso</a></p>
+{% endcall %}
+{% endblock %}

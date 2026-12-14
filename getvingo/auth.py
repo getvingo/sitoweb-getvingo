@@ -279,6 +279,64 @@ def password_dimenticata():
     return render_template("password_dimenticata.html", attiva=attiva)
 
 
+MAX_RICHIESTE_DEMO = 5   # per indirizzo, nella FINESTRA di 15 minuti
+
+
+@bp.route("/richiedi-demo", methods=["GET", "POST"])
+def richiedi_demo():
+    """14/12/2026, rifacimento fase 1 (scelta dell'utente: i dealer nuovi entrano con demo e attivazione da Getvingo,
+    niente iscrizione da soli). Dalla pagina di accesso "Non hai un account? Richiedi una demo": la richiesta diventa una
+    trattativa "Da contattare" in Proposte della console, con il prossimo passo a oggi; ai gestori arriva un'email se la
+    posta è attiva. Campo trappola "sito" contro i programmi automatici; al massimo 5 richieste ogni 15 minuti per indirizzo."""
+    from .models import Prospect
+    dati = {k: (request.form.get(k) or "").strip() for k in
+            ("concessionaria", "nome", "email", "telefono", "comune", "veicoli", "messaggio")}
+    if request.method == "POST":
+        if request.form.get("sito"):          # trappola: un umano non lo vede né lo compila
+            return render_template("richiedi_demo.html", inviata=True, dati={})
+        chiave = "demo-ip:" + (request.remote_addr or "")
+        _falliti[chiave] = [t for t in _falliti.get(chiave, []) if time.time() - t < FINESTRA]
+        if len(_falliti[chiave]) >= MAX_RICHIESTE_DEMO:
+            flash("Troppe richieste: riprova tra 15 minuti.", "errore")
+            return render_template("richiedi_demo.html", dati=dati), 429
+        errori = []
+        if len(dati["concessionaria"]) < 2:
+            errori.append("il nome della concessionaria")
+        if len(dati["nome"]) < 2:
+            errori.append("nome e cognome")
+        if "@" not in dati["email"] or "." not in dati["email"].split("@")[-1]:
+            errori.append("un'email valida")
+        if not request.form.get("consenso"):
+            errori.append("il consenso a essere ricontattati")
+        veicoli = int(dati["veicoli"]) if dati["veicoli"].isdigit() and 0 < int(dati["veicoli"]) < 100000 else None
+        if errori:
+            flash("Manca " + ", ".join(errori) + ".", "errore")
+            return render_template("richiedi_demo.html", dati=dati), 400
+        _falliti[chiave].append(time.time())
+        oggi = adesso()
+        contatto = " · ".join(x for x in (dati["nome"][:80], dati["email"][:120], dati["telefono"][:40]) if x)
+        p = Prospect(nome=dati["concessionaria"][:200], comune=dati["comune"][:120], auto_stimate=veicoli,
+                     contatto=contatto[:200], fase="da_contattare",
+                     prossimo_passo="Ricontattare: demo richiesta dalla pagina di accesso", prossimo_il=oggi.date(),
+                     note=("Richiesta dalla pagina di accesso il " + oggi.strftime("%d/%m/%Y alle %H:%M")
+                           + ".\nConsenso a essere ricontattati: sì."
+                           + ("\n\n" + dati["messaggio"][:2000] if dati["messaggio"] else "")))
+        db.session.add(p)
+        db.session.commit()
+        elenco = current_app.config.get("GESTORI")
+        if elenco is None:
+            elenco = os.environ.get("GETVINGO_GESTORI", "")
+        if posta.configurata():
+            for email in sorted({e.strip().lower() for e in elenco.split(",") if e.strip()}):
+                try:
+                    posta.invia(email, "Nuova richiesta di demo: " + p.nome, "richiesta_demo", in_sottofondo=True,
+                                p=p, dati=dati, link=url_for("piattaforma.vendita", pid=p.id, _external=True))
+                except posta.ErrorePosta:
+                    current_app.logger.warning("Richiesta di demo %s: email ai gestori non partita", p.id)
+        return render_template("richiedi_demo.html", inviata=True, dati={})
+    return render_template("richiedi_demo.html", dati=dati)
+
+
 @bp.route("/imposta-password/<token>", methods=["GET", "POST"])
 def imposta_password(token):
     """Pagina aperta dal link dell'email (invito o recupero): si sceglie la password e si entra."""

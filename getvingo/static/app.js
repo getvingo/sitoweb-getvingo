@@ -218,6 +218,24 @@ window.getvingoScriviPrecisione = function (form, p) {
     if (e.touches && e.touches.length > 1 && !(e.target.closest && e.target.closest('.leaflet-container:not(.mappa-bloccata)'))) e.preventDefault();
   }, { passive: false });
 
+  // Barra mini (14/12/2026, rifacimento Liquid Glass fase 1): dal telefono, scorrendo verso il basso la capsula delle
+  // schede si restringe alle sole icone (html.barra-mini), tornando su o in cima si riapre. Soglie per non tremolare.
+  (function () {
+    if (!document.querySelector('.nav-basso')) return;
+    var ultimo = window.scrollY, attesa = false, radice = document.documentElement;
+    window.addEventListener('scroll', function () {
+      if (attesa) return;
+      attesa = true;
+      requestAnimationFrame(function () {
+        var y = window.scrollY, d = y - ultimo;
+        if (y < 80 || d < -12) radice.classList.remove('barra-mini');
+        else if (d > 12) radice.classList.add('barra-mini');
+        if (Math.abs(d) > 12 || y < 80) ultimo = y;
+        attesa = false;
+      });
+    }, { passive: true });
+  })();
+
   // Mappe bloccate: si zooma con + e −; per trascinare o zoomare con rotella/dita si tocca prima la mappa.
   // Toccando fuori dalla mappa torna bloccata (la pagina scorre senza spostarla per sbaglio).
   window.bloccaMappa = function (mappa) {

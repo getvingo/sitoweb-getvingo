@@ -861,6 +861,15 @@ def uniforma_auto():
     return render_template("admin/uniforma.html", elenco=uniforma.proposte())
 
 
+@bp.route("/componenti")
+@ruolo_richiesto("admin")
+def componenti():
+    """14/12/2026, rifacimento Liquid Glass fase 1: catalogo dei componenti del design system (token, vetro, pulsanti,
+    campi, interruttori, segmentati, elenchi, badge, avvisi, stati vuoti, notifiche, fogli) per controllarli a colpo
+    d'occhio in chiaro e in scuro. Solo amministratore; nessun dato, nessuna azione vera."""
+    return render_template("admin/componenti.html")
+
+
 @bp.route("/catalogo", methods=["GET", "POST"])
 @ruolo_richiesto("admin")
 def catalogo():

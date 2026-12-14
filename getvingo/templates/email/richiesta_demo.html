@@ -1,0 +1,8 @@
+{% extends "email/_base.html" %}{% from "email/_pulsante.html" import pulsante %}
+{% block corpo %}
+<p style="margin:0 0 12px">Nuova richiesta di demo dalla pagina di accesso di Getvingo.</p>
+<p style="margin:0 0 12px"><b>{{ p.nome }}</b><br>{{ p.contatto }}{% if p.comune %}<br>{{ p.comune }}{% endif %}{% if p.auto_stimate %}<br>Circa {{ p.auto_stimate }} veicoli in stock{% endif %}</p>
+{% if dati.messaggio %}<p style="margin:0 0 12px"><i>{{ dati.messaggio }}</i></p>{% endif %}
+{{ pulsante(link, "Apri la trattativa") }}
+{% endblock %}
+{% block nota %}La trovi in <b>Proposte</b> come trattativa "Da contattare", con il prossimo passo a oggi.{% endblock %}

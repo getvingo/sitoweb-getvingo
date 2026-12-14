@@ -69,6 +69,8 @@
       {% endfor %}
     </div>
   </div>
+  <a class="scheda gs-componenti" href="{{ url_for('admin.componenti') }}" style="display:flex;align-items:center;gap:var(--sp-4);margin-bottom:var(--sp-4);text-decoration:none;color:inherit">
+    <span style="flex:1"><b>Catalogo dei componenti</b><br><span class="tenue piccolo">Colori, vetro, pulsanti, campi ed elenchi del portale in un'unica pagina, per controllarli in chiaro e in scuro.</span></span>{{ i('chevron', 's') }}</a>
   <div class="azioni" style="gap:var(--sp-2)">
     <form method="post" action="{{ url_for('admin.carica_prova') }}" data-una-volta
           onsubmit="return confirm('Aggiungere una trentina di veicoli di prova in tutti gli stati? Si tolgono con Svuota per un nuovo test.')">
