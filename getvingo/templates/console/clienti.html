@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i %}
-{% from "console/_macro.html" import salute, stato, testa %}
+{% from "console/_macro.html" import salute, stato, testa, sottomenu %}
 {% block titolo %}{{ nome_fase }} · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
@@ -12,10 +12,11 @@
   'sospesi': "Accesso sospeso: gli utenti non entrano, i dati restano intatti. Si riattivano dalla loro scheda.",
   'tutti': "Tutti i dealer clienti, in qualunque fase.",
 } %}
-{% call testa('Acquisizione' if fase == 'onboarding' else 'Dealer', nome_fase, descrizioni[fase]) %}
+{% call testa('Dealer', nome_fase, descrizioni[fase]) %}
 <div class="azioni-titolo solo-computer"><a class="btn primario" href="{{ url_for('piattaforma.nuova') }}">{{ i('piu', 's') }} Nuovo dealer</a></div>
 {% endcall %}
-{# 12/12/2026, richiesta dell'utente: ogni fase è una pagina sua, si raggiunge solo dalla barra laterale #}
+{# 14/12/2026, rifacimento fase 2 (menu approvato): le fasi sono il segmentato in cima a Dealer #}
+{{ sottomenu('dealer', fase) }}
 
 <form class="cs-filtri" method="get">
   <input type="hidden" name="fase" value="{{ fase }}">

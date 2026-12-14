@@ -10,6 +10,13 @@
   <p class="descrizione-pagina">Tutte le auto finché non sono consegnate al cliente: in sede, {{ 'in preparazione, pronte, ' if funzione('preparazione') }}dai partner o in viaggio, con la posizione sulla mappa.</p></div>
   {% if not g.utente.venditore %}<a class="btn piccolo primario" href="{{ url_for('main.nuova_auto') }}">+ Nuovo veicolo</a>{% endif %}</div>
 
+{# 14/12/2026, rifacimento fase 2 (menu approvato): i veicoli per stato, prima nella barra laterale, stanno qui in cima #}
+{% set stati = stati_vetture() %}
+{% if stati %}
+<nav class="stati-stock" aria-label="Veicoli per stato">
+  {% for s in stati %}<a href="{{ s.url }}" class="stato-stock st-{{ s.chiave }}" title="{{ s.nota }}"><span class="bl-pallino" aria-hidden="true"></span><b>{{ s.nome }}</b>{% if s.n is not none %}<span class="n">{{ s.n }}</span>{% endif %}</a>{% endfor %}
+</nav>
+{% endif %}
 {# 13/12/2026 sera, richiesta dell'utente: tolta la striscia dello stock per marca (si filtra dai Filtri) #}
 {# 13/11/2026: una ricerca che capisce tutto (filtra mentre si scrive) e pochi filtri in un pannello chiuso #}
 <form class="stock-cerca">

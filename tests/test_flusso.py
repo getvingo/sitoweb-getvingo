@@ -4630,7 +4630,8 @@ class TestPagineStato(Base):
         html = self.c.get("/vetture/in-viaggio").get_data(as_text=True)
         self.assertIn("Viaggi in corso", html)
         self.assertIn("Volkswagen Golf", html)
-        self.assertIn('href="/vetture/in-viaggio"', self.c.get("/").get_data(as_text=True))
+        # 14/12/2026 (rifacimento fase 2): i veicoli per stato stanno in cima a Veicoli in stock, non più nella barra
+        self.assertIn('href="/vetture/in-viaggio"', self.c.get("/stock").get_data(as_text=True))
         self.arrivo(self.ddt())
         self.entra("carr")  # la fine dei lavori la conferma il fornitore
         self.fine_lavori(self.ddt())
@@ -5231,11 +5232,11 @@ class TestConsoleNotte3Dicembre(TestConsoleGetvingo):
             self.assertEqual(self.c.get(url).status_code, 200, url)
         pan = self.c.get("/piattaforma/").get_data(as_text=True)
         self.assertNotIn("Trattative aperte", pan)
-        # 08/12/2026, richiesta dell'utente: sezioni per ciclo del dealer, la Demo separata dalle Impostazioni
-        for gruppo in ("Acquisizione", "Dealer", "Ricavi", "Analisi", "Demo", "Impostazioni"):
-            self.assertIn(f'<span class="bl-titolo">{gruppo}</span>', pan)
-        self.assertNotIn('<span class="bl-titolo">Clienti</span>', pan)
+        # 14/12/2026 (rifacimento fase 2, menu approvato): voci senza titoli di gruppo, Demo e Impostazioni in fondo
         barra = pan.split('class="bl-menu"')[1].split("</nav>")[0]
+        for voce in ("Proposte", "Dealer", "Ricavi", "Analisi", "Demo", "Impostazioni"):
+            self.assertIn(f"<span>{voce}</span>", barra)
+        self.assertNotIn('<span class="bl-titolo">Clienti</span>', pan)
         for tolta in ("Mappa della rete", "Analisi per proposta", "Demo per i clienti", "<span>Sicurezza</span>"):
             self.assertNotIn(tolta, barra)
         self.assertIn("/piattaforma/mappa", self.c.get("/piattaforma/analisi").get_data(as_text=True))
@@ -5913,11 +5914,16 @@ class TestConsole8Dicembre(TestConsoleGetvingo):
         self.assertNotIn("Autosalone Aperto", onb)
         self.assertNotIn("Altra Auto S.r.l.", self.c.get("/piattaforma/clienti?fase=attivi").get_data(as_text=True)
                          .split('class="cs-carte"')[1])
+        # 14/12/2026 (rifacimento fase 2, menu approvato): una voce Dealer col numero, le fasi nel segmentato in cima
         barra = onb.split('class="bl-menu"')[1].split("</nav>")[0]
-        for voce in ("Proposte", "Onboarding", "In prova", "Attivi e a rischio", "Sospesi", "Incassi", "Demo", "Impostazioni"):
+        for voce in ("Proposte", "Dealer", "Ricavi", "Demo", "Impostazioni"):
             self.assertIn(f"<span>{voce}</span>", barra)
         self.assertIn('class="bl-conta"', barra)
-        self.assertIn('aria-current=page><svg class="icona " aria-hidden="true"><use href="#i-freccia-up"/>'.replace("freccia-up", "freccia-su") + "</svg><span>Onboarding</span>", barra)
+        self.assertIn("aria-current=page", barra.split("<span>Dealer</span>")[0].rsplit("<a ", 1)[1])
+        sotto = onb.split('aria-label="Sottomenu"')[1].split("</nav>")[0]
+        for voce in ("Onboarding", "In prova", "Attivi e a rischio", "Sospesi"):
+            self.assertIn(voce, sotto)
+        self.assertIn("aria-current=page>Onboarding", sotto)
         self.c.post(f"/piattaforma/{self.org2}/stato", data={"azione": "sospendi"})
         with self.app.app_context():
             o = db.session.get(Organizzazione, self.org2)

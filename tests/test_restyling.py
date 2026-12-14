@@ -88,3 +88,80 @@ class TestStockTelaioSottoIlNome(Base):
         pagina = self.c.get("/stock").get_data(as_text=True)
         self.assertIn('class="vin vin-in-auto"', pagina)
         self.assertIn("…AW000123", pagina)
+
+
+class TestNavigazioneFase2(Base):
+    """14/12/2026, fase 2: menu del dealer approvato, veicoli per stato in cima allo stock, ricerca ⌘K."""
+    def test_barra_senza_veicoli_per_stato_e_stati_nello_stock(self):
+        home = self.c.get("/").get_data(as_text=True)
+        self.assertNotIn('class="bl-stati"', home)
+        self.assertIn("data-apri-palette", home)
+        self.assertIn('id="palette"', home)
+        self.assertIn('id="scorciatoie"', home)
+        stock = self.c.get("/stock").get_data(as_text=True)
+        self.assertIn('class="stati-stock"', stock)
+        self.assertIn("In viaggio", stock)
+
+    def test_ordine_delle_voci(self):
+        home = self.c.get("/").get_data(as_text=True)
+        barra = home[home.index('class="bl-menu"'):home.index('</nav>', home.index('class="bl-menu"'))]
+        posti = [barra.index(">" + n + "<") for n in ("Home", "Veicoli in stock", "Lavorazioni", "Preparazioni", "DDT", "Danni")]
+        self.assertEqual(posti, sorted(posti))
+        self.assertLess(barra.index("bl-linea"), barra.index(">Danni<"))
+
+    def test_azioni_della_ricerca_per_l_amministratore(self):
+        home = self.c.get("/").get_data(as_text=True)
+        self.assertIn("Nuovo veicolo", home)
+        self.assertIn("/admin/sedi", home[home.index('id="palette-azioni"'):])
+        self.entra("ufficio")
+        home = self.c.get("/").get_data(as_text=True)
+        self.assertNotIn("/admin/sedi", home[home.index('id="palette-azioni"'):])
+
+    def test_partner_ha_la_ricerca_senza_oggetti(self):
+        self.entra("carr")
+        pagina = self.c.get("/").get_data(as_text=True)
+        self.assertIn('data-api=""', pagina)
+
+
+class TestConsoleFase2(Base):
+    def setUp(self):  # come tests.test_flusso.TestConsoleGetvingo, senza rieseguirne i test
+        super().setUp()
+        self.app.config.update(POSTA_ATTIVA=False, GESTORI="console@getvingo.com,admin@t.it")
+        with self.app.app_context():
+            from flask import g
+            from getvingo import console, servizi
+            from getvingo.models import Utente, db
+            servizi.crea_organizzazione("Altra Auto S.r.l.", "admin@altra.it", "password2")
+            piatt = console.piattaforma_org()
+            g.org_id = piatt.id
+            u = Utente(org_id=piatt.id, nome="Getvingo", email="console@getvingo.com", ruolo="admin")
+            u.imposta_password("pw")
+            db.session.add(u)
+            db.session.commit()
+        self.c.post("/logout")
+        self.c.post("/login", data={"email": "console@getvingo.com", "password": "pw"})
+
+    def test_barra_della_console_corta_con_nuovo(self):
+        pagina = self.c.get("/piattaforma/").get_data(as_text=True)
+        barra = pagina[pagina.index('class="bl-menu"'):pagina.index('</nav>', pagina.index('class="bl-menu"'))]
+        for voce in ("Panoramica", "Proposte", "Dealer", "Ricavi", "Analisi", "Demo", "Impostazioni"):
+            self.assertIn("<span>" + voce + "</span>", barra)
+        for vecchia in ("<span>In prova</span>", "<span>Sospesi</span>", "<span>Pacchetti e prezzi</span>", "<span>Nuovo ruolo</span>"):
+            self.assertNotIn(vecchia, barra)
+        self.assertIn('class="bl-nuovo', barra)
+        self.assertIn("Nuovo dealer", barra)
+
+    def test_fasi_come_segmentato_in_dealer(self):
+        pagina = self.c.get("/piattaforma/clienti?fase=prova").get_data(as_text=True)
+        self.assertIn("cs-sottomenu", pagina)
+        for fase in ("Onboarding", "In prova", "Attivi e a rischio", "Sospesi"):
+            self.assertIn(fase, pagina)
+        self.assertIn("Pacchetti e prezzi", self.c.get("/piattaforma/incassi").get_data(as_text=True))
+
+    def test_ricerca_della_console(self):
+        r = self.c.get("/piattaforma/api/cerca?q=altra").get_json()
+        self.assertEqual([d["titolo"] for d in r["dealer"]], ["Altra Auto S.r.l."])
+        self.assertEqual(self.c.get("/piattaforma/api/cerca?q=a").get_json(), {"dealer": [], "proposte": []})
+        self.c.post("/logout")
+        self.c.post("/login", data={"email": "ufficio@t.it", "password": "pw"})
+        self.assertNotEqual(self.c.get("/piattaforma/api/cerca?q=altra").status_code, 200)

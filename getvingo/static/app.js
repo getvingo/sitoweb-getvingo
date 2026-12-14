@@ -1388,3 +1388,105 @@ window.getvingoScriviPrecisione = function (form, p) {
     { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 });
   });
 })();
+
+// Palette ⌘K (14/12/2026, rifacimento fase 2): una ricerca da ogni pagina per oggetti (veicoli, DDT, adesivi; dealer e
+// proposte nella console), pagine (voci della barra laterale) e azioni (_palette.html). ⌘K / Ctrl+K o "/" la aprono,
+// frecce e Invio scelgono, Esc chiude. "?" mostra le scorciatoie; "g" poi una lettera porta alle pagine principali.
+(function () {
+  var dlg = document.getElementById('palette');
+  if (!dlg || typeof dlg.showModal !== 'function') return;
+  var campo = document.getElementById('palette-q'), lista = document.getElementById('palette-ris');
+  var api = dlg.getAttribute('data-api'), azioni = [];
+  try { azioni = JSON.parse(document.getElementById('palette-azioni').textContent) || []; } catch (e) { azioni = []; }
+  var mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  document.querySelectorAll('[data-tasto-cmd]').forEach(function (k) { k.textContent = mac ? '⌘K' : 'Ctrl K'; });
+  function pagine() {
+    var visti = {}, out = [];
+    document.querySelectorAll('.barra-laterale .bl-menu a[href], .barra-laterale .bl-tendina a[href]').forEach(function (a) {
+      var t = (a.textContent || '').replace(/\s+/g, ' ').replace(/\d+$/, '').trim(), u = a.getAttribute('href');
+      if (!t || !u || u === '#' || visti[u]) return;
+      visti[u] = 1; out.push({ titolo: t, url: u, sotto: 'Pagina' });
+    });
+    return out;
+  }
+  var sezioni = [], scelto = 0, timer = null, ultima = '';
+  function norm(t) { return (t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+  function filtra(voci, q) {
+    if (!q) return voci.slice(0, 6);
+    var p = norm(q).split(/\s+/).filter(Boolean);
+    return voci.filter(function (v) { var t = norm(v.titolo + ' ' + (v.sotto || '')); return p.every(function (x) { return t.indexOf(x) >= 0; }); }).slice(0, 8);
+  }
+  function esc(t) { var d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; }
+  function disegna(caricando) {
+    var html = '', n = 0;
+    sezioni.forEach(function (s) {
+      if (!s.voci.length) return;
+      html += '<div class="palette-gruppo">' + esc(s.nome) + '</div>';
+      s.voci.forEach(function (v) {
+        html += '<a role="option" class="palette-voce' + (n === scelto ? ' scelta' : '') + '" data-n="' + n + '" href="' + esc(v.url) + '"' +
+          (n === scelto ? ' aria-selected="true"' : '') + '><b>' + esc(v.titolo) + '</b>' + (v.sotto ? '<small>' + esc(v.sotto) + '</small>' : '') + '</a>';
+        n++;
+      });
+    });
+    if (caricando) html += '<div class="palette-scheletro" aria-hidden="true"><i></i><i></i></div>';
+    if (!n && !caricando) html = '<p class="palette-vuoto">Nessun risultato per “' + esc(campo.value) + '”.</p>';
+    lista.innerHTML = html;
+    var s = lista.querySelector('.scelta'); if (s && s.scrollIntoView) s.scrollIntoView({ block: 'nearest' });
+  }
+  function aggiorna() {
+    var q = campo.value.trim();
+    scelto = 0;
+    sezioni = [{ nome: 'Pagine', voci: filtra(pagine(), q) }, { nome: 'Azioni', voci: filtra(azioni, q) }];
+    disegna(api && q.length >= 2);
+    clearTimeout(timer);
+    if (!api || q.length < 2) return;
+    timer = setTimeout(function () {
+      ultima = q;
+      fetch(api + '?q=' + encodeURIComponent(q), { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+        .then(function (r) { return r.ok ? r.json() : {}; }).then(function (d) {
+          if (ultima !== campo.value.trim()) return;
+          var nomi = { auto: 'Veicoli', ddt: 'DDT', adesivi: 'Adesivi NFC', dealer: 'Dealer', proposte: 'Proposte' };
+          var oggetti = [];
+          Object.keys(nomi).forEach(function (k) {
+            if (d[k] && d[k].length) oggetti.push({ nome: nomi[k], voci: d[k].filter(function (v) { return v.url; }).map(function (v) {
+              return { titolo: v.titolo, url: v.url, sotto: [v.targa, v.vin ? '…' + v.vin.slice(-8) : '', v.sotto].filter(Boolean).join(' · ') };
+            }) });
+          });
+          sezioni = oggetti.concat(sezioni);
+          disegna(false);
+        }).catch(function () { disegna(false); });
+    }, 160);
+  }
+  function apri() { if (dlg.open) return; campo.value = ''; dlg.showModal(); aggiorna(); campo.focus(); }
+  window.getvingoApriRicerca = apri;
+  function totale() { return lista.querySelectorAll('.palette-voce').length; }
+  campo.addEventListener('input', aggiorna);
+  campo.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      var t = totale(); if (!t) return;
+      scelto = (scelto + (e.key === 'ArrowDown' ? 1 : -1) + t) % t; disegna(false);
+    } else if (e.key === 'Enter') {
+      var a = lista.querySelector('.palette-voce.scelta'); if (a) { e.preventDefault(); location.href = a.getAttribute('href'); }
+    }
+  });
+  lista.addEventListener('mousemove', function (e) {
+    var a = e.target.closest && e.target.closest('.palette-voce');
+    if (a && +a.dataset.n !== scelto) { scelto = +a.dataset.n; lista.querySelectorAll('.palette-voce').forEach(function (x) { x.classList.toggle('scelta', x === a); }); }
+  });
+  dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-apri-palette]')) { e.preventDefault(); apri(); } });
+  function scrive(el) { return el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)); }
+  var attesaG = 0;
+  var vai = { h: '/', s: '/stock', l: '/lavorazioni', p: '/preparazione', d: '/ddt', c: '/consegne' };
+  document.addEventListener('keydown', function (e) {
+    if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); dlg.open ? dlg.close() : apri(); return; }
+    if (e.metaKey || e.ctrlKey || e.altKey || scrive(e.target) || document.querySelector('dialog[open]')) return;
+    if (e.key === '/') { e.preventDefault(); apri(); return; }
+    if (e.key === '?') { e.preventDefault(); var sc = document.getElementById('scorciatoie'); if (sc && sc.showModal) sc.showModal(); return; }
+    if (e.key === 'g') { attesaG = Date.now(); return; }
+    if (attesaG && Date.now() - attesaG < 1200 && vai[e.key] && !location.pathname.startsWith('/piattaforma')) {
+      attesaG = 0; location.href = vai[e.key];
+    }
+  });
+})();

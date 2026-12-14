@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i %}
-{% from "console/_macro.html" import testa %}
+{% from "console/_macro.html" import testa, sottomenu %}
 {% from "console/_piano.html" import carta %}
 {% block titolo %}Pacchetti e prezzi · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
@@ -8,6 +8,7 @@
 {% call testa('Ricavi', 'Pacchetti e prezzi', 'Pacchetti pronti di mansioni, funzioni, limiti e prezzo. Si applicano a un dealer con un clic (scheda Prezzo): attivazione una tantum + un fisso mensile (ingressi in stock compresi × prezzo per ingresso) + una quota al mese per ogni veicolo in stock (con un minimo); gli ingressi oltre i compresi si pagano allo stesso prezzo. Ritoccato su un dealer, il pacchetto diventa "su misura".') %}
 <div class="azioni-titolo"><a class="btn primario" href="{{ url_for('piattaforma.piano_nuovo') }}">{{ i('piu', 's') }} Nuovo pacchetto</a><a class="btn" href="{{ url_for('piattaforma.piani', proposti=1) }}" onclick="return confirm('Riportare Start, Pro e Max ai contenuti e prezzi proposti? Gli altri pacchetti restano come sono.')">Ripristina i pacchetti proposti</a></div>
 {% endcall %}
+{{ sottomenu('incassi', 'pacchetti') }}
 <p class="avviso info spiega">{{ i('attenzione') }}<span><b>Come si paga (proposta):</b> {{ tipo_prezzo }} I prezzi sono una proposta basata sul mercato (vedi la ricerca in knowledge): cambiali qui. La <b>stima</b> conta tutte le sedi comprese in uso, {{ auto_per_sede }} veicoli in stock per sede (almeno il minimo) e ingressi al mese pari allo stock diviso 2,5 (si rinnova in circa due mesi e mezzo). I nomi dicono cosa c'è dentro, non chi lo compra: anche un dealer grande può prendere lo Start.</span></p>
 
 <div class="cs-piani cs-piani-riga">

@@ -97,17 +97,27 @@
   <a class="bl-marchio" href="{{ url_for('main.home') }}"><img class="bl-marchio-icona" src="{{ url_for('static', filename='icona.svg') }}" alt="getvingo"><span class="logo-tema"><img class="logo-chiaro" src="{{ url_for('static', filename='logo.svg') }}" alt="getvingo"><img class="logo-scuro" src="{{ url_for('static', filename='logo-negativo.svg') }}" alt="" aria-hidden="true"></span></a>
   <button type="button" class="bl-chiudi" data-chiudi-barra aria-label="Chiudi il menu">{{ i('x') }}</button>
   </div>
+  {# 14/12/2026, rifacimento fase 2: ricerca ⌘K in ogni pagina #}
+  <button type="button" class="bl-cerca bl-solo-pc" data-apri-palette aria-keyshortcuts="Meta+K Control+K">{{ i('cerca', 's') }}<span>Cerca</span><kbd data-tasto-cmd>⌘K</kbd></button>
   <nav class="bl-menu">
     {% if console %}
     {# 08/12/2026, richiesta dell'utente: la console segue il ciclo del dealer (Proposte, Onboarding, In prova, Attivi e
        a rischio, Sospesi), poi Ricavi, Analisi, la Demo separata e le Impostazioni. Voci in piattaforma.menu_console;
        dentro le pagine i sottomenu in alto (macro console/_macro.sottomenu). #}
+    {# 14/12/2026, rifacimento fase 2: le azioni di creazione in un solo "+ Nuovo" (piattaforma.nuovo_console) #}
+    {% set nuove = nuovo_console() %}
+    {% if nuove %}
+    <details class="bl-nuovo bl-solo-pc">
+      <summary class="btn primario piccolo">{{ i('piu', 's') }}<span>Nuovo</span></summary>
+      <div class="bl-nuovo-menu">{% for n, u, ic in nuove %}<a href="{{ u }}">{{ i(ic, 's') }} {{ n }}</a>{% endfor %}</div>
+    </details>
+    {% endif %}
     {% for titolo, voci in menu_console() %}
-    {% if titolo %}{% if not loop.first %}<span class="bl-linea" role="separator"></span>{% endif %}<span class="bl-titolo">{{ titolo }}</span>{% endif %}
+    {% if not loop.first %}<span class="bl-linea" role="separator"></span>{% endif %}{% if titolo %}<span class="bl-titolo">{{ titolo }}</span>{% endif %}
     {% for v in voci %}
     <a href="{{ v.url }}" class="{{ 'attivo' if v.attiva }} {{ 'bl-solo-pc' if v.pc }}" {{ 'aria-current=page' if v.attiva }}>{{ i(v.icona) }}<span>{{ v.nome }}</span>{% if v.conta %}<span class="bl-conta{{ ' rosso' if v.rischio }}" title="{{ v.conta }}{{ (' · ' ~ v.rischio ~ ' a rischio') if v.rischio }}">{{ v.conta }}{% if v.rischio %} · {{ v.rischio }}{% endif %}</span>{% endif %}</a>
     {% endfor %}
-    {% if titolo == 'Demo' and puo_console('demo') %}
+    {% if voci|selectattr('nome', 'equalto', 'Demo')|list and puo_console('demo') %}
     {% for o in concessionarie_prova() %}
     <form method="post" action="{{ url_for('piattaforma.entra', org_id=o.id) }}" class="bl-form"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
       <button class="bl-voce-btn" title="Apri {{ o.nome }} come la vede un dealer">{{ i('freccia') }}<span>Apri la demo</span></button></form>
@@ -130,17 +140,19 @@
     {% if funzione('lavorazioni') %}<a href="{{ url_for('main.lavorazioni') }}" class="{{ pc }} {{ 'attivo' if ep == 'main.lavorazioni' }}">{{ i('chiave') }}<span>Lavorazioni</span></a>{% endif %}
     {% if funzione('preparazione') %}<a href="{{ url_for('main.preparazione') }}" class="{{ pc }} {{ 'attivo' if ep == 'main.preparazione' }}">{{ i('brilla') }}<span>Preparazioni</span></a>{% endif %}
     <a href="{{ url_for('main.archivio_ddt') }}" class="{{ pc }} {{ 'attivo' if ep.startswith('main.ddt') or ep == 'main.archivio_ddt' }}">{{ i('doc') }}<span>DDT</span></a>
+    {# 14/12/2026, rifacimento fase 2 (menu approvato): cinque voci di lavoro, poi una linea con Danni, Consegne, Statistiche #}
+    {% if funzione('danni') or (g.utente.puo('fissare_consegne') and funzione('consegne')) or (g.utente.puo('statistiche') and funzione('statistiche')) %}<span class="bl-linea {{ pc }}" role="separator"></span>{% endif %}
     {% if funzione('danni') %}<a href="{{ url_for('main.danni') }}" class="{{ pc }} {{ 'attivo' if ep in ('main.danni', 'main.nuovo_danno', 'main.danno') }}">{{ i('attenzione') }}<span>Danni</span>{% if danni_aperti_n %}<span class="nav-conta" aria-label="{{ danni_aperti_n }} da verificare">{{ danni_aperti_n }}</span>{% endif %}</a>{% endif %}
     {% if g.utente.puo('fissare_consegne') and funzione('consegne') %}<a href="{{ url_for('main.consegne') }}" class="{{ 'attivo' if ep == 'main.consegne' }}">{{ i('bandiera') }}<span>Consegne</span></a>{% endif %}
-    {% if g.utente.puo('statistiche') and funzione('statistiche') %}<span class="bl-linea {{ pc }}" role="separator"></span>
+    {% if g.utente.puo('statistiche') and funzione('statistiche') %}
     <a href="{{ url_for('main.analisi') }}" class="{{ pc }} {{ 'attivo' if ep == 'main.analisi' }}">{{ i('cronometro') }}<span>Statistiche</span></a>{% endif %}
     {% else %}
     <a href="{{ url_for('main.home') }}" class="{{ 'attivo' if ep == 'main.home' }}">{{ i('chiave') }}<span>Lavorazioni</span></a>
     <a href="{{ url_for('main.archivio_ddt') }}" class="{{ pc }} {{ 'attivo' if ep.startswith('main.ddt') or ep == 'main.archivio_ddt' }}">{{ i('doc') }}<span>DDT</span></a>
     {% endif %}
   </nav>
-  {% if g.utente.interno and not console %}
-  <span class="bl-linea" role="separator"></span>
+  {# 14/12/2026, rifacimento fase 2: "Veicoli per stato" sta in cima a Veicoli in stock (piazzale.html), non più nella barra #}
+  {% if false %}
   <div class="bl-stati">
     <span class="bl-titolo">Veicoli per stato</span>
     {% for s in stati_vetture() %}
@@ -320,6 +332,7 @@
 </nav>
 {% endif %}
 {% endif %}
+{% if g.utente %}{% include "_palette.html" %}{% endif %}
 <script>window.GETVINGO_GMAPS = {{ config.GOOGLE_MAPS_KEY|tojson }};</script>
 <script>window.DOVIN_CSRF ="{{ csrf_token() if g.utente else '' }}";</script>
 <script src="{{ url_for('static', filename='voce.js', v=versione_statici) }}"></script>

@@ -191,6 +191,7 @@ def init_app(app):
         return out
 
     app.jinja_env.globals["menu_console"] = menu_console
+    app.jinja_env.globals["nuovo_console"] = nuovo_console
     app.jinja_env.globals["sottomenu_voci"] = sottomenu_voci
     app.jinja_env.globals["console_solo_pc"] = console_solo_pc
     app.jinja_env.globals["SCHEDE_SOLO_PC"] = SCHEDE_SOLO_PC
@@ -241,10 +242,17 @@ def console_solo_pc(endpoint, scheda=None):
 
 # sezione → [(chiave, nome, endpoint, parametri)]: i sottomenu in alto nelle pagine
 SOTTOMENU = {
+    # 14/12/2026, rifacimento fase 2 (menu approvato): le fasi del dealer sono un segmentato dentro "Dealer"
+    "dealer": [("onboarding", "Onboarding", "clienti", {"fase": "onboarding"}),
+               ("prova", "In prova", "clienti", {"fase": "prova"}),
+               ("attivi", "Attivi e a rischio", "clienti", {"fase": "attivi"}),
+               ("sospesi", "Sospesi", "clienti", {"fase": "sospesi"}),
+               ("tutti", "Tutti", "clienti", {"fase": "tutti"})],
     "proposte": [("trattative", "Trattative", "prospect", {}),
                  ("analisi", "Analisi per proposta", "analisi_proposta", {})],
     "incassi": [("rate", "Rate e pagamenti", "incassi", {}),
-                ("fee", "Stock per la fee", "incassi", {"scheda": "fee"})],
+                ("fee", "Stock per la fee", "incassi", {"scheda": "fee"}),
+                ("pacchetti", "Pacchetti e prezzi", "piani", {})],
     "analisi": [("analisi", "Analisi e previsioni", "analisi", {}),
                 ("mappa", "Mappa della rete", "mappa", {})],
     "demo": [("getvingo", "Demo Getvingo", "prova_demo", {}),
@@ -274,6 +282,24 @@ def sottomenu_voci(sezione):
     return out
 
 
+def nuovo_console():
+    """14/12/2026, rifacimento fase 2: le azioni di creazione della console in un solo pulsante "+ Nuovo" in alto nella barra
+    (prima erano voci del menu). [(nome, url, icona)], solo quelle permesse a chi guarda."""
+    u = g.get("utente")
+    out = []
+    if console.puo(u, "dealer"):
+        out.append(("Nuovo dealer", url_for("piattaforma.nuova"), "sede"))
+    if console.puo_pagina(u, "piattaforma.tipologie")[0]:
+        out.append(("Nuovo ruolo", url_for("piattaforma.tipologie", _anchor="nuovo-ruolo"), "utente"))
+    if console.puo(u, "acquisizione"):
+        out.append(("Nuova proposta", url_for("piattaforma.analisi_proposta"), "bandiera"))
+    if console.puo(u, "comunicazioni"):
+        out.append(("Nuova comunicazione", url_for("piattaforma.comunicazioni", _anchor="nuova"), "chat"))
+    if console.puo(u, "pacchetti"):
+        out.append(("Nuovo pacchetto", url_for("piattaforma.piano_nuovo"), "simili"))
+    return out
+
+
 def menu_console():
     """[(titolo del gruppo o None, [voce])]: voce = dict(nome, url, icona, attiva, conta, rischio, entra)."""
     u = g.get("utente")
@@ -287,42 +313,33 @@ def menu_console():
         return {"nome": nome, "url": url_for("piattaforma." + endpoint, **par), "icona": icona, "attiva": attiva,
                 "conta": numero or None, "rischio": rischio or None, "pc": endpoint in CONSOLE_SOLO_PC}
 
-    gruppi = [(None, [voce("Panoramica", "indice", "home", sezione == "panoramica")])]
-    acq = []
+    # 14/12/2026, rifacimento fase 2 (menu approvato dall'utente): da 15 voci in 7 gruppi a 6 voci + Demo e Impostazioni
+    # in fondo. Le fasi del dealer sono il segmentato in cima a Dealer (SOTTOMENU["dealer"]), Pacchetti e prezzi una
+    # scheda di Ricavi; "Nuovo dealer", "Nuovo ruolo"… stanno nel pulsante "+ Nuovo" (nuovo_console). Indirizzi invariati.
+    voci = [voce("Panoramica", "indice", "home", sezione == "panoramica")]
     if puo("acquisizione"):
-        acq.append(voce("Proposte", "prospect", "bandiera", sezione == "proposte", conta.get("proposte")))
+        voci.append(voce("Proposte", "prospect", "bandiera", sezione == "proposte", conta.get("proposte")))
     if puo("dealer"):
-        acq.append(voce("Onboarding", "clienti", "freccia-su", fase == "onboarding", conta.get("onboarding"),
-                        fase="onboarding"))
-    gruppi.append(("Acquisizione", acq))
-    dealer = []
-    if puo("dealer"):  # 13/12/2026, richiesta dell'utente: "Nuovo dealer" sempre a portata nella barra
-        dealer.append(voce("Nuovo dealer", "nuova", "piu", ep == "nuova"))
-    if console.puo_pagina(u, "piattaforma.tipologie")[0]:
-        # 13/12/2026 sera, richiesta dell'utente: un pulsante per creare ruoli nuovi a piacimento
-        dealer.append(voce("Nuovo ruolo", "tipologie", "utente", ep == "tipologie", _anchor="nuovo-ruolo"))
-    if puo("dealer"):
-        dealer += [voce("In prova", "clienti", "orologio", fase == "prova", conta.get("prova"), fase="prova"),
-                   voce("Attivi e a rischio", "clienti", "sede", fase == "attivi", conta.get("attivi"),
-                        conta.get("rischio"), fase="attivi"),
-                   voce("Sospesi", "clienti", "x", fase == "sospesi", conta.get("sospesi"), fase="sospesi")]
+        tot = sum(conta.get(k) or 0 for k in ("onboarding", "prova", "attivi", "sospesi"))
+        voci.append(voce("Dealer", "clienti", "sede", sezione == "dealer", tot, conta.get("rischio"),
+                         fase="attivi"))
     if puo("comunicazioni"):
-        dealer.append(voce("Comunicazioni", "comunicazioni", "chat", sezione == "comunicazioni"))
-    gruppi.append(("Dealer", dealer))
-    ricavi = []
+        voci.append(voce("Comunicazioni", "comunicazioni", "chat", sezione == "comunicazioni"))
     if puo("incassi"):
-        ricavi.append(voce("Incassi", "incassi", "doc", sezione == "incassi"))
-    if puo("pacchetti"):
-        ricavi.append(voce("Pacchetti e prezzi", "piani", "simili", sezione == "pacchetti"))
-    gruppi.append(("Ricavi", ricavi))
+        voci.append(voce("Ricavi", "incassi", "doc", sezione in ("incassi", "pacchetti")))
+    elif puo("pacchetti"):
+        voci.append(voce("Ricavi", "piani", "doc", sezione == "pacchetti"))
     if puo("analisi"):
-        gruppi.append(("Analisi", [voce("Analisi e previsioni", "analisi", "barre", sezione == "analisi")]))
+        voci.append(voce("Analisi", "analisi", "barre", sezione == "analisi"))
     elif puo("dealer"):
-        gruppi.append(("Analisi", [voce("Mappa della rete", "mappa", "pin", sezione == "analisi")]))
+        voci.append(voce("Mappa della rete", "mappa", "pin", sezione == "analisi"))
+    gruppi = [(None, voci)]
+    fondo = []
     if puo("demo") or puo("acquisizione"):
         prima = "prova_demo" if puo("demo") else "demo_clienti"
-        gruppi.append(("Demo", [voce("Demo", prima, "auto", sezione == "demo")]))
-    gruppi.append(("Impostazioni", [voce("Impostazioni", "profilo", "gestione", sezione == "impostazioni")]))
+        fondo.append(voce("Demo", prima, "auto", sezione == "demo"))
+    fondo.append(voce("Impostazioni", "profilo", "gestione", sezione == "impostazioni"))
+    gruppi.append(("", fondo))
     return [(t, v) for t, v in gruppi if v]
 
 
@@ -555,6 +572,33 @@ SCHEDE = [("riepilogo", "Riepilogo", "home"), ("account", "Account", "sede"), ("
           ("funzioni", "Funzioni", "gestione"),
           ("prezzo", "Prezzo", "doc"), ("analisi", "Analisi", "cronometro"), ("assistenza", "Assistenza", "chiave"),
           ("note", "Note", "chat")]  # 12/12/2026: la Rete sta dentro Account
+
+
+@bp.route("/api/cerca")
+@solo_gestore
+def api_cerca():
+    """14/12/2026, rifacimento fase 2: ricerca ⌘K della console. I dealer (nome, comune, provincia) e le trattative,
+    al massimo 8 per gruppo; le pagine e le azioni le aggiunge il browser dalla barra laterale."""
+    from .models import Prospect
+    q = (request.args.get("q") or "").strip().lower()
+    if len(q) < 2:
+        return {"dealer": [], "proposte": []}
+    u = g.utente
+    dealer = []
+    if console.puo(u, "dealer"):
+        for o in console.clienti(prova=False):
+            testo = " ".join(x for x in (o.nome, getattr(o, "provincia", "") or "") if x).lower()
+            if q in testo:
+                dealer.append({"url": url_for("piattaforma.cliente", org_id=o.id), "titolo": o.nome,
+                               "sotto": "Dealer" + (" · n. %s" % o.numero if getattr(o, "numero", None) else "")})
+            if len(dealer) >= 8:
+                break
+    proposte = []
+    if console.puo(u, "acquisizione"):
+        for p in Prospect.query.filter(Prospect.nome.ilike(f"%{q}%")).order_by(Prospect.aggiornato_at.desc()).limit(8):
+            proposte.append({"url": url_for("piattaforma.vendita", pid=p.id), "titolo": p.nome,
+                             "sotto": "Proposta · " + Prospect.FASI.get(p.fase, p.fase)})
+    return {"dealer": dealer, "proposte": proposte}
 
 
 @bp.route("/cliente/<int:org_id>")

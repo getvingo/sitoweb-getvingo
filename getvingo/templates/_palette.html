@@ -1,0 +1,51 @@
+{# 14/12/2026, rifacimento fase 2: ricerca ⌘K / Ctrl+K da ogni pagina (app.js "Palette"). Oggetti dal server (veicoli, DDT,
+   adesivi per il personale; dealer e proposte per la console), pagine dalla barra laterale, azioni da qui sotto. #}
+{% set console_attiva = ep.startswith('piattaforma.') %}
+{% set azioni = [] %}
+{% if console_attiva %}
+  {% for n, u, ic in nuovo_console() %}{% set _ = azioni.append({'titolo': n, 'url': u, 'sotto': 'Azione'}) %}{% endfor %}
+  {% for k, n, u in [('profilo', 'Il mio profilo', url_for('piattaforma.profilo')), ('sicurezza', 'Sicurezza', url_for('piattaforma.sicurezza'))] %}{% set _ = azioni.append({'titolo': n, 'url': u, 'sotto': 'Impostazioni'}) %}{% endfor %}
+{% elif g.utente.interno %}
+  {% if not g.utente.venditore %}{% set _ = azioni.append({'titolo': 'Nuovo veicolo', 'url': url_for('main.nuova_auto'), 'sotto': 'Azione'}) %}{% endif %}
+  {% if funzione('ddt_multiplo') and not g.utente.venditore %}{% set _ = azioni.append({'titolo': 'DDT multiplo', 'url': url_for('main.ddt_multiplo'), 'sotto': 'Azione'}) %}{% endif %}
+  {% set _ = azioni.append({'titolo': 'Il mio profilo', 'url': url_for('main.profilo'), 'sotto': 'Profilo'}) %}
+  {% if g.utente.ruolo == 'admin' and not g.utente.organizzazione.piattaforma %}
+    {% for e, n in [('admin.indice', 'Gestione'), ('admin.azienda', 'Dati aziendali'), ('admin.aziende', 'Utenti e partner'),
+                    ('admin.sedi', 'Sedi e piazzali'), ('admin.sedi_esterne', 'Destinazioni esterne'), ('admin.vettori', 'Vettori'),
+                    ('admin.tag', 'Adesivi NFC'), ('admin.chiusure', 'Giorni di chiusura'), ('admin.importa', 'Import dal gestionale'),
+                    ('admin.catalogo', 'Catalogo dei veicoli'), ('admin.marchi_auto', 'Loghi delle marche'),
+                    ('admin.uniforma_auto', 'Uniforma i dati dei veicoli'), ('admin.assistenza', 'Assistenza Getvingo'),
+                    ('admin.componenti', 'Catalogo dei componenti')] %}
+      {% set _ = azioni.append({'titolo': n, 'url': url_for(e), 'sotto': 'Gestione'}) %}
+    {% endfor %}
+  {% endif %}
+{% else %}
+  {% set _ = azioni.append({'titolo': 'Il mio profilo', 'url': url_for('main.profilo'), 'sotto': 'Profilo'}) %}
+{% endif %}
+<dialog class="palette" id="palette" aria-label="Cerca in Getvingo"
+        data-api="{{ url_for('piattaforma.api_cerca') if console_attiva else (url_for('main.api_trova') if g.utente.interno else '') }}">
+  <div class="palette-campo">{{ i('cerca') }}<input id="palette-q" type="search" autocomplete="off" spellcheck="false"
+    placeholder="{{ 'Cerca dealer, proposte, pagine o azioni…' if console_attiva else ('Cerca veicoli, DDT, adesivi, pagine o azioni…' if g.utente.interno else 'Cerca una pagina…') }}"
+    aria-label="Cerca" aria-controls="palette-ris" role="combobox" aria-expanded="true"><kbd>esc</kbd></div>
+  <div class="palette-risultati" id="palette-ris" role="listbox"></div>
+  <p class="palette-piede"><span><kbd>↑</kbd><kbd>↓</kbd> scegli</span><span><kbd>Invio</kbd> apri</span><span><kbd>?</kbd> scorciatoie</span></p>
+  <script type="application/json" id="palette-azioni">{{ azioni|tojson }}</script>
+</dialog>
+<dialog class="foglio scorciatoie" id="scorciatoie" aria-labelledby="scorciatoie-t">
+  <div class="maniglia" aria-hidden="true"></div>
+  <h2 id="scorciatoie-t">Scorciatoie da tastiera</h2>
+  <dl class="scorciatoie-elenco">
+    <dt><kbd data-tasto-cmd>⌘K</kbd> <span class="tenue">o</span> <kbd>/</kbd></dt><dd>Cerca in Getvingo</dd>
+    {% if not console_attiva and g.utente.interno %}
+    <dt><kbd>g</kbd> <kbd>h</kbd></dt><dd>Home</dd>
+    <dt><kbd>g</kbd> <kbd>s</kbd></dt><dd>Veicoli in stock</dd>
+    <dt><kbd>g</kbd> <kbd>l</kbd></dt><dd>Lavorazioni</dd>
+    <dt><kbd>g</kbd> <kbd>p</kbd></dt><dd>Preparazioni</dd>
+    <dt><kbd>g</kbd> <kbd>d</kbd></dt><dd>DDT</dd>
+    <dt><kbd>g</kbd> <kbd>c</kbd></dt><dd>Consegne</dd>
+    {% endif %}
+    <dt><kbd>Esc</kbd></dt><dd>Chiudi la finestra aperta</dd>
+    <dt><kbd>?</kbd></dt><dd>Queste scorciatoie</dd>
+  </dl>
+  <form method="dialog"><button class="btn primario pieno">Chiudi</button></form>
+</dialog>
