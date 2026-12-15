@@ -145,7 +145,9 @@ window.getvingoScriviPrecisione = function (form, p) {
     if (!sel) return;
     var ok = [form.dataset.partenzaSede || '', dest.value];
     sel.querySelectorAll('optgroup[data-sede]').forEach(function (g) {
-      var si = ok.indexOf(g.dataset.sede) >= 0;
+      // 15/12/2026: il partner va bene anche se la partenza o la destinazione è una sua sede secondaria
+      var sedi = (g.dataset.sedi || g.dataset.sede).split(' ');
+      var si = sedi.some(function (s) { return ok.indexOf(s) >= 0; });
       g.hidden = !si; g.disabled = !si;
     });
     var scelta = sel.options[sel.selectedIndex];

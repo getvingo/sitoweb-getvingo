@@ -6683,3 +6683,57 @@ class TestTipologieDiGetvingoESpostaAccount(TestTipologieInPiuEAccount):
         self.c.post(f"/piattaforma/1/utente/{aid}", data={"azione": "sposta", "gruppo": f"p{carr}", "tipologia": "fornitore"})
         with self.app.app_context():
             self.assertEqual(self._utente("admin@t.it").ruolo, "admin")
+
+
+class TestRitiroPartnerSedeSecondaria(Base):
+    """15/12/2026, segnalazione dell'utente: i partner non riuscivano a prendere in carico i DDT predisposti per loro.
+    Causa: con una sede secondaria del partner, "Assegna il ritiro a" guardava solo la sede principale dell'account
+    (servizi.assegnabili e il filtro della pagina), quindi il ritiro non si poteva affidare a loro."""
+    def setUp(self):
+        super().setUp()
+        with self.app.app_context():
+            carr = Sede.query.filter_by(nome="Carrozzeria B").one()
+            db.session.add(Sede(nome="Carrozzeria B - Treviso", tipo="carrozzeria", lat=45.2, lon=12.2, sede_rif_id=carr.id))
+            db.session.commit()
+
+    def test_ritiro_verso_la_sede_secondaria_assegnato_al_partner(self):
+        vid = self.abbina()
+        carr = self._id(Utente, email="carr@t.it")
+        pagina = self.c.get(f"/veicolo/{vid}/predisponi").get_data(as_text=True)
+        secondaria = self._id(Sede, nome="Carrozzeria B - Treviso")
+        self.assertRegex(pagina, rf'data-sedi="[^"]*\b{secondaria}\b')
+        self.c.post(f"/veicolo/{vid}/partenza", data=self.dati("Carrozzeria B - Treviso", azione="predisponi",
+                                                               assegnato_id=str(carr)))
+        d = self.ddt()
+        with self.app.app_context():
+            self.assertEqual((self.mov(d).stato, self.mov(d).assegnato_a_id), ("predisposto", carr))
+        self.entra("carr")
+        self.assertIn("Golf", self.c.get("/").get_data(as_text=True))
+        self.assertIn("Il ritiro è tuo", self.c.post("/t/ABCD2345", data=POS, follow_redirects=True).get_data(as_text=True))
+        self.presa(d, {"conducente": "Carr", "firma": FIRMA, "mezzo": "Su strada (guidata)"})
+        with self.app.app_context():
+            self.assertEqual(self.mov(d).stato, "aperto")
+
+    def test_rientro_dalla_sede_secondaria_preparato_dal_partner_per_se(self):
+        vid = self.abbina()
+        self.parti(vid, "Carrozzeria B - Treviso")
+        d1 = self.ddt()
+        self.entra("carr")
+        self.arrivo(d1)
+        with self.app.app_context():
+            self.assertEqual(db.session.get(Veicolo, vid).sede.nome, "Carrozzeria B - Treviso")
+        carr = self._id(Utente, email="carr@t.it")
+        with self.app.app_context():
+            mid = self.mov(d1).id
+            sec = Sede.query.filter_by(nome="Carrozzeria B - Treviso").one()
+            dove = {"lat": str(sec.lat), "lon": str(sec.lon)}
+        self.c.post(f"/movimento/{mid}/lavorazione-completata", data=dove)
+        self.c.post(f"/movimento/{mid}/rientro", data={"chi_riporta": str(carr)})
+        with self.app.app_context():
+            r = db.session.get(Veicolo, vid).movimento_predisposto
+            self.assertIsNotNone(r)
+            self.assertEqual(r.assegnato_a_id, carr)
+            rid = r.ddt_id
+        self.presa(rid, {"conducente": "Carr", "firma": FIRMA, "mezzo": "Su strada (guidata)"})
+        with self.app.app_context():
+            self.assertEqual(db.session.get(Ddt, rid).movimento.stato, "aperto")

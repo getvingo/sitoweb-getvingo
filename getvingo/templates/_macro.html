@@ -69,7 +69,7 @@
       {% if interni %}<optgroup label="Concessionaria">{% for u in interni %}<option value="{{ u.id }}" {{ 'selected' if valori.assegnato_id == u.id }}>{{ u.nome }}</option>{% endfor %}</optgroup>{% endif %}
       {# 11/12/2026: anche le persone del fornitore di destinazione (viene a prendersi l'auto); app.js mostra
          solo quelle del luogo di partenza e della destinazione scelta #}
-      {% for nome, persone in esterni|groupby('sede.nome') %}<optgroup label="{{ nome }}" data-sede="{{ persone[0].sede_id }}">{% for u in persone %}<option value="{{ u.id }}" {{ 'selected' if valori.assegnato_id == u.id }}>{{ u.nome }}</option>{% endfor %}</optgroup>{% endfor %}
+      {% for nome, persone in esterni|groupby('sede.nome') %}<optgroup label="{{ nome }}" data-sede="{{ persone[0].sede_id }}" data-sedi="{{ persone[0].sedi_ids|sort|join(' ') }}">{% for u in persone %}<option value="{{ u.id }}" {{ 'selected' if valori.assegnato_id == u.id }}>{{ u.nome }}</option>{% endfor %}</optgroup>{% endfor %}
     </select>
     <small>Solo questa persona potrà prenderlo in carico, sul posto (entro 200 m dalla partenza). Anche il partner di destinazione, se viene lui a prenderla</small>
   </label>

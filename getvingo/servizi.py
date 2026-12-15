@@ -865,7 +865,7 @@ def assegnabili(veicolo, a_sede_id=None, tutti=False):
         sedi.add(a_sede_id)
     esterni = [u for u in Utente.query.filter(Utente.attivo.is_(True), Utente.sede_id.isnot(None))
                if not u.eliminato and u.sede is not None and u.sede.esterna and u.sede.attiva
-               and (tutti or u.sede_id in sedi)]
+               and (tutti or u.sedi_ids & sedi)]  # 15/12/2026: anche le sedi secondarie del partner
     return sorted(persone, key=lambda u: u.nome) + sorted(esterni, key=lambda u: (u.sede.nome, u.nome))
 
 
