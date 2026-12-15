@@ -60,7 +60,9 @@ class TestConsoleUtenze(TestConsoleGetvingo):
 
     def test_nuovo_dealer_nella_barra(self):
         pag = self.c.get("/piattaforma/clienti").get_data(as_text=True)
-        self.assertIn("<span>Nuovo dealer</span>", pag)
+        # 14/12/2026, rifacimento fase 2: "Nuovo dealer" sta nel menu "+ Nuovo" in cima alla barra
+        self.assertIn('class="bl-nuovo', pag)
+        self.assertIn(" Nuovo dealer</a>", pag)
 
     def test_utenze_dipendenti_e_partner_distinti(self):
         pag = self.c.get("/piattaforma/cliente/1?scheda=utenze").get_data(as_text=True)

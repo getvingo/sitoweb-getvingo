@@ -1408,7 +1408,8 @@ class TestDdtMultiplo(BaseMultiplo):
     def test_tasto_solo_nella_pagina_ddt_e_creazione(self):
         self.assertIn("/ddt/multiplo", self.c.get("/ddt").get_data(as_text=True))
         vid = self.ids[0]
-        self.assertNotIn("/ddt/multiplo", self.c.get(f"/veicolo/{vid}").get_data(as_text=True))
+        # 14/12/2026, fase 2: il DDT multiplo resta tra le azioni della ricerca ⌘K (JSON della palette), non come tasto
+        self.assertNotIn('href="/ddt/multiplo"', self.c.get(f"/veicolo/{vid}").get_data(as_text=True))
         self.assertEqual(self.c.get("/ddt/multiplo").status_code, 200)
         r = self.emetti()
         self.assertEqual(r.status_code, 302)
@@ -1618,7 +1619,8 @@ class TestRegoleNuove(Base):
         self.assertIn("Volkswagen Golf", stock)
         self.assertEqual(self.c.get("/piazzale").status_code, 302)  # vecchio indirizzo
         pagina = self.c.get("/?mie=0").get_data(as_text=True)
-        self.assertIn("Da ritirare", pagina)
+        # 14/12/2026, fase 2: "Veicoli per stato" (con Da ritirare) è in cima a Veicoli in stock, non nella barra
+        self.assertIn("<b>Da ritirare</b>", self.c.get("/stock").get_data(as_text=True))
         self.assertNotIn("Da completare", pagina)  # 14/11 sera: le preparazioni regolari non sono "da fare"
         with self.app.app_context():
             prep = Preparazione.query.one()
@@ -1930,7 +1932,9 @@ class TestRegoleLavorazioneECalendario(Base):
         from getvingo.models import adesso
         vid = self.abbina()
         with self.app.app_context():
-            slot = servizi.primo_slot_libero(adesso())  # oggi se c'è ancora uno slot, altrimenti il primo giorno utile
+            # l'orario scelto a mano va dal prossimo giorno lavorativo (14/11/2026, servizi.intervallo_slot_scelta):
+            # prima il test proponeva oggi e passava solo quando oggi non restavano slot
+            slot = servizi.primo_slot_libero(servizi.intervallo_slot_scelta()[0])
         self.c.post(f"/veicolo/{vid}/preparazione", data={"pronta_entro": slot.strftime("%Y-%m-%dT%H:%M")})
         with self.app.app_context():
             self.assertEqual(Preparazione.query.one().pronta_entro_at, slot)
@@ -3044,7 +3048,8 @@ class TestSistemaDesign(Base):
         # "Vetture per stato" in ordine: In viaggio · Dai fornitori · Da ritirare · In preparazione · Consegnate oggi
         home = self.c.get("/").get_data(as_text=True)
         self.assertIn('aria-label="1 da verificare"', home)
-        ordine = [home.index(f"<b>{n}</b>") for n in ("In viaggio", "Dai partner", "Da ritirare", "In preparazione", "Consegnate")]
+        stock = self.c.get("/stock").get_data(as_text=True)  # 14/12/2026, fase 2: gli stati sono in cima allo Stock
+        ordine = [stock.index(f"<b>{n}</b>") for n in ("In viaggio", "Dai partner", "Da ritirare", "In preparazione", "Consegnate")]
         self.assertEqual(ordine, sorted(ordine))
 
 
@@ -3474,11 +3479,12 @@ class TestDaFareSoloLeMie(Base):
     def test_vista_iniziale_per_mansione(self):
         # 22/11/2026, Home B1: amministratore e resp. commerciale partono da "Tutte", le altre mansioni da "Solo le mie"
         home = self.c.get("/").get_data(as_text=True)  # admin
-        self.assertIn('amie=0" aria-pressed="true">Tutte', home)
+        # 14/12/2026, rifacimento fase 8 (axe): i link del segmentato usano aria-current, non aria-pressed
+        self.assertIn('amie=0" aria-current="true">Tutte', home)
         self.assertLess(home.index(">Solo le mie<"), home.index(">Tutte<"))
         self.entra("autista")
-        self.assertIn('amie=1" aria-pressed="true">Solo le mie', self.c.get("/").get_data(as_text=True))
-        self.assertIn('amie=0" aria-pressed="true">Tutte', self.c.get("/?amie=0").get_data(as_text=True))
+        self.assertIn('amie=1" aria-current="true">Solo le mie', self.c.get("/").get_data(as_text=True))
+        self.assertIn('amie=0" aria-current="true">Tutte', self.c.get("/?amie=0").get_data(as_text=True))
 
 
 class TestControlliDellaSera(Base):
