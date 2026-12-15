@@ -21,6 +21,15 @@ def _chiave_segreta(app):
         return f.read().strip()
 
 
+def _indirizzo_pubblico():
+    """Indirizzo dei link nelle email e negli inviti. 15/12/2026: su Render RENDER_EXTERNAL_URL è getvingo.onrender.com,
+    l'indirizzo tecnico: i link vanno sempre sull'indirizzo ufficiale (GETVINGO_SITO_URL, di base getvingo.com)."""
+    base = os.environ.get("DOVIN_BASE_URL") or os.environ.get("RENDER_EXTERNAL_URL", "")
+    if ".onrender.com" in base:
+        base = (os.environ.get("GETVINGO_SITO_URL") or "https://getvingo.com").rstrip("/")
+    return base
+
+
 def create_app(config=None):
     # DOVIN_DATI: cartella di foto, archivio DDT e loghi fuori dal codice (su Google Cloud è lo
     # spazio Cloud Storage montato come cartella); senza, la cartella instance/ accanto al codice
@@ -45,7 +54,7 @@ def create_app(config=None):
         SQLALCHEMY_DATABASE_URI=database,
         # URL pubblico scritto negli adesivi NFC (es. https://portale.dovin.it)
         # su Render, finché non c'è il dominio definitivo, vale l'indirizzo assegnato da Render
-        BASE_URL=os.environ.get("DOVIN_BASE_URL") or os.environ.get("RENDER_EXTERNAL_URL", ""),
+        BASE_URL=_indirizzo_pubblico(),
         # demo: l'admin può eliminare anche auto con DDT (in produzione i DDT non si cancellano mai)
         DEMO=os.environ.get("DOVIN_DEMO") == "1",
         # indirizzo ufficiale per Google e per le anteprime dei link (canonical, sitemap)
@@ -109,9 +118,15 @@ def create_app(config=None):
                 if "piano" in db.inspect(db.engine).get_table_names() and Piano.query.first() is not None \
                         and vendite.aggiorna_pacchetti():
                     db.session.commit()
+            except (OperationalError, IntegrityError):
+                app.logger.exception("Aggiornamento dei pacchetti non riuscito")
+                db.session.rollback()
+            # 15/12/2026: a parte (prima un errore dell'aggiornamento qui sopra la faceva saltare senza traccia)
+            try:
                 if "piano" in db.inspect(db.engine).get_table_names() and vendite.pulisci_nomi_vecchi():
                     db.session.commit()
-            except (OperationalError, IntegrityError):
+            except Exception:  # noqa: BLE001 — si riprova alla prima pagina della console (piattaforma.nomi_pacchetti)
+                app.logger.exception("Nomi vecchi dei pacchetti non tolti all'avvio")
                 db.session.rollback()
             try:  # 15/11/2026: impronta alle auto caricate prima, nell'ordine di caricamento
                 from . import impronte

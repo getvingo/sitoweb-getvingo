@@ -94,6 +94,25 @@ def init_app(app):
     """L'account della console vede solo la console; un account della console senza più l'email tra i gestori
     non entra da nessuna parte."""
     @app.before_request
+    def nomi_pacchetti():
+        """15/12/2026 (segnalazione dell'utente: "continuo a vedere In tutti i pacchetti (Piazzale, Dealer e Gruppo)"):
+        se all'avvio la pulizia non è riuscita, si rifà alla prima pagina della console finché restano nomi vecchi."""
+        if not request.path.startswith("/piattaforma") or app.config.get("_pacchetti_puliti"):
+            return
+        from . import vendite
+        try:
+            if not any(vendite.nome_vecchio(p.nome) for p in Piano.query.all()):
+                app.config["_pacchetti_puliti"] = True
+                return
+            n = vendite.pulisci_nomi_vecchi()
+            db.session.commit()
+            app.logger.warning("Nomi vecchi dei pacchetti tolti alla prima pagina della console (%s)", n)
+            app.config["_pacchetti_puliti"] = True
+        except Exception:  # noqa: BLE001 — la pagina si apre lo stesso; l'errore resta nel registro
+            app.logger.exception("Nomi vecchi dei pacchetti non tolti")
+            db.session.rollback()
+
+    @app.before_request
     def solo_console():
         """02/12/2026, scelta dell'utente: chi è gestore entra sempre nella console Getvingo. La vista da
         concessionaria (la propria, o una di prova) si apre dalla console ("Prova e demo") e si chiude tornando

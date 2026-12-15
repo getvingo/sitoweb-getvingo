@@ -110,6 +110,12 @@ def rinomina_pacchetti():
                 break
 
 
+def nome_vecchio(nome):
+    """Il nome vecchio (Piazzale, Dealer, Gruppo) se `nome` è uno di loro scritto in qualsiasi modo, altrimenti None."""
+    pulito = " ".join((nome or "").split()).lower()
+    return next((v for v in NOMI_VECCHI if v.lower() == pulito), None)
+
+
 def pulisci_nomi_vecchi():
     """12/12/2026, richiesta dell'utente ("non devo vedere Piazzale, Dealer, Gruppo"): a ogni avvio, non una volta sola.
     Un pacchetto col nome vecchio diventa quello nuovo; se il nuovo c'è già, i dealer e le trattative passano al nuovo
@@ -117,7 +123,8 @@ def pulisci_nomi_vecchi():
     from .models import Prospect
     n = 0
     for vecchio, nuovo in NOMI_VECCHI.items():
-        p = Piano.query.filter_by(nome=vecchio).first()
+        # 15/12/2026: anche scritto con maiuscole o spazi diversi ("piazzale ", "DEALER")
+        p = next((x for x in Piano.query.all() if nome_vecchio(x.nome) == vecchio), None)
         if p is None:
             continue
         q = Piano.query.filter_by(nome=nuovo).first()
