@@ -773,7 +773,14 @@ def home():
         periodo=periodo, agenda=agende[periodo], conta_agenda={k: len(v) for k, v in agende.items()}, solo_mie=solo_mie,
         calendario=calendario, cal_dal=cal_dal, giorni_brevi=dashboard.GIORNI_BREVI, mesi=dashboard.MESI,
         piazzali=dashboard.piazzali(attivi, ids), registro=dashboard.registro_oggi(ids=ids), fornitori=dashboard.fornitori_30(ids),
-        compiti=dashboard.compiti_telefono(), timedelta=timedelta, calendario_tel=calendario_tel, tipi_tel=tipi_tel)
+        compiti=dashboard.compiti_telefono(), timedelta=timedelta, calendario_tel=calendario_tel, tipi_tel=tipi_tel,
+        # 15/12/2026: nella demo nuove idee la Home del telefono nuova (idee.home_telefono)
+        idee_tel=_idee_tel())
+
+
+def _idee_tel():
+    from . import console, idee
+    return idee.home_telefono() if console.nuove_idee() else None
 
 
 @bp.route("/analisi")

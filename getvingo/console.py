@@ -239,6 +239,18 @@ def segna_demo_dealer(org):
     p.impostazioni = json.dumps(dati, ensure_ascii=False)
 
 
+def nuove_idee():
+    """15/12/2026, richiesta dell'utente (tre demo: versione attuale, nuove idee, onboarding dei clienti): le idee
+    nuove (Centro di comando, Numeri, Veicolo, Riepilogo di giornata, Home del telefono nuova) girano solo nella
+    Demo Getvingo. I dealer, la demo "come i dealer" e le demo per i clienti restano sulla versione attuale."""
+    if "nuove_idee" in g:
+        return g.nuove_idee
+    from .models import org_attiva
+    org = db.session.get(Organizzazione, org_attiva()) if org_attiva() else None
+    g.nuove_idee = bool(org is not None and org.demo_getvingo and not org.demo_scade and org.id != id_demo_dealer())
+    return g.nuove_idee
+
+
 def demo_getvingo():
     """La demo di Getvingo per provare nuove funzioni (03/12/2026, richiesta dell'utente): non entra in nessuna
     statistica. Se non è segnata, adotta quella di prova che si chiama come la demo. Dal 15/12/2026 c'è anche la

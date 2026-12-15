@@ -1,0 +1,67 @@
+{# 15/12/2026, demo nuove idee: la Home del telefono della proposta "Nuovo aspetto", coi dati veri.
+   Inclusa da home.html solo quando console.nuove_idee() (Demo Getvingo); i dealer vedono la Home di sempre. #}
+{% set t = idee_tel %}
+<section class="pz pz-app solo-telefono">
+  <div class="pz-tel-testa">
+    <div><small>{{ data_lunga|capitalize }}</small><h1 class="pz-h">Buongiorno, {{ t.nome }}</h1></div>
+  </div>
+
+  <a class="pz-hero" href="{{ t.carta.url }}">
+    <div class="pz-hero-su"><span class="pz-pill">{{ i('camion' if t.carta.pill == 'In viaggio' else 'piazzale', 's') }} {{ t.carta.pill }}</span><small>{{ t.sede }}</small></div>
+    <h2 class="pz-hero-h">{{ t.carta.titolo }}</h2>
+    <small class="pz-hero-sub">{{ t.carta.sotto }}</small>
+    <div class="pz-tempo">
+      <div class="pz-tempo-barra{{ ' ritardo' if t.carta.ritardo }}"><span style="width:{{ t.carta.pct }}%">{{ t.carta.barra }}</span></div>
+      <div class="pz-tempo-leg"><small>{{ t.carta.sx }}</small><small>{{ t.carta.dx }}</small></div>
+    </div>
+    <div class="pz-hero-tre">
+      <div><small>Movimenti</small><b>{{ t.giornata.mov.fatto }} di {{ t.giornata.mov.totale }}</b></div>
+      {% if funzione('preparazione') %}<div><small>Preparazioni</small><b>{{ t.giornata.prep.fatto }} di {{ t.giornata.prep.totale }}</b></div>{% endif %}
+      <div><small>Da ritirare</small><b>{{ t.da_ritirare }}</b></div>
+    </div>
+    {% if t.ultima %}<p class="pz-hero-ia">{{ i('brilla', 's') }} {{ t.ultima.at.strftime('%H:%M') }} · {{ t.ultima.chi }} {{ t.ultima.frase }}</p>{% endif %}
+  </a>
+
+  <div class="pz-rapidi">
+    <button type="button" class="pz-rapido primo" data-leggi-nfc>{{ i('nfc') }}<b>Tocca</b><small data-nfc-stato>l'adesivo</small></button>
+    <a class="pz-rapido" href="{{ url_for('main.miei_ddt') }}">{{ i('doc') }}<b>DDT</b><small>{{ t.miei_ddt }} in corso</small>{% if t.miei_ddt %}<i class="pz-pallino"></i>{% endif %}</a>
+    <a class="pz-rapido" href="{{ url_for('main.cerca') }}">{{ i('cerca') }}<b>Cerca</b><small>un veicolo</small></a>
+    <a class="pz-rapido" href="{{ url_for('idee.riepilogo') }}">{{ i('matita') }}<b>Riepilogo</b><small>{{ (t.ritardi ~ ' in ritardo') if t.ritardi else 'di oggi' }}</small>{% if t.ritardi %}<i class="pz-pallino rosso"></i>{% endif %}</a>
+  </div>
+
+  <div class="pz-lista">
+    <div class="pz-lista-testa"><b>Da fare per te</b><span class="pz-n">{{ compiti|length }}</span></div>
+    {% for c in compiti %}
+    <a class="pz-riga" href="{{ c.url }}">
+      <time>{% if c.ora %}{{ c.ora.strftime('%H:%M') if c.ora.date() == ora.date() else c.ora.strftime('%d/%m') }}{% else %}—{% endif %}</time>
+      <i class="pz-p {{ {'preparazione': 'verde', 'consegna': 'verde', 'fuori-posto': 'rosso'}.get(c.tipo, '') }}"></i>
+      <span><b>{{ c.azione }}</b><small>{{ c.v.descrizione }} · …{{ (c.v.vin or '')[-8:] }}{% if c.dove %} · {{ c.dove }}{% endif %}</small></span>
+    </a>
+    {% else %}
+    <p class="pz-vuoto">Niente da fare per te adesso. Tocca l'adesivo di un veicolo per vedere cosa c'è da fare.</p>
+    {% endfor %}
+  </div>
+
+  <button type="button" class="pz-fab pz-fab-fisso" data-pz-foglio aria-label="Registra" aria-expanded="false">{{ i('piu') }}</button>
+  <div class="pz-velo" hidden data-pz-velo></div>
+  <div class="pz-foglio pz-foglio-fisso" hidden data-pz-foglio-el role="dialog" aria-label="Registra">
+    <div class="pz-maniglia"></div>
+    <div class="pz-foglio-testa"><div><h2 class="pz-h">Registra</h2><small>{{ (t.sede ~ ' · ') if t.sede }}{{ ora.strftime('%d/%m') }}</small></div>
+      <button type="button" class="pz-chiudi" data-pz-foglio aria-label="Chiudi">{{ i('x') }}</button></div>
+    <button type="button" class="pz-voce" data-pz-ascolta>
+      <span class="pz-mic">{{ i('mic') }}</span>
+      <span><b data-pz-voce-testo>Tocca e parla: nota per il riepilogo</b><span class="pz-onda" aria-hidden="true">{% for _ in range(26) %}<i></i>{% endfor %}</span></span>
+    </button>
+    <form class="pz-nota-scritta" data-pz-nota hidden>
+      <textarea name="testo" rows="3" maxlength="1000" placeholder="Scrivi o detta la nota" aria-label="Nota per il riepilogo"></textarea>
+      <button type="submit" class="pz-btn-scuro">{{ i('check', 's') }} Salva la nota</button>
+    </form>
+    <div class="pz-griglia">
+      <button type="button" data-leggi-nfc>{{ i('nfc') }}<b>Tocca</b><small data-nfc-stato>l'adesivo</small></button>
+      <a href="{{ url_for('main.cerca') }}">{{ i('cerca') }}<b>Cerca</b><small>un veicolo</small></a>
+      <a href="{{ url_for('main.miei_ddt') }}">{{ i('doc') }}<b>I tuoi DDT</b><small>{{ t.miei_ddt }} in corso</small></a>
+    </div>
+    <a class="pz-continua" href="{{ url_for('idee.riepilogo') }}"><span><b>Riepilogo di giornata</b><small>Già scritto dai dati di oggi e dalle tue note</small></span>{{ i('freccia') }}</a>
+  </div>
+  <div class="pz-toast" role="status" aria-live="polite" hidden><span data-pz-toast-testo></span><button type="button" data-pz-annulla hidden>Annulla</button></div>
+</section>

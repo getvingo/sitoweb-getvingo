@@ -406,11 +406,11 @@ def compiti_telefono():
         out.append({"tipo": "ritiro", "v": m.veicolo, "azione": f"Porta a {m.a_sede.nome}",
                     "dove": (f"Ora è a {m.da_sede.nome}" if m.da_sede else "")
                     + (f" · ritiro entro {m.ritiro_entro_at:%d/%m %H:%M}" if m.ritiro_entro_at else ""),
-                    "url": url_for("main.tocco_scelta", veicolo_id=m.veicolo_id)})
+                    "url": url_for("main.tocco_scelta", veicolo_id=m.veicolo_id), "ora": m.ritiro_entro_at})
     for m in base.filter(Movimento.stato == "aperto", Movimento.partenza_utente_id == io).order_by(Movimento.partenza_at):
         out.append({"tipo": "viaggio", "v": m.veicolo, "azione": f"Arriva a {m.a_sede.nome}",
                     "dove": f"Partita alle {m.partenza_at:%H:%M} da {m.da_sede.nome if m.da_sede else '—'} · all'arrivo tocca l'adesivo",
-                    "url": url_for("main.arrivo_da_tap", ddt_id=m.ddt_id)})
+                    "url": url_for("main.arrivo_da_tap", ddt_id=m.ddt_id), "ora": m.partenza_at})
     # 13/12/2026, richiesta dell'utente: auto spostate senza DDT, a chi ha toccato l'adesivo per ultimo (in cima)
     for v in Veicolo.query.filter(Veicolo.stato == "in_sede", Veicolo.lat.isnot(None)).all():
         if v.fuori_posto and v.chi_lha_trovata is not None and v.chi_lha_trovata.id == io:
@@ -426,7 +426,7 @@ def compiti_telefono():
             out.append({"tipo": "preparazione", "v": v, "azione": p.prossima_fase if p.prossima_fase != "Pronta" else "Segna come pronta",
                         "dove": (f"In {v.sede.nome}" if v.sede else "")
                         + (f" · pronta entro {p.pronta_entro_at:%d/%m alle %H:%M}" if p.pronta_entro_at else ""),
-                        "url": url_for("main.tocco_scelta", veicolo_id=v.id)})
+                        "url": url_for("main.tocco_scelta", veicolo_id=v.id), "ora": p.pronta_entro_at})
     if ruolo in ("consegne", "admin"):
         for v in Veicolo.query.filter(Veicolo.stato == "in_sede").all():
             if v.fase == "pronta" and v.consegna_sede and v.sede_id != v.consegna_sede_id and not v.verso_consegna:

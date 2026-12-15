@@ -197,7 +197,7 @@ class TestConsoleFase2(Base):
             self.assertNotIn(dealer_id, [o.id for o in console.concessionarie_test()])
         pagina = self.c.get("/piattaforma/prova?scheda=dealer").get_data(as_text=True)
         self.assertIn("Come un dealer Start", pagina)
-        self.assertIn("Apri la demo come i dealer", pagina)
+        self.assertIn("Apri la versione attuale", pagina)
         self.c.post("/piattaforma/prova/dealer/pacchetto", data={"piano_id": start})
         with self.app.app_context():
             self.assertEqual(db.session.get(Organizzazione, dealer_id).piano, "Start")
@@ -210,6 +210,46 @@ class TestConsoleFase2(Base):
         with self.app.app_context():
             self.assertEqual(db.session.get(Organizzazione, dealer_id).piano, "Start")
         self.assertEqual(self.c.post(f"/piattaforma/entra/{dealer_id}").status_code, 302)
+
+    def test_demo_nuove_idee_solo_nella_demo_getvingo(self):
+        """15/12/2026: la proposta Nuovo aspetto gira coi dati veri solo nella Demo nuove idee (Demo Getvingo)."""
+        from getvingo import console, vendite
+        from getvingo.models import Piano, RiepilogoGiornata, db
+        with self.app.app_context():
+            vendite.crea_pacchetti()
+            db.session.commit()
+            maxi = Piano.query.filter_by(nome="Max").one().id
+        self.c.post("/piattaforma/prova/nuova")
+        self.c.post("/piattaforma/prova/dealer/nuova", data={"piano_id": maxi})
+        with self.app.app_context():
+            prove, attuale = console.demo_getvingo().id, console.demo_dealer().id
+        menu = self.c.get("/piattaforma/prova").get_data(as_text=True)
+        for nome in ("Versione attuale", "Nuove idee", "Onboarding clienti"):
+            self.assertIn(nome, menu)
+        self.c.post(f"/piattaforma/{prove}/entra")
+        for url in ("/nuove-idee/comando", "/nuove-idee/numeri", "/nuove-idee/veicolo", "/nuove-idee/riepilogo"):
+            r = self.c.get(url)
+            self.assertEqual(r.status_code, 200, (url, r.headers.get("Location")))
+        home = self.c.get("/").get_data(as_text=True)
+        self.assertIn("pz-app", home)
+        self.assertIn("Centro di comando", home)
+        r = self.c.post("/nuove-idee/riepilogo/nota", data={"testo": "Bisarca arrivata alle 11"}).get_json()
+        self.assertTrue(r["ok"])
+        r = self.c.post("/nuove-idee/riepilogo", data={"azione": "invia", "c_ddt": "7", "note": "Tutto ok", "ritardi": "1"},
+                        follow_redirects=True)
+        self.assertIn("Riepilogo inviato", r.get_data(as_text=True))
+        with self.app.app_context():
+            rep = RiepilogoGiornata.query.execution_options(tutte_le_organizzazioni=True).one()
+            self.assertEqual(rep.org_id, prove)
+            self.assertIsNotNone(rep.inviato_at)
+            self.assertEqual(rep.note, "Tutto ok")
+        # la versione attuale resta com'è
+        self.c.post("/piattaforma/torna")
+        self.c.post(f"/piattaforma/{attuale}/entra")
+        self.assertEqual(self.c.get("/nuove-idee/comando").status_code, 404)
+        home = self.c.get("/").get_data(as_text=True)
+        self.assertNotIn("pz-app", home)
+        self.assertNotIn("Centro di comando", home)
 
     def test_ricerca_della_console(self):
         r = self.c.get("/piattaforma/api/cerca?q=altra").get_json()

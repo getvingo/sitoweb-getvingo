@@ -1214,6 +1214,22 @@ class Azione(PerOrganizzazione, db.Model):
         return self.NOMI.get(self.tipo, self.tipo)
 
 
+class RiepilogoGiornata(PerOrganizzazione, db.Model):
+    """15/12/2026, demo nuove idee: il riepilogo di giornata di una persona, scritto da solo dai dati del portale
+    (tocchi, DDT, arrivi, preparazioni, consegne), dal meteo e dalle sue note a voce. Uno per persona al giorno."""
+    id = db.Column(db.Integer, primary_key=True)
+    giorno = db.Column(db.Date, nullable=False, index=True)
+    utente_id = db.Column(db.Integer, db.ForeignKey("utente.id"), nullable=False)
+    conteggi = db.Column(db.JSON, default=dict)  # solo i numeri corretti a mano: {"ddt": 5}
+    note = db.Column(db.Text, default="")
+    meteo = db.Column(db.String(200), default="")
+    ritardi_inclusi = db.Column(db.Boolean, default=True)
+    inviato_at = db.Column(db.DateTime)
+    aggiornato_at = db.Column(db.DateTime, default=adesso)
+
+    utente = db.relationship("Utente")
+
+
 class Evento(PerOrganizzazione, db.Model):
     """Registro di ogni tap: abbinamento, partenza, arrivo, riposizionamento."""
     id = db.Column(db.Integer, primary_key=True)

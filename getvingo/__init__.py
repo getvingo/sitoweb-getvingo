@@ -147,6 +147,8 @@ def create_app(config=None):
                        "Il link non porta a nessuna pagina: forse l'auto o il DDT sono stati eliminati.",
                        NotFound.description)
     app.register_blueprint(piattaforma.bp)
+    from . import idee  # 15/12/2026: demo nuove idee (solo nella Demo Getvingo)
+    app.register_blueprint(idee.bp)
     auth.init_app(app)
     from . import funzioni
     funzioni.init_app(app)  # dopo auth: serve g.utente

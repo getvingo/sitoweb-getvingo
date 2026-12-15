@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i, logo_marca %}
+{% block titolo %}{{ v.descrizione if v else 'Veicolo' }} · Getvingo{% endblock %}
+{% block larghezza %}largo{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="{{ url_for('static', filename='idee.css', v=versione_statici) }}">{% endblock %}
+{% macro sagoma(colore, classe='') %}<svg viewBox="0 0 320 120" class="pz-sagoma {{ classe }}" aria-hidden="true">
+  <ellipse cx="160" cy="108" rx="140" ry="7" class="pz-ombra"/>
+  <path d="M18 86 C16 70 24 62 44 58 L92 50 C110 32 132 22 168 22 L196 22 C220 22 238 34 256 50 L286 56 C300 60 306 70 304 86 L298 92 L22 92 Z" fill="{{ colore }}"/>
+  <path d="M102 50 C116 36 134 30 160 30 L164 30 L164 52 Z M172 30 L196 30 C214 30 228 38 242 52 L172 52 Z" class="pz-vetri"/>
+  <path d="M30 72 L300 72" class="pz-linea-c"/>
+  <circle cx="80" cy="90" r="19" class="pz-ruota"/><circle cx="80" cy="90" r="8" class="pz-cerchio"/>
+  <circle cx="246" cy="90" r="19" class="pz-ruota"/><circle cx="246" cy="90" r="8" class="pz-cerchio"/>
+</svg>{% endmacro %}
+{% block contenuto %}
+{# 15/12/2026, demo nuove idee: il veicolo grande al centro con le ultime cifre del telaio, a sinistra i numeri e
+   l'anagrafica, a destra gli ultimi ingressi (toccandoli si apre il loro). La scheda completa resta quella di sempre. #}
+<div class="pz pz-pagina">
+  {% if not v %}
+  <p class="pz-vuoto">Nessun veicolo in stock.</p>
+  {% else %}
+  {% set fase = v.fase %}
+  <div class="pz-ve">
+    <div class="pz-ve-sx">
+      <h1 class="pz-ve-titolo"><span>{{ v.marca or '' }}</span> {{ v.modello or '' }}</h1>
+      <div class="pz-ve-tiles">
+        <div><small>{{ i('cronometro', 's') }} Giorni in stock</small><b>{{ giorni if giorni is not none else '—' }}</b></div>
+        <div><small>{{ i('brilla', 's') }} Preparazione</small><b>{{ (prep.avanzamento ~ '%') if prep else '—' }}</b></div>
+        <div><small>{{ i('attenzione', 's') }} Danni aperti</small><b class="{{ 'rosso' if v.danni_aperti }}">{{ v.danni_aperti|length }}</b></div>
+        <div><small>{{ i('nfc', 's') }} Ultimo tocco</small><b>{{ tocco.at.strftime('%d/%m %H:%M') if tocco else '—' }}</b></div>
+      </div>
+      <div class="pz-card pz-ve-info">
+        <div class="pz-card-testa"><b>{{ i('doc', 's') }} Anagrafica</b><a href="{{ url_for('main.veicolo', veicolo_id=v.id) }}">Scheda completa</a></div>
+        <div class="pz-ve-telaio"><small>Telaio</small><b>{{ (v.vin or '')[:-8] }}<span>{{ (v.vin or '')[-8:] }}</span></b></div>
+        {% for k, x in [('Versione', v.versione), ('Colore', v.colore), ('Alimentazione', v.alimentazione), ('Anno', v.anno), ('Condizione', (v.condizione or '')|capitalize), ('Targa', v.targa), ('Km', v.km), ('Adesivo', tag.codice if tag else '')] %}
+        {% if x %}<div class="pz-ve-riga"><span>{{ k }}</span><b>{{ x }}</b></div>{% endif %}{% endfor %}
+      </div>
+    </div>
+
+    <div class="pz-ve-centro">
+      <div class="pz-ve-palco">
+        <div class="pz-ve-palco-testa"><b>{{ logo_marca(v.marca, 24) }} {{ v.descrizione }}</b><span class="pz-tag {{ TAG_FASE.get(fase, 'grigio') }}">{{ FASI[fase] }}</span></div>
+        <div class="pz-ve-auto">{{ sagoma(colore(v.colore), 'grande') }}<span class="pz-ve-vin">…<b>{{ (v.vin or '')[-6:] }}</b></span></div>
+        <div class="pz-ve-misure">
+          <span>{{ i('pin', 's') }} {{ v.sede.nome if v.sede else '—' }}</span>
+          {% if v.stato_dal %}<span>da {{ v.stato_dal.strftime('%d/%m') }}</span>{% endif %}
+          {% if prep and prep.pronta_entro_at and not prep.completata_at %}<span>Pronta entro <b>{{ prep.pronta_entro_at.strftime('%d/%m %H:%M') }}</b></span>{% endif %}
+        </div>
+      </div>
+      <div class="pz-ve-basso">
+        <div class="pz-card"><div class="pz-card-testa"><b>{{ i('brilla', 's') }} Passi della preparazione</b>{% if prep and prep.completata_at %}<small>Pronta il {{ prep.completata_at.strftime('%d/%m') }}</small>{% endif %}</div>
+          {% if passi %}
+          <div class="pz-barre">
+            {% for p in passi %}
+            <div class="pz-barra-v {{ 'fatto' if p.fatto }}" title="{{ (p.chi ~ ' · ' ~ p.at.strftime('%d/%m %H:%M')) if p.fatto else 'da fare' }}"><span style="height:{{ 100 if p.fatto else 14 }}%"><b>{{ '✓' if p.fatto else '' }}</b></span><small>{{ p.nome }}</small></div>
+            {% endfor %}
+          </div>
+          {% else %}<p class="pz-vuoto">Non è in preparazione.</p>{% endif %}
+        </div>
+        <div class="pz-card"><div class="pz-card-testa"><b>{{ i('pin', 's') }} Dov'è</b>{% if v.lat is not none %}<small>{{ 'posizione del veicolo' if v.lat is not none else 'posizione del luogo' }}</small>{% endif %}</div>
+          {% if lat is not none %}<div class="pz-mini-mappa-l" id="pz-mini-mappa" data-lat="{{ lat }}" data-lon="{{ lon }}" role="img" aria-label="Posizione del veicolo"></div>
+          {% else %}<p class="pz-vuoto">Posizione non ancora rilevata: tocca l'adesivo.</p>{% endif %}
+        </div>
+      </div>
+      {% if storia %}
+      <div class="pz-card"><div class="pz-card-testa"><b>Cosa è successo</b></div>
+        {% for s in storia %}<div class="pz-riga"><time>{{ s.at.strftime('%d/%m') }}</time><i class="pz-p {{ 'verde' if loop.first }}"></i><span><b>{{ s.chi }}</b><small>{{ s.frase }}</small></span></div>{% endfor %}
+      </div>
+      {% endif %}
+    </div>
+
+    <aside class="pz-ve-dx">
+      <div class="pz-card-testa"><b>Ultimi ingressi</b><a href="{{ url_for('main.piazzale') }}">Tutti</a></div>
+      {% for u in ultimi %}
+      <a class="pz-ve-item{{ ' attivo' if u.id == v.id }}" href="{{ url_for('idee.veicolo', veicolo_id=u.id) }}">
+        <span class="pz-ve-item-testa"><b>{{ u.descrizione }}</b><span class="pz-tag {{ TAG_FASE.get(u.fase, 'grigio') }}">{{ FASI[u.fase] }}</span></span>
+        <small class="pz-mono">…{{ (u.vin or '')[-8:] }}</small>
+        {{ sagoma(colore(u.colore)) }}
+        <small>{{ u.sede.nome if u.sede else '' }}</small>
+      </a>
+      {% endfor %}
+    </aside>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block script %}
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='idee.js', v=versione_statici) }}"></script>
+{% endblock %}

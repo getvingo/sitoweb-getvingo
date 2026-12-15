@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i %}
+{% block titolo %}Numeri · Getvingo{% endblock %}
+{% block larghezza %}largo{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='idee.css', v=versione_statici) }}">{% endblock %}
+{% block contenuto %}
+{# 15/12/2026, demo nuove idee: la situazione in cinque secondi. Quattro numeri con l'andamento, poi i grafici che
+   servono a decidere. Tutto dai dati del dealer. #}
+<div class="pz pz-pagina">
+  <div class="pz-numeri">
+    <div class="pz-saluto"><h1 class="pz-h">Buongiorno, {{ nome }}</h1>
+      <small>{{ n_stock }} {{ 'veicolo' if n_stock == 1 else 'veicoli' }} in stock.{% if ritardi %} <b>{{ ritardi|length }} {{ 'cosa è' if ritardi|length == 1 else 'cose sono' }} in ritardo</b>: le trovi nel <a href="{{ url_for('idee.comando') }}">Centro di comando</a>.{% endif %}</small></div>
+    <div class="pz-kpi">
+      <div class="pz-kpi-c"><small>Veicoli in stock</small><div><b>{{ n_stock }}</b><svg viewBox="0 0 100 26" aria-hidden="true"><polyline points="{{ punti_stock }}"/></svg></div>
+        <span class="pz-delta {{ 'su' if delta_stock >= 0 else 'giu' }}">{{ '+' if delta_stock > 0 }}{{ delta_stock }} sulla settimana</span></div>
+      <div class="pz-kpi-c"><small>Giorni medi in stock</small><div><b>{{ giorni_medi }}</b></div>
+        <span class="pz-delta neutro">media dei veicoli di oggi</span></div>
+      <div class="pz-kpi-c"><small>Lavorazioni nei tempi</small><div><b>{{ (pct_tempi ~ '%') if pct_tempi is not none else '—' }}</b></div>
+        <span class="pz-delta {{ 'su' if pct_tempi is not none and pct_tempi >= 90 else ('giu' if pct_tempi is not none else 'neutro') }}">{{ finiti }} finite in 30 giorni</span></div>
+      {% set diff = ddt_mese - ddt_prima %}
+      <div class="pz-kpi-c"><small>DDT del mese</small><div><b>{{ ddt_mese }}</b><svg viewBox="0 0 100 26" aria-hidden="true"><polyline points="{{ punti_ddt }}"/></svg></div>
+        <span class="pz-delta {{ 'su' if diff >= 0 else 'giu' }}">{{ '+' if diff > 0 }}{{ diff }} sullo stesso periodo del mese scorso</span></div>
+    </div>
+    <div class="pz-grafici">
+      <div class="pz-g largo"><div class="pz-g-testa"><b>Entrate e consegne</b><small>Ultimi 7 giorni · {{ entrate|sum }} entrate, {{ consegne|sum }} consegne</small></div>
+        <svg viewBox="0 0 540 186" class="pz-linee" role="img" aria-label="Entrate in stock e consegne negli ultimi 7 giorni">
+          {% for y in [30, 75, 120, 165] %}<line x1="30" x2="510" y1="{{ y }}" y2="{{ y }}" class="pz-griglia-l"/>{% endfor %}
+          <path class="pz-area-g" d="M{% for x, y in p_entrate %}{{ x }} {{ y }} L{% endfor %}510 165 L30 165 Z"/>
+          <polyline class="pz-l1" points="{% for x, y in p_entrate %}{{ x }},{{ y }} {% endfor %}"/>
+          <polyline class="pz-l2" points="{% for x, y in p_consegne %}{{ x }},{{ y }} {% endfor %}"/>
+          {% for x, y in p_entrate %}<circle cx="{{ x }}" cy="{{ y }}" r="4" class="pz-punto"><title>{{ giorni[loop.index0] }}: {{ entrate[loop.index0] }} entrate, {{ consegne[loop.index0] }} consegne</title></circle>{% endfor %}
+          {% for gg in giorni %}<text x="{{ 30 + loop.index0 * 80 }}" y="182" text-anchor="{{ 'start' if loop.first else ('end' if loop.last else 'middle') }}">{{ gg }}</text>{% endfor %}
+        </svg>
+        <div class="pz-leg"><span><i class="pz-p verde"></i>Entrate in stock</span><span><i class="pz-p grigio"></i>Consegne</span></div>
+      </div>
+      <div class="pz-g pz-scura"><div class="pz-g-testa"><b>Veicoli con l'adesivo</b><small>Si trovano in piazzale con un tocco</small></div>
+        {% set pct_ad = (100 * con_adesivo / n_stock)|round|int if n_stock else 0 %}
+        <div class="pz-grande">{{ pct_ad }}%<small>{{ con_adesivo }} su {{ n_stock }}</small></div>
+        <div class="pz-puntini" aria-hidden="true">{% for n in range(60) %}<i class="{{ 'pieno' if n < (pct_ad * 60 / 100)|round|int }}"></i>{% endfor %}</div>
+        <div class="pz-righe-s"><span>Tocchi degli adesivi in 30 giorni</span><b>{{ tocchi }}</b></div>
+      </div>
+      <div class="pz-g"><div class="pz-g-testa"><b>Veicoli per stato</b><small>{{ n_stock }} oggi</small></div>
+        {% set ordine = [('in_sede', 's1'), ('preparazione', 's2'), ('lavorazione', 's3'), ('in_viaggio', 's4'), ('pronta', 's5'), ('da_ritirare', 's6')] %}
+        <div class="pz-stati">{% for k, c in ordine %}{% if stati[k] %}<i style="flex:{{ stati[k] }}" class="{{ c }}" title="{{ FASI[k] }}: {{ stati[k] }}"></i>{% endif %}{% endfor %}</div>
+        {% for k, c in ordine %}{% if stati[k] %}<a class="pz-stato-riga" href="{{ url_for('main.piazzale', fase=k) }}"><span><i class="pz-q {{ c }}"></i>{{ FASI[k] }}</span><b>{{ stati[k] }}</b></a>{% endif %}{% endfor %}
+      </div>
+      <div class="pz-g"><div class="pz-g-testa"><b>Lavorazioni adesso</b><small>Dai partner, lavoro non ancora finito</small></div>
+        {% set tot_lav = lav.ritardo + lav.oggi + lav.tempi %}
+        {% set pct_lav = (100 * (lav.oggi + lav.tempi) / tot_lav)|round|int if tot_lav else 100 %}
+        <svg viewBox="0 0 200 110" class="pz-arco" role="img" aria-label="{{ pct_lav }} per cento delle lavorazioni nei tempi"><path d="M20 100 A80 80 0 0 1 180 100" class="pz-arco-f"/><path d="M20 100 A80 80 0 0 1 180 100" class="pz-arco-v" pathLength="100" stroke-dasharray="{{ pct_lav }} 100"/><text x="100" y="92" text-anchor="middle">{{ pct_lav }}%</text></svg>
+        <div class="pz-stato-riga"><span class="pz-tag rosso">In ritardo</span><b>{{ lav.ritardo }}</b></div>
+        <div class="pz-stato-riga"><span class="pz-tag giallo">Finiscono oggi</span><b>{{ lav.oggi }}</b></div>
+        <div class="pz-stato-riga"><span class="pz-tag verde">Nei tempi</span><b>{{ lav.tempi }}</b></div>
+      </div>
+      <div class="pz-g"><div class="pz-g-testa"><b>Partner più puntuali</b><small>Lavori finiti negli ultimi 30 giorni</small></div>
+        {% for r in puntuali %}
+        <div class="pz-classifica"><span class="pz-pos">{{ loop.index }}</span><span><b>{{ r.nome }}</b><small>{{ r.finiti }} {{ 'lavoro' if r.finiti == 1 else 'lavori' }}{% if r.ritardo_medio %} · {{ '%.1f'|format(r.ritardo_medio)|replace('.', ',') }} g di ritardo medio{% endif %}</small></span><b>{{ r.pct }}%</b></div>
+        {% else %}<p class="pz-vuoto">Nessun lavoro finito negli ultimi 30 giorni.</p>{% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i %}
 {% from "console/_macro.html" import testa, sottomenu %}
-{% block titolo %}{{ {'test': 'Dealer di test', 'dealer': 'Demo come i dealer'}.get(scheda, 'Demo Getvingo') }} · Console Getvingo{% endblock %}
+{% block titolo %}{{ {'test': 'Dealer di test', 'dealer': 'Demo versione attuale'}.get(scheda, 'Demo nuove idee') }} · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
 {# 03/12/2026 sera, richiesta dell'utente: una sola demo, per provare nuove funzioni e visualizzazioni senza entrare in un
@@ -12,7 +12,7 @@
 {% elif scheda == 'dealer' %}
 {# 15/12/2026, richiesta dell'utente: due demo che girano insieme. Qui lo stato attuale come lo vede un dealer, col suo
    pacchetto e senza strumenti per i test; nella Demo Getvingo si provano le funzioni nuove. #}
-{{ testa('Demo', 'Demo come i dealer', 'Il portale com\'è oggi, come lo vede un dealer col pacchetto scelto: stesse funzioni, firme obbligatorie, niente strumenti per i test. Le funzioni nuove si provano nella Demo Getvingo. Non entra in incassi, canoni e analisi.') }}
+{{ testa('Demo', 'Demo versione attuale', 'Il portale com\'è oggi, come lo vede un dealer col pacchetto scelto: stesse funzioni, firme obbligatorie, niente strumenti per i test. Le idee nuove non compaiono qui: si provano nella Demo nuove idee. Non entra in incassi, canoni e analisi.') }}
 {{ sottomenu('demo', 'dealer') }}
 {% if dealer %}
 <section class="scheda cs-demo">
@@ -47,7 +47,7 @@
 </section>
 {% endif %}
 {% else %}
-{{ testa('Demo', 'Demo Getvingo', 'Il dealer di prova di Getvingo per provare nuove funzioni e visualizzazioni, con tutto acceso e gli strumenti per i test. Per vedere il portale com\'è oggi per un dealer usa Demo come i dealer. Non entra in incassi, canoni e analisi.') }}
+{{ testa('Demo', 'Demo nuove idee', 'Il dealer di prova di Getvingo per provare nuove funzioni e visualizzazioni, con tutto acceso e gli strumenti per i test. Solo qui girano le idee nuove: Home del telefono con Registra, Riepilogo di giornata, Centro di comando, Veicolo e Numeri (voci «Nuove idee» nella barra). Per vedere il portale com\'è oggi per un dealer usa Versione attuale. Non entra in incassi, canoni e analisi.') }}
 {{ sottomenu('demo', 'getvingo') }}
 
 {% if demo %}

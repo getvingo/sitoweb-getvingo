@@ -257,9 +257,10 @@ SOTTOMENU = {
                 ("pacchetti", "Pacchetti e prezzi", "piani", {})],
     "analisi": [("analisi", "Analisi e previsioni", "analisi", {}),
                 ("mappa", "Mappa della rete", "mappa", {})],
-    "demo": [("getvingo", "Demo Getvingo", "prova_demo", {}),
-             ("dealer", "Demo come i dealer", "prova_demo", {"scheda": "dealer"}),
-             ("clienti", "Demo per i clienti", "demo_clienti", {}),
+    # 15/12/2026, richiesta dell'utente: tre demo, versione attuale · nuove idee · onboarding dei clienti
+    "demo": [("dealer", "Versione attuale", "prova_demo", {"scheda": "dealer"}),
+             ("getvingo", "Nuove idee", "prova_demo", {}),
+             ("clienti", "Onboarding clienti", "demo_clienti", {}),
              ("test", "Dealer di test", "prova_demo", {"scheda": "test"}),
              ("aspetto", "Nuovo aspetto (proposta)", "demo_aspetto", {})],
     "impostazioni": [("profilo", "Il mio profilo", "profilo", {}), ("sicurezza", "Sicurezza", "sicurezza", {}),
