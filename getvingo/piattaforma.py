@@ -144,10 +144,12 @@ def init_app(app):
         u = g.get("utente")
         if u is None:
             return []
-        # 03/12/2026 sera, richiesta dell'utente: nella barra solo la Demo GETVINGO
-        return console._tutte(Organizzazione.query.filter(Organizzazione.demo_getvingo.is_(True))).limit(1).all()
+        # 03/12/2026 sera, richiesta dell'utente: nella barra solo la Demo GETVINGO; dal 15/12/2026 anche la demo
+        # "come i dealer"
+        return [o for o in (console.demo_getvingo(), console.demo_dealer()) if o is not None]
 
     app.jinja_env.globals["vista_concessionaria"] = vista_concessionaria
+    app.jinja_env.globals["id_demo_dealer"] = console.id_demo_dealer
     # 03/12/2026 sera: la barra della console mostra solo le aree della mansione di chi la usa
     app.jinja_env.globals["puo_console"] = lambda area: console.puo(g.get("utente"), area)
     app.jinja_env.globals["mansione_console"] = lambda: console.MANSIONI_CONSOLE.get(console.mansione(g.get("utente")) or "", ("", "", ()))[0]
@@ -256,6 +258,7 @@ SOTTOMENU = {
     "analisi": [("analisi", "Analisi e previsioni", "analisi", {}),
                 ("mappa", "Mappa della rete", "mappa", {})],
     "demo": [("getvingo", "Demo Getvingo", "prova_demo", {}),
+             ("dealer", "Demo come i dealer", "prova_demo", {"scheda": "dealer"}),
              ("clienti", "Demo per i clienti", "demo_clienti", {}),
              ("test", "Dealer di test", "prova_demo", {"scheda": "test"}),
              ("aspetto", "Nuovo aspetto (proposta)", "demo_aspetto", {})],
@@ -1810,9 +1813,84 @@ def prova_demo():
     possibile cliente stanno in Acquisizione → Demo per i clienti; le concessionarie di test in Impostazioni."""
     demo = console.demo_getvingo()
     console.sposta_dealer_getvingo()
+    scheda = request.args.get("scheda") if request.args.get("scheda") in ("test", "dealer") else ""
+    dealer = console.demo_dealer()
     db.session.commit()
     return render_template("console/prova.html", demo=demo, n=console.numeri(), test=console.concessionarie_test(),
-                           scheda="test" if request.args.get("scheda") == "test" else "")
+                           scheda=scheda, dealer=dealer, piani=Piano.query.order_by(Piano.canone_cent, Piano.id).all())
+
+
+def _demo_scelta():
+    """La demo su cui agire nei moduli della pagina Demo: quella per le prove o quella "come i dealer"."""
+    return console.demo_dealer() if request.form.get("quale") == "dealer" else console.demo_getvingo()
+
+
+def _pacchetto_demo_dealer(org, piano):
+    """15/12/2026: la demo "come i dealer" vede quello che vede un dealer col pacchetto scelto: funzioni, mansioni e
+    limiti del pacchetto, firme obbligatorie e niente strumenti per i test (come un cliente vero)."""
+    _applica_piano(org, piano)
+    org.firme_facoltative = False
+    funzioni.imposta(org, {"strumenti_test": False}, "Demo come i dealer")
+
+
+@bp.route("/prova/dealer/nuova", methods=["POST"])
+@solo_gestore
+def prova_dealer_nuova():
+    """15/12/2026, richiesta dell'utente: seconda demo con lo stato attuale del portale come lo vede un dealer, accanto
+    alla Demo GETVINGO dove si provano le funzioni nuove. Nasce piena di veicoli in ogni stato."""
+    from . import prova
+    import secrets as _s
+    if console.demo_dealer() is not None:
+        db.session.commit()
+        flash("La demo come i dealer esiste già.", "errore")
+        return redirect(url_for("piattaforma.prova_demo", scheda="dealer"))
+    piano = db.session.get(Piano, request.form.get("piano_id", type=int) or 0)
+    mia = g.org_id
+    try:
+        org = servizi.crea_organizzazione(console.NOME_DEMO_DEALER, f"admin-{_s.token_hex(4)}@{prova.DOMINIO}",
+                                          accessi.password_provvisoria(), admin_nome="Amministratore (demo)")
+    except servizi.Vietato as e:
+        db.session.rollback()
+        g.org_id = mia
+        flash(str(e), "errore")
+        return redirect(url_for("piattaforma.prova_demo", scheda="dealer"))
+    org.prova, org.demo_getvingo, org.firme_facoltative, org.contratto_dal = True, True, False, adesso().date()
+    g.org_id = mia
+    console.segna_demo_dealer(org)
+    db.session.commit()
+    org_id, n = org.id, 0
+    g.org_id = org_id
+    admin = Utente.query.filter_by(ruolo="admin").first()
+    try:
+        n = prova.carica(admin)
+        db.session.commit()
+    except Exception as e:  # noqa: BLE001 — la demo resta, senza veicoli
+        db.session.rollback()
+        current_app.logger.exception("Veicoli di prova non caricati in %s", org_id)
+        flash(f"Demo creata, veicoli di prova non caricati: {e}", "errore")
+    g.org_id = mia
+    org = db.session.get(Organizzazione, org_id)
+    if piano:
+        _pacchetto_demo_dealer(org, piano)
+    console.registra("Creata la demo come i dealer" + (f" ({piano.nome})" if piano else "") + (f" con {n} veicoli" if n else ""), org.id)
+    db.session.commit()
+    flash("Demo come i dealer creata" + (f" col pacchetto {piano.nome}" if piano else "") + ".", "ok")
+    return redirect(url_for("piattaforma.prova_demo", scheda="dealer"))
+
+
+@bp.route("/prova/dealer/pacchetto", methods=["POST"])
+@solo_gestore
+def prova_dealer_pacchetto():
+    """Cambia il pacchetto della demo come i dealer, per vedere cosa vede un dealer Start, Pro o Max."""
+    org = console.demo_dealer()
+    piano = db.session.get(Piano, request.form.get("piano_id", type=int) or 0)
+    if org is None or piano is None:
+        abort(404)
+    _pacchetto_demo_dealer(org, piano)
+    console.registra(f"Demo come i dealer: pacchetto {piano.nome}", org.id)
+    db.session.commit()
+    flash(f"La demo come i dealer ora ha il pacchetto {piano.nome}: vede quello che vede un dealer {piano.nome}.", "ok")
+    return redirect(url_for("piattaforma.prova_demo", scheda="dealer"))
 
 
 @bp.route("/prova/aspetto")
@@ -1831,9 +1909,10 @@ def prova_ripristina():
     instance/svuotamenti) e ricarica le vetture di prova in ogni stato."""
     import os
     from . import prova, svuota as svuota_mod
-    demo = console.demo_getvingo()
+    demo = _demo_scelta()
     if demo is None:
         abort(404)
+    come_dealer = demo.id == console.id_demo_dealer()
     mia, demo_id = g.org_id, demo.id
     cartella = os.path.join(current_app.instance_path, "svuotamenti")
     os.makedirs(cartella, exist_ok=True)
@@ -1841,6 +1920,13 @@ def prova_ripristina():
     svuota_mod.svuota(demo_id)
     g.org_id = demo_id
     n = 0
+    # 15/12/2026: la demo come i dealer ha un pacchetto (es. Start senza preparazioni) che bloccherebbe i veicoli di
+    # prova: si ricaricano con tutto acceso e poi torna il pacchetto com'era
+    org_demo = db.session.get(Organizzazione, demo_id)
+    funzioni_pacchetto = org_demo.funzioni if come_dealer else None
+    if come_dealer:
+        org_demo.funzioni = None
+        g.pop("_funzioni_dealer", None)
     try:
         admin = Utente.query.filter_by(ruolo="admin", supporto=False, eliminato=False).first()
         if admin is None:  # tolto da uno svuotamento di prima: ne nasce uno nuovo
@@ -1850,17 +1936,21 @@ def prova_ripristina():
             db.session.add(admin)
             db.session.flush()
         n = prova.carica(admin)
+        if come_dealer:
+            db.session.get(Organizzazione, demo_id).funzioni = funzioni_pacchetto
+            g.pop("_funzioni_dealer", None)
         db.session.commit()
     except Exception as e:  # noqa: BLE001 — la demo resta vuota, si riprova
         db.session.rollback()
         current_app.logger.exception("Vetture di prova non ricaricate nella demo %s", demo_id)
         flash(f"Demo svuotata, veicoli di prova non ricaricati: {e}", "errore")
     g.org_id = mia
-    console.registra(f"Demo GETVINGO ripristinata con {n} vetture", demo_id)
+    nome = "Demo come i dealer" if come_dealer else "Demo GETVINGO"
+    console.registra(f"{nome} ripristinata con {n} vetture", demo_id)
     db.session.commit()
     if n:
-        flash(f"Demo GETVINGO ripristinata: {n} veicoli in ogni stato, DDT ripartiti dal n. 1.", "ok")
-    return redirect(url_for("piattaforma.prova_demo"))
+        flash(f"{nome} ripristinata: {n} veicoli in ogni stato, DDT ripartiti dal n. 1.", "ok")
+    return redirect(url_for("piattaforma.prova_demo", **({"scheda": "dealer"} if come_dealer else {})))
 
 
 @bp.route("/vendite/demo")
@@ -1882,7 +1972,7 @@ def prova_nuova():
     import secrets as _s
     if console.demo_getvingo() is not None:
         db.session.commit()
-        flash("La Demo GETVINGO esiste già: è l'unico dealer demo.", "errore")
+        flash("La Demo GETVINGO esiste già.", "errore")
         return redirect(url_for("piattaforma.prova_demo"))
     mia = g.org_id
     try:

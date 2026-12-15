@@ -61,7 +61,7 @@ AREE_PAGINE = {
     "acquisizione": ("prospect", "vendita", "vendita_stato", "vendita_elimina", "vendita_cliente", "analisi_proposta", "report_dealer",
                      "demo_clienti", "proroga_demo"),
     "pacchetti": ("piani", "piano", "piano_nuovo"),
-    "demo": ("prova_demo", "prova_ripristina", "prova_nuova", "demo_aspetto"),
+    "demo": ("prova_demo", "prova_ripristina", "prova_nuova", "demo_aspetto", "prova_dealer_nuova", "prova_dealer_pacchetto"),
     "comunicazioni": ("comunicazioni",),
     "impostazioni": ("glossario", "sistema", "sistema_archivia_ddt", "registro"),
     "team": ("team", "team_nuovo", "team_modifica", "team_invito"),
@@ -213,10 +213,40 @@ NOME_DEMO = "Concessionaria Demo GETVINGO"
 GIORNI_DEMO_TEMPORANEA = 7
 
 
+NOME_DEMO_DEALER = "Concessionaria Demo · come i dealer"
+
+
+def id_demo_dealer():
+    """15/12/2026, richiesta dell'utente: la seconda demo, "come i dealer" (stato attuale del portale come lo vede un
+    dealer col suo pacchetto), si riconosce dal numero salvato nelle impostazioni della console. È anche lei
+    `demo_getvingo` (fuori da ogni statistica, si apre senza consenso)."""
+    return impostazioni()[1].get("demo_dealer_id")
+
+
+def demo_dealer():
+    i = id_demo_dealer()
+    if not i:
+        return None
+    org = _tutte(Organizzazione.query.filter(Organizzazione.id == i, Organizzazione.demo_getvingo.is_(True))).first()
+    if org is not None:
+        org.prova = True
+    return org
+
+
+def segna_demo_dealer(org):
+    p, dati = impostazioni()
+    dati["demo_dealer_id"] = org.id
+    p.impostazioni = json.dumps(dati, ensure_ascii=False)
+
+
 def demo_getvingo():
-    """La sola concessionaria demo di Getvingo (03/12/2026, richiesta dell'utente): non entra in nessuna statistica.
-    Se non è segnata, adotta quella di prova che si chiama come la demo."""
-    org = _tutte(Organizzazione.query.filter(Organizzazione.demo_getvingo.is_(True))).first()
+    """La demo di Getvingo per provare nuove funzioni (03/12/2026, richiesta dell'utente): non entra in nessuna
+    statistica. Se non è segnata, adotta quella di prova che si chiama come la demo. Dal 15/12/2026 c'è anche la
+    demo "come i dealer" (`demo_dealer`), esclusa qui."""
+    q = Organizzazione.query.filter(Organizzazione.demo_getvingo.is_(True))
+    if id_demo_dealer():
+        q = q.filter(Organizzazione.id != id_demo_dealer())
+    org = _tutte(q).first()
     if org is None:
         org = _tutte(Organizzazione.query.filter(Organizzazione.prova.is_(True),
                                                  func.lower(Organizzazione.nome).like("%demo getvingo%"))).first()

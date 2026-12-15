@@ -79,7 +79,7 @@
   </form>
   <p class="tenue piccolo spiega">Oltre i limiti il portale non si blocca: gli amministratori del cliente vedono un avviso e qui la salute lo segnala.</p>
   <div class="cs-pericolo">
-    {% if org.demo_getvingo %}<p class="tenue piccolo">È la Demo GETVINGO: l'unico dealer demo, fuori da incassi, canoni e analisi.</p>
+    {% if org.demo_getvingo %}<p class="tenue piccolo">{{ 'È la demo come i dealer' if org.id == id_demo_dealer() else 'È la Demo GETVINGO per le prove' }}: fuori da incassi, canoni e analisi.</p>
     {% elif org.prova and org.demo_scade %}
     <form method="post" action="{{ url_for('piattaforma.proroga_demo', org_id=org.id) }}" class="cs-in-riga">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">

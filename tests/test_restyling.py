@@ -173,6 +173,44 @@ class TestConsoleFase2(Base):
         self.c.post("/login", data={"email": "ufficio@t.it", "password": "pw"})
         self.assertNotEqual(self.c.get("/piattaforma/prova/aspetto").status_code, 200)
 
+    def test_due_demo_prove_e_come_i_dealer(self):
+        """15/12/2026: accanto alla Demo GETVINGO (prove) la demo come i dealer, col pacchetto scelto e senza strumenti."""
+        from getvingo import console, funzioni, vendite
+        from getvingo.models import Organizzazione, Piano, db
+        with self.app.app_context():
+            vendite.crea_pacchetti()
+            db.session.commit()
+            start = Piano.query.filter_by(nome="Start").one().id
+            maxi = Piano.query.filter_by(nome="Max").one().id
+        self.c.post("/piattaforma/prova/nuova")
+        r = self.c.post("/piattaforma/prova/dealer/nuova", data={"piano_id": maxi}, follow_redirects=True)
+        self.assertIn("Demo come i dealer creata col pacchetto Max", r.get_data(as_text=True))
+        with self.app.app_context():
+            prove, dealer = console.demo_getvingo(), console.demo_dealer()
+            self.assertIsNotNone(prove)
+            self.assertNotEqual(prove.id, dealer.id)
+            self.assertTrue(dealer.prova and dealer.demo_getvingo and dealer.demo_valida and not dealer.di_test)
+            self.assertFalse(dealer.firme_facoltative)
+            self.assertEqual(dealer.piano, "Max")
+            self.assertFalse(funzioni.stato(dealer)["strumenti_test"])
+            dealer_id = dealer.id
+            self.assertNotIn(dealer_id, [o.id for o in console.concessionarie_test()])
+        pagina = self.c.get("/piattaforma/prova?scheda=dealer").get_data(as_text=True)
+        self.assertIn("Come un dealer Start", pagina)
+        self.assertIn("Apri la demo come i dealer", pagina)
+        self.c.post("/piattaforma/prova/dealer/pacchetto", data={"piano_id": start})
+        with self.app.app_context():
+            self.assertEqual(db.session.get(Organizzazione, dealer_id).piano, "Start")
+        # una sola demo come i dealer
+        self.assertIn("esiste già", self.c.post("/piattaforma/prova/dealer/nuova", data={"piano_id": start},
+                                                follow_redirects=True).get_data(as_text=True))
+        # il ripristino della demo come i dealer non tocca la Demo GETVINGO e tiene il pacchetto
+        r = self.c.post("/piattaforma/prova/ripristina", data={"quale": "dealer"}, follow_redirects=True)
+        self.assertIn("Demo come i dealer ripristinata", r.get_data(as_text=True))
+        with self.app.app_context():
+            self.assertEqual(db.session.get(Organizzazione, dealer_id).piano, "Start")
+        self.assertEqual(self.c.post(f"/piattaforma/entra/{dealer_id}").status_code, 302)
+
     def test_ricerca_della_console(self):
         r = self.c.get("/piattaforma/api/cerca?q=altra").get_json()
         self.assertEqual([d["titolo"] for d in r["dealer"]], ["Altra Auto S.r.l."])
