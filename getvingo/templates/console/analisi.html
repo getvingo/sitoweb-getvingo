@@ -51,6 +51,7 @@
   <h2>Previsione dei canoni · prossimi 12 mesi</h2>
   <p class="tenue piccolo spiega">Clienti di oggi + nuovi clienti in trattativa pesati per la probabilità della fase (contattata 15%, demo 35%, offerta 60%), dal mese del loro prossimo passo. È una stima, non un impegno.</p>
   {% set massimo = previsioni|map(attribute='totale')|max if previsioni else 0 %}
+  {% if not massimo %}<div class="ios-vuoto">{{ i('barre') }}<b>Nessun canone da prevedere</b><span>Compare quando un dealer ha un prezzo o una trattativa ha un canone stimato.</span></div>{% else %}
   <div class="cs-previsione">
     {% for r in previsioni %}
     <div class="cs-prev-col" title="{{ r.mese }}: {{ r.totale|euro }} (di cui {{ r.nuovi|euro }} da nuovi clienti)">
@@ -59,7 +60,7 @@
     </div>
     {% endfor %}
   </div>
-  <p class="cs-legenda"><span class="base"></span> clienti di oggi <span class="nuovi"></span> nuovi clienti (stima)</p>
+  <p class="cs-legenda"><span class="base"></span> clienti di oggi <span class="nuovi"></span> nuovi clienti (stima)</p>{% endif %}
 </section>
 
 <section class="scheda">

@@ -275,11 +275,10 @@ def console_solo_pc(endpoint, scheda=None):
 # sezione → [(chiave, nome, endpoint, parametri)]: i sottomenu in alto nelle pagine
 SOTTOMENU = {
     # 14/12/2026, rifacimento fase 2 (menu approvato): le fasi del dealer sono un segmentato dentro "Dealer"
-    "dealer": [("onboarding", "Onboarding", "clienti", {"fase": "onboarding"}),
-               ("prova", "In prova", "clienti", {"fase": "prova"}),
-               ("attivi", "Attivi e a rischio", "clienti", {"fase": "attivi"}),
-               ("sospesi", "Sospesi", "clienti", {"fase": "sospesi"}),
-               ("tutti", "Tutti", "clienti", {"fase": "tutti"})],
+    # 16/12/2026, richiesta dell'utente: in Dealer solo quelli davvero attivi; avvio e prova stanno nella bacheca di
+    # Nuovi clienti (prima comparivano in tutte e due). Sospesi resta qui: sono ex clienti, non trattative.
+    "dealer": [("attivi", "Attivi e a rischio", "clienti", {"fase": "attivi"}),
+               ("sospesi", "Sospesi", "clienti", {"fase": "sospesi"})],
     "proposte": [("trattative", "Trattative", "prospect", {}),
                  ("analisi", "Analisi per proposta", "analisi_proposta", {})],
     "incassi": [("rate", "Rate e pagamenti", "incassi", {}),
@@ -371,12 +370,13 @@ def menu_console():
     # in fondo. Le fasi del dealer sono il segmentato in cima a Dealer (SOTTOMENU["dealer"]), Pacchetti e prezzi una
     # scheda di Ricavi; "Nuovo dealer", "Nuovo ruolo"… stanno nel pulsante "+ Nuovo" (nuovo_console). Indirizzi invariati.
     voci = [voce("Panoramica", "indice", "home", sezione == "panoramica")]
+    in_corso = sezione == "dealer" and fase in ("onboarding", "prova")  # dealer in avvio o in prova: Nuovi clienti
     if puo("acquisizione"):
-        voci.append(voce("Nuovi clienti", "prospect", "bandiera", sezione == "proposte", conta.get("proposte")))
+        voci.append(voce("Nuovi clienti", "prospect", "bandiera", sezione == "proposte" or in_corso,
+                         sum(conta.get(k) or 0 for k in ("proposte", "onboarding", "prova"))))
     if puo("dealer"):
-        tot = sum(conta.get(k) or 0 for k in ("onboarding", "prova", "attivi", "sospesi"))
-        voci.append(voce("Dealer", "clienti", "sede", sezione == "dealer", tot, conta.get("rischio"),
-                         fase="attivi"))
+        voci.append(voce("Dealer", "clienti", "sede", sezione == "dealer" and not in_corso, conta.get("attivi"),
+                         conta.get("rischio"), fase="attivi"))
     if puo("comunicazioni"):
         voci.append(voce("Comunicazioni", "comunicazioni", "chat", sezione == "comunicazioni"))
     if puo("incassi"):
@@ -592,6 +592,8 @@ def clienti():
     fase = request.args.get("fase") or vecchio.get(filtro) or "attivi"
     if fase not in console.NOMI_FASE and fase != "tutti":
         fase = "attivi"
+    if fase in ("onboarding", "prova") and console.puo(g.utente, "acquisizione"):
+        return redirect(url_for("piattaforma.prospect"))  # 16/12/2026: avvio e prova stanno nella bacheca
     solo_rischio = False  # 12/12/2026: attivi e a rischio sempre insieme, in due sezioni
     tipo = request.args.get("tipo") or (filtro if filtro in ("concessionaria", "rivenditore") else "")
     if console.sposta_dealer_getvingo():
@@ -1618,7 +1620,8 @@ def mansione_voce(org_id, ruolo):
     if tipo == "funzione" and chiave in funzioni.CHIAVI:
         cambiato = funzioni.imposta_funzione_mansione(org, ruolo, chiave, attiva, _chi())
         voce = funzioni.NOMI[chiave]
-    elif tipo == "autorizzazione" and chiave in funzioni.NOMI_AUT and base in Utente.RUOLI_INTERNI and base != "admin":
+    elif tipo == "autorizzazione" and chiave in {a[0] for a in funzioni.autorizzazioni_di(base)} and \
+            (base in Utente.RUOLI_INTERNI or base == "fornitore") and base != "admin":
         cambiato = bool(funzioni.imposta_permessi(org, ruolo, {chiave: attiva}, _chi()))
         voce = funzioni.NOMI_AUT[chiave]
     else:
@@ -1646,9 +1649,20 @@ def utente_voce(org_id, utente_id):
         db.session.commit()
         flash(f"{u.nome}: di nuovo come la sua tipologia." if n else "Era già come la sua tipologia.", "ok")
         return redirect(url_for("piattaforma.utente_modifica", org_id=org.id, utente_id=u.id) + "#cosa-puo")
+    if request.form.get("azione") in ("tutte_si", "tutte_no") and u.ruolo != "admin":
+        # 16/12/2026, richiesta dell'utente: un pulsante per accendere o spegnere tutto per questo account
+        accesa = request.form["azione"] == "tutte_si"
+        gruppi, _ = funzioni.attivita_per_account(org, u)
+        n = sum(funzioni.imposta_su_misura(org, u, r["tipo"], r["chiave"], accesa, _chi())
+                for _, voci, _ in gruppi for r in voci if not r.get("fissa") and not (r["tipo"] == "funzione" and r["bloccata"]))
+        if n:
+            console.registra(f"Account {u.email}: tutto {'acceso' if accesa else 'spento'}", org.id)
+        db.session.commit()
+        flash(f"{u.nome}: {'tutto acceso' if accesa else 'tutto spento'} ({n} voci cambiate).", "ok")
+        return redirect(url_for("piattaforma.utente_modifica", org_id=org.id, utente_id=u.id) + "#cosa-puo")
     tipo, chiave, attiva = request.form.get("tipo"), request.form.get("chiave"), request.form.get("attiva") == "1"
     if u.ruolo == "admin" or tipo not in ("funzione", "autorizzazione") or \
-            (tipo == "autorizzazione" and u.ruolo not in Utente.RUOLI_INTERNI):
+            (tipo == "autorizzazione" and u.ruolo not in Utente.RUOLI_INTERNI and u.ruolo != "fornitore"):
         abort(400)
     cambiato = funzioni.imposta_su_misura(org, u, tipo, chiave, attiva, _chi())
     voce = funzioni.NOMI.get(chiave) or funzioni.NOMI_AUT.get(chiave) or chiave

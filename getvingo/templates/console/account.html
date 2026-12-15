@@ -24,11 +24,19 @@
      per la sua tipologia; ciò che cambi qui vale solo per lui (segno "Solo per lui"). #}
   <div class="cs-testa-sez">
     <h2>Cosa può fare {{ u.nome_proprio or u.nome }}</h2>
+    <div class="cs-azioni-sez">
+    {% if u.ruolo != 'admin' %}
+    <form method="post" action="{{ url_for('piattaforma.utente_voce', org_id=org.id, utente_id=u.id) }}" class="cs-tutte">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button class="btn piccolo" name="azione" value="tutte_si">Accendi tutto</button>
+      <button class="btn piccolo" name="azione" value="tutte_no" onclick='return confirm({{ ("Spegnere tutte le funzioni e le autorizzazioni per " ~ u.nome ~ "?")|tojson }})'>Spegni tutto</button></form>
+    {% endif %}
     {% if n_misura %}
     <form method="post" action="{{ url_for('piattaforma.utente_voce', org_id=org.id, utente_id=u.id) }}">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="ripristina">
       <button class="btn piccolo">Come tutti i {{ m.nome }}</button></form>
     {% endif %}
+    </div>
   </div>
   <p class="ios-nota">Ogni interruttore vale <b>solo per questo account</b> e salva subito. Di partenza è come la tipologia {{ m.nome }};
     per cambiarla a tutti i {{ m.nome }} ({{ colleghi }}) vai in <a href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='funzioni', mansione=tipo_u) }}">Funzioni › {{ m.nome }}</a>.</p>

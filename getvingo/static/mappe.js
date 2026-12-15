@@ -28,7 +28,29 @@ window.GetvingoMappa = (function () {
     L.tileLayer(ESRI + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', opz).addTo(mappa);
   }
 
+  // 16/12/2026, richiesta dell'utente: il fumetto dell'auto sulla mappa come una piccola carta
+  function schedaAuto(a, colore) {
+    function el(tag, cls, testo) { var e = document.createElement(tag); if (cls) e.className = cls; if (testo) e.textContent = testo; return e; }
+    var d = el('div', 'mappa-auto');
+    var testa = el('div', 'mappa-auto-testa');
+    if (a.logo) { var img = el('img', 'mappa-auto-logo'); img.src = a.logo; img.alt = ''; testa.appendChild(img); }
+    var nome = el('div', 'mappa-auto-nome'); nome.appendChild(el('b', '', a.titolo));
+    var dati = el('small', '', [a.cond, a.targa, '…' + a.vin8].filter(Boolean).join(' · ')); nome.appendChild(dati);
+    testa.appendChild(nome); d.appendChild(testa);
+    var stato = el('div', 'mappa-auto-stato');
+    var p = el('span', 'mappa-auto-pillola', a.stato); p.style.setProperty('--c', colore || '#00A86B'); stato.appendChild(p);
+    if (a.luogo) stato.appendChild(el('span', '', a.luogo));
+    d.appendChild(stato);
+    if (a.nota) d.appendChild(el('p', 'mappa-auto-nota', a.nota));
+    var az = el('div', 'mappa-auto-azioni');
+    var apri = el('a', 'btn piccolo primario', 'Apri'); apri.href = a.url; az.appendChild(apri);
+    if (a.trova) { var t = el('a', 'btn piccolo', 'Trova l’auto'); t.href = a.trova; az.appendChild(t); }
+    d.appendChild(az);
+    return d;
+  }
+
   return {
+    schedaAuto: schedaAuto,
     google: !!CHIAVE,
     chiave: CHIAVE,
     sfondo: function (mappa) {

@@ -174,6 +174,8 @@ def controlla_sul_posto(sede, lat, lon):
 
 
 def puo_emettere_dal_luogo(veicolo, utente):
+    if not utente.interno and not utente.puo("emettere_ddt"):  # 16/12/2026: autorizzazione del partner
+        return False
     return account_del_luogo(veicolo.sede, utente) or rientro_sul_posto(veicolo, utente)
 
 
@@ -865,7 +867,7 @@ def assegnabili(veicolo, a_sede_id=None, tutti=False):
         sedi.add(a_sede_id)
     esterni = [u for u in Utente.query.filter(Utente.attivo.is_(True), Utente.sede_id.isnot(None))
                if not u.eliminato and u.sede is not None and u.sede.esterna and u.sede.attiva
-               and (tutti or u.sedi_ids & sedi)]  # 15/12/2026: anche le sedi secondarie del partner
+               and (tutti or u.sedi_ids & sedi) and u.puo("prendere_in_carico")]  # 15/12/2026: anche le sedi secondarie del partner
     return sorted(persone, key=lambda u: u.nome) + sorted(esterni, key=lambda u: (u.sede.nome, u.nome))
 
 
@@ -874,6 +876,8 @@ def puo_prendere_in_carico(mov, utente):
     prendi_in_carico). Per i DDT predisposti prima dell'assegnazione: personale interno o il fornitore
     di partenza o di arrivo."""
     if mov.stato != "predisposto":
+        return False
+    if not utente.interno and not utente.puo("prendere_in_carico"):  # 16/12/2026: autorizzazione del partner
         return False
     if mov.assegnato_a_id is not None:
         return utente.id == mov.assegnato_a_id
@@ -884,6 +888,8 @@ def puo_prendere_in_carico(mov, utente):
 
 def prendi_in_carico(mov, utente, conducente, firma_conducente, lat=None, lon=None, mezzo=""):
     """Chi ritira l'auto conferma il DDT già creato dall'ufficio, firma e parte."""
+    if not utente.interno and not utente.puo("prendere_in_carico"):
+        raise Vietato("Il dealer non ti ha dato l'autorizzazione a prendere in carico i DDT.")
     if not puo_prendere_in_carico(mov, utente):
         raise Vietato("Non puoi prendere in carico questo DDT.")
     if lat is None or lon is None:
@@ -973,6 +979,8 @@ def puo_confermare_arrivo(mov, utente):
     registra_arrivo); il fornitore destinatario anche da lontano. In una sede o piazzale della
     concessionaria la ricezione la conferma solo il suo personale (anche se l'auto la porta il fornitore)."""
     if mov.stato != "aperto":
+        return False
+    if not utente.interno and not utente.puo("ricevere"):  # 16/12/2026: autorizzazione del partner
         return False
     return utente.interno or mov.a_sede is None or mov.a_sede.tipo != "propria"
 
@@ -1136,6 +1144,8 @@ def modifica_ddt(ddt, nuovi, utente, assegnato=None):
 
 
 def registra_arrivo(mov, utente, lat=None, lon=None, altrove_id=None, note="", firma=None):
+    if not utente.interno and not utente.puo("ricevere"):
+        raise Vietato("Il dealer non ti ha dato l'autorizzazione a confermare l'arrivo dei veicoli.")
     if not puo_confermare_arrivo(mov, utente):
         if mov.stato == "aperto":
             raise Vietato(f"La ricezione a {mov.a_sede.nome} la conferma la concessionaria, "
@@ -1272,7 +1282,7 @@ def puo_completare_lavorazione(mov, utente):
     if not sede.esterna or mov.veicolo.sede is not sede:
         return False
     # solo l'azienda esterna che fa il lavoro: la concessionaria non può chiuderlo al suo posto
-    return sede.id in utente.sedi_ids
+    return sede.id in utente.sedi_ids and utente.puo("fine_lavori")
 
 
 ORE_RITIRO_RIENTRO = 72
@@ -1907,6 +1917,8 @@ def rispondi_sollecito(sollecito, utente, risposta, nuova_stima=None):
     mov = sollecito.movimento
     if utente.interno or not puo_gestire_lavorazione(mov, utente):
         raise Vietato("Risponde il partner che ha l'auto.")
+    if not utente.puo("rispondere_solleciti"):
+        raise Vietato("Il dealer non ti ha dato l'autorizzazione a rispondere ai solleciti.")
     risposta = (risposta or "").strip()[:500]
     if not risposta:
         raise Vietato("Scrivi il motivo del ritardo.")
@@ -1951,6 +1963,8 @@ def ultimo_vettore_id(utente):
 
 def segnala_danno(veicolo, utente, zona, descrizione, foto, movimento=None):
     """foto: nomi dei file già salvati nella cartella foto."""
+    if not utente.interno and not utente.puo("segnalare_danni"):
+        raise Vietato("Il dealer non ti ha dato l'autorizzazione a segnalare i danni.")
     if zona not in Danno.ZONE:
         raise Vietato("Indica in che zona dell'auto è il danno.")
     # la descrizione è facoltativa (12/11/2026): foto e zona bastano a capire

@@ -136,13 +136,6 @@
       var el = document.createElement('i'); el.className = fase; document.body.appendChild(el);
       var c = getComputedStyle(el).getPropertyValue('--fase').trim() || '#00A86B'; el.remove(); return c;
     }
-    function popup(titolo, sotto, url, link) {
-      var d = document.createElement('div');
-      var b = document.createElement('b'); b.textContent = titolo; d.appendChild(b);
-      var s = document.createElement('div'); s.textContent = sotto; d.appendChild(s);
-      if (url) { var a = document.createElement('a'); a.href = url; a.textContent = link; d.appendChild(a); }
-      return d;
-    }
     var strato_piazzali = L.featureGroup(), strato_auto = L.featureGroup();
     piazzali.forEach(function (p) {
       L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', html: '<div class="marker-sede">' + p.n + '</div>', iconSize: [36, 36], iconAnchor: [18, 18] }) })
@@ -152,7 +145,7 @@
     auto.forEach(function (a) {
       marcatori[a.id] = L.circleMarker([a.lat, a.lon], { radius: 11, color: '#fff', weight: 3, fillColor: colore(a.fase), fillOpacity: 1 })
         .bindTooltip(a.titolo, { direction: 'top', offset: [0, -10], className: 'etichetta-mappa' })
-        .bindPopup(popup(a.titolo, a.sotto + ' · ' + a.stato, a.url, 'Apri scheda →')).addTo(strato_auto);
+        .bindPopup(GetvingoMappa.schedaAuto(a, colore(a.fase)), { className: 'popup-auto', minWidth: 240, maxWidth: 300 }).addTo(strato_auto);
     });
     // "Sulla mappa" dall'elenco: la mappa va sull'auto e la evidenzia
     // 13/11/2026: ricliccando lo stesso pulsante la mappa torna com'era all'inizio (tutte le sedi)

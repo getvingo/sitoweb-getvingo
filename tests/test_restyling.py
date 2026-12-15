@@ -153,10 +153,11 @@ class TestConsoleFase2(Base):
         self.assertIn("<b>Dealer</b>", barra)  # 16/12/2026: + Nuovo a gruppi (Clienti · Dealer)
 
     def test_fasi_come_segmentato_in_dealer(self):
-        pagina = self.c.get("/piattaforma/clienti?fase=prova").get_data(as_text=True)
+        pagina = self.c.get("/piattaforma/clienti?fase=attivi").get_data(as_text=True)
         self.assertIn("cs-sottomenu", pagina)
-        for fase in ("Onboarding", "In prova", "Attivi e a rischio", "Sospesi"):
+        for fase in ("Attivi e a rischio", "Sospesi"):  # 16/12/2026: avvio e prova stanno in Nuovi clienti
             self.assertIn(fase, pagina)
+        self.assertEqual(self.c.get("/piattaforma/clienti?fase=prova").status_code, 302)
         self.assertIn("Pacchetti e prezzi", self.c.get("/piattaforma/incassi").get_data(as_text=True))
 
     def test_proposta_nuovo_aspetto_nella_demo(self):

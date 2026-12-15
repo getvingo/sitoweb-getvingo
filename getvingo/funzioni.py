@@ -555,7 +555,23 @@ AUTORIZZAZIONI = [
     ("fissare_consegne", "Fissare le consegne", "Appuntamenti nel calendario delle consegne al cliente.", "consegne"),
     ("statistiche", "Vedere le statistiche", "Senza la sezione Persone, che resta all'amministratore.", "statistiche"),
 ]
-NOMI_AUT = {a[0]: a[1] for a in AUTORIZZAZIONI}
+# 16/12/2026, richiesta dell'utente ("nei partner lavorazioni non vedo come attivare o disattivare tutto, per esempio la
+# presa in carico dei DDT assegnati e partire"): cosa può fare una persona di un partner. Di base tutto sì.
+AUTORIZZAZIONI_PARTNER = [
+    ("prendere_in_carico", "Prendere in carico i DDT assegnati e partire", "Il ritiro preparato per lui: firma, scorre e parte con il veicolo.", None),
+    ("emettere_ddt", "Far partire un veicolo con un DDT nuovo", "Dal tocco dell'adesivo, verso un altro luogo; anche il rientro fatto sul posto.", None),
+    ("ricevere", "Confermare l'arrivo dei veicoli", "Chiude il DDT quando il veicolo arriva da lui.", None),
+    ("fine_lavori", "Segnare i lavori finiti", "E preparare il DDT di rientro verso il dealer.", "lavorazioni"),
+    ("rispondere_solleciti", "Rispondere ai solleciti", "Motivo del ritardo e nuova fine prevista.", "lavorazioni"),
+    ("segnalare_danni", "Segnalare danni", "Con foto e zona del veicolo.", "danni"),
+]
+NOMI_AUT = {a[0]: a[1] for a in AUTORIZZAZIONI + AUTORIZZAZIONI_PARTNER}
+CHIAVI_PARTNER = {a[0] for a in AUTORIZZAZIONI_PARTNER}
+
+
+def autorizzazioni_di(base):
+    """Le autorizzazioni che valgono per una tipologia: quelle del partner o quelle dei dipendenti."""
+    return AUTORIZZAZIONI_PARTNER if base == "fornitore" else AUTORIZZAZIONI
 
 
 # 12/12/2026: cosa fa ogni tipologia, in una riga (modulo "Aggiungi account" della dashboard amministratore)
@@ -572,6 +588,8 @@ DESCR_RUOLI = {
 
 def permessi_di_base(ruolo):
     from .models import Utente
+    if ruolo == "fornitore":
+        return {a[0]: True for a in AUTORIZZAZIONI_PARTNER}
     return {a[0]: ruolo == "admin" or ruolo in Utente.PERMESSI.get(a[0], ()) for a in AUTORIZZAZIONI}
 
 
@@ -593,8 +611,10 @@ def puo(utente, azione):
     from flask import has_app_context
     from .models import Utente
     org = utente.organizzazione
+    if azione in CHIAVI_PARTNER and utente.ruolo != "fornitore":
+        return False
     if org is None or not has_app_context():
-        return utente.ruolo in Utente.PERMESSI.get(azione, ())
+        return utente.ruolo == "fornitore" if azione in CHIAVI_PARTNER else utente.ruolo in Utente.PERMESSI.get(azione, ())
     tipo = chiave_di(utente)
     mio = su_misura(org, utente.id)
     chiave = (org.id, tipo, utente.id if mio else None)
@@ -611,7 +631,7 @@ def puo(utente, azione):
                 spente.discard(k)
             else:
                 spente.add(k)
-        for k, _, _, funzione in AUTORIZZAZIONI:  # funzione spenta = autorizzazione che non vale
+        for k, _, _, funzione in autorizzazioni_di(base_di(tipo, org) or utente.ruolo):  # funzione spenta = autorizzazione che non vale
             if funzione is not None and (not st.get(funzione, True) or funzione in spente):
                 perm[k] = False
         cache[chiave] = perm
@@ -678,7 +698,7 @@ def imposta_su_misura(org, utente, tipo, chiave, accesa_per_lui, chi):
         della_tipologia = stato(org).get(chiave, True) and chiave not in mansioni(org).get(ruolo, {}).get("spente", [])
         campo = "funzioni"
     else:
-        if chiave not in NOMI_AUT:
+        if chiave not in permessi(org, ruolo):
             return False
         della_tipologia = permessi(org, ruolo).get(chiave, False)
         campo = "permessi"
@@ -774,7 +794,8 @@ def attivita_per_mansione(org, ruolo):
     st = stato(org)
     m = mansioni(org).get(ruolo, {"spente": []})
     base = base_di(ruolo, org) or ruolo
-    perm = permessi(org, ruolo) if base in Utente.RUOLI_INTERNI else {}
+    con_aut = base in Utente.RUOLI_INTERNI or base == "fornitore"
+    perm = permessi(org, ruolo) if con_aut else {}
     in_tutti = [k for k in CHIAVI if piani and all(k in acc for _, acc in piani)]
 
     def gruppo_di(funzione):
@@ -787,8 +808,8 @@ def attivita_per_mansione(org, ruolo):
         righe.append(dict(tipo="funzione", chiave=chiave, nome=nome, descrizione=descr, icona=icona,
                           attiva=st[chiave] and chiave not in m["spente"], bloccata=not st[chiave],
                           gruppo=gruppo_di(chiave)))
-    if base in Utente.RUOLI_INTERNI:
-        for chiave, nome, descr, funzione in AUTORIZZAZIONI:
+    if con_aut:
+        for chiave, nome, descr, funzione in autorizzazioni_di(base):
             spenta = funzione is not None and (not st[funzione] or funzione in m["spente"])
             righe.append(dict(tipo="autorizzazione", chiave=chiave, nome=nome, descrizione=descr, icona="chiave",
                               attiva=perm.get(chiave, False) and not spenta, bloccata=spenta, fissa=base == "admin",

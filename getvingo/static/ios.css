@@ -2477,3 +2477,29 @@ dialog.benvenuto { max-width: 520px; }
   .info-btn { position: relative; }
   .info-btn::after { content: ""; position: absolute; inset: -10px; }
 }
+/* Grafici a barre della console (16/12/2026, "sistema Getvingo · questo mese"): le date stavano nella stessa colonna
+   della barra e la accorciavano (barre a altezze diverse, date mescolate alle barre). Ora ogni colonna ha la zona della
+   barra e sotto una riga fissa per la data, che può uscire nella colonna accanto (vuota). Senza dati: una riga. */
+.cs-barre { height: 136px; gap: var(--sp-1); }
+.cs-barra { display: grid; grid-template-rows: minmax(0, 1fr) 16px; justify-items: stretch; gap: var(--sp-1); height: 100%; }
+.cs-barra i { align-self: end; }
+.cs-barra small { justify-self: center; white-space: nowrap; line-height: 16px; }
+.cs-grafico-vuoto { margin: 0; padding: var(--sp-6) 0; color: var(--ios-testo-2); font-size: 13px; border-top: 1px dashed var(--ios-separatore); }
+/* Fumetto dell'auto sulla mappa (16/12/2026, richiesta dell'utente): una piccola carta come le righe dello Stock. */
+.leaflet-popup.popup-auto .leaflet-popup-content-wrapper { border-radius: var(--ios-r-carta); padding: 0; background: var(--ios-superficie); color: var(--ios-testo); box-shadow: var(--ios-ombra-3); }
+.leaflet-popup.popup-auto .leaflet-popup-content { margin: 0; width: auto !important; }
+.leaflet-popup.popup-auto .leaflet-popup-tip { background: var(--ios-superficie); }
+.leaflet-popup.popup-auto a.leaflet-popup-close-button { top: var(--sp-2); right: var(--sp-2); }
+.mappa-auto { display: grid; gap: var(--sp-3); padding: var(--sp-4); font-size: 14px; line-height: 1.35; }
+.mappa-auto-testa { display: flex; align-items: center; gap: var(--sp-3); padding-right: var(--sp-6); }
+.mappa-auto-logo { width: 32px; height: 32px; object-fit: contain; flex: none; border-radius: 8px; background: #fff; padding: var(--sp-1); }
+.mappa-auto-nome { display: grid; gap: 2px; min-width: 0; }
+.mappa-auto-nome b { font-size: 15px; }
+.mappa-auto-nome small { font-size: 12px; color: var(--ios-testo-2); font-variant-numeric: tabular-nums; }
+.mappa-auto-stato { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); font-size: 13px; color: var(--ios-testo-2); }
+.mappa-auto-pillola { display: inline-flex; align-items: center; gap: var(--sp-1); padding: 2px var(--sp-2); border-radius: 999px; font-size: 12px; font-weight: 600;
+  color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); }
+.mappa-auto-pillola::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.mappa-auto-nota { margin: 0; font-size: 12px; color: var(--arancio-testo); }
+.mappa-auto-azioni { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
+.mappa-auto-azioni .btn { justify-content: center; min-height: 40px; margin: 0; }

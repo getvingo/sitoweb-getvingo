@@ -1327,7 +1327,14 @@ def _dati_mappa(risultati):
                      "sotto": (v.targa or "VIN …" + v.vin[-8:]) + (" · posizione del luogo, non ancora la sua" if stimata else "")
                               + (" · spostata senza DDT: ultima posizione regolare, da regolarizzare" if fuori else ""),
                      "url": url_for("main.veicolo", veicolo_id=v.id), "trova": url_for("main.trova", veicolo_id=v.id),
-                     "id": v.id})
+                     "id": v.id,
+                     # 16/12/2026, richiesta dell'utente: fumetto dell'auto come una piccola carta (logo, condizione,
+                     # targa e telaio, stato col suo colore e luogo, avviso a parte, due pulsanti)
+                     "logo": marchi.url(v.marca), "targa": v.targa or "", "vin8": v.vin[-8:],
+                     "cond": Veicolo.CONDIZIONI.get(v.condizione or "", ""),
+                     "luogo": v.sede.nome if v.stato == "in_sede" and v.sede is not None else "",
+                     "nota": ("Spostata senza DDT: è sull'ultima posizione regolare, da regolarizzare" if fuori else
+                              "Posizione del luogo: il veicolo non ha ancora la sua" if stimata else "")})
     # tutti i piazzali con la posizione, anche vuoti, più i luoghi dove ci sono auto ferme
     luoghi = {v.sede for v in risultati if v.sede is not None and v.stato == "in_sede"}
     luoghi |= set(Sede.query.filter(Sede.attiva.is_(True), Sede.tipo == "propria", Sede.lat.isnot(None)))

@@ -775,7 +775,8 @@ class TestAssistenteIA(Base):
         import os
         os.environ.pop("ANTHROPIC_API_KEY", None)
         pagina = self.c.get("/").get_data(as_text=True)
-        self.assertIn('id="trova-testo"', pagina)
+        self.assertNotIn('id="trova-testo"', pagina)  # 16/12/2026: doppione di Cerca ⌘K, tolta
+        self.assertIn('id="palette"', pagina)
         self.assertNotIn('id="chat-msg"', pagina)
 
     def test_trova_auto_ddt_e_adesivi(self):
@@ -5923,11 +5924,11 @@ class TestConsole8Dicembre(TestConsoleGetvingo):
             db.session.add(Prospect(nome="Autosalone Vinto", fase="vinta"))
             db.session.add(Prospect(nome="Autosalone Aperto", fase="contattata"))
             db.session.commit()
-        onb = self.c.get("/piattaforma/clienti?fase=onboarding").get_data(as_text=True)
-        self.assertIn("Altra Auto S.r.l.", onb)          # appena creato: avvio non finito
-        self.assertIn("Manca:", onb)
+        # 16/12/2026: avvio e prova non stanno più in Dealer ma nella bacheca di Nuovi clienti
+        onb = self.c.get("/piattaforma/clienti?fase=onboarding", follow_redirects=True).get_data(as_text=True)
+        self.assertIn("Altra Auto S.r.l.", onb)          # appena creato: colonna Avvio
         self.assertIn("Autosalone Vinto", onb)           # trattativa vinta, dealer da creare
-        self.assertNotIn("Autosalone Aperto", onb)
+        self.assertIn("Crea il dealer", onb)
         self.assertNotIn("Altra Auto S.r.l.", self.c.get("/piattaforma/clienti?fase=attivi").get_data(as_text=True)
                          .split('class="cs-carte"')[1])
         # 14/12/2026 (rifacimento fase 2, menu approvato): una voce Dealer col numero, le fasi nel segmentato in cima
@@ -5935,18 +5936,18 @@ class TestConsole8Dicembre(TestConsoleGetvingo):
         for voce in ("Nuovi clienti", "Dealer", "Ricavi", "Demo", "Impostazioni"):
             self.assertIn(f"<span>{voce}</span>", barra)
         self.assertIn('class="bl-conta"', barra)
-        self.assertIn("aria-current=page", barra.split("<span>Dealer</span>")[0].rsplit("<a ", 1)[1])
-        sotto = onb.split('aria-label="Sottomenu"')[1].split("</nav>")[0]
-        for voce in ("Onboarding", "In prova", "Attivi e a rischio", "Sospesi"):
+        self.assertIn("aria-current=page", barra.split("<span>Nuovi clienti</span>")[0].rsplit("<a ", 1)[1])
+        sotto = self.c.get("/piattaforma/clienti?fase=attivi").get_data(as_text=True).split('aria-label="Sottomenu"')[1].split("</nav>")[0]
+        for voce in ("Attivi e a rischio", "Sospesi"):
             self.assertIn(voce, sotto)
-        self.assertIn("aria-current=page>Onboarding", sotto)
+        self.assertNotIn("Onboarding", sotto)
         self.c.post(f"/piattaforma/{self.org2}/stato", data={"azione": "sospendi"})
         with self.app.app_context():
             o = db.session.get(Organizzazione, self.org2)
             o.attiva = False
             db.session.commit()
         self.assertIn("Altra Auto S.r.l.", self.c.get("/piattaforma/clienti?fase=sospesi").get_data(as_text=True))
-        for url in ("/piattaforma/clienti", "/piattaforma/clienti?filtro=rischio", "/piattaforma/clienti?fase=prova",
+        for url in ("/piattaforma/clienti", "/piattaforma/clienti?filtro=rischio", "/piattaforma/clienti?fase=sospesi",
                     "/piattaforma/clienti?fase=tutti&tipo=rivenditore", "/piattaforma/clienti?fase=attivi&rischio=1"):
             self.assertEqual(self.c.get(url).status_code, 200, url)
         scheda = self.c.get(f"/piattaforma/cliente/{self.org2}").get_data(as_text=True)
@@ -6927,3 +6928,41 @@ class TestConsoleRipensata(TestConsoleGetvingo):
         pag = self.c.get("/piattaforma/cliente/1").get_data(as_text=True)
         self.assertIn("Per Test S.r.l.", pag)
         self.assertIn("#nuovo-pagamento", pag)
+
+
+class TestRichieste16DicembreSera(TestConsoleGetvingo):
+    """16/12/2026: autorizzazioni dei partner (presa in carico e partenza…) anche per singolo account, Accendi/Spegni
+    tutto, Dealer solo attivi (avvio e prova in Nuovi clienti)."""
+    def _carr(self):
+        from getvingo.models import Utente
+        with self.app.app_context():
+            return Utente.query.execution_options(tutte_le_organizzazioni=True).filter_by(email="carr@t.it").one().id
+
+    def _puo(self, uid, azione):
+        from getvingo.models import Utente
+        with self.app.test_request_context():
+            g.org_id = 1
+            return db.session.get(Utente, uid).puo(azione)
+
+    def test_partner_con_le_sue_autorizzazioni(self):
+        uid = self._carr()
+        pag = self.c.get(f"/piattaforma/1/utente/{uid}").get_data(as_text=True)
+        for testo in ("Prendere in carico i DDT assegnati e partire", "Far partire un veicolo con un DDT nuovo",
+                      "Confermare l&#39;arrivo dei veicoli", "Segnare i lavori finiti", "Accendi tutto", "Spegni tutto"):
+            self.assertIn(testo, pag)
+        self.assertTrue(self._puo(uid, "prendere_in_carico"))
+        self.c.post(f"/piattaforma/1/utente/{uid}/voce", data={"tipo": "autorizzazione", "chiave": "prendere_in_carico", "attiva": "0"})
+        self.assertFalse(self._puo(uid, "prendere_in_carico"))
+        self.assertTrue(self._puo(uid, "ricevere"))
+        self.c.post(f"/piattaforma/1/utente/{uid}/voce", data={"azione": "tutte_no"})
+        self.assertFalse(self._puo(uid, "ricevere"))
+        self.c.post(f"/piattaforma/1/utente/{uid}/voce", data={"azione": "tutte_si"})
+        self.assertTrue(self._puo(uid, "prendere_in_carico"))
+        self.assertFalse(self._puo(self._id(Utente, email="autista@t.it"), "prendere_in_carico"))  # solo per i partner
+
+    def test_dealer_solo_attivi(self):
+        r = self.c.get("/piattaforma/clienti?fase=onboarding")
+        self.assertEqual(r.status_code, 302)
+        self.assertIn("/piattaforma/nuovi-clienti", r.headers["Location"])
+        pag = self.c.get("/piattaforma/clienti?fase=attivi").get_data(as_text=True)
+        self.assertNotIn(">Onboarding<", pag)

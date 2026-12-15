@@ -100,15 +100,9 @@
     });
     var STILE = { radius: 11, color: '#fff', weight: 3, fillOpacity: 1 }, STILE_SCELTA = { radius: 16, color: '#fff', weight: 5 };
     auto.forEach(function (a) {
-      var d = document.createElement('div');
-      var b = document.createElement('b'); b.textContent = a.titolo; d.appendChild(b);
-      var s = document.createElement('div'); s.textContent = a.sotto + ' · ' + a.stato; d.appendChild(s);
-      var r = document.createElement('div'); r.className = 'popup-azioni';
-      var l = document.createElement('a'); l.href = a.url; l.textContent = 'Apri →'; r.appendChild(l);
-      var t = document.createElement('a'); t.href = a.trova; t.textContent = 'Trova l’auto →'; r.appendChild(t);
-      d.appendChild(r);
       var colore_fase = colore(a.fase);
-      segni[a.id] = L.circleMarker([a.lat, a.lon], L.extend({ fillColor: colore_fase }, STILE)).bindPopup(d);
+      segni[a.id] = L.circleMarker([a.lat, a.lon], L.extend({ fillColor: colore_fase }, STILE))
+        .bindPopup(GetvingoMappa.schedaAuto(a, colore_fase), { className: 'popup-auto', minWidth: 240, maxWidth: 300 });
       segni[a.id].colore = colore_fase;
     });
     function strati() {

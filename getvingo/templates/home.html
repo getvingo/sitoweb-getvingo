@@ -61,17 +61,8 @@
           {% for s in sedi %}<option value="{{ s.id }}" {{ 'selected' if sede_id == s.id }}>{{ s.nome }}</option>{% endfor %}
         </select>
       </form>
-      <section class="chiedi trova y-cerca" id="trova" role="search">
-        <form class="chiedi-barra" id="trova-form" action="{{ url_for('main.cerca') }}">
-          {{ i('cerca', 's') }}
-          <input id="trova-testo" name="q" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search"
-                 placeholder="Cerca VIN, targa o DDT" aria-label="Cerca VIN, targa o DDT"
-                 role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="trova-risultati">
-          <button type="button" class="btn-mic-piccolo" id="trova-mic" aria-label="Detta cosa cercare">{{ i('mic', 's') }}</button>
-        </form>
-        <div class="trova-risultati" id="trova-risultati" role="listbox" aria-label="Risultati" hidden></div>
-        <p class="nascosto" id="trova-stato" role="status" aria-live="polite"></p>
-      </section>
+      {# 16/12/2026, richiesta dell'utente: la barra Trova era un doppione di Cerca ⌘K della barra laterale (stessi veicoli,
+         DDT e adesivi): tolta. La ricerca è una sola, da ogni pagina. #}
     </div>
   </header>
 
@@ -222,7 +213,7 @@
   });
   if (window.matchMedia('(min-width: 1024px)').matches) setInterval(function () {
     var cerca = document.getElementById('trova-testo');
-    if (document.visibilityState === 'visible' && !(cerca && cerca.value) && !document.querySelector('.bl-utente[open]')) location.reload();
+    if (document.visibilityState === 'visible' && !(cerca && cerca.value) && !document.querySelector('.bl-utente[open], dialog[open]')) location.reload();
   }, 60000);
 </script>
 <script>
