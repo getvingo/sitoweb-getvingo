@@ -193,6 +193,29 @@
     });
   }
 
+  // ---------------------------------------------------------------- riepilogo da condividere (WhatsApp, email…)
+  var condividi = pz.querySelector('[data-pz-condividi]'), testoC = pz.querySelector('[data-pz-testo-condividi]');
+  if (condividi && testoC) {
+    condividi.addEventListener('click', function () {
+      var t = testoC.value;
+      if (navigator.share) { navigator.share({ title: 'Riepilogo di giornata', text: t }).catch(function () {}); return; }
+      (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () {
+        avvisa('Riepilogo copiato: incollalo dove vuoi');
+      }, function () { testoC.hidden = false; testoC.select(); });
+    });
+  }
+
+  // ---------------------------------------------------------------- centro di comando: si aggiorna da solo
+  var agg = pz.querySelector('[data-pz-aggiorna]');
+  if (agg) {
+    var secondi = parseInt(agg.dataset.pzAggiorna, 10) || 120, partito = Date.now();
+    setInterval(function () {
+      // solo se la pagina è in vista e nessuno sta scrivendo
+      if (document.hidden || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) return;
+      if (Date.now() - partito >= secondi * 1000) location.reload();
+    }, 5000);
+  }
+
   // ---------------------------------------------------------------- veicolo
   var mini = document.getElementById('pz-mini-mappa');
   if (mini && window.L) {

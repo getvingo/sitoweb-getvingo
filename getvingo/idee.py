@@ -184,8 +184,13 @@ def riepilogo():
                                                   RiepilogoGiornata.inviato_at.isnot(None),
                                                   RiepilogoGiornata.utente_id != g.utente.id).all())
     sede = _sede_di_lavoro()
+    adesso_ritardi = ritardi()
+    storico = (RiepilogoGiornata.query.filter(RiepilogoGiornata.utente_id == g.utente.id,
+                                              RiepilogoGiornata.giorno < adesso().date())
+               .order_by(RiepilogoGiornata.giorno.desc()).limit(7).all())
     return render_template("idee/riepilogo.html", rep=rep, voci=voci, altri=altri, tocchi=tocchi, persone=persone,
-                           ritardi=ritardi(), inviati=inviati, sede=sede, oggi=adesso(),
+                           ritardi=adesso_ritardi, inviati=inviati, sede=sede, oggi=adesso(), storico=storico,
+                           testo=testo_riepilogo(rep, voci, adesso_ritardi, sede),
                            data_lunga=dashboard.data_lunga(adesso().date()), VOCI=dict(VOCI))
 
 
@@ -244,6 +249,16 @@ def compiti_comando():
             out.append({"cat": "ddt", "ico": "pin", "chi": "Spostata senza DDT",
                         "titolo": f"{v.descrizione} trovata a {servizi._distanza_leggibile(v.fuori_posto)} da {v.sede.nome}",
                         "tre": [], "azione": "Regolarizza", "url": url_for("main.regolarizza", veicolo_id=v.id), "peso": 0})
+    oggi = adesso().date()
+    for v in Veicolo.query.filter(Veicolo.stato != "consegnato", Veicolo.consegna_prevista_at.isnot(None)).all():
+        if v.consegna_prevista_at.date() == oggi:
+            pronta = v.da_consegnare
+            out.append({"cat": "consegne", "ico": "bandiera", "chi": f"Consegna alle {v.consegna_prevista_at:%H:%M}",
+                        "titolo": f"{v.descrizione}: {'pronta, consegnala' if pronta else 'non è ancora pronta'}",
+                        "tre": [("Stato", Veicolo.FASI[v.fase]), ("Dove", v.sede.nome if v.sede else "—"),
+                                ("Telaio", "…" + (v.vin or "")[-8:])],
+                        "azione": "Apri il veicolo", "url": url_for("idee.veicolo", veicolo_id=v.id),
+                        "peso": 1 if pronta else 0})
     out.sort(key=lambda x: x["peso"])
     return out
 
@@ -290,7 +305,7 @@ def comando():
               "ddt_oggi": Ddt.query.filter(Ddt.emesso_at >= dal, Ddt.emesso_at < al, Ddt.annullato_at.is_(None)).count()}
     compiti = compiti_comando()
     return render_template("idee/comando.html", compiti=compiti, conta=Counter(c["cat"] for c in compiti),
-                           mappa=mappa, numeri=numeri)
+                           mappa=mappa, numeri=numeri, aggiornato=adesso())
 
 
 # ---------------------------------------------------------------- Veicolo
@@ -299,6 +314,21 @@ def comando():
 @bp.route("/veicolo/<int:veicolo_id>")
 def veicolo(veicolo_id=None):
     ultimi = Veicolo.query.filter(Veicolo.stato != "consegnato").order_by(Veicolo.creato_at.desc()).limit(6).all()
+    q = (request.args.get("q") or "").strip()
+    if q and veicolo_id is None:
+        # ogni parola deve stare in telaio, targa, marca, modello o colore (come Cerca)
+        trovati = []
+        for x in Veicolo.query.filter(Veicolo.stato != "consegnato").all():
+            testo = " ".join(str(y or "") for y in (x.vin, x.targa, x.marca, x.modello, x.versione, x.colore)).lower()
+            if all(p.lower() in testo for p in q.split()):
+                trovati.append(x)
+        if len(trovati) == 1:
+            return redirect(url_for("idee.veicolo", veicolo_id=trovati[0].id))
+        if not trovati:
+            flash(f"Nessun veicolo in stock con «{q}».", "errore")
+        else:
+            ultimi = trovati[:12]
+            flash(f"{len(trovati)} veicoli con «{q}»: scegli a destra.", "ok")
     if veicolo_id is not None:
         v = Veicolo.query.filter_by(id=veicolo_id).first_or_404()
     elif ultimi:
@@ -315,7 +345,7 @@ def veicolo(veicolo_id=None):
     storia = [{"at": a.at, "chi": a.utente.nome if a.utente else "—", "frase": dashboard._frase(a)}
               for a in Azione.query.filter(Azione.veicolo_id == v.id, Azione.ripristinata_at.is_(None))
               .order_by(Azione.at.desc()).limit(5)]
-    return render_template("idee/veicolo.html", v=v, ultimi=ultimi, prep=prep, passi=passi, tocco=tocco, tag=tag,
+    return render_template("idee/veicolo.html", v=v, ultimi=ultimi, prep=prep, q=q, passi=passi, tocco=tocco, tag=tag,
                            giorni=(adesso() - v.creato_at).days if v.creato_at else None, lat=lat, lon=lon,
                            storia=storia, colore=colore_hex, TAG_FASE=TAG_FASE, FASI=Veicolo.FASI)
 
@@ -345,13 +375,15 @@ def numeri():
     serie_stock = [in_stock(f) for f in fine_giorno]
     attive = dashboard.attive(None)
     eta = [(ora - v.creato_at).days for v in attive if v.creato_at]
-    # entrate e consegne degli ultimi 7 giorni
-    giorni = [oggi - timedelta(days=d) for d in range(6, -1, -1)]
+    # entrate e consegne degli ultimi 7 o 30 giorni
+    periodo = 30 if request.args.get("giorni") == "30" else 7
+    giorni = [oggi - timedelta(days=d) for d in range(periodo - 1, -1, -1)]
     entrate = [sum(1 for c, k, s in tutte if c and c.date() == d) for d in giorni]
     consegne = [sum(1 for c, k, s in tutte if s == "consegnato" and k and k.date() == d) for d in giorni]
     alto = max(entrate + consegne + [1])
     def xy(serie):
-        return [(30 + i * 80, round(165 - 135 * n / alto)) for i, n in enumerate(serie)]
+        passo = 480 / max(1, len(serie) - 1)
+        return [(round(30 + i * passo, 1), round(165 - 135 * n / alto)) for i, n in enumerate(serie)]
     p_entrate, p_consegne = xy(entrate), xy(consegne)
     # DDT del mese contro lo stesso periodo del mese scorso
     inizio = datetime(oggi.year, oggi.month, 1)
@@ -385,7 +417,121 @@ def numeri():
         "idee/numeri.html", n_stock=len(attive), delta_stock=serie_stock[-1] - serie_stock[0], punti_stock=_punti(serie_stock),
         giorni_medi=round(sum(eta) / len(eta)) if eta else 0, pct_tempi=round(100 * entro / finiti) if finiti else None,
         finiti=finiti, ddt_mese=ddt_mese, ddt_prima=ddt_prima, punti_ddt=_punti(serie_ddt),
-        giorni=[dashboard.GIORNI_BREVI[d.weekday()].capitalize() for d in giorni], entrate=entrate, consegne=consegne,
+        giorni=[(dashboard.GIORNI_BREVI[d.weekday()].capitalize() if periodo == 7 else f"{d.day}/{d.month}") for d in giorni],
+        periodo=periodo, entrate=entrate, consegne=consegne,
         p_entrate=p_entrate, p_consegne=p_consegne, lav=lav, puntuali=puntuali, stati=stati, FASI=Veicolo.FASI,
         tocchi=tocchi, con_adesivo=con_adesivo, ritardi=ritardi(), nome=getattr(g.utente, "nome_proprio", g.utente.nome),
         ora=ora)
+
+
+# ---------------------------------------------------------------- Flusso dei veicoli (15/12/2026, seconda tornata)
+
+COLONNE_FLUSSO = (("lavorazione", "Dai partner"), ("da_ritirare", "Da ritirare"), ("in_viaggio", "In viaggio"),
+                  ("preparazione", "In preparazione"), ("pronta", "Pronte per la consegna"))
+
+
+def _carta_flusso(v, fase, ora):
+    """Una carta del flusso: cosa, dove, da quanto, ed eventuale ritardo (che la porta in cima alla colonna)."""
+    dal = v.stato_dal
+    giorni = (ora - dal).days if dal else None
+    allarme, nota = "", ""
+    if fase in ("lavorazione", "da_ritirare"):
+        m = v.arrivo_qui
+        if m and m.con_lavorazione and not m.lavorazione_completata_at:
+            if m.giorni_ritardo:
+                allarme = f"{m.giorni_ritardo} g di ritardo"
+            elif m.lavorazione_prevista_at:
+                nota = f"fine prevista {m.lavorazione_prevista_at:%d/%m}"
+        if fase == "da_ritirare":
+            p = v.movimento_predisposto
+            nota = f"ritiro: {p.assegnato_a.nome}" if p and p.assegnato_a else "manca il DDT di rientro"
+            if not p:
+                allarme = allarme or "manca il DDT di rientro"
+    elif fase == "in_viaggio":
+        m = v.movimento_aperto
+        if m:
+            nota = f"verso {m.a_sede.nome}"
+            rit = servizi.viaggio_in_ritardo(m) or 0
+            if rit > 60:
+                allarme = f"in ritardo di {_durata(rit)}"
+    elif fase == "preparazione":
+        p = v.preparazione_attiva
+        if p:
+            nota = f"{p.avanzamento}% · {(p.prossima_fase or 'pronta').lower()}"
+            if p.pronta_entro_at and p.pronta_entro_at < ora:
+                allarme = f"doveva essere pronta il {p.pronta_entro_at:%d/%m %H:%M}"
+    elif fase == "pronta" and v.consegna_prevista_at:
+        nota = f"consegna {v.consegna_prevista_at:%d/%m %H:%M}"
+        if v.consegna_prevista_at.date() == ora.date():
+            allarme = "consegna oggi"
+    luogo = v.sede.nome if v.sede else ""
+    return {"v": v, "giorni": giorni, "allarme": allarme, "nota": nota, "luogo": luogo,
+            "url": url_for("idee.veicolo", veicolo_id=v.id)}
+
+
+@bp.route("/flusso")
+def flusso():
+    ora = adesso()
+    colonne = {k: [] for k, _ in COLONNE_FLUSSO}
+    in_sede = 0
+    for v in Veicolo.query.filter(Veicolo.stato != "consegnato").all():
+        f = v.fase
+        if f in colonne:
+            colonne[f].append(_carta_flusso(v, f, ora))
+        elif f == "in_sede":
+            in_sede += 1
+    if not funzioni.del_dealer("preparazione"):
+        colonne.pop("preparazione", None)
+    for carte in colonne.values():
+        carte.sort(key=lambda c: (not c["allarme"], -(c["giorni"] or 0)))
+    oggi = ora.date()
+    consegnate_oggi = Veicolo.query.filter(Veicolo.stato == "consegnato",
+                                           Veicolo.consegnato_at >= datetime.combine(oggi, time.min)).count()
+    return render_template("idee/flusso.html", colonne=[(k, n, colonne[k]) for k, n in COLONNE_FLUSSO if k in colonne],
+                           in_sede=in_sede, consegnate_oggi=consegnate_oggi,
+                           allarmi=sum(1 for c in colonne.values() for x in c if x["allarme"]))
+
+
+# ---------------------------------------------------------------- Stock che invecchia
+
+FASCE = ((0, 30, "fino a 30 giorni"), (31, 60, "31–60 giorni"), (61, 90, "61–90 giorni"), (91, None, "oltre 90 giorni"))
+
+
+@bp.route("/stock-fermo")
+def stock_fermo():
+    """I veicoli in stock per età (dall'ingresso), i più vecchi prima: per decidere cosa spingere."""
+    ora = adesso()
+    righe = []
+    for v in dashboard.attive(None):
+        if not v.creato_at:
+            continue
+        righe.append({"v": v, "giorni": (ora - v.creato_at).days, "fase": v.fase})
+    righe.sort(key=lambda r: -r["giorni"])
+    fasce = []
+    for da, a, nome in FASCE:
+        n = sum(1 for r in righe if r["giorni"] >= da and (a is None or r["giorni"] <= a))
+        fasce.append({"nome": nome, "n": n, "classe": ("verde", "grigio", "giallo", "rosso")[len(fasce)]})
+    per_marca = {}
+    for r in righe:
+        per_marca.setdefault(r["v"].marca or "—", []).append(r["giorni"])
+    marche = sorted(((m, round(sum(x) / len(x)), len(x)) for m, x in per_marca.items()), key=lambda t: -t[1])[:8]
+    soglia = request.args.get("oltre", type=int, default=60)
+    if soglia not in (0, 30, 60, 90):
+        soglia = 60
+    return render_template("idee/stock_fermo.html", righe=[r for r in righe if r["giorni"] > soglia] if soglia else righe,
+                           tutte=len(righe), fasce=fasce, marche=marche, soglia=soglia, FASI=Veicolo.FASI, TAG_FASE=TAG_FASE,
+                           medio=round(sum(r["giorni"] for r in righe) / len(righe)) if righe else 0)
+
+
+# ---------------------------------------------------------------- testo del riepilogo da condividere
+
+def testo_riepilogo(rep, voci, ritardi_adesso, sede):
+    righe = [f"Riepilogo di giornata · {sede.nome + ' · ' if sede else ''}{adesso():%d/%m/%Y}"]
+    if rep and rep.meteo:
+        righe.append(f"Meteo: {rep.meteo}")
+    righe += [f"- {v['nome']}: {v['valore']}" for v in voci]
+    if rep and rep.note:
+        righe += ["", "Note:", rep.note]
+    if ritardi_adesso and (rep is None or rep.ritardi_inclusi):
+        righe += ["", "Ritardi:"] + [f"- {r['testo']} ({r['sotto']})" for r in ritardi_adesso]
+    return "\n".join(righe)

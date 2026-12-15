@@ -355,3 +355,40 @@ b.rosso{color:var(--pz-rosso)}
 .pz-tempo-barra span{overflow:hidden;text-overflow:ellipsis;padding:0 8px}
 .pz-rep-testa > div{min-width:0;flex:1}
 @media (max-width:760px){.pz-salvato{white-space:normal;text-align:right;max-width:96px}.pz-conta{gap:8px}.pz-conta > span:first-child{min-width:0}}
+
+/* seconda tornata (15/12/2026): flusso, stock che invecchia, ricerca del veicolo, periodo dei numeri */
+.pz-agg{display:inline-flex;align-items:center;gap:12px;flex-wrap:wrap}
+.pz-filtri a{font-size:12px;padding:6px 10px;border-radius:99px;background:var(--pz-fondo);color:var(--pz-t);min-height:32px;display:inline-flex;align-items:center}
+.pz-filtri a.attivo{background:var(--pz-scuro);color:#fff}
+:where([data-tema="scuro"]) .pz-filtri a.attivo{background:var(--pz-v);color:#000}
+.pz-g-testa-riga{flex-direction:row!important;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.pz-g-testa-riga > span{display:flex;flex-direction:column}
+.pz-cerca{display:flex;align-items:center;gap:8px;background:var(--pz-carta);border-radius:99px;padding:6px 14px;border:1px solid var(--pz-filo)}
+.pz-cerca input{border:0;background:transparent;color:var(--pz-t);font:inherit;font-size:14px;flex:1;min-width:0;padding:6px 0;outline:none}
+.pz-ve-azioni{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.pz-ve-azioni .pz-btn-chiaro{border:1px solid var(--pz-filo)}
+.pz-n.grigio{background:var(--pz-filo);color:var(--pz-t2)}
+.pz-flusso{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(240px,1fr);gap:12px;overflow-x:auto;padding-bottom:8px;align-items:start}
+.pz-colonna-f{background:var(--pz-fondo);border-radius:20px;padding:12px;display:flex;flex-direction:column;gap:8px;min-height:200px}
+.pz-colonna-testa{display:flex;justify-content:space-between;align-items:center;padding:2px 4px 6px}
+.pz-carta-f{background:var(--pz-carta);border:1px solid var(--pz-filo);border-radius:16px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;transition:transform .15s,box-shadow .15s}
+.pz-carta-f:hover{transform:translateY(-2px);box-shadow:0 8px 20px -12px rgba(0,0,0,.35)}
+.pz-carta-f.allarme{border-color:var(--pz-rosso);box-shadow:inset 3px 0 0 var(--pz-rosso)}
+.pz-carta-f-testa{display:flex;align-items:center;gap:8px} .pz-carta-f-testa b{font-size:14px;line-height:1.25}
+.pz-carta-f small{display:flex;align-items:center;gap:4px}
+.pz-carta-f-piede{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px}
+.pz-barra-eta{height:6px;border-radius:9px;background:var(--pz-filo);overflow:hidden}
+.pz-barra-eta span{display:block;height:100%;border-radius:9px}
+.pz-barra-eta .verde{background:var(--pz-v)} .pz-barra-eta .grigio{background:#9AA29F} .pz-barra-eta .giallo{background:#E3B505} .pz-barra-eta .rosso{background:var(--pz-rosso)}
+.pz-grafici-2{grid-template-columns:2fr 1fr}
+.pz-riga-eta{display:grid;grid-template-columns:28px minmax(0,1fr) auto 56px;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--pz-filo)}
+.pz-riga-eta span:nth-child(2){display:flex;flex-direction:column;min-width:0}
+.pz-riga-eta small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pz-giorni{text-align:right;font-size:16px} .pz-giorni.giallo{color:var(--pz-giallo)}
+.pz-marca-eta{display:grid;grid-template-columns:1fr auto;gap:4px 8px;padding:6px 0;font-size:14px}
+.pz-marca-eta span{display:inline-flex;align-items:center;gap:6px}
+.pz-marca-eta .pz-barra-eta{grid-column:1/-1}
+@media (max-width:1100px){.pz-grafici-2{grid-template-columns:1fr}.pz-grafici-2 .pz-g.largo{grid-column:auto}}
+@media (max-width:760px){.pz-riga-eta{grid-template-columns:28px minmax(0,1fr) 48px}.pz-riga-eta .pz-tag{display:none}}
+.pz-flusso{grid-auto-columns:minmax(200px,1fr)}
+.pz-tag{white-space:nowrap}

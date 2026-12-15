@@ -149,7 +149,9 @@
     {# 15/12/2026: solo nella Demo Getvingo (demo nuove idee) le pagine della proposta "Nuovo aspetto" #}
     {% if nuove_idee() %}<span class="bl-linea" role="separator"></span><span class="bl-titolo {{ pc }}">Nuove idee</span>
     <a href="{{ url_for('idee.comando') }}" class="{{ pc }} {{ 'attivo' if ep == 'idee.comando' }}">{{ i('pin') }}<span>Centro di comando</span></a>
+    <a href="{{ url_for('idee.flusso') }}" class="{{ pc }} {{ 'attivo' if ep == 'idee.flusso' }}">{{ i('freccia') }}<span>Flusso dei veicoli</span></a>
     <a href="{{ url_for('idee.numeri') }}" class="{{ pc }} {{ 'attivo' if ep == 'idee.numeri' }}">{{ i('barre') }}<span>Numeri</span></a>
+    <a href="{{ url_for('idee.stock_fermo') }}" class="{{ pc }} {{ 'attivo' if ep == 'idee.stock_fermo' }}">{{ i('cronometro') }}<span>Stock che invecchia</span></a>
     <a href="{{ url_for('idee.veicolo') }}" class="{{ pc }} {{ 'attivo' if ep == 'idee.veicolo' }}">{{ i('auto') }}<span>Veicolo</span></a>
     <a href="{{ url_for('idee.riepilogo') }}" class="{{ 'attivo' if ep == 'idee.riepilogo' }}">{{ i('matita') }}<span>Riepilogo di giornata</span></a>{% endif %}
     {% else %}

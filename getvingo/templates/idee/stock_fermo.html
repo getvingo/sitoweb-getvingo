@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i, logo_marca %}
+{% block titolo %}Stock che invecchia · Getvingo{% endblock %}
+{% block larghezza %}largo{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='idee.css', v=versione_statici) }}">{% endblock %}
+{% block contenuto %}
+{# 15/12/2026, demo nuove idee (seconda tornata): da quanto i veicoli sono in stock, per decidere quali spingere.
+   Età = giorni dall'ingresso in stock; vale per tutti i veicoli non consegnati. #}
+<div class="pz pz-pagina">
+  <header class="pz-pagina-testa"><div><h1 class="pz-h">Stock che invecchia</h1>
+    <small>{{ tutte }} {{ 'veicolo' if tutte == 1 else 'veicoli' }} in stock · in media da {{ medio }} {{ 'giorno' if medio == 1 else 'giorni' }}</small></div>
+    <span class="pz-demo">Demo nuove idee</span></header>
+
+  <div class="pz-kpi">
+    {% for f in fasce %}
+    <div class="pz-kpi-c"><small>{{ f.nome|capitalize }}</small><div><b>{{ f.n }}</b></div>
+      <div class="pz-barra-eta"><span class="{{ f.classe }}" style="width:{{ (100 * f.n / tutte)|round|int if tutte else 0 }}%"></span></div>
+      <span class="pz-delta neutro">{{ (100 * f.n / tutte)|round|int if tutte else 0 }}% dello stock</span></div>
+    {% endfor %}
+  </div>
+
+  <div class="pz-grafici pz-grafici-2">
+    <div class="pz-g largo">
+      <div class="pz-g-testa pz-g-testa-riga"><span><b>{{ 'Tutti i veicoli' if not soglia else 'In stock da oltre ' ~ soglia ~ ' giorni' }}</b><small>{{ righe|length }} · i più vecchi prima</small></span>
+        <nav class="pz-filtri" aria-label="Da quanto">{% for s, n in [(30, 'Oltre 30'), (60, 'Oltre 60'), (90, 'Oltre 90'), (0, 'Tutti')] %}<a class="{{ 'attivo' if soglia == s }}" href="{{ url_for('idee.stock_fermo', oltre=s) }}"{% if soglia == s %} aria-current="true"{% endif %}>{{ n }}</a>{% endfor %}</nav></div>
+      {% for r in righe %}
+      <a class="pz-riga-eta" href="{{ url_for('idee.veicolo', veicolo_id=r.v.id) }}">
+        {{ logo_marca(r.v.marca, 28) }}
+        <span><b>{{ r.v.descrizione }}</b><small class="pz-mono">…{{ (r.v.vin or '')[-8:] }}{% if r.v.condizione %} · {{ r.v.condizione }}{% endif %}{% if r.v.sede %} · {{ r.v.sede.nome }}{% endif %}</small></span>
+        <span class="pz-tag {{ TAG_FASE.get(r.fase, 'grigio') }}">{{ FASI[r.fase] }}</span>
+        <b class="pz-giorni {{ 'rosso' if r.giorni > 90 else ('giallo' if r.giorni > 60 else '') }}">{{ r.giorni }} g</b>
+      </a>
+      {% else %}
+      <p class="pz-vuoto">{{ i('check', 's') }} Nessun veicolo oltre {{ soglia }} giorni.</p>
+      {% endfor %}
+    </div>
+    <div class="pz-g"><div class="pz-g-testa"><b>Età media per marca</b><small>Le più lente prima</small></div>
+      {% set massimo = (marche|map(attribute=1)|max) if marche else 1 %}
+      {% for m, gg, n in marche %}
+      <div class="pz-marca-eta"><span>{{ logo_marca(m, 20) }} {{ m }} <small>· {{ n }}</small></span><b>{{ gg }} g</b>
+        <div class="pz-barra-eta"><span class="{{ 'rosso' if gg > 90 else ('giallo' if gg > 60 else 'verde') }}" style="width:{{ (100 * gg / (massimo or 1))|round|int }}%"></span></div></div>
+      {% else %}<p class="pz-vuoto">Nessun veicolo in stock.</p>{% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

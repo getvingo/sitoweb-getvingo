@@ -22,14 +22,15 @@
         <span class="pz-delta {{ 'su' if diff >= 0 else 'giu' }}">{{ '+' if diff > 0 }}{{ diff }} sullo stesso periodo del mese scorso</span></div>
     </div>
     <div class="pz-grafici">
-      <div class="pz-g largo"><div class="pz-g-testa"><b>Entrate e consegne</b><small>Ultimi 7 giorni · {{ entrate|sum }} entrate, {{ consegne|sum }} consegne</small></div>
+      <div class="pz-g largo"><div class="pz-g-testa pz-g-testa-riga"><span><b>Entrate e consegne</b><small>Ultimi {{ periodo }} giorni · {{ entrate|sum }} entrate, {{ consegne|sum }} consegne</small></span>
+          <nav class="pz-filtri" aria-label="Periodo"><a class="{{ 'attivo' if periodo == 7 }}" href="{{ url_for('idee.numeri') }}"{% if periodo == 7 %} aria-current="true"{% endif %}>7 giorni</a><a class="{{ 'attivo' if periodo == 30 }}" href="{{ url_for('idee.numeri', giorni=30) }}"{% if periodo == 30 %} aria-current="true"{% endif %}>30 giorni</a></nav></div>
         <svg viewBox="0 0 540 186" class="pz-linee" role="img" aria-label="Entrate in stock e consegne negli ultimi 7 giorni">
           {% for y in [30, 75, 120, 165] %}<line x1="30" x2="510" y1="{{ y }}" y2="{{ y }}" class="pz-griglia-l"/>{% endfor %}
           <path class="pz-area-g" d="M{% for x, y in p_entrate %}{{ x }} {{ y }} L{% endfor %}510 165 L30 165 Z"/>
           <polyline class="pz-l1" points="{% for x, y in p_entrate %}{{ x }},{{ y }} {% endfor %}"/>
           <polyline class="pz-l2" points="{% for x, y in p_consegne %}{{ x }},{{ y }} {% endfor %}"/>
-          {% for x, y in p_entrate %}<circle cx="{{ x }}" cy="{{ y }}" r="4" class="pz-punto"><title>{{ giorni[loop.index0] }}: {{ entrate[loop.index0] }} entrate, {{ consegne[loop.index0] }} consegne</title></circle>{% endfor %}
-          {% for gg in giorni %}<text x="{{ 30 + loop.index0 * 80 }}" y="182" text-anchor="{{ 'start' if loop.first else ('end' if loop.last else 'middle') }}">{{ gg }}</text>{% endfor %}
+          {% for x, y in p_entrate %}<circle cx="{{ x }}" cy="{{ y }}" r="{{ 4 if periodo == 7 else 2.5 }}" class="pz-punto"><title>{{ giorni[loop.index0] }}: {{ entrate[loop.index0] }} entrate, {{ consegne[loop.index0] }} consegne</title></circle>{% endfor %}
+          {% for gg in giorni %}{% if periodo == 7 or loop.index0 % 5 == 0 or loop.last %}<text x="{{ p_entrate[loop.index0][0] }}" y="182" text-anchor="{{ 'start' if loop.first else ('end' if loop.last else 'middle') }}">{{ gg }}</text>{% endif %}{% endfor %}
         </svg>
         <div class="pz-leg"><span><i class="pz-p verde"></i>Entrate in stock</span><span><i class="pz-p grigio"></i>Consegne</span></div>
       </div>

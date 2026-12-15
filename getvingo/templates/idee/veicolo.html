@@ -22,6 +22,9 @@
   {% set fase = v.fase %}
   <div class="pz-ve">
     <div class="pz-ve-sx">
+      <form method="get" action="{{ url_for('idee.veicolo') }}" class="pz-cerca" role="search">
+        {{ i('cerca', 's') }}<input name="q" value="{{ q }}" placeholder="Ultime cifre del telaio, targa, modello" aria-label="Cerca un veicolo" autocomplete="off">
+      </form>
       <h1 class="pz-ve-titolo"><span>{{ v.marca or '' }}</span> {{ v.modello or '' }}</h1>
       <div class="pz-ve-tiles">
         <div><small>{{ i('cronometro', 's') }} Giorni in stock</small><b>{{ giorni if giorni is not none else '—' }}</b></div>
@@ -45,6 +48,12 @@
           <span>{{ i('pin', 's') }} {{ v.sede.nome if v.sede else '—' }}</span>
           {% if v.stato_dal %}<span>da {{ v.stato_dal.strftime('%d/%m') }}</span>{% endif %}
           {% if prep and prep.pronta_entro_at and not prep.completata_at %}<span>Pronta entro <b>{{ prep.pronta_entro_at.strftime('%d/%m %H:%M') }}</b></span>{% endif %}
+          {% if v.consegna_prevista_at %}<span>Consegna <b>{{ v.consegna_prevista_at.strftime('%d/%m %H:%M') }}</b></span>{% endif %}
+        </div>
+        <div class="pz-ve-azioni">
+          {% if v.stato == 'in_sede' and lat is not none %}<a class="pz-btn-chiaro" href="{{ url_for('main.trova', veicolo_id=v.id) }}">{{ i('pin', 's') }} Trova l'auto</a>{% endif %}
+          {% if funzione('danni') %}<a class="pz-btn-chiaro" href="{{ url_for('main.nuovo_danno', veicolo_id=v.id) }}">{{ i('attenzione', 's') }} Segnala un danno</a>{% endif %}
+          <a class="pz-btn-scuro" href="{{ url_for('main.veicolo', veicolo_id=v.id) }}">{{ i('auto', 's') }} Scheda completa</a>
         </div>
       </div>
       <div class="pz-ve-basso">

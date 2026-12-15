@@ -60,9 +60,23 @@
 
     <div class="pz-rep-piede">
       <button type="submit" name="azione" value="salva" class="pz-btn-chiaro">Salva bozza</button>
+      <button type="button" class="pz-btn-chiaro" data-pz-condividi>{{ i('invia', 's') }} Condividi</button>
       <button type="submit" name="azione" value="invia" class="pz-btn-scuro">{{ i('invia', 's') }} {{ 'Invia di nuovo' if rep and rep.inviato_at else 'Invia' }}</button>
     </div>
   </form>
+  <textarea hidden data-pz-testo-condividi>{{ testo }}</textarea>
+
+  {% if storico %}
+  <div class="pz-card">
+    <div class="pz-card-testa"><b>{{ i('orologio', 's') }} I tuoi ultimi riepiloghi</b><small>{{ storico|length }}</small></div>
+    {% for r in storico %}
+    <details class="pz-piega"><summary>{{ r.giorno.strftime('%d/%m') }} · {{ ('inviato alle ' ~ r.inviato_at.strftime('%H:%M')) if r.inviato_at else 'bozza non inviata' }}</summary>
+      {% if r.meteo %}<p>Meteo: {{ r.meteo }}</p>{% endif %}
+      {% if r.conteggi %}<p>Corretti a mano: {% for k, n in r.conteggi.items() %}{{ VOCI.get(k, k) }} {{ n }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+      <p class="pz-note-lette">{{ r.note or 'Nessuna nota.' }}</p></details>
+    {% endfor %}
+  </div>
+  {% endif %}
 
   {% if g.utente.ruolo == 'admin' %}
   <div class="pz-card">

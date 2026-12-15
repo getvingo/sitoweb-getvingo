@@ -227,7 +227,9 @@ class TestConsoleFase2(Base):
         for nome in ("Versione attuale", "Nuove idee", "Onboarding clienti"):
             self.assertIn(nome, menu)
         self.c.post(f"/piattaforma/{prove}/entra")
-        for url in ("/nuove-idee/comando", "/nuove-idee/numeri", "/nuove-idee/veicolo", "/nuove-idee/riepilogo"):
+        for url in ("/nuove-idee/comando", "/nuove-idee/numeri", "/nuove-idee/numeri?giorni=30", "/nuove-idee/veicolo",
+                    "/nuove-idee/veicolo?q=golf", "/nuove-idee/riepilogo", "/nuove-idee/flusso", "/nuove-idee/stock-fermo",
+                    "/nuove-idee/stock-fermo?oltre=0"):
             r = self.c.get(url)
             self.assertEqual(r.status_code, 200, (url, r.headers.get("Location")))
         home = self.c.get("/").get_data(as_text=True)
@@ -238,6 +240,7 @@ class TestConsoleFase2(Base):
         r = self.c.post("/nuove-idee/riepilogo", data={"azione": "invia", "c_ddt": "7", "note": "Tutto ok", "ritardi": "1"},
                         follow_redirects=True)
         self.assertIn("Riepilogo inviato", r.get_data(as_text=True))
+        self.assertIn("Tutto ok", r.get_data(as_text=True))  # nel testo da condividere
         with self.app.app_context():
             rep = RiepilogoGiornata.query.execution_options(tutte_le_organizzazioni=True).one()
             self.assertEqual(rep.org_id, prove)
@@ -246,7 +249,8 @@ class TestConsoleFase2(Base):
         # la versione attuale resta com'è
         self.c.post("/piattaforma/torna")
         self.c.post(f"/piattaforma/{attuale}/entra")
-        self.assertEqual(self.c.get("/nuove-idee/comando").status_code, 404)
+        for url in ("/nuove-idee/comando", "/nuove-idee/flusso", "/nuove-idee/stock-fermo"):
+            self.assertEqual(self.c.get(url).status_code, 404, url)
         home = self.c.get("/").get_data(as_text=True)
         self.assertNotIn("pz-app", home)
         self.assertNotIn("Centro di comando", home)

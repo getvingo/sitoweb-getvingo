@@ -9,14 +9,14 @@
    viaggi in corso e dei partner, a destra il viaggio scelto, sotto quattro numeri. #}
 <div class="pz pz-pagina">
   <header class="pz-pagina-testa"><div><h1 class="pz-h">Centro di comando</h1><small>Viaggi, ritiri, lavorazioni e danni di adesso</small></div>
-    <span class="pz-demo">Demo nuove idee</span></header>
+    <span class="pz-agg"><small data-pz-aggiorna="120">Aggiornato alle {{ aggiornato.strftime('%H:%M') }} · si aggiorna da solo</small><span class="pz-demo">Demo nuove idee</span></span></header>
   <div class="pz-comando">
     <aside class="pz-coda">
       <div class="pz-coda-testa"><h2 class="pz-h">Ha bisogno di te <span class="pz-n">{{ compiti|length }}</span></h2><small>Prima le cose più urgenti</small></div>
       {% if compiti %}
       <div class="pz-filtri" role="group" aria-label="Filtra">
         <button type="button" class="attivo" data-pz-filtro="">Tutte {{ compiti|length }}</button>
-        {% for k, n in [('ddt', 'DDT'), ('lavorazioni', 'Lavorazioni'), ('danni', 'Danni')] %}{% if conta[k] %}<button type="button" data-pz-filtro="{{ k }}">{{ n }} {{ conta[k] }}</button>{% endif %}{% endfor %}
+        {% for k, n in [('consegne', 'Consegne'), ('ddt', 'DDT'), ('lavorazioni', 'Lavorazioni'), ('danni', 'Danni')] %}{% if conta[k] %}<button type="button" data-pz-filtro="{{ k }}">{{ n }} {{ conta[k] }}</button>{% endif %}{% endfor %}
       </div>
       {% endif %}
       {% for c in compiti %}
