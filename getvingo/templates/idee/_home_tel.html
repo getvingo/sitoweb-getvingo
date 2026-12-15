@@ -60,6 +60,8 @@
       <button type="button" data-leggi-nfc>{{ i('nfc') }}<b>Tocca</b><small data-nfc-stato>l'adesivo</small></button>
       <a href="{{ url_for('main.cerca') }}">{{ i('cerca') }}<b>Cerca</b><small>un veicolo</small></a>
       <a href="{{ url_for('main.miei_ddt') }}">{{ i('doc') }}<b>I tuoi DDT</b><small>{{ t.miei_ddt }} in corso</small></a>
+      <a href="{{ url_for('idee.inventario') }}">{{ i('nfc') }}<b>Conta lo stock</b><small>giro a tocchi</small></a>
+      <a href="{{ url_for('idee.consegne') }}">{{ i('chiave') }}<b>Consegne</b><small>verbale firmato</small></a>
     </div>
     <a class="pz-continua" href="{{ url_for('idee.riepilogo') }}"><span><b>Riepilogo di giornata</b><small>Già scritto dai dati di oggi e dalle tue note</small></span>{{ i('freccia') }}</a>
   </div>

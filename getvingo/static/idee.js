@@ -225,3 +225,57 @@
     L.marker(pos, { icon: L.divIcon({ className: 'pz-lf viaggio attivo', html: '<svg class="icona"><use href="#i-auto"/></svg>', iconSize: [30, 30], iconAnchor: [15, 15] }) }).addTo(mm);
   }
 })();
+
+// ---------------------------------------------------------------- Conta lo stock: lettura continua e liste aggiornate
+(function () {
+  var liste = document.querySelector('[data-inv-liste][data-url]');
+  if (!liste) return;
+  var stato = document.querySelector('[data-inv-stato]'), btn = document.querySelector('[data-inv-leggi]');
+  function ricarica() {
+    fetch(liste.dataset.url, { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.text() : null; }).then(function (h) {
+      if (h) { liste.innerHTML = h; }
+    }).catch(function () {});
+  }
+  function aggiornaNumeri(j) {
+    var anello = document.querySelector('.pz-inv-anello');
+    if (anello && j.attesi) {
+      anello.style.setProperty('--p', Math.round(100 * j.trovati / j.attesi));
+      anello.querySelector('b').textContent = j.trovati;
+      anello.classList.remove('pz-inv-lampo'); void anello.offsetWidth; anello.classList.add('pz-inv-lampo');
+    }
+  }
+  // da iPhone (o da un altro telefono) i tocchi arrivano dal tocco normale: le liste si aggiornano da sole
+  setInterval(function () { if (!document.hidden) ricarica(); }, 8000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) location.reload(); });
+  if (!btn) return;
+  if (!('NDEFReader' in window)) { btn.hidden = true; return; }
+  var ultimo = {}, posizione = {};
+  if (navigator.geolocation) navigator.geolocation.watchPosition(function (p) {
+    posizione = { lat: p.coords.latitude, lon: p.coords.longitude, acc: Math.round(p.coords.accuracy) };
+  }, function () {}, { enableHighAccuracy: true, maximumAge: 5000 });
+  btn.addEventListener('click', function () {
+    var lettore = new NDEFReader();
+    lettore.scan().then(function () {
+      btn.disabled = true; btn.textContent = 'Lettura attiva: tocca gli adesivi';
+      if (stato) stato.textContent = 'Appoggia il telefono su un adesivo dopo l’altro.';
+      lettore.onreading = function (e) {
+        var link = '';
+        (e.message.records || []).forEach(function (r) {
+          if (r.recordType === 'url' || r.recordType === 'absolute-url') { try { link = new TextDecoder().decode(r.data); } catch (x) {} }
+        });
+        var chiave = link || e.serialNumber;
+        if (ultimo[chiave] && Date.now() - ultimo[chiave] < 4000) return;  // lo stesso adesivo letto due volte di fila
+        ultimo[chiave] = Date.now();
+        var dati = new URLSearchParams({ link: link, serie: e.serialNumber || '' });
+        if (posizione.lat) { dati.set('lat', posizione.lat); dati.set('lon', posizione.lon); dati.set('acc', posizione.acc); }
+        fetch(btn.dataset.url, { method: 'POST', headers: { 'X-CSRF': window.DOVIN_CSRF || '' }, body: dati, credentials: 'same-origin' })
+          .then(function (r) { return r.json(); }).then(function (j) {
+            if (!j.ok) { if (stato) stato.textContent = j.errore; if (navigator.vibrate) navigator.vibrate([60, 60, 60]); return; }
+            if (navigator.vibrate) navigator.vibrate(j.atteso ? 40 : [40, 80, 40]);
+            if (stato) stato.textContent = (j.atteso ? '✓ ' : '⚠ atteso altrove · ') + j.veicolo + ' …' + j.vin + ' · ' + j.trovati + ' di ' + j.attesi;
+            aggiornaNumeri(j); ricarica();
+          }).catch(function () { if (stato) stato.textContent = 'Tocco non salvato: controlla la rete.'; });
+      };
+    }).catch(function (err) { if (stato) stato.textContent = 'Lettura non avviata: ' + (err && err.message || err); });
+  });
+})();

@@ -1,0 +1,26 @@
+{% from "_macro.html" import i, logo_marca %}
+<div class="pz-grafici pz-grafici-2">
+  <div class="pz-g"><div class="pz-g-testa"><b>Da cercare · {{ s.mancanti|length }}</b><small>In sede secondo Getvingo, non ancora toccati</small></div>
+    {% for v in s.mancanti %}
+    <div class="pz-riga-eta pz-riga-azione">
+      {{ logo_marca(v.marca, 28) }}
+      <span><b>{{ v.descrizione }}</b><small class="pz-mono">…{{ (v.vin or '')[-8:] }}{% if v.colore %} · {{ v.colore }}{% endif %}{% if v.sede %} · {{ v.sede.nome }}{% endif %}</small></span>
+      <a class="pz-btn-chiaro piccolo" href="{{ url_for('main.trova', veicolo_id=v.id) }}">Trova l'auto</a>
+    </div>
+    {% else %}<p class="pz-vuoto">{{ i('check', 's') }} Tutti i veicoli attesi sono stati toccati.</p>{% endfor %}
+  </div>
+  <div class="pz-g"><div class="pz-g-testa"><b>Trovati · {{ s.trovati|length }}</b><small>L'ultimo toccato in cima</small></div>
+    {% for r in s.altrove %}
+    <a class="pz-riga-eta pz-riga-azione" href="{{ url_for('idee.veicolo', veicolo_id=r.v.id) }}">
+      {{ logo_marca(r.v.marca, 28) }}
+      <span><b>{{ r.v.descrizione }}</b><small class="pz-mono">…{{ (r.v.vin or '')[-8:] }} · toccato alle {{ r.e.at.strftime('%H:%M') }}</small></span>
+      <span class="pz-tag giallo">Atteso altrove</span></a>
+    {% endfor %}
+    {% for r in s.trovati %}
+    <a class="pz-riga-eta pz-riga-azione" href="{{ url_for('idee.veicolo', veicolo_id=r.v.id) }}">
+      {{ logo_marca(r.v.marca, 28) }}
+      <span><b>{{ r.v.descrizione }}</b><small class="pz-mono">…{{ (r.v.vin or '')[-8:] }} · {{ r.e.at.strftime('%H:%M') }}{% if r.e.utente %} · {{ r.e.utente.nome }}{% endif %}</small></span>
+      {% if r.fuori %}<span class="pz-tag rosso">Fuori posto</span>{% else %}<span class="pz-tag verde">{{ i('check', 's') }} Qui</span>{% endif %}</a>
+    {% else %}{% if not s.altrove %}<p class="pz-vuoto">Nessun tocco ancora: tocca il primo adesivo.</p>{% endif %}{% endfor %}
+  </div>
+</div>

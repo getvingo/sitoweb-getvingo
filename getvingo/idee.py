@@ -535,3 +535,335 @@ def testo_riepilogo(rep, voci, ritardi_adesso, sede):
     if ritardi_adesso and (rep is None or rep.ritardi_inclusi):
         righe += ["", "Ritardi:"] + [f"- {r['testo']} ({r['sotto']})" for r in ritardi_adesso]
     return "\n".join(righe)
+
+
+# ================================================================ terza tornata (15/12/2026): inventario, consegne, partner
+
+import re
+from io import BytesIO
+from urllib.parse import parse_qs, urlparse
+
+from flask import send_file
+
+from .models import Azienda, Inventario, Sollecito, Utente, VerbaleConsegna
+
+
+# ---------------------------------------------------------------- Conta lo stock (inventario a tocchi)
+
+def _inventario_aperto():
+    return Inventario.query.filter(Inventario.chiuso_at.is_(None)).order_by(Inventario.id.desc()).first()
+
+
+def stato_inventario(inv):
+    """Veicoli attesi (in sede, non in viaggio né dai partner, nelle sedi scelte), toccati durante il giro, mancanti e
+    trovati ma attesi altrove."""
+    ids = dashboard.sedi_filtro(inv.sede_id)
+    attesi = [v for v in Veicolo.query.filter(Veicolo.stato == "in_sede").all()
+              if v.sede is not None and not v.sede.esterna and v.sede.tipo == "propria" and (ids is None or v.sede_id in ids)]
+    q = (Evento.query.join(Veicolo, Evento.veicolo_id == Veicolo.id)
+         .filter(Evento.tipo == "tocco", Evento.at >= inv.avviato_at))
+    if inv.chiuso_at:
+        q = q.filter(Evento.at <= inv.chiuso_at)
+    ultimi = {}
+    for e in q.order_by(Evento.at).all():
+        ultimi[e.veicolo_id] = e
+    attesi_ids = {v.id for v in attesi}
+    trovati = [{"v": v, "e": ultimi[v.id], "fuori": v.fuori_posto} for v in attesi if v.id in ultimi]
+    trovati.sort(key=lambda r: r["e"].at, reverse=True)
+    mancanti = sorted([v for v in attesi if v.id not in ultimi], key=lambda v: ((v.sede.nome if v.sede else ""), v.descrizione))
+    altrove = [{"v": e.veicolo, "e": e} for vid, e in ultimi.items() if vid not in attesi_ids]
+    persone = sorted({e.utente.nome for e in ultimi.values() if e.utente_id and e.utente})
+    n = len(attesi)
+    return {"attesi": n, "trovati": trovati, "mancanti": mancanti, "altrove": altrove, "persone": persone,
+            "pct": round(100 * len(trovati) / n) if n else 0}
+
+
+@bp.route("/inventario")
+def inventario():
+    inv = _inventario_aperto()
+    if inv is None:
+        storico = Inventario.query.filter(Inventario.chiuso_at.isnot(None)).order_by(Inventario.id.desc()).limit(6).all()
+        sedi = (Sede.query.filter_by(tipo="propria", attiva=True).filter(Sede.sede_rif_id.is_(None))
+                .order_by(Sede.nome).all())
+        return render_template("idee/inventario.html", inv=None, storico=storico, sedi=sedi)
+    stato = stato_inventario(inv)
+    if request.args.get("parziale"):
+        return render_template("idee/_inventario_liste.html", inv=inv, s=stato)
+    return render_template("idee/inventario.html", inv=inv, s=stato)
+
+
+@bp.route("/inventario/avvia", methods=["POST"])
+def inventario_avvia():
+    if _inventario_aperto() is None:
+        sede_id = request.form.get("sede_id", type=int)
+        if sede_id and not Sede.query.filter_by(id=sede_id, tipo="propria").first():
+            sede_id = None
+        db.session.add(Inventario(sede_id=sede_id, utente_id=g.utente.id, esito={}))
+        db.session.commit()
+        flash("Giro avviato: tocca gli adesivi dei veicoli uno dopo l'altro.", "ok")
+    return redirect(url_for("idee.inventario"))
+
+
+@bp.route("/inventario/<int:inv_id>/chiudi", methods=["POST"])
+def inventario_chiudi(inv_id):
+    inv = Inventario.query.filter_by(id=inv_id).first_or_404()
+    if inv.chiuso_at is None:
+        s = stato_inventario(inv)
+        inv.chiuso_at = adesso()
+        inv.esito = {"attesi": s["attesi"], "trovati": [r["v"].id for r in s["trovati"]],
+                     "mancanti": [v.id for v in s["mancanti"]], "altrove": [r["v"].id for r in s["altrove"]],
+                     "persone": s["persone"]}
+        db.session.commit()
+        flash(f"Giro chiuso: {len(s['trovati'])} trovati su {s['attesi']}, {len(s['mancanti'])} da cercare.", "ok")
+    return redirect(url_for("idee.inventario_esito", inv_id=inv.id))
+
+
+@bp.route("/inventario/<int:inv_id>")
+def inventario_esito(inv_id):
+    inv = Inventario.query.filter_by(id=inv_id).first_or_404()
+    if inv.chiuso_at is None:
+        return redirect(url_for("idee.inventario"))
+    return render_template("idee/inventario.html", inv=inv, s=stato_inventario(inv), chiuso=True)
+
+
+def _tag_da_lettura(link, serie):
+    """L'adesivo letto dal telefono: dal link scritto (/t/<codice> o /t?uid=) o dal numero di serie del chip."""
+    from .routes import pulisci_uid
+    tag = None
+    m = re.search(r"/t/([A-Za-z0-9-]{3,16})", link or "")
+    if m:
+        codice = m.group(1).upper()
+        tag = Tag.query.filter((Tag.codice == codice) | (Tag.codice_precedente == codice)).first()
+    if tag is None:
+        uid = pulisci_uid((parse_qs(urlparse(link or "").query).get("uid") or [""])[0]) or pulisci_uid(serie)
+        if uid:
+            tag = Tag.query.filter_by(uid=uid).first()
+    return tag
+
+
+@bp.route("/inventario/tocco", methods=["POST"])
+def inventario_tocco():
+    """Lettura continua dal telefono (Android con Chrome): ogni adesivo letto è un tocco, senza uscire dalla pagina."""
+    inv = _inventario_aperto()
+    if inv is None:
+        return jsonify(ok=False, errore="Nessun giro aperto."), 400
+    tag = _tag_da_lettura(request.form.get("link"), request.form.get("serie"))
+    if tag is None or not tag.veicolo_id:
+        return jsonify(ok=False, errore="Adesivo non abbinato a un veicolo di questo dealer."), 404
+    v = Veicolo.query.filter_by(id=tag.veicolo_id).first()
+    if v is None:
+        return jsonify(ok=False, errore="Veicolo non trovato."), 404
+    lat, lon, acc = (request.form.get(k, type=float) for k in ("lat", "lon", "acc"))
+    if lat is None or lon is None or acc is None or acc > servizi.PRECISIONE_MAX_M:
+        lat = lon = acc = None  # la posizione vale solo se precisa, come nel tocco normale
+    servizi.registra_evento(v, "tocco", g.utente, lat, lon, precisione=acc)
+    db.session.commit()
+    s = stato_inventario(inv)
+    atteso = any(r["v"].id == v.id for r in s["trovati"])
+    return jsonify(ok=True, veicolo=v.descrizione, vin=(v.vin or "")[-8:], atteso=atteso,
+                   trovati=len(s["trovati"]), attesi=s["attesi"])
+
+
+# ---------------------------------------------------------------- Giro delle consegne e verbale firmato
+
+CONTROLLI_CONSEGNA = (("targa", "Targa montata"), ("pieno", "Pieno o ricarica fatta"), ("lavaggio", "Lavaggio e interni puliti"),
+                      ("documenti", "Libretto e documenti consegnati"), ("chiavi", "Tutte le chiavi consegnate"),
+                      ("spiegazione", "Comandi spiegati al cliente"))
+
+
+@bp.route("/consegne")
+def consegne():
+    ora = adesso()
+    oggi, domani = ora.date(), ora.date() + timedelta(days=1)
+    da_fare, domani_l = [], []
+    for v in Veicolo.query.filter(Veicolo.stato != "consegnato", Veicolo.consegna_prevista_at.isnot(None)).all():
+        d = v.consegna_prevista_at.date()
+        if d <= oggi:
+            da_fare.append(v)
+        elif d == domani:
+            domani_l.append(v)
+    da_fare.sort(key=lambda v: v.consegna_prevista_at)
+    domani_l.sort(key=lambda v: v.consegna_prevista_at)
+    fatte = (Veicolo.query.filter(Veicolo.stato == "consegnato", Veicolo.consegnato_at >= datetime.combine(oggi, time.min))
+             .order_by(Veicolo.consegnato_at).all())
+    verbali = {x.veicolo_id: x for x in VerbaleConsegna.query.filter(
+        VerbaleConsegna.veicolo_id.in_([v.id for v in da_fare + fatte] or [0])).all()}
+    return render_template("idee/consegne.html", da_fare=da_fare, domani=domani_l, fatte=fatte, verbali=verbali, ora=ora,
+                           FASI=Veicolo.FASI, TAG_FASE=TAG_FASE)
+
+
+@bp.route("/consegne/<int:veicolo_id>", methods=["GET", "POST"])
+def consegna(veicolo_id):
+    v = Veicolo.query.filter_by(id=veicolo_id).first_or_404()
+    verbale = VerbaleConsegna.query.filter_by(veicolo_id=v.id).order_by(VerbaleConsegna.id.desc()).first()
+    if request.method == "POST":
+        cliente = (request.form.get("cliente") or "").strip()[:200]
+        firma = request.form.get("firma") or ""
+        errori = []
+        if not cliente:
+            errori.append("Scrivi il nome del cliente.")
+        if not firma.startswith("data:image/png;base64,") or len(firma) > 600_000:
+            errori.append("Manca la firma del cliente.")
+        if errori:
+            for e in errori:
+                flash(e, "errore")
+            return redirect(url_for("idee.consegna", veicolo_id=v.id))
+        chiavi = dict(CONTROLLI_CONSEGNA)
+        verbale = VerbaleConsegna(veicolo_id=v.id, utente_id=g.utente.id, cliente=cliente, firma_cliente=firma,
+                                  controlli=[k for k in request.form.getlist("controlli") if k in chiavi],
+                                  km=request.form.get("km", type=int), note=(request.form.get("note") or "").strip()[:2000])
+        db.session.add(verbale)
+        if not v.cliente_nome:
+            v.cliente_nome = cliente
+        db.session.commit()
+        flash("Verbale firmato. Per chiudere la consegna tocca l'adesivo del veicolo.", "ok")
+        return redirect(url_for("idee.consegna", veicolo_id=v.id))
+    return render_template("idee/consegna.html", v=v, verbale=verbale, CONTROLLI=CONTROLLI_CONSEGNA,
+                           FASI=Veicolo.FASI, TAG_FASE=TAG_FASE)
+
+
+@bp.route("/consegne/verbale/<int:verbale_id>.pdf")
+def verbale_pdf(verbale_id):
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.units import mm
+    from reportlab.lib.utils import ImageReader, simpleSplit
+    from reportlab.pdfgen import canvas
+    import base64
+    vb = VerbaleConsegna.query.filter_by(id=verbale_id).first_or_404()
+    v, az = vb.veicolo, Azienda.query.first()
+    buf = BytesIO()
+    c = canvas.Canvas(buf, pagesize=A4)
+    c.setTitle(f"Verbale di consegna {v.descrizione}")
+    w, h = A4
+    y = h - 25 * mm
+    c.setFont("Helvetica-Bold", 18)
+    c.drawString(20 * mm, y, "Verbale di consegna")
+    c.setFont("Helvetica", 10)
+    if az:
+        c.drawRightString(w - 20 * mm, y, az.ragione_sociale)
+    y -= 6 * mm
+    c.drawString(20 * mm, y, f"{vb.creato_at:%d/%m/%Y alle %H:%M} · consegnato da {vb.utente.nome if vb.utente else '—'}")
+    c.setStrokeColorRGB(0, 0.66, 0.42)
+    c.setLineWidth(1.2)
+    c.line(20 * mm, y - 4 * mm, w - 20 * mm, y - 4 * mm)
+    y -= 14 * mm
+    righe = [("Veicolo", f"{v.marca or ''} {v.modello or ''} {v.versione or ''}".strip()), ("Telaio", v.vin or "—"),
+             ("Targa", v.targa or "—"), ("Colore", v.colore or "—"), ("Km alla consegna", str(vb.km) if vb.km is not None else "—"),
+             ("Cliente", vb.cliente)]
+    for k, x in righe:
+        c.setFont("Helvetica", 9)
+        c.drawString(20 * mm, y, k)
+        c.setFont("Helvetica-Bold", 11)
+        c.drawString(60 * mm, y, x)
+        y -= 7 * mm
+    y -= 4 * mm
+    c.setFont("Helvetica-Bold", 12)
+    c.drawString(20 * mm, y, "Controlli alla consegna")
+    y -= 7 * mm
+    for k, nome in CONTROLLI_CONSEGNA:
+        fatto = k in (vb.controlli or [])
+        c.setFont("Helvetica", 10)
+        c.drawString(22 * mm, y, ("[x]  " if fatto else "[  ]  ") + nome + ("" if fatto else "  (non spuntato)"))
+        y -= 6 * mm
+    if vb.note:
+        y -= 4 * mm
+        c.setFont("Helvetica-Bold", 12)
+        c.drawString(20 * mm, y, "Note")
+        y -= 6 * mm
+        c.setFont("Helvetica", 10)
+        for riga in simpleSplit(vb.note, "Helvetica", 10, w - 40 * mm)[:12]:
+            c.drawString(20 * mm, y, riga)
+            y -= 5 * mm
+    y -= 8 * mm
+    c.setFont("Helvetica", 9)
+    c.drawString(20 * mm, y, "Il cliente dichiara di aver ricevuto il veicolo descritto, nelle condizioni indicate.")
+    y -= 8 * mm
+    c.setFont("Helvetica-Bold", 11)
+    c.drawString(20 * mm, y, f"Firma del cliente · {vb.cliente}")
+    try:
+        img = ImageReader(BytesIO(base64.b64decode(vb.firma_cliente.split(",", 1)[1])))
+        c.drawImage(img, 20 * mm, y - 32 * mm, width=80 * mm, height=28 * mm, preserveAspectRatio=True, mask="auto")
+    except Exception:  # noqa: BLE001 — firma illeggibile: il verbale esce lo stesso
+        pass
+    c.line(20 * mm, y - 34 * mm, 100 * mm, y - 34 * mm)
+    c.setFont("Helvetica", 8)
+    c.drawString(20 * mm, 12 * mm, "Generato da Getvingo · demo nuove idee")
+    c.showPage()
+    c.save()
+    buf.seek(0)
+    return send_file(buf, mimetype="application/pdf", download_name=f"verbale-consegna-{(v.vin or 'veicolo')[-8:]}.pdf")
+
+
+# ---------------------------------------------------------------- Pagella dei partner
+
+def pagella(sede, dal):
+    """Numeri di un partner dal giorno `dal`: lavori finiti, nei tempi, giorni medi, ritardo medio, solleciti, danni al
+    rientro; e adesso: veicoli da lui, in ritardo."""
+    movs = (Movimento.query.join(Ddt, Movimento.ddt_id == Ddt.id)
+            .filter(Ddt.annullato_at.is_(None), Movimento.lavorazione_completata_at >= dal).all())
+    movs = [m for m in movs if m.con_lavorazione and m.sede_arrivo_effettiva and m.sede_arrivo_effettiva.id == sede.id]
+    finiti, entro, durate, ritardi_g = len(movs), 0, [], []
+    for m in movs:
+        if m.arrivo_at:
+            durate.append(max(0, servizi.giorni_lavorativi_tra(m.arrivo_at, m.lavorazione_completata_at)))
+        if m.lavorazione_prevista_at and m.lavorazione_completata_at <= m.lavorazione_prevista_at:
+            entro += 1
+        elif m.lavorazione_prevista_at:
+            ritardi_g.append(max(1, servizi.giorni_lavorativi_tra(m.lavorazione_prevista_at, m.lavorazione_completata_at)))
+    solleciti = (Sollecito.query.join(Movimento, Sollecito.movimento_id == Movimento.id)
+                 .filter(Sollecito.at >= dal, Movimento.a_sede_id == sede.id).count())
+    rientri = Movimento.query.filter(Movimento.da_sede_id == sede.id, Movimento.arrivo_at >= dal).with_entities(Movimento.id).all()
+    danni = (Danno.query.filter(Danno.movimento_id.in_([r[0] for r in rientri] or [0]), Danno.rimosso.is_(False)).all())
+    adesso_da_lui, in_ritardo = [], []
+    for s, elenco in servizi.presso_fornitori(solo_sede_id=sede.id):
+        for v, m in elenco:
+            adesso_da_lui.append((v, m))
+            if m and m.con_lavorazione and not m.lavorazione_completata_at and m.giorni_ritardo:
+                in_ritardo.append((v, m))
+    pct = round(100 * entro / finiti) if finiti else None
+    voto = None
+    if finiti:
+        voto = pct - 10 * len(danni) - 3 * solleciti
+        voto = "A" if voto >= 90 else ("B" if voto >= 75 else ("C" if voto >= 55 else "D"))
+    return {"sede": sede, "finiti": finiti, "entro": entro, "pct": pct, "voto": voto,
+            "giorni_medi": (sum(durate) / len(durate)) if durate else None,
+            "ritardo_medio": (sum(ritardi_g) / len(ritardi_g)) if ritardi_g else None,
+            "solleciti": solleciti, "danni": danni, "adesso": adesso_da_lui, "in_ritardo": in_ritardo, "movs": movs}
+
+
+def _partner():
+    return (Sede.query.filter(Sede.tipo.in_(Sede.FORNITORI), Sede.sede_rif_id.is_(None))
+            .filter_by(attiva=True).order_by(Sede.nome).all())
+
+
+@bp.route("/partner")
+def partner():
+    dal = adesso() - timedelta(days=90)
+    schede = [pagella(s, dal) for s in _partner()]
+    schede.sort(key=lambda p: (p["pct"] is None, -(p["pct"] or 0), -p["finiti"]))
+    return render_template("idee/partner.html", schede=schede, TIPI=Sede.TIPI)
+
+
+@bp.route("/partner/<int:sede_id>")
+def partner_scheda(sede_id):
+    sede = Sede.query.filter_by(id=sede_id).first_or_404()
+    if not sede.esterna:
+        abort(404)
+    ora = adesso()
+    p = pagella(sede, ora - timedelta(days=90))
+    # andamento degli ultimi 6 mesi: % nei tempi per mese
+    mesi = []
+    inizio = datetime(ora.year, ora.month, 1)
+    for k in range(5, -1, -1):
+        y, mth = inizio.year, inizio.month - k
+        while mth <= 0:
+            mth += 12
+            y -= 1
+        dal = datetime(y, mth, 1)
+        al = datetime(y + (mth == 12), mth % 12 + 1, 1)
+        ms = [m for m in pagella(sede, dal)["movs"] if m.lavorazione_completata_at < al]
+        fatti = [m for m in ms if m.lavorazione_prevista_at]
+        ok = sum(1 for m in fatti if m.lavorazione_completata_at <= m.lavorazione_prevista_at)
+        mesi.append({"nome": dashboard.MESI[mth - 1][:3].capitalize(), "n": len(ms),
+                     "pct": round(100 * ok / len(fatti)) if fatti else None})
+    return render_template("idee/partner_scheda.html", p=p, mesi=mesi, TIPI=Sede.TIPI)

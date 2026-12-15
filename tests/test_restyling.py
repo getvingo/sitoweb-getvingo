@@ -249,11 +249,65 @@ class TestConsoleFase2(Base):
         # la versione attuale resta com'è
         self.c.post("/piattaforma/torna")
         self.c.post(f"/piattaforma/{attuale}/entra")
-        for url in ("/nuove-idee/comando", "/nuove-idee/flusso", "/nuove-idee/stock-fermo"):
+        for url in ("/nuove-idee/comando", "/nuove-idee/flusso", "/nuove-idee/stock-fermo", "/nuove-idee/inventario",
+                    "/nuove-idee/consegne", "/nuove-idee/partner"):
             self.assertEqual(self.c.get(url).status_code, 404, url)
         home = self.c.get("/").get_data(as_text=True)
         self.assertNotIn("pz-app", home)
         self.assertNotIn("Centro di comando", home)
+
+    def test_nuove_idee_inventario_consegne_partner(self):
+        """15/12/2026, terza tornata: Conta lo stock, Giro delle consegne con verbale firmato, Pagella dei partner."""
+        from getvingo import console
+        from getvingo.models import Inventario, Sede, Tag, Veicolo, VerbaleConsegna, adesso, db
+        self.c.post("/piattaforma/prova/nuova")
+        with self.app.app_context():
+            prove = console.demo_getvingo().id
+        self.c.post(f"/piattaforma/{prove}/entra")
+        for url in ("/nuove-idee/inventario", "/nuove-idee/consegne", "/nuove-idee/partner"):
+            self.assertEqual(self.c.get(url).status_code, 200, url)
+        # inventario: avvio, un tocco letto dal telefono, chiusura
+        self.c.post("/nuove-idee/inventario/avvia", data={"sede_id": ""})
+        with self.app.app_context():
+            tag = (Tag.query.execution_options(tutte_le_organizzazioni=True).join(Veicolo, Tag.veicolo_id == Veicolo.id)
+                   .filter(Tag.org_id == prove, Veicolo.stato == "in_sede").first())
+            codice, vid = tag.codice, tag.veicolo_id
+            partner = Sede.query.execution_options(tutte_le_organizzazioni=True).filter(
+                Sede.org_id == prove, Sede.tipo.in_(Sede.FORNITORI), Sede.sede_rif_id.is_(None)).first().id
+        r = self.c.post("/nuove-idee/inventario/tocco", data={"link": f"https://getvingo.com/t/{codice}", "serie": ""}).get_json()
+        self.assertTrue(r["ok"], r)
+        self.assertGreaterEqual(r["trovati"], 1)
+        self.assertEqual(self.c.post("/nuove-idee/inventario/tocco", data={"link": "https://x.it/t/NOPE-9", "serie": ""}).status_code, 404)
+        self.assertIn("Da cercare", self.c.get("/nuove-idee/inventario?parziale=1").get_data(as_text=True))
+        with self.app.app_context():
+            inv = Inventario.query.execution_options(tutte_le_organizzazioni=True).one()
+        r = self.c.post(f"/nuove-idee/inventario/{inv.id}/chiudi", follow_redirects=True)
+        self.assertIn("Giro chiuso", r.get_data(as_text=True))
+        with self.app.app_context():
+            inv = Inventario.query.execution_options(tutte_le_organizzazioni=True).one()
+            self.assertIn(vid, inv.esito["trovati"])
+        # consegna: verbale firmato e PDF
+        with self.app.app_context():
+            v = Veicolo.query.execution_options(tutte_le_organizzazioni=True).filter_by(id=vid).one()
+            v.consegna_prevista_at = adesso().replace(hour=23, minute=0)
+            db.session.commit()
+        self.assertIn("Verbale da firmare", self.c.get("/nuove-idee/consegne").get_data(as_text=True))
+        firma = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+        r = self.c.post(f"/nuove-idee/consegne/{vid}", data={"cliente": "Mario Rossi", "km": "12", "controlli": ["targa", "chiavi"],
+                                                              "firma": ""}, follow_redirects=True)
+        self.assertIn("Manca la firma", r.get_data(as_text=True))
+        r = self.c.post(f"/nuove-idee/consegne/{vid}", data={"cliente": "Mario Rossi", "km": "12", "controlli": ["targa", "chiavi", "x"],
+                                                              "firma": firma}, follow_redirects=True)
+        self.assertIn("Verbale firmato", r.get_data(as_text=True))
+        with self.app.app_context():
+            vb = VerbaleConsegna.query.execution_options(tutte_le_organizzazioni=True).one()
+            self.assertEqual(vb.controlli, ["targa", "chiavi"])
+        pdf = self.c.get(f"/nuove-idee/consegne/verbale/{vb.id}.pdf")
+        self.assertEqual(pdf.mimetype, "application/pdf")
+        self.assertTrue(pdf.data.startswith(b"%PDF"))
+        # pagella del partner
+        self.assertEqual(self.c.get(f"/nuove-idee/partner/{partner}").status_code, 200)
+        self.c.post("/piattaforma/torna")
 
     def test_ricerca_della_console(self):
         r = self.c.get("/piattaforma/api/cerca?q=altra").get_json()

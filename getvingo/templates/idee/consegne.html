@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i, logo_marca %}
+{% block titolo %}Giro delle consegne · Getvingo{% endblock %}
+{% block larghezza %}largo{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='idee.css', v=versione_statici) }}">{% endblock %}
+{% block contenuto %}
+{# 15/12/2026, demo nuove idee (terza tornata): le consegne di oggi in ordine di orario, ognuna col suo verbale firmato
+   dal cliente (controlli, km, firma, PDF). La consegna vera si chiude ancora col tocco dell'adesivo. #}
+<div class="pz pz-pagina">
+  <header class="pz-pagina-testa"><div><h1 class="pz-h">Giro delle consegne</h1>
+    <small>{{ da_fare|length }} da consegnare oggi · {{ fatte|length }} già consegnate{% if domani %} · {{ domani|length }} domani{% endif %}</small></div>
+    <span class="pz-demo">Demo nuove idee</span></header>
+
+  <div class="pz-grafici pz-grafici-2">
+    <div class="pz-g largo"><div class="pz-g-testa"><b>Da consegnare</b><small>In ordine di orario</small></div>
+      {% for v in da_fare %}{% set vb = verbali.get(v.id) %}
+      <a class="pz-consegna" href="{{ url_for('idee.consegna', veicolo_id=v.id) }}">
+        <b class="pz-ora {{ 'rosso' if v.consegna_prevista_at < ora and v.fase != 'pronta' }}">{{ v.consegna_prevista_at.strftime('%H:%M') }}{% if v.consegna_prevista_at.date() < ora.date() %}<small>{{ v.consegna_prevista_at.strftime('%d/%m') }}</small>{% endif %}</b>
+        {{ logo_marca(v.marca, 32) }}
+        <span><b>{{ v.descrizione }}</b><small>{{ v.cliente_nome or 'Cliente da scrivere' }} · <span class="pz-mono">…{{ (v.vin or '')[-8:] }}</span>{% if v.targa %} · {{ v.targa }}{% endif %}</small></span>
+        <span class="pz-tag {{ TAG_FASE.get(v.fase, 'grigio') }}">{{ FASI[v.fase] }}</span>
+        {% if vb %}<span class="pz-tag verde">{{ i('check', 's') }} Verbale firmato</span>{% else %}<span class="pz-tag grigio">Verbale da firmare</span>{% endif %}
+      </a>
+      {% else %}<p class="pz-vuoto">{{ i('check', 's') }} Nessuna consegna da fare oggi.</p>{% endfor %}
+    </div>
+    <div class="pz-g"><div class="pz-g-testa"><b>Già consegnate oggi</b><small>Con il verbale da scaricare</small></div>
+      {% for v in fatte %}{% set vb = verbali.get(v.id) %}
+      <div class="pz-riga-eta pz-riga-azione">{{ logo_marca(v.marca, 28) }}
+        <span><b>{{ v.descrizione }}</b><small>{{ v.consegnato_at.strftime('%H:%M') }}{% if v.cliente_nome %} · {{ v.cliente_nome }}{% endif %}</small></span>
+        {% if vb %}<a class="pz-btn-chiaro piccolo" href="{{ url_for('idee.verbale_pdf', verbale_id=vb.id) }}">{{ i('doc', 's') }} Verbale</a>{% else %}<span class="pz-tag grigio">Senza verbale</span>{% endif %}</div>
+      {% else %}<p class="pz-vuoto">Nessuna consegna ancora oggi.</p>{% endfor %}
+      {% if domani %}
+      <div class="pz-g-testa pz-g-testa-dopo"><b>Domani</b><small>Da preparare per tempo</small></div>
+      {% for v in domani %}
+      <a class="pz-riga-eta pz-riga-azione" href="{{ url_for('idee.consegna', veicolo_id=v.id) }}">{{ logo_marca(v.marca, 28) }}
+        <span><b>{{ v.descrizione }}</b><small>{{ v.consegna_prevista_at.strftime('%H:%M') }}{% if v.cliente_nome %} · {{ v.cliente_nome }}{% endif %}</small></span>
+        <span class="pz-tag {{ TAG_FASE.get(v.fase, 'grigio') }}">{{ FASI[v.fase] }}</span></a>
+      {% endfor %}{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

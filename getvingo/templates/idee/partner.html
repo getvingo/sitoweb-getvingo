@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i %}
+{% block titolo %}Pagella dei partner · Getvingo{% endblock %}
+{% block larghezza %}largo{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='idee.css', v=versione_statici) }}">{% endblock %}
+{% block contenuto %}
+{# 15/12/2026, demo nuove idee (terza tornata): ogni partner con i suoi numeri degli ultimi 90 giorni, per decidere a chi
+   mandare i veicoli. Voto: % nei tempi, meno 10 per danno al rientro e 3 per sollecito. #}
+<div class="pz pz-pagina">
+  <header class="pz-pagina-testa"><div><h1 class="pz-h">Pagella dei partner</h1>
+    <small>Ultimi 90 giorni · i più puntuali prima</small></div>
+    <span class="pz-demo">Demo nuove idee</span></header>
+  <div class="pz-pagelle">
+    {% for p in schede %}
+    <a class="pz-g pz-pagella" href="{{ url_for('idee.partner_scheda', sede_id=p.sede.id) }}">
+      <div class="pz-pagella-testa"><span class="pz-voto v{{ p.voto or 'n' }}">{{ p.voto or '–' }}</span>
+        <span><b>{{ p.sede.nome }}</b><small>{{ TIPI.get(p.sede.tipo, p.sede.tipo) }}{% if p.sede.comune %} · {{ p.sede.comune }}{% endif %}</small></span></div>
+      <div class="pz-pagella-num">
+        <div><b>{{ p.pct ~ '%' if p.pct is not none else '—' }}</b><small>nei tempi</small></div>
+        <div><b>{{ p.finiti }}</b><small>lavori finiti</small></div>
+        <div><b>{{ ('%.1f'|format(p.giorni_medi)).replace('.', ',') if p.giorni_medi is not none else '—' }}</b><small>giorni medi</small></div>
+      </div>
+      <div class="pz-pagella-piede">
+        <span>{{ p.adesso|length }} da lui adesso</span>
+        {% if p.in_ritardo %}<span class="pz-tag rosso">{{ p.in_ritardo|length }} in ritardo</span>{% endif %}
+        {% if p.danni %}<span class="pz-tag rosso">{{ p.danni|length }} {{ 'danno' if p.danni|length == 1 else 'danni' }} al rientro</span>{% endif %}
+        {% if p.solleciti %}<span class="pz-tag giallo">{{ p.solleciti }} {{ 'sollecito' if p.solleciti == 1 else 'solleciti' }}</span>{% endif %}
+      </div>
+    </a>
+    {% else %}<p class="pz-vuoto">Nessun partner lavorazioni ancora.</p>{% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -1230,6 +1230,36 @@ class RiepilogoGiornata(PerOrganizzazione, db.Model):
     utente = db.relationship("Utente")
 
 
+class Inventario(PerOrganizzazione, db.Model):
+    """15/12/2026, demo nuove idee: "Conta lo stock". Un giro del piazzale a tocchi: contano i tocchi degli adesivi
+    fatti da quando parte a quando si chiude (Evento "tocco"), confrontati con i veicoli che dovrebbero esserci."""
+    id = db.Column(db.Integer, primary_key=True)
+    sede_id = db.Column(db.Integer, db.ForeignKey("sede.id"))  # None = tutte le sedi
+    utente_id = db.Column(db.Integer, db.ForeignKey("utente.id"), nullable=False)
+    avviato_at = db.Column(db.DateTime, nullable=False, default=adesso)
+    chiuso_at = db.Column(db.DateTime)
+    esito = db.Column(db.JSON, default=dict)  # alla chiusura: attesi, trovati, mancanti, altrove (id dei veicoli)
+
+    utente = db.relationship("Utente")
+    sede = db.relationship("Sede")
+
+
+class VerbaleConsegna(PerOrganizzazione, db.Model):
+    """15/12/2026, demo nuove idee: verbale della consegna al cliente, con i controlli fatti e la firma del cliente."""
+    id = db.Column(db.Integer, primary_key=True)
+    veicolo_id = db.Column(db.Integer, db.ForeignKey("veicolo.id"), nullable=False, index=True)
+    utente_id = db.Column(db.Integer, db.ForeignKey("utente.id"), nullable=False)
+    cliente = db.Column(db.String(200), nullable=False)
+    controlli = db.Column(db.JSON, default=list)  # chiavi dei controlli spuntati
+    km = db.Column(db.Integer)
+    note = db.Column(db.Text, default="")
+    firma_cliente = db.Column(db.Text, nullable=False)  # PNG come data URL
+    creato_at = db.Column(db.DateTime, nullable=False, default=adesso)
+
+    veicolo = db.relationship("Veicolo")
+    utente = db.relationship("Utente")
+
+
 class Evento(PerOrganizzazione, db.Model):
     """Registro di ogni tap: abbinamento, partenza, arrivo, riposizionamento."""
     id = db.Column(db.Integer, primary_key=True)
