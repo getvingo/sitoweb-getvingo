@@ -61,7 +61,7 @@ AREE_PAGINE = {
     "acquisizione": ("prospect", "vendita", "vendita_stato", "vendita_elimina", "vendita_cliente", "analisi_proposta", "report_dealer",
                      "demo_clienti", "proroga_demo"),
     "pacchetti": ("piani", "piano", "piano_nuovo"),
-    "demo": ("prova_demo", "prova_ripristina", "prova_nuova", "demo_aspetto", "prova_dealer_nuova", "prova_dealer_pacchetto"),
+    "demo": ("prova_demo", "prova_ripristina", "prova_nuova", "demo_aspetto", "prova_dealer_nuova", "prova_dealer_pacchetto", "prova_idea"),
     "comunicazioni": ("comunicazioni",),
     "impostazioni": ("glossario", "sistema", "sistema_archivia_ddt", "registro"),
     "team": ("team", "team_nuovo", "team_modifica", "team_invito"),
@@ -237,6 +237,68 @@ def segna_demo_dealer(org):
     p, dati = impostazioni()
     dati["demo_dealer_id"] = org.id
     p.impostazioni = json.dumps(dati, ensure_ascii=False)
+
+
+# 15/12/2026 sera, richiesta dell'utente ("nella dashboard voglio i pulsanti per accendere e spegnere ogni singola
+# attività"): le idee della demo nuove idee, ognuna con il suo interruttore (console → Demo → Nuove idee).
+# (chiave, nome, icona, a cosa serve, endpoint del blueprint idee che le appartengono)
+IDEE = [
+    ("home_tel", "Home del telefono nuova", "home",
+     "Dal telefono: carta della giornata, azioni rapide, Da fare per te con l'orario e il pulsante + (Registra) per le note a voce.",
+     ()),
+    ("riepilogo", "Riepilogo di giornata", "matita",
+     "A fine giornata il resoconto si scrive da solo coi numeri di oggi; si corregge, si aggiungono note e si invia o condivide.",
+     ("riepilogo", "riepilogo_nota")),
+    ("comando", "Centro di comando", "pin",
+     "Da computer: cosa ha bisogno di te adesso, con un pulsante per carta, e la mappa dei viaggi e dei partner.",
+     ("comando",)),
+    ("flusso", "Flusso dei veicoli", "freccia",
+     "Bacheca a colonne: dai partner, da ritirare, in viaggio, in preparazione, pronte. I problemi in rosso in cima.",
+     ("flusso",)),
+    ("numeri", "Numeri", "barre",
+     "I numeri del dealer in una pagina: stock, DDT, lavorazioni nei tempi, entrate e consegne, partner puntuali.",
+     ("numeri",)),
+    ("stock_fermo", "Stock che invecchia", "cronometro",
+     "Da quanti giorni i veicoli sono in stock, per fasce e per marca: quali spingere prima.",
+     ("stock_fermo",)),
+    ("veicolo", "Veicolo", "auto",
+     "La scheda del veicolo in grande: sagoma col colore, numeri, preparazione, mappa e storia, con la ricerca.",
+     ("veicolo",)),
+    ("inventario", "Conta lo stock", "nfc",
+     "Inventario a tocchi: si tocca ogni adesivo del piazzale e Getvingo dice quali veicoli mancano.",
+     ("inventario", "inventario_avvia", "inventario_chiudi", "inventario_esito", "inventario_tocco")),
+    ("consegne", "Giro delle consegne", "chiave",
+     "Le consegne di oggi in ordine di orario, ognuna con il verbale firmato dal cliente sul telefono e il PDF.",
+     ("consegne", "consegna", "verbale_pdf")),
+    ("partner", "Pagella dei partner", "gestione",
+     "Ogni partner con il voto da A a D: nei tempi, giorni medi, danni al rientro, solleciti, ritardi di adesso.",
+     ("partner", "partner_scheda")),
+]
+IDEA_DI = {f"idee.{e}": k for k, _, _, _, eps in IDEE for e in eps}
+
+
+def idee_spente():
+    return set(impostazioni()[1].get("idee_spente", []))
+
+
+def imposta_idea(chiave, accesa):
+    if chiave not in {k for k, *_ in IDEE}:
+        return False
+    org, dati = impostazioni()
+    spente = set(dati.get("idee_spente", []))
+    (spente.discard if accesa else spente.add)(chiave)
+    dati["idee_spente"] = sorted(spente)
+    org.impostazioni = json.dumps(dati, ensure_ascii=False)
+    return True
+
+
+def idea(chiave):
+    """Accesa e nella demo nuove idee (globale Jinja `idea`). Una volta per richiesta."""
+    if not nuove_idee():
+        return False
+    if "idee_spente" not in g:
+        g.idee_spente = idee_spente()
+    return chiave not in g.idee_spente
 
 
 def nuove_idee():

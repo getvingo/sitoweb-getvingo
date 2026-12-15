@@ -39,6 +39,9 @@ def _solo_nella_demo_nuove_idee():
         return redirect(url_for("auth.login", next=request.full_path))
     if not g.utente.interno or not console.nuove_idee():
         abort(404)
+    chiave = console.IDEA_DI.get(request.endpoint)
+    if chiave and not console.idea(chiave):  # 15/12/2026: spenta dalla console (Demo → Nuove idee)
+        abort(404)
 
 
 def colore_hex(nome):

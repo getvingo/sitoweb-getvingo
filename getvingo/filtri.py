@@ -126,6 +126,7 @@ def init_app(app):
     app.jinja_env.globals["g"] = g
     from . import console as _console
     app.jinja_env.globals["nuove_idee"] = _console.nuove_idee  # 15/12/2026: demo nuove idee
+    app.jinja_env.globals["idea"] = _console.idea  # 15/12/2026 sera: ogni idea col suo interruttore
 
     def annullabile(veicolo_id, tipo, ddt_id=None, **dati):
         from .servizi import azione_annullabile

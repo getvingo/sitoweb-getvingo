@@ -1837,7 +1837,7 @@ def prova_demo():
     dealer = console.demo_dealer()
     db.session.commit()
     return render_template("console/prova.html", demo=demo, n=console.numeri(), test=console.concessionarie_test(),
-                           scheda=scheda, dealer=dealer, piani=Piano.query.order_by(Piano.canone_cent, Piano.id).all())
+                           scheda=scheda, dealer=dealer, idee=console.IDEE, idee_spente=console.idee_spente(), piani=Piano.query.order_by(Piano.canone_cent, Piano.id).all())
 
 
 def _demo_scelta():
@@ -1920,6 +1920,20 @@ def demo_aspetto():
     quattro video, da vedere nella console prima di portarla nelle pagine vere. Solo dati di esempio segnati Demo:
     non legge né scrive il database."""
     return render_template("console/demo_aspetto.html")
+
+
+@bp.route("/prova/idea", methods=["POST"])
+@solo_gestore
+def prova_idea():
+    """15/12/2026 sera, richiesta dell'utente: ogni idea della demo nuove idee si accende e si spegne da sola
+    (console → Demo → Nuove idee, interruttori che salvano subito). Spenta: niente voce né pulsanti, pagine 404."""
+    chiave, accesa = request.form.get("chiave"), request.form.get("attiva") == "1"
+    if not console.imposta_idea(chiave, accesa):
+        abort(400)
+    nome = next(n for k, n, *_ in console.IDEE if k == chiave)
+    console.registra(f"Demo nuove idee: {nome} {'accesa' if accesa else 'spenta'}")
+    db.session.commit()
+    return {"ok": True}
 
 
 @bp.route("/prova/ripristina", methods=["POST"])

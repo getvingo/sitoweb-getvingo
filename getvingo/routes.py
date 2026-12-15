@@ -780,7 +780,7 @@ def home():
 
 def _idee_tel():
     from . import console, idee
-    return idee.home_telefono() if console.nuove_idee() else None
+    return idee.home_telefono() if console.idea("home_tel") else None
 
 
 @bp.route("/analisi")

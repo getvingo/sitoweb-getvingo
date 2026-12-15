@@ -309,6 +309,30 @@ class TestConsoleFase2(Base):
         self.assertEqual(self.c.get(f"/nuove-idee/partner/{partner}").status_code, 200)
         self.c.post("/piattaforma/torna")
 
+    def test_interruttori_delle_idee(self):
+        """15/12/2026 sera: ogni idea della demo nuove idee si spegne dalla console e sparisce dalla demo."""
+        from getvingo import console
+        self.c.post("/piattaforma/prova/nuova")
+        with self.app.app_context():
+            prove = console.demo_getvingo().id
+        pagina = self.c.get("/piattaforma/prova").get_data(as_text=True)
+        self.assertIn("Le idee in prova", pagina)
+        self.assertIn("Pagella dei partner", pagina)
+        self.assertEqual(self.c.post("/piattaforma/prova/idea", data={"chiave": "nessuna", "attiva": "0"}).status_code, 400)
+        for k in ("partner", "home_tel"):
+            self.assertTrue(self.c.post("/piattaforma/prova/idea", data={"chiave": k, "attiva": "0"}).get_json()["ok"])
+        self.c.post(f"/piattaforma/{prove}/entra")
+        self.assertEqual(self.c.get("/nuove-idee/partner").status_code, 404)
+        self.assertEqual(self.c.get("/nuove-idee/comando").status_code, 200)
+        home = self.c.get("/").get_data(as_text=True)
+        self.assertNotIn("Pagella dei partner", home)
+        self.assertNotIn("pz-app", home)
+        self.c.post("/piattaforma/torna")
+        self.c.post("/piattaforma/prova/idea", data={"chiave": "partner", "attiva": "1"})
+        self.c.post(f"/piattaforma/{prove}/entra")
+        self.assertEqual(self.c.get("/nuove-idee/partner").status_code, 200)
+        self.c.post("/piattaforma/torna")
+
     def test_ricerca_della_console(self):
         r = self.c.get("/piattaforma/api/cerca?q=altra").get_json()
         self.assertEqual([d["titolo"] for d in r["dealer"]], ["Altra Auto S.r.l."])

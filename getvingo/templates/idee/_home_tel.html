@@ -26,7 +26,8 @@
     <button type="button" class="pz-rapido primo" data-leggi-nfc>{{ i('nfc') }}<b>Tocca</b><small data-nfc-stato>l'adesivo</small></button>
     <a class="pz-rapido" href="{{ url_for('main.miei_ddt') }}">{{ i('doc') }}<b>DDT</b><small>{{ t.miei_ddt }} in corso</small>{% if t.miei_ddt %}<i class="pz-pallino"></i>{% endif %}</a>
     <a class="pz-rapido" href="{{ url_for('main.cerca') }}">{{ i('cerca') }}<b>Cerca</b><small>un veicolo</small></a>
-    <a class="pz-rapido" href="{{ url_for('idee.riepilogo') }}">{{ i('matita') }}<b>Riepilogo</b><small>{{ (t.ritardi ~ ' in ritardo') if t.ritardi else 'di oggi' }}</small>{% if t.ritardi %}<i class="pz-pallino rosso"></i>{% endif %}</a>
+    {% if idea('riepilogo') %}<a class="pz-rapido" href="{{ url_for('idee.riepilogo') }}">{{ i('matita') }}<b>Riepilogo</b><small>{{ (t.ritardi ~ ' in ritardo') if t.ritardi else 'di oggi' }}</small>{% if t.ritardi %}<i class="pz-pallino rosso"></i>{% endif %}</a>
+    {% elif idea('consegne') %}<a class="pz-rapido" href="{{ url_for('idee.consegne') }}">{{ i('chiave') }}<b>Consegne</b><small>di oggi</small></a>{% endif %}
   </div>
 
   <div class="pz-lista">
@@ -48,22 +49,22 @@
     <div class="pz-maniglia"></div>
     <div class="pz-foglio-testa"><div><h2 class="pz-h">Registra</h2><small>{{ (t.sede ~ ' · ') if t.sede }}{{ ora.strftime('%d/%m') }}</small></div>
       <button type="button" class="pz-chiudi" data-pz-foglio aria-label="Chiudi">{{ i('x') }}</button></div>
-    <button type="button" class="pz-voce" data-pz-ascolta>
+    {% if idea('riepilogo') %}<button type="button" class="pz-voce" data-pz-ascolta>
       <span class="pz-mic">{{ i('mic') }}</span>
       <span><b data-pz-voce-testo>Tocca e parla: nota per il riepilogo</b><span class="pz-onda" aria-hidden="true">{% for _ in range(26) %}<i></i>{% endfor %}</span></span>
     </button>
     <form class="pz-nota-scritta" data-pz-nota hidden>
       <textarea name="testo" rows="3" maxlength="1000" placeholder="Scrivi o detta la nota" aria-label="Nota per il riepilogo"></textarea>
       <button type="submit" class="pz-btn-scuro">{{ i('check', 's') }} Salva la nota</button>
-    </form>
+    </form>{% endif %}
     <div class="pz-griglia">
       <button type="button" data-leggi-nfc>{{ i('nfc') }}<b>Tocca</b><small data-nfc-stato>l'adesivo</small></button>
       <a href="{{ url_for('main.cerca') }}">{{ i('cerca') }}<b>Cerca</b><small>un veicolo</small></a>
       <a href="{{ url_for('main.miei_ddt') }}">{{ i('doc') }}<b>I tuoi DDT</b><small>{{ t.miei_ddt }} in corso</small></a>
-      <a href="{{ url_for('idee.inventario') }}">{{ i('nfc') }}<b>Conta lo stock</b><small>giro a tocchi</small></a>
-      <a href="{{ url_for('idee.consegne') }}">{{ i('chiave') }}<b>Consegne</b><small>verbale firmato</small></a>
+      {% if idea('inventario') %}<a href="{{ url_for('idee.inventario') }}">{{ i('nfc') }}<b>Conta lo stock</b><small>giro a tocchi</small></a>{% endif %}
+      {% if idea('consegne') %}<a href="{{ url_for('idee.consegne') }}">{{ i('chiave') }}<b>Consegne</b><small>verbale firmato</small></a>{% endif %}
     </div>
-    <a class="pz-continua" href="{{ url_for('idee.riepilogo') }}"><span><b>Riepilogo di giornata</b><small>Già scritto dai dati di oggi e dalle tue note</small></span>{{ i('freccia') }}</a>
+    {% if idea('riepilogo') %}<a class="pz-continua" href="{{ url_for('idee.riepilogo') }}"><span><b>Riepilogo di giornata</b><small>Già scritto dai dati di oggi e dalle tue note</small></span>{{ i('freccia') }}</a>{% endif %}
   </div>
   <div class="pz-toast" role="status" aria-live="polite" hidden><span data-pz-toast-testo></span><button type="button" data-pz-annulla hidden>Annulla</button></div>
 </section>

@@ -47,7 +47,7 @@
 </section>
 {% endif %}
 {% else %}
-{{ testa('Demo', 'Demo nuove idee', 'Il dealer di prova di Getvingo per provare nuove funzioni e visualizzazioni, con tutto acceso e gli strumenti per i test. Solo qui girano le idee nuove: Home del telefono con Registra, Riepilogo di giornata, Centro di comando, Veicolo e Numeri (voci «Nuove idee» nella barra). Per vedere il portale com\'è oggi per un dealer usa Versione attuale. Non entra in incassi, canoni e analisi.') }}
+{{ testa('Demo', 'Demo nuove idee', 'Il dealer di prova di Getvingo per provare nuove funzioni e visualizzazioni, con tutto acceso e gli strumenti per i test. Solo qui girano le idee nuove (voci «Nuove idee» nella barra): qui sotto le accendi e spegni una per una. Per vedere il portale com\'è oggi per un dealer usa Versione attuale. Non entra in incassi, canoni e analisi.') }}
 {{ sottomenu('demo', 'getvingo') }}
 
 {% if demo %}
@@ -66,6 +66,22 @@
       <button class="btn">{{ i('freccia-su', 's') }} Ripristina la demo</button></form>
   </div>
   <p class="ios-nota spiega">Ripristina: toglie quello che hai fatto nelle prove e ricarica una trentina di veicoli in ogni stato, con DDT, lavorazioni, preparazioni, danni e consegne.</p>
+</section>
+{# 15/12/2026 sera, richiesta dell'utente: un interruttore per ogni idea; spenta sparisce dalla demo (voce, pulsanti, pagina) #}
+<section class="scheda" id="idee">
+  <div class="y-box-testa"><h2>Le idee in prova</h2><span>{{ idee|length - (idee_spente|length) }} accese su {{ idee|length }} · valgono solo in questa demo</span></div>
+  <form data-voci action="{{ url_for('piattaforma.prova_idea') }}">
+    <div class="ios-gruppo">
+      {% for k, nome, icona, descr, _ in idee %}
+      <label class="ios-riga">
+        <span class="ios-icona">{{ i(icona, 's') }}</span>
+        <span class="ios-testo"><b>{{ nome }}</b><small>{{ descr }}</small></span>
+        <input type="checkbox" class="ios-switch" role="switch" data-tipo="idea" data-chiave="{{ k }}" data-nome="{{ nome }}"
+               {{ 'checked' if k not in idee_spente }} aria-label="{{ nome }}">
+      </label>
+      {% endfor %}
+    </div>
+  </form>
 </section>
 {% else %}
 <section class="scheda">
