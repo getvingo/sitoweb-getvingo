@@ -145,12 +145,12 @@ class TestConsoleFase2(Base):
     def test_barra_della_console_corta_con_nuovo(self):
         pagina = self.c.get("/piattaforma/").get_data(as_text=True)
         barra = pagina[pagina.index('class="bl-menu"'):pagina.index('</nav>', pagina.index('class="bl-menu"'))]
-        for voce in ("Panoramica", "Proposte", "Dealer", "Ricavi", "Analisi", "Demo", "Impostazioni"):
+        for voce in ("Panoramica", "Nuovi clienti", "Dealer", "Ricavi", "Analisi", "Demo", "Impostazioni"):
             self.assertIn("<span>" + voce + "</span>", barra)
         for vecchia in ("<span>In prova</span>", "<span>Sospesi</span>", "<span>Pacchetti e prezzi</span>", "<span>Nuovo ruolo</span>"):
             self.assertNotIn(vecchia, barra)
         self.assertIn('class="bl-nuovo', barra)
-        self.assertIn("Nuovo dealer", barra)
+        self.assertIn("<b>Dealer</b>", barra)  # 16/12/2026: + Nuovo a gruppi (Clienti · Dealer)
 
     def test_fasi_come_segmentato_in_dealer(self):
         pagina = self.c.get("/piattaforma/clienti?fase=prova").get_data(as_text=True)
@@ -336,7 +336,11 @@ class TestConsoleFase2(Base):
     def test_ricerca_della_console(self):
         r = self.c.get("/piattaforma/api/cerca?q=altra").get_json()
         self.assertEqual([d["titolo"] for d in r["dealer"]], ["Altra Auto S.r.l."])
-        self.assertEqual(self.c.get("/piattaforma/api/cerca?q=a").get_json(), {"dealer": [], "proposte": []})
+        self.assertEqual(self.c.get("/piattaforma/api/cerca?q=a").get_json(), {"dealer": [], "schede": [], "account": [], "partner": [], "proposte": [], "pacchetti": []})
+        # 16/12/2026: con un dealer trovato anche le sue schede; account cercati per nome o email
+        r = self.c.get("/piattaforma/api/cerca?q=altra").get_json()
+        self.assertIn("Altra Auto S.r.l. · Prezzo", [d["titolo"] for d in r["schede"]])
+        self.assertTrue(any("admin@altra.it" in d["sotto"] for d in r["account"]))
         self.c.post("/logout")
         self.c.post("/login", data={"email": "ufficio@t.it", "password": "pw"})
         self.assertNotEqual(self.c.get("/piattaforma/api/cerca?q=altra").status_code, 200)

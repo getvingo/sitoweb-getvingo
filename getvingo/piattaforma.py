@@ -24,7 +24,7 @@ from flask import (Blueprint, Response, abort, current_app, flash, g, redirect, 
 from . import accessi, anagrafica, console, funzioni, migrazioni, posta, servizi, totp, vendite
 from .auth import gestore, login_richiesto
 from .models import (AccessoSupporto, AzioneGestore, Azienda, Comunicazione, Fattura, NotaCliente, Organizzazione, Pagamento,
-                     Movimento, Piano, Prospect, RichiestaAccesso, Sede, Utente, adesso, assistenza_aperta, db)
+                     Movimento, Piano, Prospect, RichiestaAccesso, Sede, Tag, Utente, adesso, assistenza_aperta, db)
 
 bp = Blueprint("piattaforma", __name__, url_prefix="/piattaforma")
 
@@ -318,21 +318,40 @@ def sottomenu_voci(sezione):
 
 
 def nuovo_console():
-    """14/12/2026, rifacimento fase 2: le azioni di creazione della console in un solo pulsante "+ Nuovo" in alto nella barra
-    (prima erano voci del menu). [(nome, url, icona)], solo quelle permesse a chi guarda."""
+    """14/12/2026, rifacimento fase 2: le azioni di creazione della console in un solo pulsante "+ Nuovo".
+    16/12/2026, richiesta dell'utente ("rendili più utili"): in gruppi, con due parole su cosa fa ogni voce, e dentro
+    la pagina di un dealer anche le azioni per quel dealer. [(gruppo, [(nome, url, icona, sotto)])], solo il permesso."""
     u = g.get("utente")
-    out = []
-    if console.puo(u, "dealer"):
-        out.append(("Nuovo dealer", url_for("piattaforma.nuova"), "sede"))
-    if console.puo_pagina(u, "piattaforma.tipologie")[0]:
-        out.append(("Nuovo ruolo", url_for("piattaforma.tipologie", _anchor="nuovo-ruolo"), "utente"))
+    gruppi = []
+    org_id = (request.view_args or {}).get("org_id") if request.endpoint and request.endpoint.startswith("piattaforma.") else None
+    org = db.session.get(Organizzazione, org_id) if org_id else None
+    if org is not None and not org.piattaforma and console.puo(u, "dealer"):
+        qui = [("Account", url_for("piattaforma.cliente", org_id=org.id, scheda="utenze", nuovo="backoffice"), "utente",
+                "una persona del dealer o di un partner"),
+               ("Partner lavorazioni", url_for("piattaforma.partner", org_id=org.id), "chiave", "carrozzeria, officina…"),
+               ("Nota", url_for("piattaforma.cliente", org_id=org.id, scheda="note") + "#nuova-nota", "chat", "chiamata, richiesta, problema")]
+        if console.puo(u, "incassi"):
+            qui.insert(1, ("Pagamento", url_for("piattaforma.cliente", org_id=org.id, scheda="prezzo") + "#nuovo-pagamento", "doc",
+                           "una rata a mano"))
+        gruppi.append((f"Per {org.nome}", qui))
+    clienti = []
     if console.puo(u, "acquisizione"):
-        out.append(("Nuova proposta", url_for("piattaforma.analisi_proposta"), "bandiera"))
+        clienti.append(("Contatto", url_for("piattaforma.prospect", nuovo=1), "bandiera", "un dealer da chiamare"))
+        clienti.append(("Analisi per proposta", url_for("piattaforma.analisi_proposta"), "barre", "quanto gli fa risparmiare"))
+    if console.puo(u, "dealer"):
+        clienti.append(("Dealer", url_for("piattaforma.nuova"), "sede", "ha già firmato: crea il portale"))
+    if clienti:
+        gruppi.append(("Clienti", clienti))
+    altro = []
     if console.puo(u, "comunicazioni"):
-        out.append(("Nuova comunicazione", url_for("piattaforma.comunicazioni", _anchor="nuova"), "chat"))
+        altro.append(("Comunicazione", url_for("piattaforma.comunicazioni", _anchor="nuova"), "chat", "avviso in cima al portale"))
     if console.puo(u, "pacchetti"):
-        out.append(("Nuovo pacchetto", url_for("piattaforma.piano_nuovo"), "simili"))
-    return out
+        altro.append(("Pacchetto", url_for("piattaforma.piano_nuovo"), "simili", "prezzo, limiti e funzioni"))
+    if console.puo_pagina(u, "piattaforma.tipologie")[0]:
+        altro.append(("Ruolo", url_for("piattaforma.tipologie", _anchor="nuovo-ruolo"), "utente", "con i suoi permessi"))
+    if altro:
+        gruppi.append(("Getvingo", altro))
+    return gruppi
 
 
 def menu_console():
@@ -353,7 +372,7 @@ def menu_console():
     # scheda di Ricavi; "Nuovo dealer", "Nuovo ruolo"… stanno nel pulsante "+ Nuovo" (nuovo_console). Indirizzi invariati.
     voci = [voce("Panoramica", "indice", "home", sezione == "panoramica")]
     if puo("acquisizione"):
-        voci.append(voce("Proposte", "prospect", "bandiera", sezione == "proposte", conta.get("proposte")))
+        voci.append(voce("Nuovi clienti", "prospect", "bandiera", sezione == "proposte", conta.get("proposte")))
     if puo("dealer"):
         tot = sum(conta.get(k) or 0 for k in ("onboarding", "prova", "attivi", "sospesi"))
         voci.append(voce("Dealer", "clienti", "sede", sezione == "dealer", tot, conta.get("rischio"),
@@ -617,24 +636,50 @@ def api_cerca():
     al massimo 8 per gruppo; le pagine e le azioni le aggiunge il browser dalla barra laterale."""
     from .models import Prospect
     q = (request.args.get("q") or "").strip().lower()
+    vuoto = {"dealer": [], "schede": [], "account": [], "partner": [], "proposte": [], "pacchetti": []}
     if len(q) < 2:
-        return {"dealer": [], "proposte": []}
+        return vuoto
     u = g.utente
-    dealer = []
+    out = vuoto
+    # 16/12/2026, richiesta dell'utente ("rendi il nuovo cerca più utile"): dealer anche per comune, provincia, P. IVA
+    # e marchi; con uno o due dealer trovati anche le loro schede; account e partner di tutti i dealer; pacchetti
     if console.puo(u, "dealer"):
-        for o in console.clienti(prova=False):
-            testo = " ".join(x for x in (o.nome, getattr(o, "provincia", "") or "") if x).lower()
+        elenco = console.clienti(prova=False)
+        aziende = {a.org_id: a for a in console._tutte(Azienda.query.filter(Azienda.org_id.in_([o.id for o in elenco] or [0])))}
+        for o in elenco:
+            a = aziende.get(o.id)
+            testo = " ".join(x for x in (o.nome, o.marchi_mandato or "", a.comune if a else "", a.provincia if a else "",
+                                         a.piva if a else "", f"n. {o.numero}" if o.numero else "") if x).lower()
             if q in testo:
-                dealer.append({"url": url_for("piattaforma.cliente", org_id=o.id), "titolo": o.nome,
-                               "sotto": "Dealer" + (" · n. %s" % o.numero if getattr(o, "numero", None) else "")})
-            if len(dealer) >= 8:
+                dove = ", ".join(x for x in ((a.comune if a else ""), (a.provincia if a else "")) if x)
+                out["dealer"].append({"url": url_for("piattaforma.cliente", org_id=o.id), "titolo": o.nome,
+                                      "sotto": " · ".join(x for x in ("Dealer" + (f" n. {o.numero}" if o.numero else ""), dove, o.piano or "") if x)})
+            if len(out["dealer"]) >= 8:
                 break
-    proposte = []
+        if 0 < len(out["dealer"]) <= 2:
+            for d in out["dealer"]:
+                oid = int(d["url"].rstrip("/").split("/")[-1])
+                for k, nome, _ in SCHEDE:
+                    if k != "riepilogo":
+                        out["schede"].append({"url": url_for("piattaforma.cliente", org_id=oid, scheda=k), "titolo": f"{d['titolo']} · {nome}", "sotto": "Scheda del dealer"})
+        ids = [o.id for o in elenco]
+        nomi = {o.id: o.nome for o in elenco}
+        for x in console._tutte(Utente.query.filter(Utente.org_id.in_(ids or [0]), Utente.supporto.isnot(True), Utente.eliminato.isnot(True),
+                                                    db.or_(Utente.nome.ilike(f"%{q}%"), Utente.email.ilike(f"%{q}%")))).limit(6):
+            out["account"].append({"url": url_for("piattaforma.utente_modifica", org_id=x.org_id, utente_id=x.id), "titolo": x.nome,
+                                   "sotto": f"{funzioni.nome_ruolo(x.tipo, db.session.get(Organizzazione, x.org_id))} · {nomi.get(x.org_id, '')} · {x.email}"})
+        for x in console._tutte(Sede.query.filter(Sede.org_id.in_(ids or [0]), Sede.tipo.in_(TIPI_PARTNER), Sede.nome.ilike(f"%{q}%"))).limit(6):
+            out["partner"].append({"url": url_for("piattaforma.cliente", org_id=x.org_id, scheda="utenze") + "#ecosistema", "titolo": x.nome,
+                                   "sotto": " · ".join(v for v in (Sede.TIPI.get(x.tipo, x.tipo), x.comune or "", f"partner di {nomi.get(x.org_id, '')}") if v)})
     if console.puo(u, "acquisizione"):
-        for p in Prospect.query.filter(Prospect.nome.ilike(f"%{q}%")).order_by(Prospect.aggiornato_at.desc()).limit(8):
-            proposte.append({"url": url_for("piattaforma.vendita", pid=p.id), "titolo": p.nome,
-                             "sotto": "Proposta · " + Prospect.FASI.get(p.fase, p.fase)})
-    return {"dealer": dealer, "proposte": proposte}
+        for p in Prospect.query.filter(db.or_(Prospect.nome.ilike(f"%{q}%"), Prospect.comune.ilike(f"%{q}%"),
+                                              Prospect.contatto.ilike(f"%{q}%"))).order_by(Prospect.aggiornato_at.desc()).limit(8):
+            out["proposte"].append({"url": url_for("piattaforma.vendita", pid=p.id), "titolo": p.nome,
+                                    "sotto": "Trattativa · " + Prospect.FASI.get(p.fase, p.fase) + (f" · {p.comune}" if p.comune else "")})
+    if console.puo(u, "pacchetti"):
+        for x in Piano.query.filter(Piano.nome.ilike(f"%{q}%")).limit(4):
+            out["pacchetti"].append({"url": url_for("piattaforma.piano", pid=x.id), "titolo": x.nome, "sotto": "Pacchetto"})
+    return out
 
 
 @bp.route("/cliente/<int:org_id>")
@@ -672,6 +717,19 @@ def cliente(org_id):
                giorni_prova=(org.prova_fino - adesso().date()).days if org.prova_fino else None,
                admin_in_attesa=console._tutte(Utente.query.filter_by(org_id=org.id, ruolo="admin", supporto=False,
                                                                        eliminato=False, invito_in_attesa=True)).first())
+    if scheda == "riepilogo":
+        # 16/12/2026, richiesta dell'utente: più dati utili nel riepilogo e la salute spiegata voce per voce
+        dal30 = adesso() - timedelta(days=30)
+        canone = console.canone_mese(org)
+        ctx.update(controlli=console.controlli_salute(org, n, passi, insoluti), soglie=console.SOGLIE_SALUTE,
+                   usate=console.funzioni_usate([org], dal30).get(org.id), rende_v=console.rende(n, canone),
+                   canone_stima=canone,
+                   prossima_rata=Pagamento.query.filter(Pagamento.cliente_id == org.id, Pagamento.pagato_il.is_(None))
+                   .order_by(Pagamento.scadenza).first(),
+                   ultime_note=NotaCliente.query.filter_by(cliente_id=org.id).order_by(NotaCliente.at.desc()).limit(3).all(),
+                   n_adesivi=console.con_org(org.id, lambda: Tag.query.count()),
+                   n_sedi=console.con_org(org.id, lambda: Sede.query.filter(Sede.tipo == "propria", Sede.attiva.is_(True)).count()),
+                   prossima=next(((k, nome) for k, nome, _ in console.PASSI_AVVIO if not passi.get(k)), None))
     if scheda in ("riepilogo", "prezzo") and not org.prova and console.puo(g.utente, "incassi"):
         fee, ctx["mese_dal"], ctx["mese_prec"] = console.stock_per_fee([org])
         ctx["fee"] = fee[org.id]
@@ -1212,8 +1270,10 @@ def utente_modifica(org_id, utente_id):
         db.session.commit()
         flash(f"{u.nome}: account salvato." if cambi else "Nessun cambiamento.", "ok")
         return redirect(torna)
-    gruppi, _ = funzioni.attivita_per_mansione(org, tipo_u)
+    gruppi, _ = funzioni.attivita_per_account(org, u)
+    n_misura = sum(1 for _, voci, _ in gruppi for r in voci if r.get("su_misura"))
     return render_template("console/account.html", org=org, u=u, tipo_u=tipo_u, scelta=scelta, partner=partner,
+                           n_misura=n_misura,
                            mezzi=Movimento.MEZZI, sedi_proprie=_sedi_proprie(org),
                            schede=SCHEDE, scheda="utenze", gruppi=gruppi, m=mm[tipo_u],
                            colleghi=funzioni.posti_mansione(org, tipo_u)[0],
@@ -1572,6 +1632,35 @@ def mansione_voce(org_id, ruolo):
     return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="funzioni", mansione=ruolo))
 
 
+@bp.route("/<int:org_id>/utente/<int:utente_id>/voce", methods=["POST"])
+@solo_gestore
+def utente_voce(org_id, utente_id):
+    """16/12/2026, richiesta dell'utente: una funzione o un'autorizzazione accesa o spenta solo per questo account.
+    azione=ripristina → torna come la sua tipologia."""
+    org = _organizzazione(org_id)
+    u = console._tutte(Utente.query.filter_by(id=utente_id, org_id=org.id)).first_or_404()
+    if request.form.get("azione") == "ripristina":
+        n = funzioni.togli_su_misura(org, u, _chi())
+        if n:
+            console.registra(f"Account {u.email}: di nuovo come la sua tipologia", org.id)
+        db.session.commit()
+        flash(f"{u.nome}: di nuovo come la sua tipologia." if n else "Era già come la sua tipologia.", "ok")
+        return redirect(url_for("piattaforma.utente_modifica", org_id=org.id, utente_id=u.id) + "#cosa-puo")
+    tipo, chiave, attiva = request.form.get("tipo"), request.form.get("chiave"), request.form.get("attiva") == "1"
+    if u.ruolo == "admin" or tipo not in ("funzione", "autorizzazione") or \
+            (tipo == "autorizzazione" and u.ruolo not in Utente.RUOLI_INTERNI):
+        abort(400)
+    cambiato = funzioni.imposta_su_misura(org, u, tipo, chiave, attiva, _chi())
+    voce = funzioni.NOMI.get(chiave) or funzioni.NOMI_AUT.get(chiave) or chiave
+    if cambiato:
+        console.registra(f"Account {u.email}: {voce} {'sì' if attiva else 'no'}", org.id)
+    db.session.commit()
+    if request.headers.get("X-Richiesta") == "fetch":
+        return {"ok": True, "cambiato": cambiato}
+    flash(f"{u.nome} · {voce}: {'sì' if attiva else 'no'}.", "ok")
+    return redirect(url_for("piattaforma.utente_modifica", org_id=org.id, utente_id=u.id) + "#cosa-puo")
+
+
 @bp.route("/<int:org_id>/mansione/<ruolo>", methods=["POST"])
 @solo_gestore
 def mansione_salva(org_id, ruolo):
@@ -1665,8 +1754,18 @@ def prezzo_salva(org_id):
         db.session.add(NotaCliente(cliente_id=org.id, autore=_chi(), tipo="piano", testo=f"Applicato il pacchetto {piano.nome}."))
         db.session.commit()
         flash(f"{org.nome}: pacchetto {piano.nome} applicato (prezzo, limiti e funzioni).", "ok")
-        torna = "account" if request.form.get("torna") == "account" else "prezzo"
-        return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda=torna) + ("#pacchetto" if torna == "account" else ""))
+        return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="prezzo"))
+    if request.form.get("azione") == "cancella":  # 16/12/2026, richiesta dell'utente: cancellare il prezzo del dealer
+        prima = org.piano or "su misura"
+        org.piano = None
+        org.canone_cent = org.per_auto_cent = org.per_nfc_cent = org.attivazione_cent = None
+        org.auto_minime = org.sconto_pct = org.ingressi_compresi = None
+        org.prezzo_note = ""
+        console.registra(f"Prezzo cancellato (era {prima})", org.id)
+        db.session.add(NotaCliente(cliente_id=org.id, autore=_chi(), tipo="piano", testo=f"Prezzo cancellato (era {prima})."))
+        db.session.commit()
+        flash(f"{org.nome}: prezzo cancellato. Pagamenti e fatture restano.", "ok")
+        return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="prezzo"))
     if request.form.get("azione") == "stima":  # 08/12/2026: ingressi compresi dalla stima degli ultimi mesi
         prima, org.ingressi_compresi = org.ingressi_compresi, _ingressi_stimati(org)
         console.registra(f"Ingressi compresi: {prima or 0} → {org.ingressi_compresi} al mese (stima)", org.id)
@@ -2327,6 +2426,70 @@ def incassi_csv():
 
 # ================================================================ NUOVI CLIENTI (prospect)
 
+COLONNE_BACHECA = (
+    ("contatto", "Contatto", "Da chiamare e già sentiti"),
+    ("demo", "Demo", "Gli fai vedere Getvingo coi suoi dati"),
+    ("offerta", "Offerta", "Pacchetto proposto, aspetti la firma"),
+    ("avvio", "Avvio", "Ha firmato: configura il portale"),
+    ("prova", "Prova", "Lo usa: a fine prova lo attivi"),
+)
+
+
+def _bacheca(trattative):
+    """Le colonne della bacheca dei nuovi clienti: [(chiave, nome, aiuto, [carte])]. Ogni carta: nome, sotto, url,
+    tempo (es. "da 3 giorni"), ritardo, azione = (testo, url, campi POST o None), p (trattativa) o o (dealer)."""
+    oggi = adesso().date()
+    carte = {k: [] for k, *_ in COLONNE_BACHECA}
+
+    def da_quanto(quando):
+        if not quando:
+            return ""
+        giorni = (oggi - (quando.date() if hasattr(quando, "date") else quando)).days
+        return "oggi" if giorni <= 0 else ("ieri" if giorni == 1 else f"da {giorni} giorni")
+    for p in sorted(trattative, key=lambda x: (x.prossimo_il is None, x.prossimo_il or oggi, x.nome)):
+        if p.fase in ("persa",) or (p.fase == "vinta" and p.cliente_id):
+            continue
+        url = url_for("piattaforma.vendita", pid=p.id)
+        sotto = " · ".join(x for x in ((p.comune or "") + (f" ({p.provincia})" if p.provincia else ""),
+                                        f"~{p.auto_stimate} veicoli" if p.auto_stimate else "", p.marchi or "") if x.strip())
+        c = dict(nome=p.nome, sotto=sotto, url=url, p=p, tempo=da_quanto(p.aggiornato_at),
+                 prossimo=p.prossimo_il, passo=p.prossimo_passo or "", ritardo=bool(p.prossimo_il and p.prossimo_il < oggi))
+        if p.fase == "da_contattare":
+            c["azione"] = ("Segna sentito", url_for("piattaforma.vendita_stato", pid=p.id), {"fase": "contattata"})
+            carte["contatto"].append(c)
+        elif p.fase == "contattata":
+            c["azione"] = ("Prepara la demo", url, {"azione": "demo"})
+            carte["contatto"].append(c)
+        elif p.fase == "demo":
+            c["azione"] = ("Fai l'offerta", url_for("piattaforma.vendita", pid=p.id, fase="proposta"), None)
+            carte["demo"].append(c)
+        elif p.fase == "offerta":
+            c["azione"] = ("Ha firmato", url_for("piattaforma.vendita", pid=p.id, fase="firma"), None)
+            carte["offerta"].append(c)
+        else:  # vinta senza dealer
+            c["azione"] = ("Crea il dealer", url_for("piattaforma.vendita", pid=p.id, fase="firma"), None)
+            carte["avvio"].append(c)
+    prossimo = {k: nome for k, nome, _ in console.PASSI_AVVIO}
+    for r in console.righe_dealer():
+        o = r["o"]
+        if r["fase"] not in ("onboarding", "prova"):
+            continue
+        url = url_for("piattaforma.cliente", org_id=o.id)
+        c = dict(nome=o.nome, sotto=o.piano or "nessun pacchetto", url=url, o=o, tempo=da_quanto(o.creata_at))
+        if r["fase"] == "onboarding":
+            manca = next((prossimo[k] for k in prossimo if not r["passi"].get(k)), "")
+            c.update(avvio=r["avvio"], passo=f"Prossimo: {manca}" if manca else "",
+                     azione=("Segui l'avvio", url + "#percorso", None))
+            carte["avvio"].append(c)
+        else:
+            fine = o.prova_fino
+            finita = console.da_attivare(o)
+            c.update(passo=("Prova finita" if finita else (f"Prova fino al {fine:%d/%m}" if fine else "In prova")),
+                     ritardo=finita, azione=("Attiva il dealer" if finita else "Apri", url + ("#percorso" if finita else ""), None))
+            carte["prova"].append(c)
+    return [(k, nome, aiuto, carte[k]) for k, nome, aiuto in COLONNE_BACHECA]
+
+
 @bp.route("/nuovi-clienti", methods=["GET", "POST"])
 @solo_gestore
 def prospect():
@@ -2405,7 +2568,13 @@ def prospect():
     prossimi = sorted([p for p in tutti if p.fase not in ("vinta", "persa") and p.prossimo_il],
                       key=lambda p: p.prossimo_il)[:8]
     modifica = db.session.get(Prospect, request.args.get("modifica", type=int) or 0)
+    apri_nuovo = bool(request.args.get("nuovo"))
+    # 16/12/2026, richiesta dell'utente ("gestione completamente diversa di offerta, demo e onboarding, più chiara e
+    # snella"): di base una bacheca dalla prima telefonata al dealer attivo, una colonna per passo e su ogni carta la
+    # sola cosa da fare adesso. Gli elenchi (Chiuse, Clienti, Tutte, per provincia) restano coi filtri.
+    colonne = _bacheca(tutti) if not fase and not provincia else None
     return render_template("console/prospect.html", elenco=elenco, fasi=Prospect.FASI, conta=conta, fase=fase,
+                           colonne=colonne, attivi_n=console.conta_fasi().get("attivi", 0), apri_nuovo=apri_nuovo,
                            aperte=Prospect.APERTE, motivi=Prospect.MOTIVI_CHIUSURA,
                            zone=sorted(zone.items(), key=lambda z: -z[1]["n"]), prossimi=prossimi,
                            provincia=provincia, province=province, pesato=round(pesato), modifica=modifica,
@@ -2961,7 +3130,10 @@ def vendita(pid):
     """Scheda commerciale di un dealer da acquisire: qualifica, demo con i suoi dati, valore, proposta, onboarding."""
     from . import vendite
     p = db.session.get(Prospect, pid) or abort(404)
-    fase = request.args.get("fase") or ("firma" if p.cliente_id else "qualifica")
+    # 16/12/2026: senza ?fase= si apre il passo da fare adesso (la pagina mostra i 4 passi uno sotto l'altro)
+    fase = request.args.get("fase") or ("firma" if p.cliente_id or p.fase in ("offerta", "vinta") else
+                                        "proposta" if p.fase == "demo" or p.demo_id else
+                                        "demo" if p.fase == "contattata" and (p.auto_stimate or p.sedi_nomi or p.marchi) else "qualifica")
     fase = FASI_VECCHIE.get(fase, fase)
     fase = fase if fase in dict(FASI_VENDITA) else "qualifica"
     if request.method == "POST":

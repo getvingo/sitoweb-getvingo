@@ -19,10 +19,48 @@
 </header>
 
 <div class="cs-due cs-due-larga cs-account">
-<div>
-  <h3 class="ios-sezione">Cosa può fare · {{ m.nome }}</h3>
-  <p class="ios-nota">Valgono per tutti gli account {{ m.nome }} di {{ org.nome }} ({{ colleghi }} attiv{{ 'o' if colleghi == 1 else 'i' }}): cambiandole qui cambiano anche per loro.</p>
-  {{ voci_mansione(org, tipo_u, m.nome, gruppi) }}
+<div id="cosa-puo">
+  {# 16/12/2026, richiesta dell'utente: ogni funzione si accende e si spegne per il singolo account. Parte da com'è
+     per la sua tipologia; ciò che cambi qui vale solo per lui (segno "Solo per lui"). #}
+  <div class="cs-testa-sez">
+    <h2>Cosa può fare {{ u.nome_proprio or u.nome }}</h2>
+    {% if n_misura %}
+    <form method="post" action="{{ url_for('piattaforma.utente_voce', org_id=org.id, utente_id=u.id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="ripristina">
+      <button class="btn piccolo">Come tutti i {{ m.nome }}</button></form>
+    {% endif %}
+  </div>
+  <p class="ios-nota">Ogni interruttore vale <b>solo per questo account</b> e salva subito. Di partenza è come la tipologia {{ m.nome }};
+    per cambiarla a tutti i {{ m.nome }} ({{ colleghi }}) vai in <a href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='funzioni', mansione=tipo_u) }}">Funzioni › {{ m.nome }}</a>.</p>
+  {% if u.ruolo == 'admin' %}
+  <p class="ios-nota">L'amministratore può sempre tutto quello che è acceso per il dealer.</p>
+  {% else %}
+  <form method="post" action="{{ url_for('piattaforma.utente_voce', org_id=org.id, utente_id=u.id) }}" data-voci>
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    {% for titolo, voci, oltre in gruppi %}
+    <details class="cs-ripiega" {{ 'open' if loop.first }}>
+      <summary><b>{{ titolo }}</b>{% if oltre %} <span class="ios-badge arancio">oltre il pacchetto</span>{% endif %}
+        <span class="tenue">{{ voci|selectattr('attiva')|list|length }} di {{ voci|length }} accese</span></summary>
+      <div class="ios-gruppo">
+        {% for v in voci %}
+        <label class="ios-riga {{ 'spento' if v.bloccata and v.tipo == 'funzione' }} {{ 'su-misura' if v.su_misura }}">
+          <span class="ios-icona">{{ i(v.icona, 's') }}</span>
+          <span class="ios-testo"><b>{{ v.nome }}</b><small>{{ v.descrizione }}</small>
+            <small class="cs-pac">{{ 'Funzione' if v.tipo == 'funzione' else 'Autorizzazione' }}{% if v.bloccata and v.tipo == 'funzione' %} · spenta per tutto il dealer{% endif %}
+              <span class="cs-solo-lui">· solo per {{ u.nome_proprio or u.nome }} (per i {{ m.nome }}: {{ 'sì' if v.tipologia else 'no' }})</span></small></span>
+          {% if v.fissa %}<span class="ios-badge verde">Sempre</span>
+          {% else %}
+          <input type="checkbox" class="ios-switch" role="switch" data-tipo="{{ v.tipo }}" data-chiave="{{ v.chiave }}" data-nome="{{ v.nome }}"
+                 data-tipologia="{{ '1' if v.tipologia else '0' }}"
+                 {{ 'checked' if v.attiva }} {{ 'disabled' if v.bloccata and v.tipo == 'funzione' }} aria-label="{{ v.nome }} per {{ u.nome }}">
+          {% endif %}
+        </label>
+        {% endfor %}
+      </div>
+    </details>
+    {% endfor %}
+  </form>
+  {% endif %}
 </div>
 <div>
   <form method="post" class="scheda modulo cs-modulo-account" data-una-volta>

@@ -860,7 +860,14 @@ window.getvingoScriviPrecisione = function (form, p) {
       fetch(form.action, { method: 'POST', body: dati, credentials: 'same-origin',
                            headers: { 'X-Richiesta': 'fetch', 'X-CSRF': window.DOVIN_CSRF || '' } })
         .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-        .then(function () { window.getvingoAvviso(sw.getAttribute('data-nome') + (sw.checked ? ' · sì' : ' · no'), 'ok'); })
+        .then(function () {
+          window.getvingoAvviso(sw.getAttribute('data-nome') + (sw.checked ? ' · sì' : ' · no'), 'ok');
+          // 16/12/2026: per un singolo account la riga dice se è diversa dalla sua tipologia
+          if (sw.hasAttribute('data-tipologia')) {
+            var riga = sw.closest('.ios-riga');
+            if (riga) riga.classList.toggle('su-misura', sw.checked !== (sw.getAttribute('data-tipologia') === '1'));
+          }
+        })
         .catch(function () {
           sw.checked = !sw.checked;
           window.getvingoAvviso('Non salvato: controlla la connessione e riprova.', 'errore');
@@ -1253,7 +1260,7 @@ window.getvingoScriviPrecisione = function (form, p) {
   }
   b.addEventListener('click', function () {
     var r = d.classList.toggle('barra-ridotta');
-    try { r ? localStorage.setItem('getvingo-barra', 'ridotta') : localStorage.removeItem('getvingo-barra'); } catch (e) {}
+    try { localStorage.setItem('getvingo-barra', r ? 'ridotta' : 'larga'); } catch (e) {}
     segna();
     window.dispatchEvent(new Event('resize'));  // mappe e grafici si ridisegnano sulla larghezza nuova
   });
@@ -1441,6 +1448,23 @@ window.getvingoScriviPrecisione = function (form, p) {
     return voci.filter(function (v) { var t = norm(v.titolo + ' ' + (v.sotto || '')); return p.every(function (x) { return t.indexOf(x) >= 0; }); }).slice(0, 8);
   }
   function esc(t) { var d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; }
+  var CHIAVE_RECENTI = 'getvingo-recenti-' + (location.pathname.indexOf('/piattaforma') === 0 ? 'console' : 'portale');
+  function recenti() {
+    try { return (JSON.parse(localStorage.getItem(CHIAVE_RECENTI) || '[]') || []).filter(function (v) { return v.url !== location.pathname + location.search; }).slice(0, 5); }
+    catch (e) { return []; }
+  }
+  (function ricorda() {
+    var h1 = document.querySelector('main h1');
+    if (!h1 || document.querySelector('form.accesso')) return;
+    var sopra = document.querySelector('main .sopratitolo');
+    var voce = { titolo: h1.textContent.replace(/\s+/g, ' ').trim(), url: location.pathname + location.search,
+                 sotto: sopra ? sopra.textContent.replace(/\s+/g, ' ').trim() : '' };
+    try {
+      var tutte = (JSON.parse(localStorage.getItem(CHIAVE_RECENTI) || '[]') || []).filter(function (v) { return v.url !== voce.url; });
+      tutte.unshift(voce);
+      localStorage.setItem(CHIAVE_RECENTI, JSON.stringify(tutte.slice(0, 8)));
+    } catch (e) {}
+  })();
   function disegna(caricando) {
     var html = '', n = 0;
     sezioni.forEach(function (s) {
@@ -1460,7 +1484,9 @@ window.getvingoScriviPrecisione = function (form, p) {
   function aggiorna() {
     var q = campo.value.trim();
     scelto = 0;
-    sezioni = [{ nome: 'Pagine', voci: filtra(pagine(), q) }, { nome: 'Azioni', voci: filtra(azioni, q) }];
+    // 16/12/2026: senza testo prima le pagine aperte di recente (ricordate sul dispositivo)
+    sezioni = (q ? [] : [{ nome: 'Recenti', voci: recenti() }]).concat(
+      [{ nome: 'Azioni', voci: filtra(azioni, q) }, { nome: 'Pagine', voci: filtra(pagine(), q) }]);
     disegna(api && q.length >= 2);
     clearTimeout(timer);
     if (!api || q.length < 2) return;
@@ -1469,7 +1495,8 @@ window.getvingoScriviPrecisione = function (form, p) {
       fetch(api + '?q=' + encodeURIComponent(q), { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
         .then(function (r) { return r.ok ? r.json() : {}; }).then(function (d) {
           if (ultima !== campo.value.trim()) return;
-          var nomi = { auto: 'Veicoli', ddt: 'DDT', adesivi: 'Adesivi NFC', dealer: 'Dealer', proposte: 'Proposte' };
+          var nomi = { auto: 'Veicoli', ddt: 'DDT', adesivi: 'Adesivi NFC', dealer: 'Dealer', schede: 'Schede del dealer',
+                       account: 'Account', partner: 'Partner lavorazioni', proposte: 'Trattative', pacchetti: 'Pacchetti' };
           var oggetti = [];
           Object.keys(nomi).forEach(function (k) {
             if (d[k] && d[k].length) oggetti.push({ nome: nomi[k], voci: d[k].filter(function (v) { return v.url; }).map(function (v) {

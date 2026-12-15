@@ -3,7 +3,7 @@
 {% set console_attiva = ep.startswith('piattaforma.') %}
 {% set azioni = [] %}
 {% if console_attiva %}
-  {% for n, u, ic in nuovo_console() %}{% set _ = azioni.append({'titolo': n, 'url': u, 'sotto': 'Azione'}) %}{% endfor %}
+  {% for gruppo, voci in nuovo_console() %}{% for n, u, ic, sotto in voci %}{% set _ = azioni.append({'titolo': ('Nuovo ' if n not in ('Nota', 'Comunicazione', 'Analisi per proposta') else ('Nuova ' if n != 'Analisi per proposta' else '')) ~ (n|lower if n not in ('Analisi per proposta',) else n), 'url': u, 'sotto': gruppo ~ ' · ' ~ sotto}) %}{% endfor %}{% endfor %}
   {% for k, n, u in [('profilo', 'Il mio profilo', url_for('piattaforma.profilo')), ('sicurezza', 'Sicurezza', url_for('piattaforma.sicurezza'))] %}{% set _ = azioni.append({'titolo': n, 'url': u, 'sotto': 'Impostazioni'}) %}{% endfor %}
 {% elif g.utente.interno %}
   {% if not g.utente.venditore %}{% set _ = azioni.append({'titolo': 'Nuovo veicolo', 'url': url_for('main.nuova_auto'), 'sotto': 'Azione'}) %}{% endif %}

@@ -497,8 +497,14 @@ def accesa(chiave):
             g._funzioni = None
         else:
             st = stato(utente.organizzazione)
+            dealer = dict(st)
             for k in mansioni(utente.organizzazione).get(chiave_di(utente), {}).get("spente", []):
                 st[k] = False
+            # 16/12/2026: le scelte fatte per il singolo account vincono sulla tipologia (mai su ciò che è spento
+            # per tutto il dealer)
+            for k, v in su_misura(utente.organizzazione, utente.id).get("funzioni", {}).items():
+                if k in st:
+                    st[k] = bool(v) and dealer.get(k, True)
             g._funzioni = st
     return True if g._funzioni is None else g._funzioni.get(chiave, True)
 
@@ -590,12 +596,21 @@ def puo(utente, azione):
     if org is None or not has_app_context():
         return utente.ruolo in Utente.PERMESSI.get(azione, ())
     tipo = chiave_di(utente)
-    chiave = (org.id, tipo)
+    mio = su_misura(org, utente.id)
+    chiave = (org.id, tipo, utente.id if mio else None)
     cache = g.setdefault("_permessi", {})
     if chiave not in cache:
         perm = permessi(org, tipo)
         st = stato(org)
         spente = set(mansioni(org).get(tipo, {}).get("spente", []))
+        for k, v in mio.get("permessi", {}).items():
+            if k in perm:
+                perm[k] = bool(v)
+        for k, v in mio.get("funzioni", {}).items():
+            if v:
+                spente.discard(k)
+            else:
+                spente.add(k)
         for k, _, _, funzione in AUTORIZZAZIONI:  # funzione spenta = autorizzazione che non vale
             if funzione is not None and (not st.get(funzione, True) or funzione in spente):
                 perm[k] = False
@@ -643,6 +658,81 @@ def imposta_funzione_mansione(org, ruolo, chiave, accesa_per_lei, chi):
     else:
         spente.add(chiave)
     return imposta_mansioni(org, {ruolo: {"nome": m["nome"], "max": m["max"], "spente": sorted(spente)}}, chi) > 0
+
+
+# ---------------------------------------------------------------- su misura per un account (16/12/2026)
+# Richiesta dell'utente: "attivare e disattivare tutte le funzioni per singolo account". Le differenze dalla tipologia
+# si salvano nel JSON del dealer: funzioni → utenti → {"<id>": {"funzioni": {k: bool}, "permessi": {k: bool}}}.
+
+def su_misura(org, utente_id):
+    return _leggi(org).get("utenti", {}).get(str(utente_id), {})
+
+
+def imposta_su_misura(org, utente, tipo, chiave, accesa_per_lui, chi):
+    """Accende o spegne una voce solo per questo account. Se torna uguale alla tipologia la differenza si toglie.
+    Ritorna True se è cambiato qualcosa."""
+    ruolo = chiave_di(utente)
+    if tipo == "funzione":
+        if chiave not in CHIAVI:
+            return False
+        della_tipologia = stato(org).get(chiave, True) and chiave not in mansioni(org).get(ruolo, {}).get("spente", [])
+        campo = "funzioni"
+    else:
+        if chiave not in NOMI_AUT:
+            return False
+        della_tipologia = permessi(org, ruolo).get(chiave, False)
+        campo = "permessi"
+    dati = _leggi(org)
+    mio = dati.setdefault("utenti", {}).setdefault(str(utente.id), {})
+    voci = mio.setdefault(campo, {})
+    prima = voci.get(chiave, della_tipologia)
+    if bool(accesa_per_lui) == della_tipologia:
+        voci.pop(chiave, None)
+    else:
+        voci[chiave] = bool(accesa_per_lui)
+    if not voci:
+        mio.pop(campo, None)
+    if not mio:
+        dati["utenti"].pop(str(utente.id), None)
+    if prima == bool(accesa_per_lui):
+        return False
+    nome = NOMI.get(chiave) or NOMI_AUT.get(chiave)
+    dati["storia"].append({"quando": adesso().strftime("%d/%m/%Y %H:%M"), "chi": chi, "funzione": "account:" + str(utente.id),
+                           "accesa": bool(accesa_per_lui), "testo": f"{utente.nome}: {nome.lower()} {'sì' if accesa_per_lui else 'no'}"})
+    dati["storia"] = dati["storia"][-STORIA_MAX:]
+    org.funzioni = json.dumps(dati, ensure_ascii=False)
+    g.pop("_permessi", None)
+    g.pop("_funzioni", None)
+    return True
+
+
+def togli_su_misura(org, utente, chi):
+    """Torna come la sua tipologia. Ritorna quante voci erano su misura."""
+    dati = _leggi(org)
+    mio = dati.get("utenti", {}).pop(str(utente.id), None) or {}
+    n = sum(len(v) for v in mio.values())
+    if n:
+        dati["storia"].append({"quando": adesso().strftime("%d/%m/%Y %H:%M"), "chi": chi, "funzione": "account:" + str(utente.id),
+                               "accesa": True, "testo": f"{utente.nome}: di nuovo come la sua tipologia"})
+        dati["storia"] = dati["storia"][-STORIA_MAX:]
+        org.funzioni = json.dumps(dati, ensure_ascii=False)
+        g.pop("_permessi", None)
+    return n
+
+
+def attivita_per_account(org, utente):
+    """Come attivita_per_mansione, con le scelte del singolo account: ogni riga ha anche "tipologia" (com'è per la
+    sua tipologia) e "su_misura" (diversa dalla tipologia)."""
+    gruppi, suo = attivita_per_mansione(org, chiave_di(utente))
+    mio = su_misura(org, utente.id)
+    for _, voci, _ in gruppi:
+        for r in voci:
+            r["tipologia"] = r["attiva"]
+            campo = "funzioni" if r["tipo"] == "funzione" else "permessi"
+            if r["chiave"] in mio.get(campo, {}) and not r.get("fissa"):
+                r["attiva"] = bool(mio[campo][r["chiave"]]) and not (r["tipo"] == "funzione" and r["bloccata"])
+                r["su_misura"] = r["attiva"] != r["tipologia"]
+    return gruppi, suo
 
 
 def _ruoli_noti():

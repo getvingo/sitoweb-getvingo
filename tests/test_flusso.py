@@ -5244,10 +5244,11 @@ class TestConsoleNotte3Dicembre(TestConsoleGetvingo):
         self.assertNotIn("Trattative aperte", pan)
         # 14/12/2026 (rifacimento fase 2, menu approvato): voci senza titoli di gruppo, Demo e Impostazioni in fondo
         barra = pan.split('class="bl-menu"')[1].split("</nav>")[0]
-        for voce in ("Proposte", "Dealer", "Ricavi", "Analisi", "Demo", "Impostazioni"):
+        for voce in ("Nuovi clienti", "Dealer", "Ricavi", "Analisi", "Demo", "Impostazioni"):
             self.assertIn(f"<span>{voce}</span>", barra)
         self.assertNotIn('<span class="bl-titolo">Clienti</span>', pan)
-        for tolta in ("Mappa della rete", "Analisi per proposta", "Demo per i clienti", "<span>Sicurezza</span>"):
+        # 16/12/2026: "Analisi per proposta" c'è come azione del "+ Nuovo", non come voce della barra
+        for tolta in ("Mappa della rete", "<span>Analisi per proposta</span>", "Demo per i clienti", "<span>Sicurezza</span>"):
             self.assertNotIn(tolta, barra)
         self.assertIn("/piattaforma/mappa", self.c.get("/piattaforma/analisi").get_data(as_text=True))
         self.assertNotIn("Partner ·", self.c.get("/piattaforma/mappa").get_data(as_text=True))
@@ -5931,7 +5932,7 @@ class TestConsole8Dicembre(TestConsoleGetvingo):
                          .split('class="cs-carte"')[1])
         # 14/12/2026 (rifacimento fase 2, menu approvato): una voce Dealer col numero, le fasi nel segmentato in cima
         barra = onb.split('class="bl-menu"')[1].split("</nav>")[0]
-        for voce in ("Proposte", "Dealer", "Ricavi", "Demo", "Impostazioni"):
+        for voce in ("Nuovi clienti", "Dealer", "Ricavi", "Demo", "Impostazioni"):
             self.assertIn(f"<span>{voce}</span>", barra)
         self.assertIn('class="bl-conta"', barra)
         self.assertIn("aria-current=page", barra.split("<span>Dealer</span>")[0].rsplit("<a ", 1)[1])
@@ -6172,7 +6173,7 @@ class TestConsole9Dicembre(TestConsoleGetvingo):
 
     def test_scheda_del_dealer_dice_cosa_manca_all_avvio(self):
         r = self.c.get(f"/piattaforma/cliente/{self.org2}").get_data(as_text=True)
-        self.assertIn("cs-manca-avvio", r)
+        self.assertIn("prossimo: ", r)  # 16/12/2026: il passo da fare sta nella riga del percorso
         self.assertIn('id="percorso"', r)  # 15/12/2026: l'avvio sta nel percorso del dealer
 
 
@@ -6510,7 +6511,8 @@ class TestAccountEMansioniDallaConsole(TestConsoleGetvingo):
         with self.app.app_context():
             uid = Utente.query.filter_by(email="autista@t.it").execution_options(tutte_le_organizzazioni=True).one().id
         pag = self.c.get(f"/piattaforma/1/utente/{uid}").get_data(as_text=True)
-        for testo in ("Dati dell'account", "Accesso", "Cosa può fare · Piazzalista", "In tutti i pacchetti"):
+        # 16/12/2026: gli interruttori della pagina valgono solo per questo account
+        for testo in ("Dati dell'account", "Accesso", "Cosa può fare Autista", "tipologia Piazzalista", "In tutti i pacchetti"):
             self.assertIn(testo, pag)
 
     def test_nuovo_account_con_piu_campi_rete_e_schede(self):
@@ -6763,11 +6765,12 @@ class TestPercorsoDelDealer(TestConsoleGetvingo):
             db.session.commit()
             pid, start = p.id, Piano.query.filter_by(nome="Start").one().id
         # 4 passi nella trattativa, coi nomi vecchi che portano ai nuovi
-        for fase, testo in (("qualifica", "Salva e passa a Mostra"), ("demo", "Crea la demo"), ("proposta", "Il pacchetto da proporre"),
+        # 16/12/2026: i 4 passi stanno su una pagina sola, aperto quello scelto
+        for fase, testo in (("qualifica", "Salva e passa alla demo"), ("demo", "Crea la demo"), ("proposta", "Il pacchetto da proporre"),
                             ("valore", "Il pacchetto da proporre"), ("statistiche", "Analisi completa"), ("onboarding", "Crea il dealer e invita")):
             pag = self.c.get(f"/piattaforma/vendite/{pid}?fase={fase}").get_data(as_text=True)
             self.assertIn(testo, pag, fase)
-            self.assertIn("cs-percorso", pag)
+            self.assertIn("cs-passo", pag)
         self.c.post(f"/piattaforma/vendite/{pid}", data={"azione": "proposta", "piano_id": start})
         r = self.c.post(f"/piattaforma/vendite/{pid}/cliente", data={"nome": "Mario Percorso", "email": "mario@percorso.it",
                                                                      "piano_id": start, "prova_giorni": "30"})
@@ -6778,7 +6781,7 @@ class TestPercorsoDelDealer(TestConsoleGetvingo):
             oid = org.id
             self.assertEqual((p.fase, org.piano, org.prova_giorni, org.prova_fino, org.attivato_at), ("vinta", "Start", 30, None, None))
         pag = self.c.get(f"/piattaforma/cliente/{oid}").get_data(as_text=True)
-        for testo in ("Avvio ·", "Formazione fatta", "Rimanda l'invito", "Getvingo", "Segna fatta"):
+        for testo in ("Avvio al ", "Formazione fatta", "Rimanda l'invito", "lo fa Getvingo", "Segna fatta"):
             self.assertIn(testo, pag)
         # tutti i passi fatti: la prova parte da sola (l'avvio è simulato completo)
         originale = console.avvio
@@ -6841,3 +6844,86 @@ class TestPercorsoDelDealer(TestConsoleGetvingo):
                 console.avvio = originale
             self.assertIsNotNone(org.attivato_at)
             self.assertTrue(console.dati_dealer(org).get("formazione_il"))
+
+
+class TestConsoleRipensata(TestConsoleGetvingo):
+    """16/12/2026, richieste dell'utente: funzioni per singolo account, prezzo che si modifica e si cancella, salute
+    spiegata, riepilogo con più dati, bacheca dei nuovi clienti, trattativa su una pagina, + Nuovo legato alla pagina."""
+
+    def test_funzioni_per_singolo_account(self):
+        from getvingo import funzioni
+        with self.app.app_context():
+            uid = Utente.query.filter_by(email="autista@t.it").execution_options(tutte_le_organizzazioni=True).one().id
+            altro = Utente(org_id=1, nome="Secondo Autista", email="autista2@t.it", ruolo="consegne")
+            altro.imposta_password("pw")
+            db.session.add(altro)
+            db.session.commit()
+            aid = altro.id
+        r = self.c.post(f"/piattaforma/1/utente/{uid}/voce", data={"tipo": "funzione", "chiave": "danni", "attiva": "0"},
+                        headers={"X-Richiesta": "fetch"})
+        self.assertEqual(r.get_json(), {"ok": True, "cambiato": True})
+        self.c.post(f"/piattaforma/1/utente/{uid}/voce", data={"tipo": "autorizzazione", "chiave": "note_interne", "attiva": "1"})
+        with self.app.app_context():
+            org = db.session.get(Organizzazione, 1)
+            g.org_id = 1
+            u, a = db.session.get(Utente, uid), db.session.get(Utente, aid)
+            self.assertEqual(funzioni.su_misura(org, uid), {"funzioni": {"danni": False}, "permessi": {"note_interne": True}})
+            self.assertTrue(funzioni.puo(u, "note_interne"))
+            self.assertFalse(funzioni.puo(a, "note_interne"))  # il collega con la stessa tipologia non cambia
+            g.utente = u
+            g.pop("_funzioni", None)
+            self.assertFalse(funzioni.accesa("danni"))
+            g.utente = a
+            g.pop("_funzioni", None)
+            self.assertTrue(funzioni.accesa("danni"))
+        pag = self.c.get(f"/piattaforma/1/utente/{uid}").get_data(as_text=True)
+        self.assertIn("su-misura", pag)
+        self.assertIn("Come tutti i", pag)
+        self.c.post(f"/piattaforma/1/utente/{uid}/voce", data={"azione": "ripristina"})
+        with self.app.app_context():
+            self.assertEqual(funzioni.su_misura(db.session.get(Organizzazione, 1), uid), {})
+
+    def test_prezzo_si_cancella_e_pacchetto_solo_in_prezzo(self):
+        from getvingo import vendite
+        from getvingo.models import Piano
+        with self.app.app_context():
+            vendite.crea_pacchetti()
+            db.session.commit()
+            pro = Piano.query.filter_by(nome="Pro").one().id
+        self.c.post("/piattaforma/1/prezzo", data={"azione": "piano", "piano_id": pro})
+        pag = self.c.get("/piattaforma/cliente/1?scheda=prezzo").get_data(as_text=True)
+        for testo in ("Prezzo di Test S.r.l.", "Cancella il prezzo", "Modifica il prezzo", "Cambia pacchetto"):
+            self.assertIn(testo, pag)
+        self.assertNotIn('id="pacchetto"', self.c.get("/piattaforma/cliente/1?scheda=account").get_data(as_text=True))
+        self.c.post("/piattaforma/1/prezzo", data={"azione": "cancella"})
+        with self.app.app_context():
+            o = db.session.get(Organizzazione, 1)
+            self.assertEqual((o.piano, o.per_auto_cent, o.per_nfc_cent, o.attivazione_cent, o.auto_minime), (None, None, None, None, None))
+        self.assertIn("Nessun prezzo", self.c.get("/piattaforma/cliente/1?scheda=prezzo").get_data(as_text=True))
+
+    def test_riepilogo_con_salute_spiegata(self):
+        pag = self.c.get("/piattaforma/cliente/1").get_data(as_text=True)
+        for testo in ("Parte da 100", "Accessi ·", "Pagamenti ·", "−40 se nessuno entra", "Funzioni usate", "Prossima rata",
+                      "Canone al mese", "Contratto", "Sedi e piazzali"):
+            self.assertIn(testo, pag)
+
+    def test_bacheca_e_trattativa_su_una_pagina(self):
+        from getvingo.models import Prospect
+        with self.app.app_context():
+            for nome, fase in (("Auto Uno", "da_contattare"), ("Auto Due", "contattata"), ("Auto Tre", "offerta")):
+                db.session.add(Prospect(nome=nome, fase=fase, marchi="Fiat" if fase == "contattata" else ""))
+            db.session.commit()
+            due = Prospect.query.filter_by(nome="Auto Due").one().id
+        pag = self.c.get("/piattaforma/nuovi-clienti").get_data(as_text=True)
+        for testo in ("cs-bacheca", "Segna sentito", "Prepara la demo", "Ha firmato", "Segui l", "Nuovo contatto"):
+            self.assertIn(testo, pag)
+        self.assertIn('data-apri-subito', self.c.get("/piattaforma/nuovi-clienti?nuovo=1").get_data(as_text=True))
+        # la trattativa apre da sola il passo da fare (qui la demo) e mostra tutti e 4
+        pag = self.c.get(f"/piattaforma/vendite/{due}").get_data(as_text=True)
+        self.assertIn('id="passo-demo" open', pag)
+        for k in ("qualifica", "proposta", "firma"):
+            self.assertIn(f'id="passo-{k}"', pag)
+        # + Nuovo nella pagina di un dealer: le azioni per quel dealer
+        pag = self.c.get("/piattaforma/cliente/1").get_data(as_text=True)
+        self.assertIn("Per Test S.r.l.", pag)
+        self.assertIn("#nuovo-pagamento", pag)

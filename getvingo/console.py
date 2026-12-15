@@ -54,7 +54,7 @@ MANSIONI_CONSOLE = {
 AREE_PAGINE = {
     "dealer": ("clienti", "cliente", "cliente_dati", "nuova", "cambia_stato", "rimanda_invito", "utente_attivo",
                "funzioni_pagina", "funzioni_salva", "mansioni_salva", "richiesta_accesso", "richiesta_annulla", "nota",
-               "entra", "mappa", "segna_prova", "tipologie", "tipologia_globale", "cliente_formazione"),
+               "entra", "mappa", "segna_prova", "tipologie", "tipologia_globale", "cliente_formazione", "utente_voce"),
     "incassi": ("incassi", "incassi_csv", "stock_fee_csv", "pagamento_nuovo", "pagamento_aggiorna", "prezzo_salva", "fattura_carica",
                 "fattura_scarica", "fattura_elimina", "cliente_fatturazione", "cliente_attiva"),
     "analisi": ("analisi",),
@@ -502,62 +502,78 @@ def percento_avvio(passi):
 
 # ---------------------------------------------------------------- salute del cliente
 
-def salute(org, n, passi, insoluti):
-    """(punteggio 0–100, etichetta, classe, motivi) — si accende quando un cliente smette di usare il portale."""
-    punti, motivi = 100, []
+def controlli_salute(org, n, passi, insoluti):
+    """16/12/2026, richiesta dell'utente ("spiega maggiormente la salute del cliente"): tutti i controlli della salute,
+    passati o no, con quanti punti tolgono e la regola. Ogni voce: nome, ok, punti (tolti), testo, regola.
+    Le voci con punti None sono segnali senza punteggio."""
     oggi = adesso()
     ultimo = n.get("ultimo")
     eta = (oggi.date() - (org.creata_at.date() if org.creata_at else oggi.date())).days
-    if not org.attiva:
-        return 0, "Sospesa", "grigio", ["Accesso sospeso"]
+    out = []
+
+    def voce(nome, ok, punti, testo, regola):
+        out.append(dict(nome=nome, ok=ok, punti=0 if ok else punti, testo=testo, regola=regola))
     if ultimo is None:
-        punti -= 40
-        motivi.append("Nessuno è mai entrato")
+        voce("Accessi", False, 40, "Nessuno è mai entrato", "−40 se nessuno entra da oltre 14 giorni, −20 da oltre 7")
     else:
         giorni = (oggi - ultimo).days
-        if giorni > 14:
-            punti -= 40
-            motivi.append(f"Nessun accesso da {giorni} giorni")
-        elif giorni > 7:
-            punti -= 20
-            motivi.append(f"Ultimo accesso {giorni} giorni fa")
+        voce("Accessi", giorni <= 7, 40 if giorni > 14 else 20,
+             "Ultimo accesso oggi" if giorni == 0 else f"Ultimo accesso {giorni} giorn{'o' if giorni == 1 else 'i'} fa"
+             if giorni <= 7 else (f"Nessun accesso da {giorni} giorni" if giorni > 14 else f"Ultimo accesso {giorni} giorni fa"),
+             "−40 se nessuno entra da oltre 14 giorni, −20 da oltre 7")
     ddt30, prec = n.get("ddt_30", 0), n.get("ddt_prec", 0)
     if eta > 30 and ddt30 == 0:
-        punti -= 25
-        motivi.append("Nessun DDT negli ultimi 30 giorni")
+        voce("DDT", False, 25, "Nessun DDT negli ultimi 30 giorni", "−25 senza DDT in 30 giorni, −20 se calano di oltre metà")
     elif prec >= 5 and ddt30 < prec * .5:
-        punti -= 20
-        motivi.append(f"DDT in calo: {ddt30} contro {prec} del mese prima")
-    if insoluti and insoluti[0]:
-        punti -= 25
-        motivi.append(f"{insoluti[0]} pagament{'o' if insoluti[0] == 1 else 'i'} scadut{'o' if insoluti[0] == 1 else 'i'}")
-    if eta > 14 and percento_avvio(passi) < 100:
-        punti -= 10
-        motivi.append(f"Avvio al {percento_avvio(passi)}%")
-    # 06/12/2026: un dealer che fa DDT ma non mette gli adesivi usa metà prodotto; uno che risparmia meno di 2 volte
-    # il canone rischia di disdire; gli errori del portale dicono se il problema è di Getvingo
+        voce("DDT", False, 20, f"DDT in calo: {ddt30} contro {prec} del mese prima", "−25 senza DDT in 30 giorni, −20 se calano di oltre metà")
+    else:
+        voce("DDT", True, 0, f"{ddt30} DDT in 30 giorni ({prec} nei 30 prima)" if eta > 30 or ddt30 else "Dealer nuovo: si controlla dopo 30 giorni",
+             "−25 senza DDT in 30 giorni, −20 se calano di oltre metà")
+    scaduti = insoluti[0] if insoluti else 0
+    voce("Pagamenti", not scaduti, 25,
+         f"{scaduti} pagament{'o' if scaduti == 1 else 'i'} scadut{'o' if scaduti == 1 else 'i'} ({(insoluti[1] / 100):.2f} €)".replace(".", ",")
+         if scaduti else "Nessun pagamento scaduto", "−25 con almeno un pagamento scaduto")
+    pct = percento_avvio(passi)
+    voce("Avvio", not (eta > 14 and pct < 100), 10, f"Avvio al {pct}%" + ("" if eta > 14 or pct == 100 else " (si controlla dopo 14 giorni)"),
+         "−10 se dopo 14 giorni l'avvio non è finito")
     auto, con_tag = n.get("auto", 0), n.get("auto_tag", 0)
-    if eta > 30 and auto >= 5 and 100 * con_tag < ADESIVO_MINIMO_PCT * auto:
-        punti -= 10
-        motivi.append(f"Solo {round(100 * con_tag / auto)}% dei veicoli con l'adesivo")
+    adesivo_ok = not (eta > 30 and auto >= 5 and 100 * con_tag < ADESIVO_MINIMO_PCT * auto)
+    voce("Adesivi", adesivo_ok, 10, (f"{round(100 * con_tag / auto)}% dei veicoli in stock con l'adesivo" if adesivo_ok else
+                                     f"Solo {round(100 * con_tag / auto)}% dei veicoli con l'adesivo") if auto else "Nessun veicolo in stock",
+         f"−10 se meno del {ADESIVO_MINIMO_PCT}% dei veicoli ha l'adesivo (dealer da oltre 30 giorni, almeno 5 veicoli)")
     volte = rende(n, canone_mese(org)) if eta > 30 else None
-    if volte is not None and volte < RENDE_MINIMO:
-        punti -= 10
-        motivi.append(f"Risparmia {str(volte).replace('.', ',')} volte il canone")
+    voce("Ritorno", volte is None or volte >= RENDE_MINIMO, 10,
+         f"Risparmia {str(volte).replace('.', ',')} volte il canone" if volte is not None else
+         ("Senza canone non si calcola" if not canone_mese(org) else "Dealer nuovo: si controlla dopo 30 giorni"),
+         f"−10 se il tempo risparmiato vale meno di {RENDE_MINIMO} volte il canone")
+    if not org.attiva:
+        voce("Accesso", False, 100, "Accesso sospeso", "Un dealer sospeso è a 0")
+    # segnali senza punti
     if n.get("errori"):
-        motivi.append(f"{n['errori']} errori del portale dall'ultimo riavvio")
+        out.append(dict(nome="Errori", ok=False, punti=None, testo=f"{n['errori']} errori del portale dall'ultimo riavvio",
+                        regola="Non toglie punti: dice se il problema è di Getvingo"))
     if org.prova_fino and 0 <= (org.prova_fino - oggi.date()).days <= 7:
-        motivi.append(f"Prova in scadenza il {org.prova_fino:%d/%m}")
+        out.append(dict(nome="Prova", ok=False, punti=None, testo=f"Prova in scadenza il {org.prova_fino:%d/%m}", regola="Non toglie punti"))
     if org.limite_auto and n.get("auto", 0) > org.limite_auto:
-        motivi.append(f"Oltre il limite: {n.get('auto', 0)} auto su {org.limite_auto}")
+        out.append(dict(nome="Limiti", ok=False, punti=None, testo=f"Oltre il limite: {n.get('auto', 0)} auto su {org.limite_auto}", regola="Non toglie punti: occasione per il pacchetto superiore"))
     if org.limite_utenti and n.get("utenti", 0) > org.limite_utenti:
-        motivi.append(f"Oltre il limite: {n.get('utenti', 0)} account su {org.limite_utenti}")
-    punti = max(0, punti)
-    if punti >= 75:
-        return punti, "Buona", "verde", motivi
-    if punti >= 50:
-        return punti, "Da seguire", "arancio", motivi
-    return punti, "A rischio", "rosso", motivi
+        out.append(dict(nome="Limiti", ok=False, punti=None, testo=f"Oltre il limite: {n.get('utenti', 0)} account su {org.limite_utenti}", regola="Non toglie punti: occasione per il pacchetto superiore"))
+    return out
+
+
+SOGLIE_SALUTE = ((75, "Buona", "verde"), (50, "Da seguire", "arancio"), (0, "A rischio", "rosso"))
+
+
+def salute(org, n, passi, insoluti):
+    """(punteggio 0–100, etichetta, classe, motivi) — si accende quando un cliente smette di usare il portale."""
+    if not org.attiva:
+        return 0, "Sospesa", "grigio", ["Accesso sospeso"]
+    controlli = controlli_salute(org, n, passi, insoluti)
+    punti = max(0, 100 - sum(c["punti"] or 0 for c in controlli))
+    motivi = [c["testo"] for c in controlli if not c["ok"]]
+    for soglia, nome, classe in SOGLIE_SALUTE:
+        if punti >= soglia:
+            return punti, nome, classe, motivi
 
 
 # ---------------------------------------------------------------- ciclo del dealer (08/12/2026)

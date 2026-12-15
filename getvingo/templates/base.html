@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#F2F2F7">
   {# 02/12/2026: tema Automatico (segue il telefono) · Chiaro · Scuro, scelto in Il mio profilo e ricordato su questo
      dispositivo. Si applica prima che la pagina si disegni, così non lampeggia #}
-  <script>document.documentElement.classList.add('con-info');{# 12/12/2026 notte: barra laterale ridotta a icone (app.js), ricordata sul dispositivo #}try{if(localStorage.getItem('getvingo-barra')==='ridotta')document.documentElement.classList.add('barra-ridotta')}catch(e){}try{if(localStorage.getItem('getvingo-esterno')==='1')document.documentElement.classList.add('esterno','no-vetro')}catch(e){}{# 09/12/2026: spiegazioni dietro il pulsante ? (app.js "Spiegazioni") #}</script>
+  <script>document.documentElement.classList.add('con-info');{# 12/12/2026 notte: barra laterale ridotta a icone (app.js), ricordata sul dispositivo #}try{var b=localStorage.getItem('getvingo-barra');{# 16/12/2026, richiesta dell'utente: nella console la barra parte ridotta e si allarga a richiesta #}if(b==='ridotta'||(b!=='larga'&&location.pathname.indexOf('/piattaforma')===0))document.documentElement.classList.add('barra-ridotta')}catch(e){}try{if(localStorage.getItem('getvingo-esterno')==='1')document.documentElement.classList.add('esterno','no-vetro')}catch(e){}{# 09/12/2026: spiegazioni dietro il pulsante ? (app.js "Spiegazioni") #}</script>
   <script>(function(){var d=document.documentElement,t=null,m=window.matchMedia('(prefers-color-scheme: dark)');
     try{t=localStorage.getItem('getvingo-tema')}catch(e){}
     function a(){var s=t==='scuro'||(t!=='chiaro'&&m.matches);d.setAttribute('data-tema',s?'scuro':'chiaro');d.setAttribute('data-tema-scelto',t||'auto');
@@ -109,7 +109,7 @@
     {% if nuove %}
     <details class="bl-nuovo bl-solo-pc">
       <summary class="btn primario piccolo">{{ i('piu', 's') }}<span>Nuovo</span></summary>
-      <div class="bl-nuovo-menu">{% for n, u, ic in nuove %}<a href="{{ u }}">{{ i(ic, 's') }} {{ n }}</a>{% endfor %}</div>
+      <div class="bl-nuovo-menu">{% for gruppo, voci in nuove %}<span class="bl-nuovo-gruppo">{{ gruppo }}</span>{% for n, u, ic, sotto in voci %}<a href="{{ u }}">{{ i(ic, 's') }}<span><b>{{ n }}</b><small>{{ sotto }}</small></span></a>{% endfor %}{% endfor %}</div>
     </details>
     {% endif %}
     {% for titolo, voci in menu_console() %}

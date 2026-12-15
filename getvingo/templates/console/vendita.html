@@ -5,7 +5,7 @@
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
 {# 02/12/2026: scheda del Consulente Getvingo per un dealer da acquisire (piattaforma.vendita, vendite.py) #}
-{{ indietro(url_for('piattaforma.prospect'), 'Proposte') }}
+{{ indietro(url_for('piattaforma.prospect'), 'Nuovi clienti') }}
 <header class="cs-cliente-testa">
   <span class="ios-avatar grande">{{ p.nome|iniziali }}</span>
   <div class="cs-cliente-titolo">
@@ -14,20 +14,38 @@
     <p>{% if p.marchi %}<span class="tenue">{{ p.marchi }}</span>{% endif %}
       {% if p.concorrente %}<span class="tenue">· oggi usa {{ p.concorrente }}</span>{% endif %}</p>
   </div>
-  {{ stato_trattativa(p, fasi_trattativa, aperte, motivi, request.full_path) }}
-  <a class="btn primario" href="{{ url_for('piattaforma.report_dealer', pid=p.id) }}" target="_blank" rel="noopener">{{ i('doc', 's') }} Genera il report</a>
-  <form method="post" action="{{ url_for('piattaforma.vendita_elimina', pid=p.id) }}"
-        onsubmit="return confirm({{ ('Eliminare la trattativa con ' ~ p.nome ~ '? Si cancellano qualifica, analisi e note. Non si può annullare.')|tojson }})">
-    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <button class="cs-x" aria-label="Elimina la trattativa" title="Elimina la trattativa">{{ i('x', 's') }}</button>
-  </form>
+  <div class="cs-testa-azioni">
+    {{ stato_trattativa(p, fasi_trattativa, aperte, motivi, request.full_path) }}
+    <details class="cs-altro">
+      <summary class="btn" aria-label="Altro">•••</summary>
+      <div class="cs-altro-menu">
+        <a class="btn piccolo" href="{{ url_for('piattaforma.report_dealer', pid=p.id) }}" target="_blank" rel="noopener">{{ i('doc', 's') }} Report per il dealer</a>
+        <a class="btn piccolo" href="{{ url_for('piattaforma.analisi_proposta', pid=p.id) }}">{{ i('barre', 's') }} Analisi per proposta</a>
+        <form method="post" action="{{ url_for('piattaforma.vendita_elimina', pid=p.id) }}"
+              onsubmit="return confirm({{ ('Eliminare la trattativa con ' ~ p.nome ~ '? Si cancellano qualifica, analisi e note. Non si può annullare.')|tojson }})">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <button class="btn piccolo pericolo-testo">{{ i('x', 's') }} Elimina la trattativa</button>
+        </form>
+      </div>
+    </details>
+  </div>
 </header>
 
-{# 15/12/2026: la barra del percorso è anche la navigazione tra i 4 passi della trattativa #}
-{{ percorso_barra(percorso, vista) }}
+{# 16/12/2026, richiesta dell'utente ("gestione completamente diversa, più chiara e snella"): niente più schede.
+   I 4 passi stanno uno sotto l'altro: quello da fare è aperto, gli altri chiusi con il riassunto di cosa c'è. #}
+{% set chiuso = {'qualifica': (p.auto_stimate or p.sedi_nomi or p.marchi or p.fase != 'da_contattare'),
+                 'demo': demo or p.fase in ('demo', 'offerta', 'vinta') or cliente,
+                 'proposta': p.piano_id or cliente, 'firma': cliente} %}
+{% macro passo(k, n, titolo, riassunto, fatto, aperto) %}
+<details class="cs-passo {{ 'fatto' if fatto }}" id="passo-{{ k }}" {{ 'open' if aperto }}>
+  <summary><span class="cs-passo-n">{{ i('check', 's') if fatto else n }}</span>
+    <span class="cs-passo-t"><b>{{ titolo }}</b><small>{{ riassunto }}</small></span>{{ i('chevron', 's') }}</summary>
+  <div class="cs-passo-corpo">{{ caller() }}</div>
+</details>
+{% endmacro %}
 
 {# ---------------------------------------------------------------- 1 QUALIFICA (pre-onboarding) #}
-{% if fase == 'qualifica' %}
+{% call passo('qualifica', 1, 'Chi è', ((tipi.get(p.tipo_cliente or 'concessionaria') ~ (' · ' ~ p.marchi if p.marchi else '') ~ (' · ~' ~ p.auto_stimate ~ ' veicoli' if p.auto_stimate else '') ~ (' · ' ~ p.sedi ~ ' sedi' if p.sedi else '')) if chiuso.qualifica else 'Tipo, marchi, sedi e quanto lavora: bastano 5 minuti al telefono'), chiuso.qualifica, fase == 'qualifica') %}
 {# 05/12/2026: stesso modulo a sezioni dell'Analisi per proposta (titolo a sinistra, campi allineati, unità nel campo,
    aiuto solo sul campo che si compila) #}
 <section class="scheda ap-modulo">
@@ -63,14 +81,14 @@
     </div>
     <footer class="ap-piede">
       <p>Un campo vuoto usa il valore proposto in grigio</p>
-      <button class="btn primario">Salva e passa a Mostra</button>
+      <button class="btn primario">Salva e passa alla demo</button>
     </footer>
   </form>
 </section>
-{% endif %}
+{% endcall %}
 
 {# ---------------------------------------------------------------- 2 DEMO con i suoi dati #}
-{% if fase == 'demo' %}
+{% call passo('demo', 2, 'Demo', ('Pronta: ' ~ demo.nome) if demo else ('Fatta' if chiuso.demo else 'Un portale di prova col suo nome, le sue sedi e i suoi marchi'), chiuso.demo, fase == 'demo') %}
 <div class="cs-due">
   <section class="scheda">
     <h2>Demo con i suoi dati</h2>
@@ -85,14 +103,15 @@
     <form method="post" action="{{ url_for('piattaforma.entra', org_id=demo.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
       <button class="btn primario pieno">{{ i('freccia', 's') }} Apri la demo</button></form>
     <p class="ios-nota spiega">Dalla barra in alto torni qui. La demo è un dealer di prova: fuori da incassi e analisi.</p>
-    <a class="btn pieno" href="{{ url_for('piattaforma.vendita', pid=p.id, fase='proposta') }}">Fatta la demo? Passa a Proponi ›</a>
-    {% else %}<p class="tenue">Compila la qualifica (marchi, sedi) per una demo più vicina alla sua realtà.</p>{% endif %}
+    <a class="btn pieno" href="{{ url_for('piattaforma.vendita', pid=p.id, fase='proposta') }}#passo-proposta">Fatta la demo? Passa all'offerta ›</a>
+    {% elif p.marchi or p.sedi_nomi %}<p class="tenue">Con i suoi marchi{{ ' e le sue sedi' if p.sedi_nomi }}: ci vuole un minuto.</p>
+    {% else %}<p class="tenue">Compila «Chi è» (marchi, sedi) per una demo più vicina alla sua realtà.</p>{% endif %}
   </section>
 </div>
-{% endif %}
+{% endcall %}
 
 {# ---------------------------------------------------------------- 3 PROPONI (15/12/2026: Valore + Statistiche + Proposta) #}
-{% if fase == 'proposta' %}
+{% call passo('proposta', 3, 'Offerta', ((scelto.nome ~ ' · ' ~ scelto.prezzo_per(p.auto_stimate or 0, nfc_mese)|euro ~ '/mese stimati') if p.piano_id and scelto else 'Quanto gli fa risparmiare e il pacchetto giusto'), chiuso.proposta, fase == 'proposta') %}
 <div data-valore>
 <div class="cs-due cs-valore">
   <section class="scheda ap-modulo">
@@ -119,7 +138,7 @@
   </section>
 </div>
 
-<h2 class="cs-titolo-passo">Il pacchetto da proporre</h2>
+<h3 class="cs-titolo-passo">Il pacchetto da proporre</h3>
 <p class="avviso info">{{ i('attenzione') }}<span><b>Come si paga:</b> {{ tipo_prezzo }}</span></p>
 <form method="post" class="cs-piani cs-proposta">
   <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="proposta">
@@ -140,7 +159,7 @@
     <button type="button" class="btn" onclick="window.print()">{{ i('scarica', 's') }} Stampa la proposta</button>
     <button class="btn primario">Salva la proposta</button></div>
 </form>
-{% if p.piano_id %}<p class="cs-avanti"><a class="btn primario" href="{{ url_for('piattaforma.vendita', pid=p.id, fase='firma') }}">Ha deciso? Passa a Firma ›</a></p>{% endif %}
+{% if p.piano_id %}<p class="cs-avanti"><a class="btn primario" href="{{ url_for('piattaforma.vendita', pid=p.id, fase='firma') }}#passo-firma">Ha deciso? Passa alla firma ›</a></p>{% endif %}
 </div>
 
 {% if st %}
@@ -150,10 +169,10 @@
   {% include "console/_statistiche_proposta.html" %}
 </details>
 {% endif %}
-{% endif %}
+{% endcall %}
 
 {# ---------------------------------------------------------------- 4 FIRMA (15/12/2026: al posto di Onboarding) #}
-{% if fase == 'firma' %}
+{% call passo('firma', 4, 'Firma', ('È cliente: ' ~ cliente.nome) if cliente else 'Crea il dealer e manda l’invito all’amministratore', chiuso.firma, fase == 'firma') %}
 {% if cliente %}
 <section class="scheda cs-firma-fatta">
   <div><h2>{{ i('check', 's') }} {{ cliente.nome }} è cliente</h2>
@@ -186,7 +205,7 @@
   </form>
 </section>
 {% endif %}
-{% endif %}
+{% endcall %}
 {% endblock %}
 {% block script %}
 <script>

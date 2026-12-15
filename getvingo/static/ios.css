@@ -2313,3 +2313,155 @@ dialog.benvenuto { max-width: 520px; }
 .cs-analisi-completa[open] > summary { margin-bottom: var(--sp-4); }
 .cs-firma-fatta { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-6); flex-wrap: wrap; }
 .cs-firma-fatta h2, .cs-firma-fatta p { margin: 0 0 var(--sp-2); }
+
+/* ---------------------------------------------------------------- 17. Console ripensata (16/12/2026)
+   Richieste dell'utente: percorso meno invadente, moduli ripiegati finché servono, prezzo con modifica e cancella,
+   salute spiegata, riepilogo con più dati, bacheca dei nuovi clienti, trattativa su una pagina, + Nuovo utile. */
+
+/* riquadri che si aprono a richiesta (moduli, elenchi lunghi) */
+.cs-ripiega { margin: 0 0 var(--sp-4); }
+.cs-ripiega > summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: var(--sp-3); flex-wrap: wrap;
+  padding: var(--sp-3) 0; min-height: 40px; }
+.cs-ripiega > summary::-webkit-details-marker { display: none; }
+.cs-ripiega > summary b { font-size: 16px; font-weight: 600; color: var(--ios-testo); display: inline-flex; align-items: center; gap: var(--sp-2); }
+.cs-ripiega > summary b::after { content: "›"; color: var(--ios-tinta); font-weight: 700; transition: transform var(--ios-breve, .2s) var(--ios-curva, ease); display: inline-block; }
+.cs-ripiega[open] > summary b::after { transform: rotate(90deg); }
+.cs-ripiega > summary .tenue { font-size: 13px; }
+.scheda.cs-ripiega > summary { padding: 0; }
+.scheda.cs-ripiega[open] > summary { margin-bottom: var(--sp-4); }
+
+/* intestazione del dealer: una riga di segni dello stesso tipo */
+.cs-segni { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: var(--sp-2) 0 0; }
+.cs-segni a.ios-badge { text-decoration: none; }
+.cs-segni a.ios-badge:hover { filter: brightness(1.08); }
+
+/* percorso compatto: punti collegati da una linea, solo finché il dealer non è attivo */
+.cs-percorso-mini { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.cs-percorso-mini li { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); position: relative; text-align: center; }
+.cs-percorso-mini li::before { content: ""; position: absolute; top: 5px; left: -50%; right: 50%; height: 2px; background: var(--ios-riempimento); }
+.cs-percorso-mini li:first-child::before { display: none; }
+.cs-percorso-mini li.fatto::before, .cs-percorso-mini li.adesso::before { background: var(--ios-tinta); }
+.cs-percorso-mini i { width: 12px; height: 12px; border-radius: 50%; background: var(--ios-riempimento); position: relative; z-index: 1; }
+.cs-percorso-mini li.fatto i { background: var(--ios-tinta); }
+.cs-percorso-mini li.adesso i { background: var(--ios-superficie); box-shadow: 0 0 0 3px var(--ios-arancio); }
+.cs-percorso-mini span { font-size: 12px; color: var(--ios-testo-2); }
+.cs-percorso-mini li.adesso span { color: var(--ios-testo); font-weight: 600; }
+.cs-percorso-scheda > .cs-ripiega { margin: 0; border-top: 1px solid var(--ios-separatore); }
+.cs-avvio-lista li { grid-template-columns: 28px minmax(0, 1fr) auto; }
+
+/* numeri del riepilogo: 4 per riga */
+.cs-numeri-riepilogo { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .cs-numeri-riepilogo { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cs-numeri-riepilogo .cs-num-n { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+/* salute spiegata voce per voce */
+.cs-salute-scheda > p { margin: 0 0 var(--sp-4); max-width: 650px; }
+.cs-controlli { list-style: none; margin: 0; padding: 0; }
+.cs-controlli li { display: grid; grid-template-columns: 28px minmax(0, 1fr) 40px; gap: var(--sp-3); align-items: center;
+  padding: var(--sp-3) 0; border-top: 1px solid var(--ios-separatore); }
+.cs-controlli .ios-testo { display: flex; flex-direction: column; min-width: 0; }
+.cs-controlli .ios-testo b { font-size: 15px; font-weight: 600; }
+.cs-controlli .ios-testo small { font-size: 13px; color: var(--ios-testo-2); }
+.cs-controllo-segno { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--ios-riempimento); color: var(--ios-testo-2); }
+.cs-controlli li.ok .cs-controllo-segno { background: var(--ios-tinta-tenue); color: var(--ios-tinta); }
+.cs-controlli li.no .cs-controllo-segno { background: color-mix(in srgb, var(--ios-arancio) 18%, transparent); color: var(--ios-arancio); }
+.cs-controllo-punti { text-align: right; font-variant-numeric: tabular-nums; color: var(--ios-testo-2); font-weight: 600; }
+.cs-controlli li.no .cs-controllo-punti { color: var(--ios-arancio); }
+
+/* coppie nome · valore (contratto, prezzo) */
+.cs-dati { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3) var(--sp-6); margin: 0 0 var(--sp-4); }
+.cs-dati div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cs-dati dt { font-size: 13px; color: var(--ios-testo-2); }
+.cs-dati dd { margin: 0; font-size: 15px; font-weight: 600; }
+.cs-note-brevi { list-style: none; margin: 0 0 var(--sp-3); padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); font-size: 14px; }
+.cs-note-brevi small { color: var(--ios-testo-2); }
+
+/* prezzo del dealer */
+.cs-prezzo .cs-testa-sez { align-items: flex-start; }
+.cs-prezzo .cs-testa-sez p { margin: var(--sp-1) 0 0; }
+.cs-azioni-sez { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+.cs-azioni-sez form { margin: 0; }
+.cs-voci-prezzo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); margin: var(--sp-4) 0 var(--sp-6); }
+.cs-voci-prezzo div { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-3) var(--sp-4); border-radius: var(--ios-r-comando, 12px); background: var(--ios-riempimento-3); }
+.cs-voci-prezzo dt { font-size: 13px; color: var(--ios-testo-2); }
+.cs-voci-prezzo dd { margin: 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; }
+.cs-voci-prezzo dd small { font-size: 12px; font-weight: 400; color: var(--ios-testo-2); }
+.cs-voci-prezzo .cs-voce-totale { background: var(--ios-tinta-tenue); }
+@media (max-width: 760px) { .cs-voci-prezzo { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cs-prezzo-azioni { display: flex; flex-direction: column; border-top: 1px solid var(--ios-separatore); }
+.cs-prezzo-azioni > .cs-ripiega { margin: 0; border-bottom: 1px solid var(--ios-separatore); }
+.cs-prezzo-azioni > .cs-ripiega[open] { padding-bottom: var(--sp-4); }
+.cs-pacchetti-scelta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); }
+.cs-pacchetti-scelta .cs-azioni-campi { grid-column: 1 / -1; }
+@media (max-width: 760px) { .cs-pacchetti-scelta { grid-template-columns: 1fr; } }
+.pericolo-testo { color: var(--ios-rosso) !important; }
+.cs-rimando { margin: 0 0 var(--sp-6); }
+
+/* account: voci su misura */
+.cs-solo-lui { display: none; color: var(--ios-arancio); }
+.ios-riga.su-misura .cs-solo-lui { display: inline; }
+.ios-riga.su-misura { box-shadow: inset 3px 0 0 var(--ios-arancio); }
+#cosa-puo .cs-ripiega { margin-bottom: var(--sp-2); }
+
+/* + Nuovo a gruppi con due parole per voce */
+.bl-nuovo-gruppo { display: block; padding: var(--sp-2) var(--sp-3) var(--sp-1); font-size: 12px; font-weight: 600; color: var(--ios-testo-2); }
+.bl-nuovo-menu a > span { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.bl-nuovo-menu a > span b { font-size: 14px; font-weight: 600; }
+.bl-nuovo-menu a > span small { font-size: 12px; color: var(--ios-testo-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bl-nuovo-menu a { min-height: 44px; }
+.bl-nuovo-menu, .bl-nuovo-menu.bl-nuovo-fuori { width: 280px !important; right: auto; }
+
+/* bacheca dei nuovi clienti */
+.cs-bacheca-filtri { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-4); }
+.cs-bacheca-filtri a { padding: 6px 14px; border-radius: var(--ios-r-pillola, 999px); background: var(--ios-riempimento-3); color: var(--ios-testo); text-decoration: none; font-size: 14px; min-height: 32px; display: inline-flex; align-items: center; }
+.cs-bacheca-filtri a.attivo { background: var(--ios-tinta); color: var(--ios-tinta-testo); }
+.cs-bacheca-filtri .tenue { margin-left: auto; font-size: 13px; }
+.cs-bacheca { display: grid; grid-template-columns: repeat(5, minmax(190px, 1fr)); gap: var(--sp-3); align-items: start;
+  overflow-x: auto; padding-bottom: var(--sp-2); margin-bottom: var(--sp-6); }
+.cs-colonna { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); border-radius: var(--ios-r-carta, 16px); background: var(--ios-riempimento-3); min-height: 160px; }
+.cs-colonna > header { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--sp-2); align-items: baseline; padding: 0 var(--sp-1) var(--sp-2); }
+.cs-colonna > header b { font-size: 15px; }
+.cs-colonna > header small { grid-column: 1 / -1; font-size: 12px; color: var(--ios-testo-2); }
+.cs-colonna-n { font-size: 13px; font-weight: 700; color: var(--ios-testo-2); font-variant-numeric: tabular-nums; }
+.cs-colonna-vuota { margin: 0; padding: var(--sp-3) var(--sp-1); font-size: 13px; color: var(--ios-testo-3, var(--ios-testo-2)); }
+.cs-colonna-fine { text-decoration: none; color: var(--ios-testo); display: grid; grid-template-columns: 1fr auto; align-content: start; gap: 2px var(--sp-2); }
+.cs-colonna-fine small { grid-column: 1 / -1; color: var(--ios-tinta); font-size: 13px; }
+.cs-colonna-fine:hover { background: var(--ios-riempimento-2); }
+.cs-bc { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-3); border-radius: var(--ios-r-comando, 12px); background: var(--ios-superficie); box-shadow: var(--ios-ombra-1); }
+.cs-bc.ritardo { box-shadow: var(--ios-ombra-1), inset 3px 0 0 var(--ios-arancio); }
+.cs-bc-nome { color: var(--ios-testo); text-decoration: none; font-size: 15px; line-height: 1.3; }
+.cs-bc-nome:hover b { color: var(--ios-tinta); }
+.cs-bc > small { font-size: 12px; color: var(--ios-testo-2); }
+.cs-bc .cs-avvio { margin: var(--sp-1) 0; }
+.cs-bc-passo { display: inline-flex; align-items: center; gap: 4px; }
+.cs-bc-piede { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }
+.cs-bc-piede form { margin: 0; }
+.cs-bc-piede .cs-altro { margin-left: auto; }
+.cs-bc-testa { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); }
+.cs-bc-testa small { font-size: 12px; white-space: nowrap; }
+.cs-bacheca-filtri .tenue a.cs-link { display: inline; padding: 0; background: none; color: var(--ios-tinta); min-height: 0; font-size: 13px; }
+.cs-altro { position: relative; }
+.cs-altro > summary { list-style: none; cursor: pointer; min-width: 32px; min-height: 32px; display: grid; place-items: center; border-radius: 8px; color: var(--ios-testo-2); }
+.cs-altro > summary::-webkit-details-marker { display: none; }
+.cs-altro > summary:hover { background: var(--ios-riempimento); }
+.cs-altro-menu { position: absolute; z-index: 30; right: 0; top: calc(100% + 4px); min-width: 240px; padding: var(--sp-3); border-radius: 14px;
+  background: var(--ios-superficie-alta, var(--ios-superficie)); box-shadow: var(--ios-ombra-3); display: flex; flex-direction: column; gap: var(--sp-2); align-items: stretch; }
+.cs-altro-menu .cs-stato-tratt { flex-wrap: wrap; }
+@media (max-width: 760px) { .cs-bacheca { grid-template-columns: repeat(5, 78vw); scroll-snap-type: x mandatory; } .cs-colonna { scroll-snap-align: start; } }
+
+/* trattativa: i 4 passi uno sotto l'altro */
+.cs-testa-azioni { display: flex; align-items: center; gap: var(--sp-2); margin-left: auto; }
+.cs-passo { margin: 0 0 var(--sp-3); border-radius: var(--ios-r-carta, 16px); background: var(--ios-superficie); box-shadow: var(--ios-ombra-2); }
+.cs-passo > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 32px minmax(0, 1fr) 20px; gap: var(--sp-3); align-items: center; padding: var(--sp-4) var(--sp-5); min-height: 64px; }
+.cs-passo > summary::-webkit-details-marker { display: none; }
+.cs-passo > summary > svg { color: var(--ios-testo-2); transition: transform var(--ios-breve, .2s) var(--ios-curva, ease); }
+.cs-passo[open] > summary > svg { transform: rotate(90deg); }
+.cs-passo-n { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--ios-riempimento); color: var(--ios-testo-2); }
+.cs-passo.fatto .cs-passo-n { background: var(--ios-tinta); color: var(--ios-tinta-testo); }
+.cs-passo[open]:not(.fatto) .cs-passo-n { background: var(--ios-arancio); color: #fff; }
+.cs-passo-t { display: flex; flex-direction: column; min-width: 0; }
+.cs-passo-t b { font-size: 17px; font-weight: 600; }
+.cs-passo-t small { font-size: 13px; color: var(--ios-testo-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cs-passo-corpo { padding: 0 var(--sp-5) var(--sp-5); }
+.cs-passo-corpo > .scheda, .cs-passo-corpo .cs-due > .scheda { box-shadow: none !important; background: var(--ios-riempimento-3); }
+.cs-passo-corpo > .scheda { margin-bottom: 0; }

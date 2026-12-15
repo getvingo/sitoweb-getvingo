@@ -4,21 +4,77 @@
 {% block titolo %}Vendite · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
-{% call testa('Acquisizione', 'Proposte', 'I dealer da acquisire, zona per zona: cosa usano oggi, a che punto è la trattativa, il prossimo passo. Ogni dealer apre la sua scheda: qualifica, demo con i suoi dati, valore, proposta, onboarding.') %}
+{% call testa('Acquisizione', 'Nuovi clienti', 'Dalla prima telefonata al dealer attivo: una colonna per passo e su ogni carta la cosa da fare adesso. Tocca il nome per aprire la trattativa o il dealer.') %}
 <div class="azioni-titolo">
-  {# 05/12/2026: Analisi per proposta e Demo per i clienti non sono più nel menu: si aprono da qui e dalla trattativa #}
   <a class="btn" href="{{ url_for('piattaforma.demo_clienti') }}">{{ i('auto', 's') }} Demo per i clienti{% if demo_attive %} · {{ demo_attive }}{% endif %}</a>
-  </div>
+  <button type="button" class="btn primario" data-apri-dialogo="foglio-contatto">{{ i('piu', 's') }} Nuovo contatto</button>
+</div>
 {% endcall %}
 {{ sottomenu('proposte', 'trattative') }}
 
-<div class="cs-numeri">
-  {% for k, n in fasi.items() if k not in ('persa',) %}
-  {{ numero(n, conta[k], '', 'attivo' if fase == k else '', url_for('piattaforma.prospect', fase=k)) }}
-  {% endfor %}
-  {{ numero('Valore pesato', pesato|euro ~ '/mese', 'canoni stimati × probabilità') }}
-</div>
+{# 16/12/2026, richiesta dell'utente: la bacheca al posto dei numeri per fase e dell'elenco #}
+<nav class="cs-bacheca-filtri" aria-label="Vista">
+  <a href="{{ url_for('piattaforma.prospect') }}" class="{{ 'attivo' if colonne }}" {{ 'aria-current=page' if colonne }}>Bacheca</a>
+  <a href="{{ url_for('piattaforma.prospect', fase='tutte') }}" class="{{ 'attivo' if fase == 'tutte' }}">Elenco · {{ conta.values()|sum }}</a>
+  <a href="{{ url_for('piattaforma.prospect', fase='vinta') }}" class="{{ 'attivo' if fase == 'vinta' }}">Diventati clienti · {{ conta['vinta'] }}</a>
+  <a href="{{ url_for('piattaforma.prospect', fase='persa') }}" class="{{ 'attivo' if fase == 'persa' }}">Chiuse · {{ conta['persa'] }}</a>
+  <span class="tenue">Valore pesato {{ pesato|euro }}/mese · <a class="cs-link" href="{{ url_for('piattaforma.clienti', fase='attivi') }}">{{ attivi_n }} dealer attivi ›</a></span>
+</nav>
 
+{% if colonne %}
+<div class="cs-bacheca">
+  {% for k, nome, aiuto, carte in colonne %}
+  <section class="cs-colonna cs-colonna-{{ k }}" aria-label="{{ nome }}">
+    <header><b>{{ nome }}</b><span class="cs-colonna-n">{{ carte|length }}</span><small>{{ aiuto }}</small></header>
+    {% for c in carte %}
+    <article class="cs-bc {{ 'ritardo' if c.ritardo }}">
+      <div class="cs-bc-testa"><a class="cs-bc-nome" href="{{ c.url }}"><b>{{ c.nome }}</b>{% if c.p and c.p.dal_sito %} <span class="ios-badge arancio">Dal sito</span>{% endif %}</a>
+        <small class="tenue" title="Ultimo aggiornamento">{{ c.tempo }}</small></div>
+      {% if c.sotto %}<small>{{ c.sotto }}</small>{% endif %}
+      {% if c.avvio is defined %}<div class="cs-avvio" title="Avvio {{ c.avvio }}%"><i style="width:{{ c.avvio }}%"></i></div>{% endif %}
+      {% if c.passo or c.prossimo %}<small class="cs-bc-passo {{ 'cs-rosso' if c.ritardo }}">{{ i('orologio', 's') }} {{ c.prossimo.strftime('%d/%m') ~ ' · ' if c.prossimo }}{{ c.passo }}</small>{% endif %}
+      <div class="cs-bc-piede">
+        {% set t, u, campi = c.azione %}
+        {% if campi %}
+        <form method="post" action="{{ u }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="torna" value="{{ url_for('piattaforma.prospect') }}">
+          {% for kk, vv in campi.items() %}<input type="hidden" name="{{ kk }}" value="{{ vv }}">{% endfor %}
+          <button class="btn piccolo primario">{{ t }}</button></form>
+        {% else %}<a class="btn piccolo {{ 'primario' if c.p or c.ritardo }}" href="{{ u }}">{{ t }}</a>{% endif %}
+        {% if c.p %}
+        <details class="cs-altro">
+          <summary aria-label="Altro per {{ c.nome }}">•••</summary>
+          <div class="cs-altro-menu">
+            {{ stato_trattativa(c.p, fasi, aperte, motivi, request.full_path) }}
+            <form method="post" action="{{ url_for('piattaforma.vendita_elimina', pid=c.p.id) }}"
+                  onsubmit="return confirm({{ ('Eliminare la trattativa con ' ~ c.p.nome ~ '? Si cancellano qualifica, analisi e note. Non si può annullare.')|tojson }})">
+              <input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn piccolo pericolo-testo">Elimina</button></form>
+          </div>
+        </details>
+        {% endif %}
+      </div>
+    </article>
+    {% else %}<p class="cs-colonna-vuota">Nessuno</p>{% endfor %}
+  </section>
+  {% endfor %}
+</div>
+{% if zone %}
+<details class="scheda cs-ripiega">
+  <summary><b>Per zona</b><span class="tenue">trattative, valore e cosa usano oggi, provincia per provincia</span></summary>
+  <div class="tabella-scorre">
+  <table class="cs-tabella">
+    <thead><tr><th>Provincia</th><th class="num">Trattative</th><th class="num">Valore</th><th class="num">Già clienti</th><th>Cosa usano oggi</th></tr></thead>
+    <tbody>
+    {% for nome, z in zone %}
+    <tr><td><b><a href="{{ url_for('piattaforma.prospect', provincia=nome) }}">{{ nome }}</a></b></td><td class="num">{{ z.n }}</td>
+      <td class="num">{{ z.valore|euro if z.valore else '—' }}</td><td class="num">{{ z.clienti }}</td>
+      <td>{% for c, k in z.concorrenti.items() %}<span class="ios-badge">{{ c }} · {{ k }}</span> {% else %}<span class="tenue">—</span>{% endfor %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</details>
+{% endif %}
+{% else %}
 <div class="cs-due cs-due-larga">
 <div>
   <div class="cs-filtri">
@@ -90,8 +146,15 @@
   {% endif %}
 </div>
 
-<section class="scheda cs-modulo-lato">
-  <h2>{{ 'Modifica ' ~ modifica.nome if modifica else 'Aggiungi un dealer da contattare' }}</h2>
+</div>
+{% endif %}
+
+{# 16/12/2026: nuovo contatto in un foglio (prima era sempre aperto a destra) #}
+<dialog class="foglio" id="foglio-contatto" aria-labelledby="foglio-contatto-t" {{ 'data-apri-subito' if modifica or apri_nuovo }}>
+  <span class="maniglia" aria-hidden="true"></span>
+  <div class="foglio-testa"><div><h2 id="foglio-contatto-t">{{ 'Modifica ' ~ modifica.nome if modifica else 'Nuovo contatto' }}</h2>
+    <p class="tenue">Basta il nome: il resto lo completi nella trattativa.</p></div>
+    <button type="button" class="btn-link" data-chiudi-foglio>✕ Chiudi</button></div>
   {% set p = modifica %}
   <form method="post" action="{{ url_for('piattaforma.prospect', fase=fase) }}" class="cs-griglia-campi">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">{% if p %}<input type="hidden" name="id" value="{{ p.id }}">{% endif %}
@@ -114,6 +177,5 @@
       <button class="btn primario">Salva</button>
     </div>
   </form>
-</section>
-</div>
+</dialog>
 {% endblock %}
