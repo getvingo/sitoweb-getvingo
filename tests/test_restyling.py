@@ -159,6 +159,20 @@ class TestConsoleFase2(Base):
             self.assertIn(fase, pagina)
         self.assertIn("Pacchetti e prezzi", self.c.get("/piattaforma/incassi").get_data(as_text=True))
 
+    def test_proposta_nuovo_aspetto_nella_demo(self):
+        """15/12/2026: proposta di aspetto in Demo, solo per la console, con le quattro viste e i dati segnati Demo."""
+        r = self.c.get("/piattaforma/prova/aspetto")
+        self.assertEqual(r.status_code, 200)
+        pagina = r.get_data(as_text=True)
+        for vista in ('data-pz="tel"', 'data-pz="comando"', 'data-pz="veicolo"', 'data-pz="numeri"'):
+            self.assertIn(vista, pagina)
+        self.assertIn("Demo · dati di esempio", pagina)
+        self.assertNotIn("None", pagina[pagina.index('class="pz"'):])
+        self.assertIn("Nuovo aspetto (proposta)", self.c.get("/piattaforma/prova").get_data(as_text=True))
+        self.c.post("/logout")
+        self.c.post("/login", data={"email": "ufficio@t.it", "password": "pw"})
+        self.assertNotEqual(self.c.get("/piattaforma/prova/aspetto").status_code, 200)
+
     def test_ricerca_della_console(self):
         r = self.c.get("/piattaforma/api/cerca?q=altra").get_json()
         self.assertEqual([d["titolo"] for d in r["dealer"]], ["Altra Auto S.r.l."])

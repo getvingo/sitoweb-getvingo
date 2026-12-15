@@ -61,7 +61,7 @@ AREE_PAGINE = {
     "acquisizione": ("prospect", "vendita", "vendita_stato", "vendita_elimina", "vendita_cliente", "analisi_proposta", "report_dealer",
                      "demo_clienti", "proroga_demo"),
     "pacchetti": ("piani", "piano", "piano_nuovo"),
-    "demo": ("prova_demo", "prova_ripristina", "prova_nuova"),
+    "demo": ("prova_demo", "prova_ripristina", "prova_nuova", "demo_aspetto"),
     "comunicazioni": ("comunicazioni",),
     "impostazioni": ("glossario", "sistema", "sistema_archivia_ddt", "registro"),
     "team": ("team", "team_nuovo", "team_modifica", "team_invito"),

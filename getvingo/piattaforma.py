@@ -215,7 +215,7 @@ SEZIONE_DI = {
     "clienti": "dealer", "cliente": "dealer", "nuova": "dealer",
     "comunicazioni": "comunicazioni", "incassi": "incassi", "piani": "pacchetti", "piano": "pacchetti", "piano_nuovo": "pacchetti",
     "analisi": "analisi", "mappa": "analisi",
-    "prova_demo": "demo", "demo_clienti": "demo",
+    "prova_demo": "demo", "demo_clienti": "demo", "demo_aspetto": "demo",
     "profilo": "impostazioni", "sicurezza": "impostazioni", "team": "impostazioni", "glossario": "impostazioni",
     "tipologie": "impostazioni", "sistema": "impostazioni", "registro": "impostazioni",
 }
@@ -257,7 +257,8 @@ SOTTOMENU = {
                 ("mappa", "Mappa della rete", "mappa", {})],
     "demo": [("getvingo", "Demo Getvingo", "prova_demo", {}),
              ("clienti", "Demo per i clienti", "demo_clienti", {}),
-             ("test", "Dealer di test", "prova_demo", {"scheda": "test"})],
+             ("test", "Dealer di test", "prova_demo", {"scheda": "test"}),
+             ("aspetto", "Nuovo aspetto (proposta)", "demo_aspetto", {})],
     "impostazioni": [("profilo", "Il mio profilo", "profilo", {}), ("sicurezza", "Sicurezza", "sicurezza", {}),
                      ("team", "Team Getvingo", "team", {}), ("tipologie", "Ruoli e permessi", "tipologie", {}),
                      ("glossario", "Glossario", "glossario", {}),
@@ -1812,6 +1813,15 @@ def prova_demo():
     db.session.commit()
     return render_template("console/prova.html", demo=demo, n=console.numeri(), test=console.concessionarie_test(),
                            scheda="test" if request.args.get("scheda") == "test" else "")
+
+
+@bp.route("/prova/aspetto")
+@solo_gestore
+def demo_aspetto():
+    """15/12/2026, richiesta dell'utente: proposta di aspetto (telefono, centro di comando, veicolo, numeri) ispirata a
+    quattro video, da vedere nella console prima di portarla nelle pagine vere. Solo dati di esempio segnati Demo:
+    non legge né scrive il database."""
+    return render_template("console/demo_aspetto.html")
 
 
 @bp.route("/prova/ripristina", methods=["POST"])
