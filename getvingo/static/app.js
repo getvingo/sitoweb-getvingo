@@ -1196,7 +1196,6 @@ window.getvingoScriviPrecisione = function (form, p) {
   function nomeDi(a) {
     if (a.matches('[data-riduci-barra]')) return d.classList.contains('barra-ridotta') ? 'Allarga la barra' : 'Riduci la barra';
     if (a.matches('.bl-utente summary')) return (a.querySelector('.bl-chi b') || {}).textContent || 'Profilo';
-    if (a.matches('.bl-marchio')) return 'Home';
     var t = a.querySelector('span:not(.nav-conta):not(.bl-conta)');
     return t ? t.textContent.trim() : '';
   }
@@ -1232,7 +1231,8 @@ window.getvingoScriviPrecisione = function (form, p) {
     fumetto.hidden = true;
     if (voceAttaccata) { voceAttaccata.classList.remove('bl-con-fumetto'); voceAttaccata = null; }
   }
-  document.querySelectorAll('.barra-laterale .bl-menu a, .barra-laterale .bl-voce-btn, [data-riduci-barra], .barra-laterale .bl-utente summary, .barra-laterale .bl-marchio').forEach(function (a) {
+  // 15/12/2026, richiesta dell'utente: niente fumetto "Home" passando sul logo
+  document.querySelectorAll('.barra-laterale .bl-menu a, .barra-laterale .bl-voce-btn, [data-riduci-barra], .barra-laterale .bl-utente summary, .barra-laterale .bl-cerca, .barra-laterale .bl-nuovo > summary').forEach(function (a) {
     var n = nomeDi(a);
     if (n && !a.getAttribute('aria-label')) a.setAttribute('aria-label', n);
     a.removeAttribute('title');
@@ -1288,6 +1288,28 @@ window.getvingoScriviPrecisione = function (form, p) {
       .then(function () { setTimeout(function () { prossimo(i + 1); }, 1100); });
   }
   prossimo(0);
+})();
+
+/* 15/12/2026, richiesta dell'utente: con la barra ridotta il menu "+ Nuovo" restava tagliato dalla colonna stretta:
+   come il menu del profilo si apre fuori dalla barra, accanto al pulsante. */
+(function () {
+  var d = document.querySelector('details.bl-nuovo'); if (!d) return;
+  var t = d.querySelector('.bl-nuovo-menu'); if (!t) return;
+  function rimetti() { if (t.parentNode !== d) { d.appendChild(t); t.classList.remove('bl-nuovo-fuori'); t.removeAttribute('style'); } }
+  d.addEventListener('toggle', function () {
+    if (!d.open) { rimetti(); return; }
+    if (!document.documentElement.classList.contains('barra-ridotta') || window.innerWidth < 1024) return;
+    var r = d.querySelector('summary').getBoundingClientRect();
+    document.body.appendChild(t);
+    t.classList.add('bl-nuovo-fuori');
+    t.style.left = (r.right + 8) + 'px';
+    t.style.top = r.top + 'px';
+  });
+  document.addEventListener('click', function (e) {
+    if (d.open && t.parentNode !== d && !t.contains(e.target) && !d.contains(e.target)) d.open = false;
+  });
+  t.addEventListener('click', function (e) { if (e.target.closest('a')) d.open = false; });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && d.open) d.open = false; });
 })();
 
 /* 12/12/2026, richiesta dell'utente: con la barra ridotta il menu dell'utente (Impostazioni, profilo, esci) non resta
