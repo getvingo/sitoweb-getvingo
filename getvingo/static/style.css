@@ -3455,7 +3455,7 @@ html.con-foglio-firma, html.con-foglio-firma body { overflow: hidden; }
 .y-filtri { display: flex; flex-wrap: wrap; gap: 8px; }
 .y-segmenti { display: flex; gap: 4px; background: var(--fondo-pagina); border-radius: 10px; padding: 3px; }
 .y-segmenti a { display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border-radius: 8px; font-size: 13px; color: var(--testo-3); text-decoration: none; }
-.y-segmenti a[aria-pressed="true"] { background: var(--inchiostro-fisso); color: #fff; font-weight: 600; }
+.y-segmenti a:is([aria-pressed="true"], [aria-current="true"]) { background: var(--inchiostro-fisso); color: #fff; font-weight: 600; }
 .y-segmenti a:hover { text-decoration: none; }
 .y-scorre { overflow-x: auto; }
 .y-tab { width: 100%; min-width: 900px; border-collapse: collapse; font-size: 14px; }
@@ -3612,7 +3612,7 @@ details.filtri-stock > summary { min-height: 44px !important; border-radius: 8px
 .barra-modo { margin: 0 0 12px !important; }
 .interruttore, .y-segmenti { border-radius: 10px !important; padding: 3px !important; gap: 2px; background: var(--spento-tenue) !important; box-shadow: none !important; border: 0; }
 .interruttore a, .y-segmenti a { min-height: 34px; border-radius: 8px !important; font-size: 13px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; color: var(--testo-2); text-decoration: none; }
-.interruttore a.attivo, .y-segmenti a[aria-pressed="true"] { background: var(--carta) !important; color: var(--testo) !important; font-weight: 600; box-shadow: 0 0 0 1px var(--bordo) !important; }
+.interruttore a.attivo, .y-segmenti a:is([aria-pressed="true"], [aria-current="true"]) { background: var(--carta) !important; color: var(--testo) !important; font-weight: 600; box-shadow: 0 0 0 1px var(--bordo) !important; }
 .stato-filtri { gap: 8px !important; }
 .stato-voce { min-height: 40px !important; border-radius: 10px !important; box-shadow: none !important; }
 
@@ -3969,7 +3969,7 @@ input[type=radio], input[type=checkbox] { accent-color: var(--segnale); }
 /* controlli segmentati come in iOS */
 .interruttore, .y-segmenti { background: var(--riempimento) !important; border: 0 !important; padding: 2px !important; border-radius: 10px !important; }
 .interruttore a, .y-segmenti a, .interruttore button { border-radius: 8px !important; }
-.interruttore a.attivo, .y-segmenti a[aria-pressed="true"] { background: var(--carta) !important; color: var(--testo) !important;
+.interruttore a.attivo, .y-segmenti a:is([aria-pressed="true"], [aria-current="true"]) { background: var(--carta) !important; color: var(--testo) !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, .12), 0 0 0 .5px rgba(0, 0, 0, .04) !important; }
 .stato-voce { border-radius: 12px !important; }
 details.filtri-stock > summary { background: var(--riempimento) !important; border-color: transparent !important; }

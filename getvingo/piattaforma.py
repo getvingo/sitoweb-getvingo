@@ -437,8 +437,9 @@ def indice():
                         "sotto": ", ".join(r["o"].nome for r in chiamare[3:6]) + (" e altri" if len(chiamare) > 6 else ""),
                         "link": url_for("piattaforma.clienti", fase="attivi", rischio=1)})
     for t in prossimi:
-        da_fare.append({"icona": "bandiera", "classe": "rossa" if t.prossimo_il < oggi else "",
-                        "titolo": f"{t.prossimo_passo or 'Prossimo passo'} · {t.nome}",
+        da_fare.append({"icona": "bandiera", "classe": "rossa" if t.prossimo_il < oggi else ("arancio" if t.dal_sito else ""),
+                        "titolo": (f"Richiesta di demo dal sito · {t.nome}" if t.dal_sito and t.fase == "da_contattare"
+                                   else f"{t.prossimo_passo or 'Prossimo passo'} · {t.nome}"),
                         "sotto": ("In ritardo dal " if t.prossimo_il < oggi else "Entro il ") + f"{t.prossimo_il:%d/%m}",
                         "link": url_for("piattaforma.vendita", pid=t.id)})
     # 05/12/2026, analisi della console con l'utente: in "Da fare" anche le cose che oggi si scoprono solo aprendo

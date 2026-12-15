@@ -45,6 +45,7 @@ class TestRichiediDemo(Base):
             self.assertIn("mario@rossi.it", p.contatto)
             self.assertIn("Abbiamo due sedi", p.note)
             self.assertIsNotNone(p.prossimo_il)
+            self.assertTrue(p.dal_sito)
         inviate = self.app.extensions.get("posta_inviata", [])
         self.assertEqual([m["a"] for m in inviate], ["gestore@getvingo.it"])
         self.assertIn("Autosalone Rossi", inviate[0]["oggetto"])
@@ -165,3 +166,34 @@ class TestConsoleFase2(Base):
         self.c.post("/logout")
         self.c.post("/login", data={"email": "ufficio@t.it", "password": "pw"})
         self.assertNotEqual(self.c.get("/piattaforma/api/cerca?q=altra").status_code, 200)
+
+
+from tests.test_flusso import TestPiuClienti as _PiuClienti, VIN  # noqa: E402
+
+
+class TestSicurezzaFase8(_PiuClienti):
+    """Fase 8: ricerca ⌘K isolata tra dealer e intestazioni di sicurezza."""
+    # i test ereditati girano già in test_flusso: qui solo i nuovi
+    test_dati_separati_e_numerazione_ddt_propria = None
+    test_email_unica_su_tutto_il_portale = None
+
+    def test_ricerca_non_trova_i_dati_di_un_altro_dealer(self):
+        vid = self.abbina()
+        self.parti(vid, "Carrozzeria B")
+        mio = self.c.get("/api/trova?q=golf").get_json()
+        self.assertTrue(mio["auto"])
+        self.c.post("/logout")
+        self.c.post("/login", data={"email": "admin@altra.it", "password": "password2"})
+        for q in ("golf", VIN[-6:], "abcd23", "1/"):
+            r = self.c.get("/api/trova?q=" + q).get_json()
+            self.assertEqual((r["auto"], r["ddt"], r["adesivi"]), ([], [], []), q)
+
+    def test_intestazioni_di_sicurezza(self):
+        r = self.c.get("/")
+        csp = r.headers.get("Content-Security-Policy", "")
+        for parte in ("object-src 'none'", "base-uri 'self'", "frame-ancestors 'none'", "form-action 'self'"):
+            self.assertIn(parte, csp)
+        self.assertIn("geolocation=(self)", r.headers.get("Permissions-Policy", ""))
+        self.assertNotIn("Strict-Transport-Security", r.headers)
+        r = self.c.get("/", headers={"X-Forwarded-Proto": "https"})
+        self.assertIn("max-age=", r.headers.get("Strict-Transport-Security", ""))

@@ -1511,3 +1511,75 @@ document.addEventListener('click', function (e) {
   document.addEventListener('DOMContentLoaded', apri);
   window.addEventListener('hashchange', apri);
 })();
+
+/* Rifacimento fase 4: modalità Esterno (piazzale al sole, guanti), ricordata sul dispositivo */
+(function () {
+  document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('[data-esterno]').forEach(function (c) {
+      c.checked = document.documentElement.classList.contains('esterno');
+      c.addEventListener('change', function () {
+        var on = c.checked, d = document.documentElement;
+        d.classList.toggle('esterno', on); d.classList.toggle('no-vetro', on);
+        try { on ? localStorage.setItem('getvingo-esterno', '1') : localStorage.removeItem('getvingo-esterno'); } catch (e) {}
+        if (navigator.vibrate) navigator.vibrate(20);
+        if (window.getvingoAvviso) window.getvingoAvviso(on ? 'Modalità Esterno accesa' : 'Modalità Esterno spenta', 'ok');
+      });
+    });
+  });
+})();
+
+/* Rifacimento fase 7: viste salvate (filtri e ricerca di una pagina), ricordate su questo dispositivo */
+(function () {
+  function leggi(k) { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch (e) { return []; } }
+  function scrivi(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function disegna(nav) {
+    var k = nav.getAttribute('data-viste'), viste = leggi(k);
+    nav.textContent = '';
+    nav.hidden = !viste.length;
+    viste.forEach(function (v, n) {
+      var a = document.createElement('a');
+      a.className = 'chip vista-salvata' + (location.pathname + location.search === v.url ? ' attivo' : '');
+      a.href = v.url; a.textContent = v.nome;
+      var x = document.createElement('button');
+      x.type = 'button'; x.className = 'vista-x'; x.setAttribute('aria-label', 'Togli la vista ' + v.nome); x.textContent = '✕';
+      x.addEventListener('click', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        var tutte = leggi(k); tutte.splice(n, 1); scrivi(k, tutte); disegna(nav);
+      });
+      a.appendChild(x); nav.appendChild(a);
+    });
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('nav[data-viste]').forEach(disegna);
+    document.querySelectorAll('[data-salva-vista]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var k = b.getAttribute('data-salva-vista');
+        var nome = (window.prompt('Nome della vista (es. "Usate in sede")') || '').trim().slice(0, 40);
+        if (!nome) return;
+        var viste = leggi(k).filter(function (v) { return v.nome !== nome; });
+        viste.push({ nome: nome, url: location.pathname + location.search });
+        scrivi(k, viste.slice(-8));
+        document.querySelectorAll('nav[data-viste="' + k + '"]').forEach(disegna);
+        if (window.getvingoAvviso) window.getvingoAvviso('Vista "' + nome + '" salvata', 'ok');
+      });
+    });
+  });
+})();
+
+/* Rifacimento fase 7: benvenuto al primo accesso (solo sulla pagina iniziale, una volta per persona su questo
+   dispositivo; mai nei programmi di prova automatici). Si riapre con [data-apri-benvenuto] da Il mio profilo. */
+(function () {
+  document.addEventListener('DOMContentLoaded', function () {
+    var d = document.getElementById('benvenuto');
+    if (!d || typeof d.showModal !== 'function') return;
+    var k = d.getAttribute('data-benvenuto');
+    function visto() { try { localStorage.setItem(k, '1'); } catch (e) {} }
+    d.querySelector('[data-chiudi-benvenuto]').addEventListener('click', function () { visto(); d.close(); });
+    d.addEventListener('close', visto);
+    document.querySelectorAll('[data-apri-benvenuto]').forEach(function (b) {
+      b.addEventListener('click', function (e) { e.preventDefault(); d.showModal(); });
+    });
+    var gia = true; try { gia = localStorage.getItem(k) === '1'; } catch (e) {}
+    if (!gia && d.hasAttribute('data-benvenuto-auto') && !navigator.webdriver) setTimeout(function () { d.showModal(); }, 600);
+  });
+})();

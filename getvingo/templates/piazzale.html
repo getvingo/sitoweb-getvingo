@@ -8,7 +8,9 @@
 {% block contenuto %}
 <div class="titolo-pagina"><div><h1>Veicoli in stock</h1>
   <p class="descrizione-pagina">Tutte le auto finché non sono consegnate al cliente: in sede, {{ 'in preparazione, pronte, ' if funzione('preparazione') }}dai partner o in viaggio, con la posizione sulla mappa.</p></div>
-  {% if not g.utente.venditore %}<a class="btn piccolo primario" href="{{ url_for('main.nuova_auto') }}">+ Nuovo veicolo</a>{% endif %}</div>
+  <div class="azioni-titolo">
+  {% if funzione('file') and g.utente.puo('statistiche') %}<a class="btn piccolo" href="{{ url_for('main.esporta', cosa='veicoli') }}" title="Tutti i veicoli in stock in un file che si apre con Excel">{{ i('scarica', 's') }} Scarica in Excel</a>{% endif %}
+  {% if not g.utente.venditore %}<a class="btn piccolo primario" href="{{ url_for('main.nuova_auto') }}">+ Nuovo veicolo</a>{% endif %}</div></div>
 
 {# 14/12/2026, rifacimento fase 2 (menu approvato): i veicoli per stato, prima nella barra laterale, stanno qui in cima #}
 {% set stati = stati_vetture() %}
@@ -29,8 +31,11 @@
       {{ filtro_select('tipologia', 'Tipologia', opzioni.tipologia, f.tipologia, 'Tutte') }}
     </div>
   </details>
-  {% if filtri_attivi or f.q %}<a class="chip" href="{{ url_for('main.piazzale') }}">✕ Azzera</a>{% endif %}
+  {% if filtri_attivi or f.q %}<a class="chip" href="{{ url_for('main.piazzale') }}">✕ Azzera</a>
+  <button type="button" class="chip" data-salva-vista="getvingo-viste-stock">{{ i('bandiera', 's') }} Salva questa vista</button>{% endif %}
 </form>
+{# 14/12/2026, rifacimento fase 7: viste salvate (ricerca + filtri) ricordate su questo dispositivo #}
+<nav class="viste-salvate" data-viste="getvingo-viste-stock" aria-label="Viste salvate" hidden></nav>
 
 {% if piazzali %}
 <nav class="pillole-sedi" id="scegli-piazzale" aria-label="Scegli la sede">

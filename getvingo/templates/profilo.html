@@ -58,6 +58,15 @@
     <button type="button" role="radio" data-tema-scegli="scuro">Scuro</button>
   </div>
 </div>
+<label class="voce profilo-voce">
+  {{ i('sole') }}
+  <div class="corpo"><h3>Modalità Esterno</h3><div class="tenue piccolo">Per il piazzale: niente trasparenze, testi più netti e pulsanti più grandi, anche al sole e con i guanti. Vale su questo dispositivo</div></div>
+  <input type="checkbox" class="ios-switch" role="switch" data-esterno aria-label="Modalità Esterno">
+</label>
+
+<a class="voce profilo-voce" href="#" data-apri-benvenuto>
+  {{ i('brilla') }}
+  <div class="corpo"><h3>Rivedi il benvenuto</h3><div class="tenue piccolo">Le tre cose da sapere per usare Getvingo</div></div>{{ i('freccia', 's') }}</a>
 
 <h2>{{ i('chiave') }} Sicurezza</h2>
 <a class="voce profilo-voce" href="{{ url_for('auth.cambia_password') }}">

@@ -1,0 +1,26 @@
+{# 14/12/2026, rifacimento fase 7: benvenuto al primo accesso, una volta per persona su questo dispositivo
+   (localStorage "getvingo-benvenuto-<id>"); si rivede da Il mio profilo. Tre cose da sapere, diverse per chi entra. #}
+{% set console_attiva = ep.startswith('piattaforma.') %}
+{% if console_attiva %}
+  {% set passi = [('cerca', 'Trova tutto con ⌘K', 'Dealer, proposte e pagine: premi ⌘K (Ctrl+K su Windows) o "/" da qualsiasi pagina.'),
+                  ('bandiera', 'Parti da Da fare', 'In cima alla Panoramica: richieste di demo dal sito, pagamenti, dealer da chiamare.'),
+                  ('piu', '+ Nuovo in alto', 'Nuovo dealer, ruolo, proposta, comunicazione o pacchetto da un solo pulsante.')] %}
+{% elif g.utente.fornitore %}
+  {% set passi = [('nfc', 'Tocca l\'adesivo', 'Avvicina il telefono al parabrezza: ti mostro cosa c\'è da fare con quel veicolo.'),
+                  ('chiave', 'Lavori finiti?', 'Quando hai finito tocca l\'adesivo e conferma: la concessionaria lo sa subito.'),
+                  ('chat', 'Rispondi ai solleciti', 'Le domande della concessionaria sono in cima alla tua pagina.')] %}
+{% else %}
+  {% set passi = [('nfc', 'Un tocco, tutto aggiornato', 'Dal telefono tocca l\'adesivo sul parabrezza: posizione, DDT e lavori si aggiornano da soli.'),
+                  ('cerca', 'Trova tutto con ⌘K', 'Dal computer premi ⌘K (Ctrl+K su Windows) o "/" per cercare veicoli, DDT e pagine. "?" mostra le scorciatoie.'),
+                  ('sole', 'Al sole, in piazzale', 'In Il mio profilo accendi la Modalità Esterno: niente trasparenze, testi netti, pulsanti grandi.')] %}
+{% endif %}
+<dialog class="foglio benvenuto" id="benvenuto" data-benvenuto="getvingo-benvenuto-{{ g.utente.id }}"{% if ep in ('main.home', 'piattaforma.indice') %} data-benvenuto-auto{% endif %} aria-labelledby="benvenuto-titolo">
+  <div class="benvenuto-corpo">
+    <h2 id="benvenuto-titolo">Benvenuto in Getvingo{{ ', ' ~ g.utente.nome_proprio if g.utente.nome_proprio }}</h2>
+    <p class="tenue">Tre cose da sapere per partire.</p>
+    <ol class="benvenuto-passi">
+      {% for ic, t, d in passi %}<li><span class="benvenuto-icona">{{ i(ic) }}</span><span><b>{{ t }}</b><small>{{ d }}</small></span></li>{% endfor %}
+    </ol>
+    <div class="modulo-piede"><button type="button" class="btn primario" data-chiudi-benvenuto>Ho capito, iniziamo</button></div>
+  </div>
+</dialog>

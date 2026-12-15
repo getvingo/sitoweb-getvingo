@@ -134,6 +134,14 @@ def init_app(app):
         risposta.headers.setdefault("X-Content-Type-Options", "nosniff")
         risposta.headers.setdefault("X-Frame-Options", "DENY")
         risposta.headers.setdefault("Referrer-Policy", "same-origin")
+        # 14/12/2026, rifacimento fase 8: regole del browser che non toccano script e mappe (quelli inline restano)
+        # ma chiudono plugin, <base> estranei, inclusione in altri siti e moduli verso altri indirizzi
+        risposta.headers.setdefault("Content-Security-Policy",
+                                    "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'")
+        risposta.headers.setdefault("Permissions-Policy",
+                                    "camera=(self), microphone=(self), geolocation=(self), payment=(), usb=()")
+        if request.is_secure or request.headers.get("X-Forwarded-Proto", "").split(",")[0].strip() == "https":
+            risposta.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
         # le pagine non restano in memoria: tornando indietro si ricaricano con i dati aggiornati
         # (es. "Nuova auto" non deve riproporre un adesivo appena abbinato)
         # 12/12/2026: anche i PDF e i dati (prima solo le pagine): cambiando chi ritira, l'anteprima mostrava
@@ -318,7 +326,7 @@ def richiedi_demo():
         p = Prospect(nome=dati["concessionaria"][:200], comune=dati["comune"][:120], auto_stimate=veicoli,
                      contatto=contatto[:200], fase="da_contattare",
                      prossimo_passo="Ricontattare: demo richiesta dalla pagina di accesso", prossimo_il=oggi.date(),
-                     note=("Richiesta dalla pagina di accesso il " + oggi.strftime("%d/%m/%Y alle %H:%M")
+                     note=(Prospect.NOTA_DAL_SITO + " il " + oggi.strftime("%d/%m/%Y alle %H:%M")
                            + ".\nConsenso a essere ricontattati: sì."
                            + ("\n\n" + dati["messaggio"][:2000] if dati["messaggio"] else "")))
         db.session.add(p)

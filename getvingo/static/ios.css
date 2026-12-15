@@ -290,11 +290,11 @@ input.ios-switch { -webkit-appearance: none; appearance: none; flex: none; posit
 .ios-segmenti button { flex: 1; min-height: 30px; padding: 4px 14px; border: 0; border-radius: 7px; background: transparent;
   color: var(--ios-testo); font: 500 13px var(--ios-font); cursor: pointer; white-space: nowrap;
   transition: background-color var(--ios-medio) var(--ios-curva), box-shadow var(--ios-medio); }
-.ios-segmenti button.attivo, .ios-segmenti button[aria-checked="true"], .interruttore a.attivo, .y-segmenti a[aria-pressed="true"] {
+.ios-segmenti button.attivo, .ios-segmenti button[aria-checked="true"], .interruttore a.attivo, .y-segmenti a:is([aria-pressed="true"], [aria-current="true"]) {
   background: var(--ios-superficie-alta) !important; color: var(--ios-testo) !important; font-weight: 600;
   box-shadow: 0 3px 8px rgba(0, 0, 0, .12), 0 3px 1px rgba(0, 0, 0, .04) !important; }
 :where([data-tema="scuro"]) .ios-segmenti button.attivo, :where([data-tema="scuro"]) .ios-segmenti button[aria-checked="true"],
-:where([data-tema="scuro"]) .interruttore a.attivo, :where([data-tema="scuro"]) .y-segmenti a[aria-pressed="true"] { background: #636366 !important; }
+:where([data-tema="scuro"]) .interruttore a.attivo, :where([data-tema="scuro"]) .y-segmenti a:is([aria-pressed="true"], [aria-current="true"]) { background: #636366 !important; }
 .interruttore a, .y-segmenti a, .interruttore button { border-radius: 7px !important; transition: background-color var(--ios-medio) var(--ios-curva); }
 
 /* Menu e tendine: superficie alta, ombra marcata, entrata a molla dall'angolo */
@@ -2193,3 +2193,69 @@ html.no-vetro dialog.palette { background: var(--lg-pieno) !important; -webkit-b
    11. DASHBOARD DEL DEALER (14/12/2026, rifacimento fase 3)
    ===================================================================================================== */
 .y-mostra-tutte { display: flex; margin: var(--sp-3) auto var(--sp-4); }
+
+/* =============================================================
+   12. Modalità Esterno (fase 4): piazzale al sole, guanti, una mano.
+   html.esterno + html.no-vetro (fondi pieni dal blocco 9).
+   ============================================================= */
+html.esterno { --lg-testo-2: var(--testo); }
+html.esterno body { -webkit-font-smoothing: auto; }
+html.esterno .tenue, html.esterno .piccolo, html.esterno small { color: var(--testo); opacity: .85; }
+html.esterno .btn, html.esterno button.btn { min-height: 52px; font-weight: 600; }
+html.esterno .nav-basso a { min-height: 56px; }
+html.esterno a:focus-visible, html.esterno button:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+@media (max-width: 1023px) {
+  html.esterno body { font-size: 17px; }
+  html.esterno .btn { min-height: 56px; font-size: 17px; }
+  html.esterno .voce, html.esterno .ios-riga { min-height: 56px; }
+  html.esterno .card, html.esterno .scheda { box-shadow: none; border: 1px solid var(--filo, #C9CEC8); }
+}
+
+/* =============================================================
+   13. Partner (fase 5): carta del sollecito dal telefono.
+   Il testo prende tutta la larghezza, "Rispondi" va sotto.
+   ============================================================= */
+@media (max-width: 1023px) {
+  .sol-voce { display: grid; grid-template-columns: auto 1fr auto; column-gap: var(--sp-3); row-gap: var(--sp-1); align-items: center; }
+  .sol-voce > .logo-marca, .sol-voce > .y-logo { grid-column: 1; grid-row: 1 / 3; align-self: start; }
+  .sol-voce > span:not(.logo-marca):not(.y-logo) { grid-column: 2 / 4; grid-row: 1; min-width: 0; }
+  .sol-voce > em { grid-column: 2; grid-row: 2; font-size: 15px; }
+  .sol-voce > svg:last-child { grid-column: 3; grid-row: 2; }
+}
+
+/* =============================================================
+   14. Fase 7: viste salvate, pulsanti in cima alle pagine.
+   ============================================================= */
+.azioni-titolo { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.viste-salvate { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: 0 0 var(--sp-3); }
+.viste-salvate[hidden] { display: none; }
+.vista-salvata { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.vista-salvata.attivo { background: color-mix(in srgb, var(--primario) 14%, transparent); color: var(--primario); }
+.vista-x { border: 0; background: none; padding: 0 0 0 var(--sp-1); color: inherit; opacity: .6; cursor: pointer; font-size: 12px; min-width: 24px; min-height: 24px; }
+.vista-x:hover { opacity: 1; }
+dialog.benvenuto { max-width: 520px; }
+.benvenuto-corpo { padding: var(--sp-6); display: grid; gap: var(--sp-3); }
+.benvenuto-corpo h2 { margin: 0; font-size: 24px; }
+.benvenuto-corpo > p { margin: 0; }
+.benvenuto-passi { list-style: none; margin: var(--sp-2) 0; padding: 0; display: grid; gap: var(--sp-4); }
+.benvenuto-passi li { display: grid; grid-template-columns: 44px 1fr; gap: var(--sp-3); align-items: start; }
+.benvenuto-passi b { display: block; }
+.benvenuto-passi small { color: var(--testo-2); font-size: 14px; line-height: 1.4; }
+.benvenuto-icona { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--primario) 12%, transparent); color: var(--primario); }
+
+/* =============================================================
+   15. Contrasto AA (fase 8, controllo automatico axe 14/12/2026):
+   testi piccoli sul chiaro portati ad almeno 4,5:1.
+   ============================================================= */
+:where([data-tema="chiaro"]) .bl-cerca, :where([data-tema="chiaro"]) .bl-cerca kbd { color: #48484D; }
+:where([data-tema="chiaro"]) .demo-barra { color: var(--ios-testo); }
+:where([data-tema="chiaro"]) summary > small { color: #545459; }
+:where([data-tema="chiaro"]) .y-ev.lavorazione b { color: #7A4A00; }
+:where([data-tema="chiaro"]) .y-ev.preparazione b { color: #0B5F59; }
+:where([data-tema="chiaro"]) .y-ev.p-consegna b, :where([data-tema="chiaro"]) .y-ev.pronta b { color: #0E6630; }
+:where([data-tema="chiaro"]) .y-ev.ritiro b { color: #9D1450; }
+:where([data-tema="chiaro"]) .y-ev.viaggio b, :where([data-tema="chiaro"]) .y-ev.in_viaggio b { color: #5B21B6; }
+:where([data-tema="chiaro"]) .op-test > summary small { color: #545459; }
+:where([data-tema="chiaro"]) .riga-stock:not(.in_sede) .cella-stato small:not(.testo-ritardo) { color: color-mix(in srgb, var(--fase) 55%, var(--testo)); }
+:where([data-tema="chiaro"]) .y-ev.p-fine b { color: #7A4A00; }

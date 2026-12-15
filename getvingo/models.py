@@ -1372,6 +1372,12 @@ class RichiestaAccesso(db.Model):
 
 class Prospect(db.Model):
     """Concessionaria da acquisire (dati inseriti a mano dal gestore), con la fase della trattativa."""
+    # 14/12/2026, rifacimento fase 6: le richieste di demo arrivate dal modulo pubblico (auth.richiedi_demo)
+    NOTA_DAL_SITO = "Richiesta dalla pagina di accesso"
+
+    @property
+    def dal_sito(self):
+        return (self.note or "").startswith(self.NOTA_DAL_SITO)
     FASI = {"da_contattare": "Da contattare", "contattata": "Contattata", "demo": "Demo fatta",
             "offerta": "Offerta inviata", "vinta": "Cliente", "persa": "Chiusa"}
     # 09/12/2026, richiesta dell'utente: lo stato si cambia dalla riga e dalla scheda; "chiusa" = non più recuperabile

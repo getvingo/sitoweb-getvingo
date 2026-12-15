@@ -83,8 +83,8 @@
     <section class="y-box">
       <div class="y-box-testa"><div><h2>Da fare</h2><span>Solo ciò che chiede un intervento, dal più urgente</span></div>
         <div class="y-segmenti" role="group" aria-label="Quali attività">
-          <a href="{{ url_for('main.home', mie=1, amie=request.args.get('amie'), periodo=periodo, sede=sede_id) }}" aria-pressed="{{ 'true' if solo_mie_fare else 'false' }}">Solo le mie · {{ totale_da_fare.mie }}</a>
-          <a href="{{ url_for('main.home', mie=0, amie=request.args.get('amie'), periodo=periodo, sede=sede_id) }}" aria-pressed="{{ 'false' if solo_mie_fare else 'true' }}">Tutte · {{ totale_da_fare.tutte }}</a></div></div>
+          <a href="{{ url_for('main.home', mie=1, amie=request.args.get('amie'), periodo=periodo, sede=sede_id) }}" aria-current="{{ 'true' if solo_mie_fare else 'false' }}">Solo le mie · {{ totale_da_fare.mie }}</a>
+          <a href="{{ url_for('main.home', mie=0, amie=request.args.get('amie'), periodo=periodo, sede=sede_id) }}" aria-current="{{ 'false' if solo_mie_fare else 'true' }}">Tutte · {{ totale_da_fare.tutte }}</a></div></div>
       {% if not totale_da_fare.mostrate %}
       <p class="y-vuoto y-bordo-alto">{{ i('check', 's') }} Nessuna attività urgente{{ ' per te' if solo_mie_fare }}.</p>
       {% else %}
@@ -153,11 +153,11 @@
       <div class="y-filtri">
         <div class="y-segmenti" role="group" aria-label="Periodo">
           {% for k, nome in (('oggi', 'Oggi'), ('domani', 'Domani'), ('7', 'Prossimi 7 giorni')) %}
-          <a href="{{ url_for('main.home', mie=request.args.get('mie'), periodo=k, sede=sede_id, amie='1' if solo_mie else '0') }}" aria-pressed="{{ 'true' if periodo == k else 'false' }}">{{ nome }} · {{ conta_agenda[k] }}</a>{% endfor %}
+          <a href="{{ url_for('main.home', mie=request.args.get('mie'), periodo=k, sede=sede_id, amie='1' if solo_mie else '0') }}" aria-current="{{ 'true' if periodo == k else 'false' }}">{{ nome }} · {{ conta_agenda[k] }}</a>{% endfor %}
         </div>
         <div class="y-segmenti" role="group" aria-label="Quali attività">
-          <a href="{{ url_for('main.home', mie=request.args.get('mie'), periodo=periodo, sede=sede_id, amie='1') }}" aria-pressed="{{ 'true' if solo_mie else 'false' }}">Solo le mie</a>
-          <a href="{{ url_for('main.home', mie=request.args.get('mie'), periodo=periodo, sede=sede_id, amie='0') }}" aria-pressed="{{ 'false' if solo_mie else 'true' }}">Tutte</a>
+          <a href="{{ url_for('main.home', mie=request.args.get('mie'), periodo=periodo, sede=sede_id, amie='1') }}" aria-current="{{ 'true' if solo_mie else 'false' }}">Solo le mie</a>
+          <a href="{{ url_for('main.home', mie=request.args.get('mie'), periodo=periodo, sede=sede_id, amie='0') }}" aria-current="{{ 'false' if solo_mie else 'true' }}">Tutte</a>
         </div>
       </div></div>
     <div class="y-scorre"><table class="y-tab y-elenco">

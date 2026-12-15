@@ -42,7 +42,7 @@
     <div class="ios-riga cs-riga-x">
     <a class="cs-riga-x-link" href="{{ url_for('piattaforma.vendita', pid=p.id) }}">
       <span class="ios-avatar">{{ p.nome|iniziali }}</span>
-      <span class="ios-testo"><b>{{ p.nome }}</b>
+      <span class="ios-testo"><b>{{ p.nome }}{% if p.dal_sito %} <span class="ios-badge arancio" title="Richiesta arrivata dal modulo Richiedi una demo">Dal sito</span>{% endif %}</b>
         <small>{{ p.comune }}{{ ' (' ~ p.provincia ~ ')' if p.provincia }}{{ ' · ' ~ p.marchi if p.marchi }}{{ ' · ~' ~ p.auto_stimate ~ ' veicoli' if p.auto_stimate }}{{ ' · usa ' ~ p.concorrente if p.concorrente }}</small>
         {% if p.prossimo_passo or p.prossimo_il %}<small class="{{ 'cs-rosso' if p.prossimo_il and p.prossimo_il < oggi }}">{{ i('orologio', 's') }} {{ p.prossimo_il.strftime('%d/%m') if p.prossimo_il }} {{ p.prossimo_passo }}</small>{% endif %}</span>
     </a>
