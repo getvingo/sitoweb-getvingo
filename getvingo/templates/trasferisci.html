@@ -19,7 +19,7 @@
   </form>
   {% else %}
   <p class="avviso info" style="margin:0">{{ i('doc') }}<span><b>Prima serve il DDT in uscita verso {{ org.nome }}.</b> Poi nella scheda dell'auto, sotto Segnala danno, compare “Togli dallo stock e trasferisci”.</span></p>
-  <ol class="tenue piccolo" style="margin:0;padding-left:18px">
+  <ol class="tenue piccolo" style="margin:0;padding-left:20px">
     <li>{{ org.nome }} deve essere tra le <a href="{{ url_for('admin.sedi_esterne') }}">Destinazioni esterne</a> come Concessionario o Rivenditore, con la sua P. IVA (o lo stesso nome).</li>
     <li>Emetti il DDT verso di loro con causale Vendita: toccando l'adesivo, oppure con “Predisponi DDT da ritirare”.</li>
   </ol>
