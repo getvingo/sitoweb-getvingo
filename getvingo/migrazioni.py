@@ -238,7 +238,9 @@ def aggiungi_colonne():
              # 13/12/2026: precisione del GPS di ogni posizione rilevata (solo posizioni esatte)
              ("evento", "precisione", "INTEGER"),
              # 13/12/2026: numero progressivo del dealer
-             ("organizzazione", "numero", "INTEGER")]
+             ("organizzazione", "numero", "INTEGER"),
+             # 15/12/2026: percorso del dealer (prova che parte a avvio finito, attivazione)
+             ("organizzazione", "prova_giorni", "INTEGER"), ("organizzazione", "attivato_at", "TIMESTAMP")]
     for tabella, colonna, tipo in nuove:
         if colonna not in [c["name"] for c in inspect(db.engine).get_columns(tabella)]:
             with db.engine.begin() as conn:

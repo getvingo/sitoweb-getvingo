@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i, indietro, selettore_periodo %}
 {% from "console/_fee.html" import fee_dealer %}
-{% from "console/_macro.html" import numero, barre, salute as badge_salute, stato as badge_stato, voci_mansione %}
+{% from "console/_macro.html" import numero, barre, salute as badge_salute, stato as badge_stato, voci_mansione, percorso_barra %}
 {% block titolo %}{{ org.nome }} · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block head %}{% if scheda == 'account' %}<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">{% endif %}{% endblock %}
@@ -15,7 +15,7 @@
   <div class="cs-cliente-titolo">
     <div class="sopratitolo">{% if org.numero %}Dealer n. {{ org.numero }}{% elif org.demo_getvingo or org.demo_scade %}Demo{% else %}Dealer di prova{% endif %} · cliente dal {{ (org.contratto_dal or org.creata_at)|data('%d/%m/%Y') if (org.contratto_dal or org.creata_at) else '—' }}</div>
     <h1>{{ org.nome }}</h1>
-    <p>{% if org.demo_getvingo %}<span class="ios-badge blu">Demo GETVINGO</span>{% elif org.prova %}<span class="ios-badge blu">{{ 'Demo temporanea' if org.demo_scade else 'Di prova' }}</span>{% endif %}{% if fase %}<a class="ios-badge blu" href="{{ url_for('piattaforma.clienti', fase=fase) }}" title="Fase del dealer">{{ {'onboarding': 'Onboarding', 'prova': 'In prova', 'attivi': 'Attivo', 'sospesi': 'Sospeso'}[fase] }}</a> {% if mancano %}<a class="cs-manca-avvio" href="{{ url_for('piattaforma.cliente', org_id=org.id) }}#avvio">manca {{ mancano|join(', ')|lower }}</a> {% endif %}{% endif %}{% if not fase or fase == 'onboarding' %}{{ badge_stato(stato) }} {% endif %}{{ badge_salute(salute) }} <span class="tenue">{{ org.piano or 'Nessun pacchetto' }}{% if org.canone_netto_cent %} · {{ org.canone_netto_cent|euro }}/mese{% endif %}</span></p>
+    <p>{% if org.demo_getvingo %}<span class="ios-badge blu">Demo GETVINGO</span>{% elif org.prova %}<span class="ios-badge blu">{{ 'Demo temporanea' if org.demo_scade else 'Di prova' }}</span>{% endif %}{% if fase %}<a class="ios-badge blu" href="{{ url_for('piattaforma.clienti', fase=fase) }}" title="Fase del dealer">{{ {'onboarding': 'Onboarding', 'prova': 'In prova', 'attivi': 'Attivo', 'sospesi': 'Sospeso'}[fase] }}</a> {% if mancano %}<a class="cs-manca-avvio" href="{{ url_for('piattaforma.cliente', org_id=org.id) }}#percorso">{{ mancano|length }} {{ 'passo' if mancano|length == 1 else 'passi' }} dell'avvio da fare ›</a> {% endif %}{% endif %}{% if not fase or fase == 'onboarding' %}{{ badge_stato(stato) }} {% endif %}{{ badge_salute(salute) }} <span class="tenue">{{ org.piano or 'Nessun pacchetto' }}{% if org.canone_netto_cent %} · {{ org.canone_netto_cent|euro }}/mese{% endif %}</span></p>
   </div>
   {# 12/12/2026 notte, richiesta dell'utente: l'assistenza a distanza sta solo nella scheda Assistenza #}
 </header>
@@ -30,6 +30,60 @@
 {% if scheda == 'riepilogo' %}
 {% if manca_fatt and not org.prova %}
 <a class="avviso info cs-avviso-link" href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='account') }}#fatturazione">{{ i('doc') }}<span><b>Dati per identificarlo e fatturare da completare:</b> {{ manca_fatt|join(', ') }}.</span>{{ i('chevron', 's') }}</a>
+{% endif %}
+{# 15/12/2026, richiesta dell'utente: percorso lineare Conosci → Attivo. Qui avvio (una sola lista, con chi la fa e
+   cosa fare), prova (parte da sola a avvio finito) e "Attiva il dealer" (da lì si fattura). #}
+{% if not org.prova %}
+<section class="scheda cs-percorso-scheda" id="percorso">
+  {{ percorso_barra(percorso) }}
+  {% if fase == 'onboarding' %}
+  <div class="cs-percorso-testa"><div><h2>Avvio · {{ avvio }}%</h2>
+    <p class="tenue">{{ (passi_avvio|length) - (passi.values()|select|list|length) }} passi da fare. Si spuntano da soli quando il dealer lavora nel portale, tranne la formazione.{% if org.prova_giorni %} Finito l'avvio parte la prova di {{ org.prova_giorni }} giorni.{% endif %}</p></div>
+    <div class="cs-avvio grande"><i style="width:{{ avvio }}%"></i></div></div>
+  {% elif fase == 'prova' %}
+  <div class="cs-percorso-testa"><div>
+    {% if da_attivare %}<h2>Prova finita: attiva il dealer</h2>
+    <p class="tenue">{% if org.prova_fino %}La prova è finita il {{ org.prova_fino.strftime('%d/%m/%Y') }}. {% endif %}Attivandolo parte la fatturazione{% if org.attivazione_cent %} e si crea la rata dell'attivazione ({{ org.attivazione_cent|euro }}){% endif %}.</p>
+    {% else %}<h2>In prova fino al {{ org.prova_fino.strftime('%d/%m/%Y') }}</h2>
+    <p class="tenue">Mancano {{ giorni_prova }} {{ 'giorno' if giorni_prova == 1 else 'giorni' }}. Puoi attivarlo anche prima, se ha già deciso.</p>{% endif %}
+    {% if manca_fatt %}<p class="cs-manca"><b>Per attivarlo mancano:</b> {{ manca_fatt|join(', ') }}. <a href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='account') }}#fatturazione">Completa i dati ›</a></p>{% endif %}
+    {% if not org.piano and not org.per_auto_cent and not org.canone_cent %}<p class="cs-manca"><b>Manca il pacchetto:</b> <a href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='account') }}#pacchetto">scegli il pacchetto ›</a></p>{% endif %}</div>
+    <form method="post" action="{{ url_for('piattaforma.cliente_attiva', org_id=org.id) }}" data-una-volta
+          onsubmit="return confirm('Attivare {{ org.nome|e }}? Da questo mese parte la fatturazione.')">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button class="btn primario" {{ 'disabled' if manca_fatt }}>{{ i('check', 's') }} Attiva il dealer</button></form>
+  </div>
+  {% elif fase == 'attivi' %}
+  <div class="cs-percorso-testa"><div><h2>Attivo dal {{ org.attivato_at.strftime('%d/%m/%Y') }}</h2>
+    <p class="tenue">Il percorso è completo: si fattura dal mese dell'attivazione.</p></div></div>
+  {% endif %}
+  {% if fase == 'onboarding' %}
+  <ul class="cs-avvio-lista">
+    {% for k, nome, nota in passi_avvio %}
+    <li class="{{ 'fatto' if passi.get(k) }}">
+      <span class="cs-avvio-n">{{ i('check', 's') if passi.get(k) else loop.index }}</span>
+      <div><b>{{ nome }}</b><small>{{ nota }}</small></div>
+      <span class="ios-badge {{ 'verde' if chi_avvio[k] == 'Getvingo' else 'grigio' }}">{{ chi_avvio[k] }}</span>
+      <span class="cs-avvio-azione">
+      {% if k == 'formazione' %}
+        <form method="post" action="{{ url_for('piattaforma.cliente_formazione', org_id=org.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <button class="btn piccolo {{ '' if passi.get(k) else 'primario' }}">{{ 'Segna da fare' if passi.get(k) else 'Segna fatta' }}</button></form>
+      {% elif not passi.get(k) and k == 'accesso' and admin_in_attesa %}
+        <form method="post" action="{{ url_for('piattaforma.rimanda_invito', org_id=org.id, utente_id=admin_in_attesa.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <button class="btn piccolo">Rimanda l'invito</button></form>
+      {% elif not passi.get(k) and k == 'utenti' %}
+        <a class="btn piccolo" href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='utenze') }}">Aggiungi account</a>
+      {% elif not passi.get(k) and k in ('azienda', 'vettore') %}
+        <a class="btn piccolo" href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='account') }}#fatturazione">Dati azienda</a>
+      {% elif not passi.get(k) and chi_avvio[k] != 'Getvingo' %}
+        <small class="tenue">Lo fa il dealer nel portale</small>
+      {% endif %}
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
 {% endif %}
 <div class="cs-numeri">
   {{ numero('Veicoli in stock', n.get('auto', 0), (n.get('auto_30', 0) ~ ' entrati in 30 giorni') ~ ((' · limite ' ~ org.limite_auto) if org.limite_auto else ''), 'rosso' if org.limite_auto and n.get('auto', 0) > org.limite_auto else '') }}
@@ -46,15 +100,6 @@
     {% else %}<p class="tenue">Usa Getvingo con regolarità e non ha pagamenti scaduti.</p>{% endif %}
     <p class="tenue piccolo">Ultimo accesso: {{ n.ultimo|da_quanto if n.get('ultimo') else 'mai' }} · {{ n.get('tocchi_30', 0) }} tocchi NFC e {{ n.get('prep_30', 0) }} preparazioni in 30 giorni.</p>
   </section>
-  <section class="scheda" id="avvio">
-    <h2>Avvio · {{ avvio }}%</h2>
-    <div class="cs-avvio grande"><i style="width:{{ avvio }}%"></i></div>
-    <ul class="cs-passi">
-      {% for k, nome, nota in passi_avvio %}
-      <li class="{{ 'fatto' if passi.get(k) }}"><span>{{ i('check', 's') if passi.get(k) else loop.index }}</span><div><b>{{ nome }}</b><small>{{ nota }}</small></div></li>
-      {% endfor %}
-    </ul>
-  </section>
 </div>
 {% endif %}
 
@@ -70,7 +115,8 @@
     <label class="campo cs-largo"><span>Marchi del mandato (solo concessionarie)</span><input name="marchi_mandato" value="{{ org.marchi_mandato or '' }}" placeholder="Es. Volkswagen, Audi, Škoda"></label>
     <h3 class="cs-legenda">Contratto</h3>
     <label class="campo"><span>Cliente dal</span><input type="date" name="contratto_dal" value="{{ org.contratto_dal.isoformat() if org.contratto_dal else '' }}"></label>
-    <label class="campo"><span>In prova fino al</span><input type="date" name="prova_fino" value="{{ org.prova_fino.isoformat() if org.prova_fino else '' }}"></label>
+    <label class="campo"><span>Giorni di prova</span><input name="prova_giorni" inputmode="numeric" value="{{ org.prova_giorni or '' }}" placeholder="nessuna prova"></label>
+    <label class="campo"><span>In prova fino al</span><input type="date" name="prova_fino" value="{{ org.prova_fino.isoformat() if org.prova_fino else '' }}" placeholder="parte a avvio finito"></label>
     <h3 class="cs-legenda">Limiti</h3>
     <label class="campo"><span>Veicoli compresi</span><input name="limite_auto" inputmode="numeric" value="{{ org.limite_auto or '' }}" placeholder="illimitati"></label>
     <label class="campo"><span>Account compresi</span><input name="limite_utenti" inputmode="numeric" value="{{ org.limite_utenti or '' }}" placeholder="illimitati"></label>

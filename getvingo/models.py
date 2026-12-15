@@ -76,6 +76,10 @@ class Organizzazione(db.Model):
     prezzo_note = db.Column(db.Text)
     contratto_dal = db.Column(db.Date)
     prova_fino = db.Column(db.Date)              # in prova fino a (compreso)
+    # 15/12/2026, percorso del dealer: giorni di prova decisi alla firma (la prova parte da sola a avvio finito) e
+    # momento dell'attivazione (da lì si fattura)
+    prova_giorni = db.Column(db.Integer)
+    attivato_at = db.Column(db.DateTime)
     limite_auto = db.Column(db.Integer)          # auto in stock comprese nel piano (avviso oltre)
     limite_utenti = db.Column(db.Integer)        # account comprese nel piano (avviso oltre)
     stripe_cliente = db.Column(db.String(80))    # predisposto per l'incasso automatico (Stripe)

@@ -36,7 +36,7 @@
     <div class="campi-2">
       <label class="campo"><span>Pacchetto</span><select name="piano_id"><option value="">Nessuno (lo scegli dopo)</option>
         {% for p in piani %}<option value="{{ p.id }}">{{ p.nome }} · {{ p.canone_cent|euro }}/mese</option>{% endfor %}</select></label>
-      <label class="campo"><span>Prova gratuita (giorni)</span><input name="prova_giorni" inputmode="numeric" placeholder="Es. 30, vuoto = nessuna"></label>
+      <label class="campo"><span>Prova gratuita (giorni) · parte a avvio finito</span><input name="prova_giorni" inputmode="numeric" placeholder="Es. 30, vuoto = nessuna"></label>
     </div>
   </fieldset>
   <div class="modulo-piede"><a class="btn" href="{{ url_for('piattaforma.clienti') }}">Annulla</a><button class="btn primario">{{ i('check', 's') }} Crea e invita l'amministratore</button></div>

@@ -54,9 +54,9 @@ MANSIONI_CONSOLE = {
 AREE_PAGINE = {
     "dealer": ("clienti", "cliente", "cliente_dati", "nuova", "cambia_stato", "rimanda_invito", "utente_attivo",
                "funzioni_pagina", "funzioni_salva", "mansioni_salva", "richiesta_accesso", "richiesta_annulla", "nota",
-               "entra", "mappa", "segna_prova", "tipologie", "tipologia_globale"),
+               "entra", "mappa", "segna_prova", "tipologie", "tipologia_globale", "cliente_formazione"),
     "incassi": ("incassi", "incassi_csv", "stock_fee_csv", "pagamento_nuovo", "pagamento_aggiorna", "prezzo_salva", "fattura_carica",
-                "fattura_scarica", "fattura_elimina", "cliente_fatturazione"),
+                "fattura_scarica", "fattura_elimina", "cliente_fatturazione", "cliente_attiva"),
     "analisi": ("analisi",),
     "acquisizione": ("prospect", "vendita", "vendita_stato", "vendita_elimina", "vendita_cliente", "analisi_proposta", "report_dealer",
                      "demo_clienti", "proroga_demo"),
@@ -430,16 +430,42 @@ def pagamenti_aperti():
 
 # ---------------------------------------------------------------- avvio del nuovo cliente
 
+# 15/12/2026, richiesta dell'utente ("proposta, onboarding e attivazione non lineari"): UNA sola lista d'avvio (prima
+# c'erano anche le 8 spunte a mano della trattativa). Si spunta da sola dai dati, tranne la formazione. "chi" = chi
+# deve farlo: il dealer, Getvingo o insieme.
 PASSI_AVVIO = [
+    ("accesso", "L'amministratore è entrato", "Ha scelto la password dall'invito"),
     ("azienda", "Dati aziendali completi", "P. IVA e indirizzo della sede legale"),
     ("sedi", "Sedi e piazzali", "Almeno un piazzale oltre alla sede legale"),
     ("utenti", "Persone invitate", "Almeno un altro account oltre all'amministratore"),
     ("vettore", "Vettore pronto", "Il vettore della concessionaria con la P. IVA (dai Dati aziendali)"),
-    ("adesivi", "Adesivi NFC", "Almeno un adesivo registrato"),
+    ("adesivi", "Adesivi NFC", "Il kit consegnato e almeno un adesivo registrato"),
+    ("formazione", "Formazione fatta", "30 minuti in piazzale: tocco, DDT, arrivo, preparazione"),
     ("auto", "Prima auto in stock", "Un'auto abbinata al suo adesivo"),
     ("ddt", "Primo DDT", "Il primo spostamento con documento"),
     ("arrivo", "Primo arrivo chiuso", "Un DDT arrivato a destinazione e firmato"),
 ]
+CHI_AVVIO = {"accesso": "Dealer", "azienda": "Dealer", "sedi": "Dealer", "utenti": "Dealer", "vettore": "Dealer",
+             "adesivi": "Getvingo", "formazione": "Getvingo", "auto": "Insieme", "ddt": "Insieme", "arrivo": "Dealer"}
+# Il percorso intero, uguale nella trattativa e nella scheda del dealer
+PERCORSO = [("conosci", "Conosci"), ("mostra", "Mostra"), ("proponi", "Proponi"), ("firma", "Firma"),
+            ("avvio", "Avvio"), ("prova", "Prova"), ("attivo", "Attivo")]
+
+
+def dati_dealer(org):
+    try:
+        return json.loads(org.impostazioni or "{}")
+    except ValueError:
+        return {}
+
+
+def segna_formazione(org, fatta):
+    dati = dati_dealer(org)
+    if fatta:
+        dati["formazione_il"] = adesso().strftime("%d/%m/%Y")
+    else:
+        dati.pop("formazione_il", None)
+    org.impostazioni = json.dumps(dati, ensure_ascii=False)
 
 
 def avvio(org_ids=None):
@@ -452,6 +478,8 @@ def avvio(org_ids=None):
     auto = _per_org(Veicolo.org_id)
     ddt = _per_org(Ddt.org_id)
     arrivi = _per_org(Movimento.org_id, Movimento.arrivo_at.isnot(None), Movimento.ddt_id.isnot(None))
+    entrati = _per_org(Utente.org_id, Utente.ruolo == "admin", Utente.supporto.isnot(True), Utente.eliminato.isnot(True),
+                       Utente.invito_in_attesa.isnot(True))
     out = {}
     for o in clienti(prova=True):
         if org_ids and o.id not in org_ids:
@@ -462,6 +490,8 @@ def avvio(org_ids=None):
             "sedi": sedi.get(o.id, 0) > 0, "utenti": utenti.get(o.id, 0) > 1, "vettore": vettori.get(o.id, 0) > 0,
             "adesivi": tag.get(o.id, 0) > 0, "auto": auto.get(o.id, 0) > 0, "ddt": ddt.get(o.id, 0) > 0,
             "arrivo": arrivi.get(o.id, 0) > 0,
+            "accesso": entrati.get(o.id, 0) > 0 or ddt.get(o.id, 0) > 0,
+            "formazione": bool(dati_dealer(o).get("formazione_il")),
         }
     return out
 
@@ -541,14 +571,72 @@ NOMI_FASE = dict(FASI_DEALER)
 
 
 def fase_dealer(org, avvio_pct, oggi=None):
+    """15/12/2026: attivo solo dopo "Attiva il dealer" (attivato_at); prima onboarding finché l'avvio non è finito,
+    poi in prova (anche a prova finita: resta lì, "da attivare", finché non lo si attiva)."""
     oggi = oggi or adesso().date()
     if not org.attiva:
         return "sospesi"
+    if org.attivato_at:
+        return "attivi"
     if avvio_pct < 100:
         return "onboarding"
-    if org.prova_fino and org.prova_fino >= oggi:
-        return "prova"
-    return "attivi"
+    return "prova"
+
+
+def avvia_prova(org, avvio_pct):
+    """A avvio finito parte da sola la prova coi giorni decisi alla firma. Ritorna True se l'ha fatta partire."""
+    if avvio_pct >= 100 and not org.attivato_at and not org.prova_fino and org.prova_giorni:
+        org.prova_fino = adesso().date() + timedelta(days=org.prova_giorni)
+        registra(f"Avvio finito: prova di {org.prova_giorni} giorni fino al {org.prova_fino:%d/%m/%Y}", org.id)
+        return True
+    return False
+
+
+def da_attivare(org, oggi=None):
+    """In prova con la prova finita (o senza prova): manca solo "Attiva il dealer"."""
+    oggi = oggi or adesso().date()
+    return not org.attivato_at and (not org.prova_fino or org.prova_fino < oggi)
+
+
+def percorso(p=None, org=None, avvio_pct=None):
+    """I 7 passi Conosci → Attivo con lo stato di ognuno (fatto · adesso · dopo), per la barra del percorso.
+    p = trattativa (Prospect), org = dealer creato (se c'è)."""
+    from flask import url_for
+    oggi = adesso().date()
+    fatti = {
+        "conosci": bool(p is None or p.auto_stimate or p.sedi_nomi or p.fase not in ("da_contattare",)),
+        "mostra": bool(p is None or p.demo_id or org is not None or p.fase in ("demo", "offerta", "vinta")),
+        "proponi": bool(p is None or p.piano_id or org is not None),
+        "firma": org is not None,
+        "avvio": org is not None and (avvio_pct or 0) >= 100,
+        "prova": org is not None and (bool(org.attivato_at) or ((avvio_pct or 0) >= 100 and da_attivare(org, oggi))),
+        "attivo": org is not None and bool(org.attivato_at),
+    }
+    url = {}
+    if p is not None:
+        url.update(conosci=url_for("piattaforma.vendita", pid=p.id, fase="qualifica"),
+                   mostra=url_for("piattaforma.vendita", pid=p.id, fase="demo"),
+                   proponi=url_for("piattaforma.vendita", pid=p.id, fase="proposta"),
+                   firma=url_for("piattaforma.vendita", pid=p.id, fase="firma"))
+    if org is not None:
+        for k in ("avvio", "prova", "attivo"):
+            url[k] = url_for("piattaforma.cliente", org_id=org.id) + "#percorso"
+    out, adesso_k = [], None
+    for k, nome in PERCORSO:
+        stato = "fatto" if fatti[k] else ("adesso" if adesso_k is None else "dopo")
+        if stato == "adesso":
+            adesso_k = k
+        nota = ""
+        if k == "prova" and org is not None and org.prova_fino and not org.attivato_at:
+            nota = ("fino al " if org.prova_fino >= oggi else "finita il ") + org.prova_fino.strftime("%d/%m")
+        elif k == "prova" and org is not None and org.prova_giorni and not org.prova_fino:
+            nota = f"{org.prova_giorni} giorni"
+        elif k == "attivo" and org is not None and org.attivato_at:
+            nota = org.attivato_at.strftime("%d/%m/%Y")
+        elif k == "avvio" and org is not None and not fatti[k]:
+            nota = f"{avvio_pct or 0}%"
+        out.append({"k": k, "nome": nome, "stato": stato, "url": url.get(k), "nota": nota})
+    return out
 
 
 def righe_dealer():
@@ -567,6 +655,8 @@ def righe_dealer():
     for o in elenco:
         p = passi.get(o.id, {})
         pct = percento_avvio(p)
+        if avvia_prova(o, pct):
+            db.session.commit()
         s = salute(o, n.get(o.id, {}), p, insoluti.get(o.id))
         righe.append({"o": o, "n": n.get(o.id, {}), "passi": p, "avvio": pct, "salute": s,
                       "stato": stato_cliente(o), "insoluti": insoluti.get(o.id),
@@ -874,6 +964,8 @@ def crea_rate(anno, mese):
             continue
         if o.prova_fino and o.prova_fino >= date(anno, mese, 1):
             continue  # ancora in prova quel mese
+        if not o.attivato_at or o.attivato_at >= fine:
+            continue  # 15/12/2026: si fattura dal mese in cui il dealer è stato attivato
         a, k = uso.get(o.id, (0, 0))
         importo = costo(o, a, k)
         if not importo:
@@ -1317,3 +1409,28 @@ def dealer_nuovi(elenco, passi, giorni=60, oggi=None):
             out.append({"o": o, "giorni": (oggi.date() - o.creata_at.date()).days, "avvio": percento_avvio(p),
                         "mancano": mancano})
     return sorted(out, key=lambda x: x["avvio"])
+
+
+def migra_percorso():
+    """15/12/2026, una volta sola: i dealer che col vecchio avvio erano già "Attivi" restano attivi (attivato_at) e
+    chi aveva finito il vecchio avvio ha la formazione segnata come fatta (passo nuovo)."""
+    from .models import Prospect
+    org_g, dati = impostazioni()
+    if dati.get("percorso_v1"):
+        return 0
+    vecchi_passi = ("azienda", "sedi", "utenti", "vettore", "adesivi", "auto", "ddt", "arrivo")
+    oggi, n = adesso().date(), 0
+    passi = avvio()
+    for o in clienti(prova=True):
+        p = passi.get(o.id, {})
+        finito = bool(p) and all(p.get(k) for k in vecchi_passi)
+        if finito and not p.get("formazione"):
+            segna_formazione(o, True)
+        if finito and not o.attivato_at and not (o.prova_fino and o.prova_fino >= oggi):
+            o.attivato_at = adesso()
+            n += 1
+    # le trattative con le spunte a mano: niente da spostare (la lista unica si calcola dai dati)
+    del Prospect
+    dati["percorso_v1"] = True
+    org_g.impostazioni = json.dumps(dati, ensure_ascii=False)
+    return n

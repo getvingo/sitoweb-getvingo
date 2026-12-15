@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i, indietro %}
-{% from "console/_macro.html" import numero, domanda, stato_trattativa %}
+{% from "console/_macro.html" import numero, domanda, stato_trattativa, percorso_barra %}
 {% block titolo %}{{ p.nome }} · Vendite · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
@@ -23,9 +23,8 @@
   </form>
 </header>
 
-<nav class="cs-schede" aria-label="Passi">
-  {% for k, nome in fasi %}<a href="{{ url_for('piattaforma.vendita', pid=p.id, fase=k) }}" class="{{ 'attivo' if fase == k }}">{{ nome }}</a>{% endfor %}
-</nav>
+{# 15/12/2026: la barra del percorso è anche la navigazione tra i 4 passi della trattativa #}
+{{ percorso_barra(percorso, vista) }}
 
 {# ---------------------------------------------------------------- 1 QUALIFICA (pre-onboarding) #}
 {% if fase == 'qualifica' %}
@@ -64,7 +63,7 @@
     </div>
     <footer class="ap-piede">
       <p>Un campo vuoto usa il valore proposto in grigio</p>
-      <button class="btn primario">Salva e passa alla demo</button>
+      <button class="btn primario">Salva e passa a Mostra</button>
     </footer>
   </form>
 </section>
@@ -86,15 +85,16 @@
     <form method="post" action="{{ url_for('piattaforma.entra', org_id=demo.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
       <button class="btn primario pieno">{{ i('freccia', 's') }} Apri la demo</button></form>
     <p class="ios-nota spiega">Dalla barra in alto torni qui. La demo è un dealer di prova: fuori da incassi e analisi.</p>
+    <a class="btn pieno" href="{{ url_for('piattaforma.vendita', pid=p.id, fase='proposta') }}">Fatta la demo? Passa a Proponi ›</a>
     {% else %}<p class="tenue">Compila la qualifica (marchi, sedi) per una demo più vicina alla sua realtà.</p>{% endif %}
   </section>
 </div>
 {% endif %}
 
-{# ---------------------------------------------------------------- 3 VALORE in tempo reale #}
-{% if fase == 'valore' %}
-<div class="cs-due cs-valore" data-valore data-sedi="{{ p.sedi or 1 }}"
-     data-prezzi='{{ piani|map(attribute="id")|list|tojson }}'>
+{# ---------------------------------------------------------------- 3 PROPONI (15/12/2026: Valore + Statistiche + Proposta) #}
+{% if fase == 'proposta' %}
+<div data-valore>
+<div class="cs-due cs-valore">
   <section class="scheda ap-modulo">
     <header class="ap-testa"><div><h2>I suoi numeri</h2><p>Cambiali insieme al dealer: il risultato si aggiorna subito</p></div></header>
     <div class="ap-gruppo ap-gruppo-solo">
@@ -104,8 +104,6 @@
         {{ domanda(domande.minuti_ddt, '', ip.minuti_ddt|round|int, attr='data-v="mdd"') }}
         {{ domanda(domande.minuti_ricerca, '', ip.minuti_ricerca|round|int, attr='data-v="mri"') }}
         {{ domanda(domande.costo_ora, '', ip.costo_ora|round|int, attr='data-v="ora"') }}
-        <label class="campo"><span>Pacchetto</span><select data-v="piano">
-          {% for x in piani %}{% set stima = x.prezzo_per(p.auto_stimate or 0, nfc_mese) %}<option value="{{ stima / 100 }}" {{ 'selected' if scelto and x.id == scelto.id }}>{{ x.nome }} · {{ stima|euro }}/mese stimati</option>{% endfor %}</select></label>
       </div>
     </div>
   </section>
@@ -114,30 +112,22 @@
     <div class="cs-numeri cs-numeri-2">
       <div class="cs-num"><span class="cs-num-e">Ore al mese</span><b class="cs-num-v" data-r="ore">{{ val.ore }}</b><small class="cs-num-n"><span data-r="giorni">{{ val.giorni }}</span> giornate di lavoro</small></div>
       <div class="cs-num"><span class="cs-num-e">Euro al mese</span><b class="cs-num-v" data-r="euro">{{ val.euro }} €</b><small class="cs-num-n"><span data-r="anno">{{ val.anno }}</span> € all'anno</small></div>
-      <div class="cs-num"><span class="cs-num-e">Canone Getvingo</span><b class="cs-num-v" data-r="canone">{{ val.canone }} €</b><small class="cs-num-n">al mese</small></div>
+      <div class="cs-num"><span class="cs-num-e">Canone Getvingo</span><b class="cs-num-v" data-r="canone">{{ val.canone }} €</b><small class="cs-num-n">al mese · pacchetto scelto sotto</small></div>
       <div class="cs-num verde"><span class="cs-num-e">Gli resta in tasca</span><b class="cs-num-v" data-r="netto">{{ val.netto }} €</b><small class="cs-num-n">al mese · <span data-r="volte">{{ val.volte or '—' }}</span>× il canone</small></div>
     </div>
     <p class="tenue piccolo spiega">Stima: DDT compilati a mano evitati + ricerche in piazzale evitate (21 giorni lavorativi al mese). Non conta il valore di sapere sempre a che punto sono i partner e le preparazioni, né gli errori sui documenti.</p>
   </section>
 </div>
-{% endif %}
 
-{# ---------------------------------------------------------------- 4 STATISTICHE della proposta (03/12/2026) #}
-{% if fase == 'statistiche' and st %}
-<p class="ios-nota"><a class="btn" href="{{ url_for('piattaforma.analisi_proposta', pid=p.id) }}">{{ i('matita', 's') }} Cambia i dati e ricalcola</a></p>
-{% include "console/_statistiche_proposta.html" %}
-{% endif %}
-
-{# ---------------------------------------------------------------- 5 PROPOSTA #}
-{% if fase == 'proposta' %}
+<h2 class="cs-titolo-passo">Il pacchetto da proporre</h2>
 <p class="avviso info">{{ i('attenzione') }}<span><b>Come si paga:</b> {{ tipo_prezzo }}</span></p>
 <form method="post" class="cs-piani cs-proposta">
   <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="proposta">
-  {% for x in piani %}
+  {% for x in piani %}{% set stima = x.prezzo_per(p.auto_stimate or 0, nfc_mese) %}
   <label class="cs-piano {{ 'attivo' if scelto and x.id == scelto.id }}">
     <div class="cs-piano-testa"><b>{{ x.nome }}</b>{% if consigliato and x.id == consigliato.id %}<span class="ios-badge verde">Consigliato</span>{% endif %}
-      <input type="radio" name="piano_id" value="{{ x.id }}" {{ 'checked' if scelto and x.id == scelto.id }}></div>
-    <p class="cs-piano-prezzo">{{ x.prezzo_per(p.auto_stimate or 0, nfc_mese)|euro }}<small>/mese stimati</small></p>
+      <input type="radio" name="piano_id" value="{{ x.id }}" data-stima="{{ stima / 100 }}" {{ 'checked' if scelto and x.id == scelto.id }}></div>
+    <p class="cs-piano-prezzo">{{ stima|euro }}<small>/mese stimati</small></p>
     <p class="tenue piccolo">{{ [p.auto_stimate or 0, x.auto_minime or 0]|max }} veicoli in stock{% if x.auto_minime and (p.auto_stimate or 0) < x.auto_minime %} (minimo){% endif %} × {{ (x.per_auto_cent or 0)|euro }} + fisso {{ nfc_mese }} ingressi al mese × {{ (x.per_nfc_cent or 0)|euro }}{% if x.canone_cent %} + {{ x.canone_cent|euro }}{% endif %}</p>
     {% if x.descrizione %}<p class="tenue piccolo">{{ x.descrizione }}</p>{% endif %}
     <p class="cs-piano-dati"><span>{{ x.limite_auto or '∞' }} veicoli</span><span>{{ x.adesivi_inclusi or '∞' }} adesivi</span>{% if x.attivazione_cent %}<span>attivazione {{ x.attivazione_cent|euro }}</span>{% endif %}</p>
@@ -145,44 +135,57 @@
     <ul class="cs-piano-f">{% for c in catalogo if stati_piano[x.id].get(c[0], True) %}<li class="si">{{ i('check', 's') }}{{ c[2] }}</li>{% endfor %}</ul>
   </label>
   {% else %}<div class="ios-vuoto">{{ i('gestione') }}<b>Nessun pacchetto</b><span><a href="{{ url_for('piattaforma.piani') }}">Crea i pacchetti</a>.</span></div>{% endfor %}
-  <div class="cs-azioni-campi cs-largo"><button type="button" class="btn" onclick="window.print()">{{ i('scarica', 's') }} Stampa la proposta</button><button class="btn primario">Salva la proposta</button></div>
+  <div class="cs-azioni-campi cs-largo">
+    <a class="btn" href="{{ url_for('piattaforma.report_dealer', pid=p.id) }}" target="_blank" rel="noopener">{{ i('doc', 's') }} Report per il dealer</a>
+    <button type="button" class="btn" onclick="window.print()">{{ i('scarica', 's') }} Stampa la proposta</button>
+    <button class="btn primario">Salva la proposta</button></div>
 </form>
+{% if p.piano_id %}<p class="cs-avanti"><a class="btn primario" href="{{ url_for('piattaforma.vendita', pid=p.id, fase='firma') }}">Ha deciso? Passa a Firma ›</a></p>{% endif %}
+</div>
+
+{% if st %}
+<details class="scheda cs-analisi-completa">
+  <summary><b>Analisi completa</b><span class="tenue">Il primo anno, i pacchetti a confronto, i dealer simili, cosa dire</span></summary>
+  <p class="ios-nota"><a class="btn" href="{{ url_for('piattaforma.analisi_proposta', pid=p.id) }}">{{ i('matita', 's') }} Cambia i dati e ricalcola</a></p>
+  {% include "console/_statistiche_proposta.html" %}
+</details>
+{% endif %}
 {% endif %}
 
-{# ---------------------------------------------------------------- 6 ONBOARDING #}
-{% if fase == 'onboarding' %}
-<div class="cs-due">
-  <section class="scheda">
-    <h2>Passi dell'onboarding</h2>
-    <ul class="cs-passi">
-      {% for k, nome, nota in passi %}
-      <li class="{{ 'fatto' if k in fatti }}">
-        <form method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="onboarding"><input type="hidden" name="passo" value="{{ k }}">
-          <button class="cs-passo-btn" aria-pressed="{{ 'true' if k in fatti else 'false' }}" title="{{ 'Segna da fare' if k in fatti else 'Segna fatto' }}">{{ i('check', 's') if k in fatti else loop.index }}</button></form>
-        <div><b>{{ nome }}</b><small>{{ nota }}{{ ' · fatto il ' ~ fatti[k] if k in fatti }}</small></div></li>
-      {% endfor %}
-    </ul>
-  </section>
-  <section class="scheda">
-    {% if cliente %}
-    <h2>{{ cliente.nome }} è cliente</h2>
-    <p class="tenue">Avvio del portale (dai dati veri):</p>
-    <ul class="cs-passi">
-      {% for k, nome, nota in passi_avvio %}<li class="{{ 'fatto' if passi_cliente.get(k) }}"><span>{{ i('check', 's') if passi_cliente.get(k) else loop.index }}</span><div><b>{{ nome }}</b><small>{{ nota }}</small></div></li>{% endfor %}
-    </ul>
-    <a class="btn primario" href="{{ url_for('piattaforma.cliente', org_id=cliente.id) }}">{{ i('freccia', 's') }} Apri la scheda del dealer</a>
-    {% else %}
-    <h2>Ha firmato? Crea il dealer</h2>
-    <p class="tenue spiega">Nasce il portale vero con il nome, il tipo, i marchi e le sedi della qualifica e il pacchetto della proposta{% if scelto %} ({{ scelto.nome }}){% endif %}; l'amministratore riceve l'invito per scegliere la password.</p>
-    <form method="post" action="{{ url_for('piattaforma.vendita_cliente', pid=p.id) }}" class="cs-griglia-campi" data-una-volta>
-      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      <label class="campo"><span>Nome dell'amministratore</span><input name="nome" required></label>
-      <label class="campo"><span>Email</span><input type="email" name="email" required></label>
-      <div class="cs-azioni-campi"><button class="btn primario">{{ i('check', 's') }} Crea il dealer e invita</button></div>
-    </form>
-    {% endif %}
-  </section>
-</div>
+{# ---------------------------------------------------------------- 4 FIRMA (15/12/2026: al posto di Onboarding) #}
+{% if fase == 'firma' %}
+{% if cliente %}
+<section class="scheda cs-firma-fatta">
+  <div><h2>{{ i('check', 's') }} {{ cliente.nome }} è cliente</h2>
+    <p class="tenue">Il resto del percorso (avvio, prova e attivazione) si segue nella scheda del dealer: avvio al {{ percorso[4].nota or '100%' }}.</p></div>
+  <a class="btn primario" href="{{ url_for('piattaforma.cliente', org_id=cliente.id) }}#percorso">{{ i('freccia', 's') }} Apri la scheda del dealer</a>
+</section>
+{% else %}
+<section class="scheda ap-modulo">
+  <header class="ap-testa"><div><h2>Ha firmato? Crea il dealer</h2>
+    <p>Nasce il portale vero con il nome, il tipo, i marchi e le sedi di Conosci; l'amministratore riceve l'invito per scegliere la password. Poi si passa alla scheda del dealer per l'avvio.</p></div></header>
+  <form method="post" action="{{ url_for('piattaforma.vendita_cliente', pid=p.id) }}" data-una-volta>
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div class="ap-gruppo">
+      <div class="ap-gruppo-t"><h3>Amministratore</h3><p>Chi riceve l'invito</p></div>
+      <div class="ap-campi ap-campi-2">
+        <label class="campo"><span>Nome e cognome</span><input name="nome" required autocomplete="off"></label>
+        <label class="campo"><span>Email</span><input type="email" name="email" required autocomplete="off"></label>
+      </div>
+    </div>
+    <div class="ap-gruppo">
+      <div class="ap-gruppo-t"><h3>Contratto</h3><p>Pacchetto firmato e prova</p></div>
+      <div class="ap-campi ap-campi-2">
+        <label class="campo"><span>Pacchetto</span><select name="piano_id"><option value="">Nessuno per ora</option>
+          {% for x in piani %}<option value="{{ x.id }}" {{ 'selected' if scelto and x.id == scelto.id }}>{{ x.nome }} · {{ x.prezzo_per(p.auto_stimate or 0, nfc_mese)|euro }}/mese stimati</option>{% endfor %}</select></label>
+        <label class="campo"><span>Giorni di prova</span><input name="prova_giorni" inputmode="numeric" value="30" placeholder="vuoto = nessuna prova"></label>
+      </div>
+    </div>
+    <footer class="ap-piede"><p>La prova parte da sola quando l'avvio è finito; poi «Attiva il dealer» avvia la fatturazione.</p>
+      <button class="btn primario">{{ i('check', 's') }} Crea il dealer e invita</button></footer>
+  </form>
+</section>
+{% endif %}
 {% endif %}
 {% endblock %}
 {% block script %}
@@ -196,7 +199,8 @@
   function fmt(n) { return Math.round(n).toLocaleString('it-IT'); }
   function calcola() {
     var ore = (v('mov') * v('mdd') + v('ric') * 21 * v('mri')) / 60;
-    var euro = ore * v('ora'), canone = v('piano');
+    var sc = box.querySelector('input[name="piano_id"]:checked'), canone = sc ? parseFloat(sc.dataset.stima) || 0 : 0;
+    var euro = ore * v('ora');
     r('ore', ore.toLocaleString('it-IT', { maximumFractionDigits: 1 })); r('giorni', (ore / 8).toLocaleString('it-IT', { maximumFractionDigits: 1 }));
     r('euro', fmt(euro) + ' €'); r('anno', fmt(euro * 12)); r('canone', fmt(canone) + ' €'); r('netto', fmt(euro - canone) + ' €');
     r('volte', canone ? (euro / canone).toLocaleString('it-IT', { maximumFractionDigits: 1 }) : '—');

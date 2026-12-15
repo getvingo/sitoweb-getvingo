@@ -4999,6 +4999,10 @@ class TestConsoleGetvingo(Base):
             self.assertFalse(funzioni.stato(o)["statistiche"])  # non spuntata nel piano
             self.assertTrue(funzioni.stato(o)["danni"])
         self.c.post(f"/piattaforma/{self.org2}/prezzo", data={"canone": "199,00", "sconto": "10"})
+        with self.app.app_context():  # 15/12/2026: si fattura solo dal mese in cui il dealer è stato attivato
+            for oid in (1, self.org2):
+                db.session.get(Organizzazione, oid).attivato_at = datetime(2029, 12, 1)
+            db.session.commit()
         self.c.post("/piattaforma/incassi", data={"mese": "2030-01"})
         self.c.post("/piattaforma/incassi", data={"mese": "2030-01"})  # niente doppioni
         with self.app.app_context():
@@ -5507,6 +5511,7 @@ class TestConsoleRichieste3Dicembre(TestConsoleGetvingo):
             self.assertEqual(console.costo(o, 12.4, 2), 1860 + 2 * 50)
             self.assertEqual(console.costo(o, 12.4, 5), 1860 + 2 * 50 + 3 * 50)
             o.ingressi_compresi = None
+            o.attivato_at = d(2029, 12, 1)  # 15/12/2026: si fattura dal mese dell'attivazione
             db.session.commit()
         self.c.post("/piattaforma/incassi", data={"mese": "2030-01"})
         with self.app.app_context():
@@ -5903,6 +5908,10 @@ class TestConsole8Dicembre(TestConsoleGetvingo):
         self.assertEqual(console.fase_dealer(o, 50, oggi), "onboarding")  # scelta dell'utente: prima l'onboarding
         self.assertEqual(console.fase_dealer(o, 100, oggi), "prova")
         o.prova_fino = date(2026, 12, 1)
+        # 15/12/2026: a prova finita resta in prova ("da attivare") finché non si preme Attiva il dealer
+        self.assertEqual(console.fase_dealer(o, 100, oggi), "prova")
+        self.assertTrue(console.da_attivare(o, oggi))
+        o.attivato_at = datetime(2026, 12, 2)
         self.assertEqual(console.fase_dealer(o, 100, oggi), "attivi")
         o.attiva = False
         self.assertEqual(console.fase_dealer(o, 100, oggi), "sospesi")
@@ -6011,6 +6020,7 @@ class TestConsole8Dicembre(TestConsoleGetvingo):
             self.assertEqual(o.ingressi_compresi, 3)
             self.assertEqual(o.piano, "Su misura")
             o.creata_at = datetime(2029, 1, 1)
+            o.attivato_at = datetime(2029, 1, 1)  # 15/12/2026: si fattura dal mese dell'attivazione
             for k in range(5):  # 5 ingressi a febbraio 2030, nessuno a marzo
                 db.session.add(Veicolo(org_id=self.org2, vin=f"FEB{k:014d}", stato="in_sede", creato_at=datetime(2030, 2, 3)))
             db.session.commit()
@@ -6163,7 +6173,7 @@ class TestConsole9Dicembre(TestConsoleGetvingo):
     def test_scheda_del_dealer_dice_cosa_manca_all_avvio(self):
         r = self.c.get(f"/piattaforma/cliente/{self.org2}").get_data(as_text=True)
         self.assertIn("cs-manca-avvio", r)
-        self.assertIn('id="avvio"', r)
+        self.assertIn('id="percorso"', r)  # 15/12/2026: l'avvio sta nel percorso del dealer
 
 
 class TestCopieInArchivioDalPortale(Base):
@@ -6737,3 +6747,97 @@ class TestRitiroPartnerSedeSecondaria(Base):
         self.presa(rid, {"conducente": "Carr", "firma": FIRMA, "mezzo": "Su strada (guidata)"})
         with self.app.app_context():
             self.assertEqual(db.session.get(Ddt, rid).movimento.stato, "aperto")
+
+
+class TestPercorsoDelDealer(TestConsoleGetvingo):
+    """15/12/2026, richiesta dell'utente: percorso lineare Conosci → Mostra → Proponi → Firma → Avvio → Prova → Attivo,
+    una sola lista d'avvio, prova che parte a avvio finito, "Attiva il dealer" che avvia la fatturazione."""
+
+    def test_dalla_trattativa_al_dealer_attivo(self):
+        from getvingo import console, vendite
+        from getvingo.models import Pagamento, Piano, Prospect
+        with self.app.app_context():
+            vendite.crea_pacchetti()
+            p = Prospect(nome="Autosalone Percorso", fase="da_contattare", provincia="TV")
+            db.session.add(p)
+            db.session.commit()
+            pid, start = p.id, Piano.query.filter_by(nome="Start").one().id
+        # 4 passi nella trattativa, coi nomi vecchi che portano ai nuovi
+        for fase, testo in (("qualifica", "Salva e passa a Mostra"), ("demo", "Crea la demo"), ("proposta", "Il pacchetto da proporre"),
+                            ("valore", "Il pacchetto da proporre"), ("statistiche", "Analisi completa"), ("onboarding", "Crea il dealer e invita")):
+            pag = self.c.get(f"/piattaforma/vendite/{pid}?fase={fase}").get_data(as_text=True)
+            self.assertIn(testo, pag, fase)
+            self.assertIn("cs-percorso", pag)
+        self.c.post(f"/piattaforma/vendite/{pid}", data={"azione": "proposta", "piano_id": start})
+        r = self.c.post(f"/piattaforma/vendite/{pid}/cliente", data={"nome": "Mario Percorso", "email": "mario@percorso.it",
+                                                                     "piano_id": start, "prova_giorni": "30"})
+        self.assertEqual(r.status_code, 200)
+        with self.app.app_context():
+            p = db.session.get(Prospect, pid)
+            org = db.session.get(Organizzazione, p.cliente_id)
+            oid = org.id
+            self.assertEqual((p.fase, org.piano, org.prova_giorni, org.prova_fino, org.attivato_at), ("vinta", "Start", 30, None, None))
+        pag = self.c.get(f"/piattaforma/cliente/{oid}").get_data(as_text=True)
+        for testo in ("Avvio ·", "Formazione fatta", "Rimanda l'invito", "Getvingo", "Segna fatta"):
+            self.assertIn(testo, pag)
+        # tutti i passi fatti: la prova parte da sola (l'avvio è simulato completo)
+        originale = console.avvio
+        console.avvio = lambda ids=None: {o: {k: True for k, *_ in console.PASSI_AVVIO} for o in (ids or [oid])}
+        self.addCleanup(setattr, console, "avvio", originale)
+        pag = self.c.get(f"/piattaforma/cliente/{oid}").get_data(as_text=True)
+        self.assertIn("In prova fino al", pag)
+        with self.app.app_context():
+            org = db.session.get(Organizzazione, oid)
+            self.assertEqual(org.prova_fino, adesso().date() + timedelta(days=30))
+        # attivazione: servono i dati per fatturare
+        r = self.c.post(f"/piattaforma/cliente/{oid}/attiva", follow_redirects=True)
+        self.assertIn("Per attivarlo mancano", r.get_data(as_text=True))
+        with self.app.app_context():
+            org = db.session.get(Organizzazione, oid)
+            org.fatt_sdi, org.fatt_email, org.fatt_metodo = "ABC1234", "amm@percorso.it", "Bonifico"
+            az = console._tutte(Azienda.query.filter_by(org_id=oid)).first()
+            az.piva, az.codice_fiscale, az.indirizzo, az.comune, az.cap = "01234567890", "01234567890", "Via Roma 1", "Treviso", "31100"
+            db.session.commit()
+        r = self.c.post(f"/piattaforma/cliente/{oid}/attiva", follow_redirects=True)
+        self.assertIn("è attivo", r.get_data(as_text=True))
+        with self.app.app_context():
+            org = db.session.get(Organizzazione, oid)
+            self.assertIsNotNone(org.attivato_at)
+            self.assertEqual(console.fase_dealer(org, 0), "attivi")
+            rata = Pagamento.query.filter_by(cliente_id=oid, descrizione="Attivazione").one()
+            self.assertEqual(rata.importo_cent, 49900)
+        self.assertIn("Attivo dal", self.c.get(f"/piattaforma/cliente/{oid}").get_data(as_text=True))
+
+    def test_formazione_e_nuovo_dealer_diretto(self):
+        from getvingo.models import Prospect
+        r = self.c.post("/piattaforma/nuova", data={"ragione_sociale": "Diretto S.r.l.", "nome": "Ugo", "email": "ugo@diretto.it",
+                                                    "prova_giorni": "15", **INDIRIZZO, **FISCALI})
+        self.assertIn("Invito per Ugo", r.get_data(as_text=True))
+        with self.app.app_context():
+            org = Organizzazione.query.filter_by(nome="Diretto S.r.l.").one()
+            oid = org.id
+            self.assertEqual((org.prova_giorni, org.prova_fino), (15, None))
+            self.assertEqual(Prospect.query.filter_by(cliente_id=oid).one().fase, "vinta")
+        self.c.post(f"/piattaforma/cliente/{oid}/formazione")
+        pag = self.c.get(f"/piattaforma/cliente/{oid}").get_data(as_text=True)
+        self.assertIn("Segna da fare", pag)
+
+    def test_dealer_gia_attivi_restano_attivi(self):
+        """Migrazione: chi col vecchio avvio era già Attivo non torna indietro."""
+        from getvingo import console
+        with self.app.app_context():
+            org = db.session.get(Organizzazione, self.org2)
+            vecchi = ("azienda", "sedi", "utenti", "vettore", "adesivi", "auto", "ddt", "arrivo")
+            originale = console.avvio
+            console.avvio = lambda ids=None: {self.org2: {k: True for k in vecchi}}
+            try:
+                g.org_id = None
+                import json as _json
+                og, dati = console.impostazioni()
+                dati.pop("percorso_v1", None)  # già fatta all'avvio del test, coi dealer ancora da avviare
+                og.impostazioni = _json.dumps(dati)
+                console.migra_percorso()
+            finally:
+                console.avvio = originale
+            self.assertIsNotNone(org.attivato_at)
+            self.assertTrue(console.dati_dealer(org).get("formazione_il"))

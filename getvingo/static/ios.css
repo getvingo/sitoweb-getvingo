@@ -2261,3 +2261,55 @@ dialog.benvenuto { max-width: 520px; }
 :where([data-tema="chiaro"]) .op-test > summary small { color: #545459; }
 :where([data-tema="chiaro"]) .riga-stock:not(.in_sede) .cella-stato small:not(.testo-ritardo) { color: color-mix(in srgb, var(--fase) 55%, var(--testo)); }
 :where([data-tema="chiaro"]) .y-ev.p-fine b { color: #7A4A00; }
+
+/* ---------------------------------------------------------------- 16. Percorso del dealer (15/12/2026)
+   Conosci → Mostra → Proponi → Firma → Avvio → Prova → Attivo: stessa barra nella trattativa e nella scheda del dealer */
+.cs-percorso { list-style: none; margin: 0 0 var(--sp-6); padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--sp-2); counter-reset: none; }
+.cs-percorso li > :is(a, span) { display: grid; grid-template-columns: 28px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: var(--sp-2);
+  align-items: center; padding: var(--sp-3); border-radius: var(--ios-r-comando, 12px); background: var(--ios-riempimento-3);
+  color: var(--ios-testo-2); text-decoration: none; min-height: 56px; position: relative; }
+.cs-percorso li > :is(a, span)::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border-radius: 0 0 12px 12px; background: transparent; }
+.cs-percorso i { grid-row: 1 / span 2; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-style: normal;
+  font-size: 13px; font-weight: 700; background: var(--ios-riempimento); color: var(--ios-testo-2); }
+.cs-percorso b { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cs-percorso small { font-size: 12px; color: var(--ios-testo-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cs-percorso li.fatto i { background: var(--ios-tinta); color: var(--ios-tinta-testo); }
+.cs-percorso li.fatto b { color: var(--ios-testo); }
+.cs-percorso li.adesso > :is(a, span) { background: var(--ios-tinta-tenue); color: var(--ios-testo); }
+.cs-percorso li.adesso i { background: var(--ios-arancio); color: #fff; }
+.cs-percorso li.adesso b { color: var(--ios-testo); }
+.cs-percorso li.vista > :is(a, span) { outline: 2px solid var(--ios-tinta); outline-offset: -2px; }
+.cs-percorso a:hover { background: var(--ios-riempimento-2); }
+@media (max-width: 1100px) { .cs-percorso { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .cs-percorso { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cs-percorso-scheda { display: flex; flex-direction: column; gap: var(--sp-4); margin-bottom: var(--sp-6); }
+.cs-percorso-scheda .btn[disabled] { opacity: .45; cursor: not-allowed; }
+.cs-percorso-scheda .cs-percorso { margin-bottom: 0; }
+.cs-percorso-testa { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-6); flex-wrap: wrap; }
+.cs-percorso-testa > div { display: flex; flex-direction: column; gap: var(--sp-2); max-width: 760px; }
+.cs-percorso-testa h2, .cs-percorso-testa p { margin: 0; }
+.cs-percorso-testa .cs-avvio { flex: 1; min-width: 200px; max-width: 360px; }
+.cs-manca { margin: 0; color: var(--ios-arancio); font-size: 14px; }
+.cs-avvio-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.cs-avvio-lista li { display: grid; grid-template-columns: 28px minmax(0, 1fr) 96px 180px; gap: var(--sp-3); align-items: center;
+  padding: var(--sp-3) 0; border-top: 1px solid var(--ios-separatore); }
+.cs-avvio-lista li > div { display: flex; flex-direction: column; min-width: 0; }
+.cs-avvio-lista small { color: var(--ios-testo-2); font-size: 13px; }
+.cs-avvio-n { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700;
+  background: var(--ios-riempimento); color: var(--ios-testo-2); }
+.cs-avvio-lista li.fatto .cs-avvio-n { background: var(--ios-tinta); color: var(--ios-tinta-testo); }
+.cs-avvio-lista li.fatto b { color: var(--ios-testo-2); }
+.cs-avvio-lista .ios-badge { justify-self: start; }
+.cs-avvio-azione { justify-self: end; text-align: right; }
+.cs-avvio-azione form { margin: 0; }
+@media (max-width: 760px) { .cs-avvio-lista li { grid-template-columns: 28px minmax(0, 1fr); }
+  .cs-avvio-lista .ios-badge, .cs-avvio-azione { grid-column: 2; justify-self: start; text-align: left; } }
+.cs-titolo-passo { margin: var(--sp-8) 0 var(--sp-4); }
+.cs-avanti { display: flex; justify-content: flex-end; margin: var(--sp-4) 0 0; }
+.cs-analisi-completa { margin-top: var(--sp-8); }
+.cs-analisi-completa > summary { cursor: pointer; display: flex; flex-direction: column; gap: var(--sp-1); list-style: none; }
+.cs-analisi-completa > summary::-webkit-details-marker { display: none; }
+.cs-analisi-completa > summary b::after { content: " ›"; color: var(--ios-tinta); }
+.cs-analisi-completa[open] > summary { margin-bottom: var(--sp-4); }
+.cs-firma-fatta { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-6); flex-wrap: wrap; }
+.cs-firma-fatta h2, .cs-firma-fatta p { margin: 0 0 var(--sp-2); }

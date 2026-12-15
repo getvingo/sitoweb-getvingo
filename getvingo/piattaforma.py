@@ -97,7 +97,18 @@ def init_app(app):
     def nomi_pacchetti():
         """15/12/2026 (segnalazione dell'utente: "continuo a vedere In tutti i pacchetti (Piazzale, Dealer e Gruppo)"):
         se all'avvio la pulizia non è riuscita, si rifà alla prima pagina della console finché restano nomi vecchi."""
-        if not request.path.startswith("/piattaforma") or app.config.get("_pacchetti_puliti"):
+        if not request.path.startswith("/piattaforma"):
+            return
+        if not app.config.get("_percorso_migrato"):  # 15/12/2026: dealer già attivi col vecchio avvio
+            try:
+                if console.migra_percorso():
+                    app.logger.warning("Percorso del dealer: dealer già attivi segnati come attivati")
+                db.session.commit()
+                app.config["_percorso_migrato"] = True
+            except Exception:  # noqa: BLE001
+                app.logger.exception("Percorso del dealer: migrazione non riuscita")
+                db.session.rollback()
+        if app.config.get("_pacchetti_puliti"):
             return
         from . import vendite
         try:
@@ -654,6 +665,13 @@ def cliente(org_id):
     ctx["fase"] = riga["fase"] if riga else None
     # 09/12/2026 (caso Autosile): in Onboarding si dice subito quale passo dell'avvio lo tiene lì
     ctx["mancano"] = [nome for k, nome, _ in console.PASSI_AVVIO if not passi.get(k)] if ctx["fase"] == "onboarding" else []
+    # 15/12/2026: percorso del dealer (Conosci → Attivo)
+    trattativa = Prospect.query.filter_by(cliente_id=org.id).order_by(Prospect.id.desc()).first()
+    ctx.update(percorso=console.percorso(trattativa, org, ctx["avvio"]), chi_avvio=console.CHI_AVVIO,
+               da_attivare=console.da_attivare(org), trattativa=trattativa,
+               giorni_prova=(org.prova_fino - adesso().date()).days if org.prova_fino else None,
+               admin_in_attesa=console._tutte(Utente.query.filter_by(org_id=org.id, ruolo="admin", supporto=False,
+                                                                       eliminato=False, invito_in_attesa=True)).first())
     if scheda in ("riepilogo", "prezzo") and not org.prova and console.puo(g.utente, "incassi"):
         fee, ctx["mese_dal"], ctx["mese_prec"] = console.stock_per_fee([org])
         ctx["fee"] = fee[org.id]
@@ -763,6 +781,7 @@ def cliente_dati(org_id):
             org.nome = nome[:200]
         org.contratto_dal = _data(request.form.get("contratto_dal"))
         org.prova_fino = _data(request.form.get("prova_fino"))
+        org.prova_giorni = _intero(request.form.get("prova_giorni"))
         org.limite_auto = _intero(request.form.get("limite_auto"))
         org.limite_utenti = _intero(request.form.get("limite_utenti"))
         org.limite_adesivi = _intero(request.form.get("limite_adesivi"))
@@ -776,6 +795,46 @@ def cliente_dati(org_id):
     db.session.commit()
     flash("Dati salvati.", "ok")
     return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="account"))
+
+
+@bp.route("/cliente/<int:org_id>/formazione", methods=["POST"])
+@solo_gestore
+def cliente_formazione(org_id):
+    """15/12/2026: l'unico passo dell'avvio che non si spunta da solo."""
+    org = _organizzazione(org_id)
+    fatta = not console.dati_dealer(org).get("formazione_il")
+    console.segna_formazione(org, fatta)
+    console.registra("Formazione fatta" if fatta else "Formazione segnata da fare", org.id)
+    db.session.commit()
+    flash("Formazione segnata come fatta." if fatta else "Formazione segnata da fare.", "ok")
+    return redirect(url_for("piattaforma.cliente", org_id=org.id) + "#percorso")
+
+
+@bp.route("/cliente/<int:org_id>/attiva", methods=["POST"])
+@solo_gestore
+def cliente_attiva(org_id):
+    """15/12/2026, richiesta dell'utente: ultimo passo del percorso. Controlla i dati per fatturare, segna il dealer
+    attivo (da questo mese si fattura) e crea la rata dell'attivazione una tantum, se c'è."""
+    org = _organizzazione(org_id)
+    if org.attivato_at:
+        return redirect(url_for("piattaforma.cliente", org_id=org.id))
+    manca = dati_mancanti(org, console._tutte(Azienda.query.filter_by(org_id=org.id)).first())
+    if manca:
+        flash("Per attivarlo mancano: " + ", ".join(manca) + ".", "errore")
+        return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="account") + "#fatturazione")
+    oggi = adesso().date()
+    org.attivato_at = adesso()
+    if org.prova_fino and org.prova_fino >= oggi:
+        org.prova_fino = oggi - timedelta(days=1)  # attivato prima della fine della prova: la prova finisce qui
+    testo = f"{org.nome} attivato"
+    if org.attivazione_cent and not Pagamento.query.filter_by(cliente_id=org.id, descrizione="Attivazione").first():
+        db.session.add(Pagamento(cliente_id=org.id, descrizione="Attivazione", importo_cent=org.attivazione_cent,
+                                 scadenza=oggi + timedelta(days=org.fatt_giorni or 30)))
+        testo += f" · rata dell'attivazione {org.attivazione_cent / 100:.2f} €".replace(".", ",")
+    console.registra(testo, org.id)
+    db.session.commit()
+    flash(f"{org.nome} è attivo: da questo mese si fattura." + (" Creata la rata dell'attivazione." if "rata" in testo else ""), "ok")
+    return redirect(url_for("piattaforma.cliente", org_id=org.id) + "#percorso")
 
 
 def _iban_valido(iban):
@@ -904,12 +963,15 @@ def nuova():
         if request.form.get("tipo_cliente") in Organizzazione.TIPI_CLIENTE:
             org.tipo_cliente = request.form["tipo_cliente"]
         org.marchi_mandato = (request.form.get("marchi_mandato") or "").strip()[:300] if org.tipo_cliente == "concessionaria" else ""
-        if prova:
-            org.prova_fino = adesso().date() + timedelta(days=prova)
+        org.prova_giorni = prova or None  # 15/12/2026: la prova parte da sola a avvio finito
         piano = db.session.get(Piano, request.form.get("piano_id", type=int) or 0)
         if piano:
             _applica_piano(org, piano)
         g.org_id = mia
+        # 15/12/2026: anche il dealer creato da qui ha la sua trattativa (vinta), così il percorso è uno solo
+        db.session.add(Prospect(nome=org.nome, fase="vinta", cliente_id=org.id, piano_id=piano.id if piano else None,
+                                tipo_cliente=org.tipo_cliente, provincia=(azienda.provincia or "").upper()[:4],
+                                comune=azienda.comune or "", aggiornato_at=adesso()))
         migrazioni.numera_dealer()  # 13/12/2026: il numero progressivo subito
         console.registra(f"Nuovo dealer {org.nome}" + (f" · pacchetto {piano.nome}" if piano else ""), org.id)
         db.session.commit()
@@ -2818,8 +2880,11 @@ def glossario():
 
 # ================================================================ VENDITE E ONBOARDING (02/12/2026)
 
-FASI_VENDITA = [("qualifica", "1 · Qualifica"), ("demo", "2 · Demo"), ("valore", "3 · Valore"),
-                ("statistiche", "4 · Statistiche"), ("proposta", "5 · Proposta"), ("onboarding", "6 · Onboarding")]
+# 15/12/2026, richiesta dell'utente (percorso lineare): 4 passi della trattativa, poi la scheda del dealer.
+# Valore e Statistiche sono dentro Proponi; Onboarding è diventato Firma (l'avvio si segue nella scheda del dealer).
+FASI_VENDITA = [("qualifica", "Conosci"), ("demo", "Mostra"), ("proposta", "Proponi"), ("firma", "Firma")]
+FASI_VECCHIE = {"valore": "proposta", "statistiche": "proposta", "onboarding": "firma"}
+VISTA_PERCORSO = {"qualifica": "conosci", "demo": "mostra", "proposta": "proponi", "firma": "firma"}
 
 
 @bp.route("/vendite/analisi", methods=["GET", "POST"])
@@ -2896,7 +2961,9 @@ def vendita(pid):
     """Scheda commerciale di un dealer da acquisire: qualifica, demo con i suoi dati, valore, proposta, onboarding."""
     from . import vendite
     p = db.session.get(Prospect, pid) or abort(404)
-    fase = request.args.get("fase", "qualifica")
+    fase = request.args.get("fase") or ("firma" if p.cliente_id else "qualifica")
+    fase = FASI_VECCHIE.get(fase, fase)
+    fase = fase if fase in dict(FASI_VENDITA) else "qualifica"
     if request.method == "POST":
         azione = request.form.get("azione")
         try:
@@ -2927,7 +2994,7 @@ def vendita(pid):
                 if piano:
                     p.valore_cent = piano.prezzo_per(p.auto_stimate or 0, vendite.ingressi_stimati(p))
                 p.fase = "offerta" if p.fase not in ("vinta", "persa") else p.fase
-                flash("Proposta salvata.", "ok")
+                flash("Proposta salvata: quando ha deciso, passa a Firma.", "ok")
                 fase = "proposta"
             elif azione == "onboarding":
                 stato = json.loads(p.onboarding or "{}")
@@ -2938,7 +3005,7 @@ def vendita(pid):
                     else:
                         stato[k] = adesso().strftime("%d/%m/%Y")
                 p.onboarding = json.dumps(stato)
-                fase = "onboarding"
+                fase = "firma"
             elif azione == "persa":
                 p.fase = "persa"
                 p.note = ((p.note or "") + f"\nPersa il {adesso():%d/%m/%Y}: {(request.form.get('motivo') or '').strip()}").strip()
@@ -2960,6 +3027,7 @@ def vendita(pid):
     demo = db.session.get(Organizzazione, p.demo_id) if p.demo_id else None
     cliente = db.session.get(Organizzazione, p.cliente_id) if p.cliente_id else None
     passi_cliente = console.avvio({cliente.id}).get(cliente.id, {}) if cliente else {}
+    percorso = console.percorso(p, cliente, console.percento_avvio(passi_cliente) if cliente else None)
     return render_template("console/vendita.html", p=p, fase=fase, fasi=FASI_VENDITA, piani=piani, consigliato=consigliato,
                            aperte=Prospect.APERTE, motivi=Prospect.MOTIVI_CHIUSURA,
                            scelto=scelto, val=val, ip=ip, ricerche_proposte=vendite.ricerche_giorno(p), domande=vendite.DOMANDE, demo=demo, cliente=cliente, tipi=Organizzazione.TIPI_CLIENTE,
@@ -2968,7 +3036,8 @@ def vendita(pid):
                            tipo_prezzo=vendite.TIPO_PREZZO, ruoli_piano={x.id: vendite.ruoli_piano(x) for x in piani}, nfc_mese=nfc_mese,
                            nomi_ruoli={k: funzioni.nome_ruolo(k) for k in Utente.RUOLI},
                            stati_piano={x.id: json.loads(x.funzioni or "{}") for x in piani}, catalogo=funzioni.CATALOGO,
-                           st=vendite.statistiche_proposta(p, piani, ip) if fase == "statistiche" else None)
+                           st=vendite.statistiche_proposta(p, piani, ip) if fase == "proposta" else None,
+                           percorso=percorso, vista=VISTA_PERCORSO[fase])
 
 
 @bp.route("/vendite/<int:pid>/stato", methods=["POST"])
@@ -3026,7 +3095,7 @@ def vendita_cliente(pid):
     nome_admin = (request.form.get("nome") or "").strip()
     if not email or not nome_admin:
         flash("Servono nome ed email dell'amministratore del dealer.", "errore")
-        return redirect(url_for("piattaforma.vendita", pid=p.id, fase="onboarding"))
+        return redirect(url_for("piattaforma.vendita", pid=p.id, fase="firma"))
     mia = g.org_id
     try:
         org = servizi.crea_organizzazione(p.nome, email, accessi.password_provvisoria(), admin_nome=nome_admin)
@@ -3034,7 +3103,7 @@ def vendita_cliente(pid):
         db.session.rollback()
         g.org_id = mia
         flash(str(e), "errore")
-        return redirect(url_for("piattaforma.vendita", pid=p.id, fase="onboarding"))
+        return redirect(url_for("piattaforma.vendita", pid=p.id, fase="firma"))
     org.tipo_cliente, org.marchi_mandato = p.tipo_cliente or "concessionaria", p.marchi or ""
     org.contratto_dal = adesso().date()
     migrazioni.numera_dealer()
@@ -3045,9 +3114,12 @@ def vendita_cliente(pid):
     admin = Utente.query.filter_by(email=email).first()
     admin.invito_in_attesa = True
     db.session.flush()
-    piano = db.session.get(Piano, p.piano_id) if p.piano_id else None
+    piano = db.session.get(Piano, request.form.get("piano_id", type=int) or p.piano_id or 0)
     if piano:
         _applica_piano(org, piano)
+        p.piano_id = piano.id
+    # 15/12/2026: la prova parte da sola quando l'avvio è finito, coi giorni scelti qui
+    org.prova_giorni = _intero(request.form.get("prova_giorni"))
     g.org_id = mia
     p.cliente_id, p.fase = org.id, "vinta"
     stato = json.loads(p.onboarding or "{}")
@@ -3057,4 +3129,4 @@ def vendita_cliente(pid):
     db.session.commit()
     link, inviata, errore = accessi.invia_invito(admin, invitato_da="Getvingo")
     return render_template("admin/invito.html", u=admin, scopo="invito", link=link, inviata=inviata, errore=errore,
-                           torna=url_for("piattaforma.vendita", pid=p.id, fase="onboarding"), durata_ore=168)
+                           torna=url_for("piattaforma.cliente", org_id=org.id) + "#percorso", durata_ore=168)

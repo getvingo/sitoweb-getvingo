@@ -156,3 +156,17 @@
     {% endfor %}
   </form>
 {% endmacro %}
+
+
+{# 15/12/2026: il percorso del dealer, uguale nella trattativa e nella sua scheda (console.percorso) #}
+{% macro percorso_barra(passi, vista=None) %}
+<ol class="cs-percorso" aria-label="Percorso del dealer">
+  {% for x in passi %}
+  <li class="{{ x.stato }}{{ ' vista' if x.k == vista }}"{% if x.k == vista %} aria-current="page"{% elif x.stato == 'adesso' and not vista %} aria-current="step"{% endif %}>
+    {% if x.url %}<a href="{{ x.url }}">{% else %}<span>{% endif %}
+      <i>{{ i('check', 's') if x.stato == 'fatto' else loop.index }}</i><b>{{ x.nome }}</b>{% if x.nota %}<small>{{ x.nota }}</small>{% endif %}
+    {% if x.url %}</a>{% else %}</span>{% endif %}
+  </li>
+  {% endfor %}
+</ol>
+{% endmacro %}
