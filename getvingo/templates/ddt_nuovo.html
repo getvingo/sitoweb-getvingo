@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i, indietro %}
+{% block titolo %}Nuovo DDT · Getvingo{% endblock %}
+{% block contenuto %}
+{# 16/12/2026, richiesta dell'utente: anche il partner crea un DDT nuovo senza toccare l'adesivo. Sceglie il veicolo
+   che è da lui, poi la destinazione (main.sposta, stesse regole e stessa firma del tocco). #}
+<div class="tocco ddt-nuovo">
+  {{ indietro(url_for('main.home'), 'Home') }}
+  <div class="tocco-titolo"><h1>Nuovo DDT</h1></div>
+  <p class="istruzione">Scegli il veicolo che parte da voi: poi indichi dove va e firmi. Il DDT si emette subito con il tuo nome.</p>
+  {% if multiplo %}
+  <a class="btn pieno" href="{{ url_for('main.ddt_multiplo') }}">{{ i('camion', 's') }} Partono più veicoli insieme? DDT multiplo</a>
+  {% endif %}
+  {% if totale > 6 %}
+  <div class="ricerca">{{ i('cerca') }}<input type="search" id="ddt-nuovo-cerca" autocomplete="off" placeholder="Cerca: marca, modello, targa, ultime cifre del telaio" aria-label="Cerca il veicolo"></div>
+  {% endif %}
+  {% for sede, auto in per_sede %}
+  <h2 class="sezione-t">{{ sede.nome }} · {{ auto|length }}</h2>
+  <div class="per-te" data-ddt-nuovo-gruppo>
+    {% for v in auto %}{% set m = v.arrivo_qui %}
+    <a class="per-te-voce {{ 'pronta' if m and m.lavorazione_completata_at else ('lavorazione' if m and m.con_lavorazione else 'in_sede') }}"
+       href="{{ url_for('main.sposta', veicolo_id=v.id, da='nuovo') }}"
+       data-testo="{{ (v.descrizione ~ ' ' ~ (v.targa or '') ~ ' ' ~ v.vin ~ ' ' ~ (m.lavorazione if m and m.lavorazione else ''))|lower }}">
+      <span class="per-te-barra" aria-hidden="true"></span>
+      <span><b>{{ v.descrizione }}</b><small>…{{ v.vin[-8:] }}{% if v.targa %} · {{ v.targa }}{% endif %}{% if m and m.con_lavorazione %} · {{ m.lavorazione }}{% if m.lavorazione_completata_at %}, lavori finiti{% else %}, lavori in corso{% endif %}{% endif %}</small></span>{{ i('chevron', 's') }}</a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="vuoto-telefono">Nessun veicolo da voi può partire adesso con un DDT nuovo. Se un veicolo ha già un DDT da ritirare, lo trovi nella sua scheda.</p>
+  {% endfor %}
+  <p class="tenue piccolo">Sei vicino al veicolo? Puoi anche toccare l'adesivo sul parabrezza.</p>
+</div>
+{% if totale > 6 %}
+<script>
+(function () {
+  var campo = document.getElementById('ddt-nuovo-cerca');
+  campo.addEventListener('input', function () {
+    var parole = campo.value.toLowerCase().split(/\s+/).filter(Boolean);
+    document.querySelectorAll('[data-ddt-nuovo-gruppo]').forEach(function (gruppo) {
+      var visibili = 0;
+      gruppo.querySelectorAll('[data-testo]').forEach(function (voce) {
+        var ok = parole.every(function (p) { return voce.dataset.testo.indexOf(p) !== -1; });
+        voce.hidden = !ok;
+        if (ok) visibili++;
+      });
+      gruppo.hidden = !visibili;
+      gruppo.previousElementSibling.hidden = !visibili;
+    });
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}

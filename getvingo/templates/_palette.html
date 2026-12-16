@@ -20,6 +20,7 @@
     {% endfor %}
   {% endif %}
 {% else %}
+  {% if g.utente.puo('emettere_ddt') %}{% set _ = azioni.append({'titolo': 'Nuovo DDT', 'url': url_for('main.ddt_nuovo'), 'sotto': 'Azione'}) %}{% endif %}
   {% set _ = azioni.append({'titolo': 'Il mio profilo', 'url': url_for('main.profilo'), 'sotto': 'Profilo'}) %}
 {% endif %}
 <dialog class="palette" id="palette" aria-label="Cerca in Getvingo"

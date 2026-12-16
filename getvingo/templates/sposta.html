@@ -17,7 +17,7 @@
 {% endif %}
 {% endmacro %}
 {% block contenuto %}
-{{ indietro(url_for('main.tocco_scelta', veicolo_id=v.id)) }}
+{% if request.args.get('da') == 'nuovo' %}{{ indietro(url_for('main.ddt_nuovo'), 'Nuovo DDT') }}{% else %}{{ indietro(url_for('main.tocco_scelta', veicolo_id=v.id)) }}{% endif %}
 <div class="titolo-pagina"><div><div class="sopratitolo">{{ v.descrizione }} · …{{ v.vin[-8:] }}</div><h1>Dove la porti?</h1></div></div>
 <p class="tenue">Tocca la destinazione: il DDT viene emesso subito con il tuo nome, {{ g.utente.vettore.nome }}, “{{ g.utente.mezzo }}” e la tua firma col dito, che si fa subito dopo.
   <a href="{{ url_for('main.profilo_guida', poi=url_for('main.sposta', veicolo_id=v.id)) }}">Cambia</a></p>

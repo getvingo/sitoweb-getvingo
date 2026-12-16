@@ -559,7 +559,7 @@ AUTORIZZAZIONI = [
 # presa in carico dei DDT assegnati e partire"): cosa può fare una persona di un partner. Di base tutto sì.
 AUTORIZZAZIONI_PARTNER = [
     ("prendere_in_carico", "Prendere in carico i DDT assegnati e partire", "Il ritiro preparato per lui: firma, scorre e parte con il veicolo.", None),
-    ("emettere_ddt", "Far partire un veicolo con un DDT nuovo", "Dal tocco dell'adesivo, verso un altro luogo; anche il rientro fatto sul posto.", None),
+    ("emettere_ddt", "Far partire un veicolo con un DDT nuovo", "Dal tocco dell'adesivo o da Nuovo DDT, verso un altro luogo; anche il rientro fatto sul posto.", None),
     ("ricevere", "Confermare l'arrivo dei veicoli", "Chiude il DDT quando il veicolo arriva da lui.", None),
     ("fine_lavori", "Segnare i lavori finiti", "E preparare il DDT di rientro verso il dealer.", "lavorazioni"),
     ("rispondere_solleciti", "Rispondere ai solleciti", "Motivo del ritardo e nuova fine prevista.", "lavorazioni"),

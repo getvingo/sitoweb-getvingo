@@ -2992,6 +2992,35 @@ def api_ddt_multiplo():
     return {"ok": True}
 
 
+def _partenze_partner():
+    """16/12/2026, richiesta dell'utente: i veicoli che il partner può far partire adesso con un DDT nuovo,
+    per sede (principale e secondarie). Stesse regole del tocco: servizi.puo_emettere."""
+    ids = list(g.utente.sedi_ids) or [-1]
+    veicoli = (Veicolo.query.filter(Veicolo.stato == "in_sede", Veicolo.sede_id.in_(ids))
+               .order_by(Veicolo.marca, Veicolo.modello, Veicolo.id).all())
+    per_sede = {}
+    for v in veicoli:
+        if servizi.puo_emettere(v, g.utente) or servizi.puo_emettere_ultimo_ddt(v, g.utente):
+            per_sede.setdefault(v.sede, []).append(v)
+    return sorted(per_sede.items(), key=lambda x: (x[0].e_secondaria_partner, x[0].nome))
+
+
+@bp.route("/ddt/nuovo")
+@login_richiesto
+def ddt_nuovo():
+    """16/12/2026, richiesta dell'utente ("creazione nuovo DDT anche per i partner esterni"): il partner sceglie il
+    veicolo che è da lui e poi la destinazione (main.sposta), senza dover toccare l'adesivo. Il personale della
+    concessionaria continua a partire dal tocco (scelta del 13/11/2026) o dal DDT multiplo."""
+    if g.utente.interno:
+        return redirect(url_for("main.ddt_multiplo") if g.utente.puo("ddt_multiplo") else url_for("main.archivio_ddt"))
+    if not g.utente.puo("emettere_ddt"):
+        abort(403, "Il tuo account non è autorizzato a emettere DDT nuovi: chiedi alla concessionaria.")
+    per_sede = _partenze_partner()
+    totale = sum(len(a) for _, a in per_sede)
+    multiplo = funzioni.accesa("ddt_multiplo") and any(len(a) >= servizi.MIN_MULTIPLO for _, a in per_sede)
+    return render_template("ddt_nuovo.html", per_sede=per_sede, totale=totale, multiplo=multiplo)
+
+
 @bp.route("/ddt/<int:ddt_id>/modifica", methods=["GET", "POST"])
 @login_richiesto
 def ddt_modifica(ddt_id):

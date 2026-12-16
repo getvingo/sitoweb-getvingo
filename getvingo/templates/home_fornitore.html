@@ -68,6 +68,7 @@
 <section class="solo-telefono tocco">
   <div class="tocco-titolo"><small class="sopra">{{ sede.nome }}</small><h1>Cosa fai adesso?</h1></div>
   {{ tocca_adesivo() }}
+  {% if g.utente.puo('emettere_ddt') %}<a class="btn pieno" href="{{ url_for('main.ddt_nuovo') }}">{{ i('doc', 's') }} Nuovo DDT</a>{% endif %}
   {{ sezione_fuori_posto() }}
   {{ sezione_solleciti() }}
   <h2 class="sezione-t">In arrivo · {{ in_arrivo|length }}</h2>
@@ -111,7 +112,7 @@
 {% set qui = url_for('main.home', stato=stato or none) %}
 <div class="titolo-pagina"><div>
   <div class="sopratitolo">{{ sede.nome }} · per {{ g.utente.organizzazione.nome }}</div><h1>Lavorazioni</h1>
-</div></div>
+</div>{% if g.utente.puo('emettere_ddt') %}<a class="btn piccolo primario" href="{{ url_for('main.ddt_nuovo') }}">{{ i('doc', 's') }} Nuovo DDT</a>{% endif %}</div>
 
 {% if not sede.firma %}
 <a class="avviso errore" href="{{ url_for('main.mia_firma') }}">{{ i('matita') }}<span>Imposta la firma di {{ sede.nome }}: verrà apposta in automatico su ogni ricezione e rientro. Tocca qui.</span></a>

@@ -6966,3 +6966,47 @@ class TestRichieste16DicembreSera(TestConsoleGetvingo):
         self.assertIn("/piattaforma/nuovi-clienti", r.headers["Location"])
         pag = self.c.get("/piattaforma/clienti?fase=attivi").get_data(as_text=True)
         self.assertNotIn(">Onboarding<", pag)
+
+
+class TestNuovoDdtPartner(Base):
+    """16/12/2026, richiesta dell'utente: anche il partner crea un DDT nuovo (pagina Nuovo DDT), senza toccare l'adesivo."""
+
+    def _da_carrozzeria(self):
+        vid = self.abbina()
+        self.parti(vid, "Carrozzeria B")
+        d = self.ddt()
+        self.entra("carr")
+        self.arrivo(d)
+        return vid
+
+    def test_il_partner_sceglie_il_veicolo_e_crea_il_ddt(self):
+        vid = self._da_carrozzeria()
+        self.assertIn("Nuovo DDT", self.c.get("/ddt").get_data(as_text=True))
+        pagina = self.c.get("/ddt/nuovo").get_data(as_text=True)
+        self.assertIn(f"/veicolo/{vid}/sposta?da=nuovo", pagina)
+        self.c.post("/profilo-guida", data={"mezzo": "Su strada (guidata)", "firma": FIRMA})
+        self.assertIn("Dove la porti?", self.c.get(f"/veicolo/{vid}/sposta?da=nuovo").get_data(as_text=True))
+        prima = self.ddt()
+        r = self.c.post(f"/veicolo/{vid}/sposta", data={"a_sede_id": self._id(Sede, nome="Sede A"), "firma": FIRMA})
+        self.assertIn("/ddt/", r.headers["Location"])
+        d = self.ddt()
+        self.assertNotEqual(d, prima)
+        with self.app.app_context():
+            self.assertEqual((self.mov(d).da_sede.nome, self.mov(d).a_sede.nome), ("Carrozzeria B", "Sede A"))
+
+    def test_senza_autorizzazione_niente_nuovo_ddt(self):
+        self._da_carrozzeria()
+        with self.app.app_context():
+            from getvingo import funzioni
+            from getvingo.models import Organizzazione
+            u = Utente.query.filter_by(email="carr@t.it").one()
+            org = db.session.get(Organizzazione, u.org_id)
+            g.utente = u
+            funzioni.imposta_su_misura(org, u, "permesso", "emettere_ddt", False, "test")
+            db.session.commit()
+        self.assertNotIn("/ddt/nuovo", self.c.get("/ddt").get_data(as_text=True))
+        self.assertEqual(self.c.get("/ddt/nuovo").status_code, 403)
+
+    def test_il_personale_va_al_ddt_multiplo(self):
+        self.entra("admin")
+        self.assertIn("/ddt/multiplo", self.c.get("/ddt/nuovo").headers["Location"])
