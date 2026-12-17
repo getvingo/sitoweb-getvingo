@@ -273,6 +273,17 @@ IDEE = [
     ("partner", "Pagella dei partner", "gestione",
      "Ogni partner con il voto da A a D: nei tempi, giorni medi, danni al rientro, solleciti, ritardi di adesso.",
      ("partner", "partner_scheda")),
+    # 17/12/2026, proposta grafica "Nuova proposta qr code" v2: accanto all'NFC
+    ("cornice", "Cornice VIN", "auto",
+     "Adesivo sul parabrezza attorno alla targhetta: primo abbinamento certificato con una foto, poi lettura veloce dal QR. Vale come un tocco.",
+     ("cornici", "cornici_crea", "cornice_annulla", "leggi", "leggi_invia", "cornice_link", "lettura",
+      "lettura_continua", "lettura_foto")),
+    ("ingresso_ddt", "Scansiona il DDT d'ingresso", "doc",
+     "Foto o PDF del DDT della bisarca: l'assistente legge i telai, si controllano, i veicoli entrano in stock e si stampano le etichette.",
+     ("ingresso", "ingresso_leggi", "ingresso_a_mano", "ingresso_esempio", "ingresso_scheda", "ingresso_conferma")),
+    ("bindella", "Etichetta per le chiavi", "chiave",
+     "Bindella 60×30 con il QR: apre la scheda corta del veicolo con dov'è nel piazzale e Trova l'auto (solo con l'accesso).",
+     ("bindella",)),
 ]
 IDEA_DI = {f"idee.{e}": k for k, _, _, _, eps in IDEE for e in eps}
 

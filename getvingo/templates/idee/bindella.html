@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i, logo_marca %}
+{% block titolo %}{{ v.descrizione }} · chiavi · Getvingo{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="{{ url_for('static', filename='idee.css', v=versione_statici) }}">{% endblock %}
+{% block contenuto %}
+{# 17/12/2026, demo nuove idee: si apre dal QR della bindella delle chiavi (solo con l'accesso). Le cose più importanti
+   del veicolo e dove trovarlo nel piazzale. Aprirla non registra nessun tocco: le chiavi non sono l'auto. #}
+{% set fase = v.fase %}
+<div class="pz pz-pagina cv-stretta">
+  <header class="pz-pagina-testa"><div><h1 class="pz-h">{{ logo_marca(v.marca, 28) }} {{ v.descrizione }}</h1>
+    <small>{{ v.versione or '' }}{% if v.colore %} · {{ v.colore }}{% endif %}</small></div>
+    <span class="pz-tag {{ TAG_FASE.get(fase, 'grigio') }}">{{ FASI[fase] }}</span></header>
+
+  <div class="pz-g cv-chiavi-testa">
+    <div><small>Telaio</small><b class="pz-mono">{{ (v.vin or '')[:-8] }}<span class="cv-verde">{{ (v.vin or '')[-8:] }}</span></b></div>
+    {{ v.impronta|impronta(56, riquadro=True, titolo='Impronta di questo veicolo') if v.impronta is not none }}
+  </div>
+
+  <div class="pz-g">
+    <div class="pz-g-testa"><b>{{ i('pin', 's') }} Dove si trova</b>
+      <small>{% if v.stato == 'in_viaggio' and v.movimento_aperto %}In viaggio verso {{ v.movimento_aperto.a_sede.nome }}{% elif v.sede %}{{ v.sede.nome }}{% if v.sede.dove %} · {{ v.sede.dove }}{% endif %}{% else %}Luogo non indicato{% endif %}</small></div>
+    {% if v.fuori_posto %}<p class="cv-avviso rosso">{{ i('attenzione', 's') }} Spostata senza DDT: un tocco l'ha trovata lontano dal suo luogo.</p>{% endif %}
+    {% if tocco %}<p class="cv-dove"><b>Ultima posizione rilevata {{ tocco.at.strftime('%d/%m alle %H:%M') }}</b>
+      <small>{{ tocco.utente.nome if tocco.utente else '' }}{% if tocco.precisione %} · precisione ±{{ tocco.precisione }} m{% endif %} · da lì va cercata</small></p>
+    {% else %}<p class="pz-vuoto">Posizione nel piazzale non ancora rilevata: c'è solo quella del luogo.</p>{% endif %}
+    {% if lat is not none %}<div class="pz-mini-mappa-l" id="pz-mini-mappa" data-lat="{{ lat }}" data-lon="{{ lon }}" role="img" aria-label="Posizione del veicolo"></div>{% endif %}
+    {% if v.stato not in ('in_viaggio', 'consegnato') and v.lat is not none %}
+    <a class="pz-btn-scuro cv-largo" href="{{ url_for('main.trova', veicolo_id=v.id) }}" data-portami data-lat="{{ v.lat }}" data-lon="{{ v.lon }}">{{ i('pin', 's') }} Trova l'auto</a>{% endif %}
+  </div>
+
+  <div class="pz-g">
+    <div class="pz-g-testa"><b>{{ i('doc', 's') }} In breve</b></div>
+    {% for k, x in [('Condizione', (v.condizione or '')|capitalize), ('Targa', v.targa), ('Km', v.km_testo if v.km is not none else ''), ('Alimentazione', v.alimentazione), ('Anno', v.anno), ('In stock dal', v.creato_at.strftime('%d/%m/%Y') if v.creato_at else ''), ('Preparazione', (prep.avanzamento ~ '%' ~ (' · pronta entro ' ~ prep.pronta_entro_at.strftime('%d/%m %H:%M') if prep.pronta_entro_at else '')) if prep else ''), ('Consegna', v.consegna_prevista_at.strftime('%d/%m %H:%M') if v.consegna_prevista_at else ''), ('Cliente', v.cliente_nome if g.utente.interno else ''), ('Adesivo NFC', v.tag.codice if v.tag else ''), ('Cornice VIN', (c.seriale ~ ' · ' ~ ('certificata' if c.stato == 'certificata' else 'da applicare')) if c else '')] %}
+    {% if x %}<div class="pz-ve-riga"><span>{{ k }}</span><b>{{ x }}</b></div>{% endif %}{% endfor %}
+    {% if v.danni_aperti %}<p class="cv-avviso rosso">{{ i('attenzione', 's') }} {{ v.danni_aperti|length }} {{ 'danno' if v.danni_aperti|length == 1 else 'danni' }} da verificare</p>{% endif %}
+    <a class="pz-btn-chiaro cv-largo" href="{{ url_for('main.veicolo', veicolo_id=v.id) }}">Apri la scheda completa</a>
+  </div>
+</div>
+{% endblock %}
+{% block script %}
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='idee.js', v=versione_statici) }}"></script>
+{% endblock %}

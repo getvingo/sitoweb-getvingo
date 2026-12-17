@@ -365,3 +365,147 @@ def leggi_vin(foto, tipo):
     esito["vin"] = letto
     esito["controllo"] = vin_mod.controllo_ok(letto)
     return esito
+
+
+# ---------------------------------------------------------------- 17/12/2026, demo nuove idee: Cornice VIN e DDT d'ingresso
+
+SCHEMA_CORNICE = {
+    "type": "object",
+    "properties": {
+        "cornice_trovata": {"type": "boolean"},
+        "seriale": {"type": "string"},
+        "vin_stampato": {"type": "string"},
+        "vin_targhetta": {"type": "string"},
+        "targhetta_leggibile": {"type": "boolean"},
+        "adesivo_integro": {"type": "boolean"},
+        "nota": {"type": "string"},
+    },
+    "required": ["cornice_trovata", "seriale", "vin_stampato", "vin_targhetta", "targhetta_leggibile",
+                 "adesivo_integro", "nota"],
+    "additionalProperties": False,
+}
+
+SISTEMA_CORNICE = (
+    "Nella foto c'è (forse) un adesivo Getvingo \"Cornice VIN\" applicato sul parabrezza di un'auto: un rettangolo scuro "
+    "con a sinistra una griglia 5×5 (impronta), al centro una finestra trasparente attraverso cui si vede la targhetta "
+    "del costruttore col numero di telaio, a destra un QR code, sotto la finestra il VIN stampato in grande e in basso "
+    "a sinistra un seriale nella forma GV-XXXX-XX.\n"
+    "- cornice_trovata: true se vedi l'adesivo.\n"
+    "- seriale: il seriale stampato (es. GV-7Q2K-9X), in maiuscolo; vuoto se non si legge.\n"
+    "- vin_stampato: i 17 caratteri del VIN stampato sull'adesivo (sotto la finestra), senza spazi; vuoto se non si legge "
+    "per intero.\n"
+    "- vin_targhetta: i 17 caratteri del VIN che si vedono SULLA TARGHETTA DEL COSTRUTTORE dentro la finestra (non quello "
+    "stampato sull'adesivo); vuoto se la targhetta non si legge per intero. Non copiarlo dal VIN stampato: leggilo davvero.\n"
+    "- targhetta_leggibile: true solo se ogni carattere della targhetta è nitido.\n"
+    "- adesivo_integro: false se l'adesivo è strappato, tagliato, piegato o rovinato.\n"
+    "Nei VIN non esistono le lettere I, O e Q: dove sembrano esserci sono 1 e 0. Non indovinare caratteri che non si vedono.\n"
+    "- nota: una frase breve in italiano per chi ha scattato, solo se serve (es. \"Riflesso sulla targhetta: inclina il "
+    "telefono\")."
+)
+
+SCHEMA_DDT_INGRESSO = {
+    "type": "object",
+    "properties": {
+        "mittente": {"type": "string"},
+        "numero": {"type": "string"},
+        "data": {"type": "string"},
+        "veicoli": {"type": "array", "items": {
+            "type": "object",
+            "properties": {
+                "vin": {"type": "string"}, "sicuro": {"type": "boolean"}, "marca": {"type": "string"},
+                "modello": {"type": "string"}, "versione": {"type": "string"}, "colore": {"type": "string"},
+                "alimentazione": {"type": "string"},
+            },
+            "required": ["vin", "sicuro", "marca", "modello", "versione", "colore", "alimentazione"],
+            "additionalProperties": False,
+        }},
+        "nota": {"type": "string"},
+    },
+    "required": ["mittente", "numero", "data", "veicoli", "nota"],
+    "additionalProperties": False,
+}
+
+SISTEMA_DDT_INGRESSO = (
+    "Ti mando il documento di trasporto (DDT, CMR o lettera di vettura) di una bisarca che ha consegnato veicoli a una "
+    "concessionaria: foto di una o più pagine, oppure il PDF. Elenca TUTTI i veicoli del documento, uno per riga, nell'ordine "
+    "in cui compaiono.\n"
+    "- vin: i 17 caratteri del telaio così come scritti, in maiuscolo, senza spazi. Nei VIN non esistono I, O, Q (sono 1 e 0). "
+    "Se un telaio non si legge per intero scrivilo lo stesso con i caratteri che vedi e metti sicuro=false.\n"
+    "- sicuro: true solo se ogni carattere del telaio è nitido.\n"
+    "- marca, modello, versione (allestimento o motorizzazione), colore: solo se scritti nel documento accanto al telaio; "
+    "stringa vuota altrimenti. Non dedurli dal VIN.\n"
+    "- alimentazione: una tra Benzina, Diesel, Ibrida benzina, Ibrida diesel, Ibrida plug-in, Elettrica, GPL, Metano, "
+    "Idrogeno, solo se scritta; altrimenti vuota.\n"
+    "- mittente: la ragione sociale di chi spedisce o del vettore; numero e data del documento come scritti; vuoti se mancano.\n"
+    "- nota: una frase breve in italiano solo se serve (es. \"Pagina 2 tagliata: manca l'ultima riga\").\n"
+    "Non riportare nomi di persone, firme, targhe della bisarca o indirizzi di privati."
+)
+
+TIPI_DOCUMENTO = TIPI_FOTO | {"application/pdf"}
+MAX_PDF = 20 * 1024 * 1024
+
+
+def _json(risposta):
+    try:
+        return json.loads(_testo(risposta))
+    except ValueError:
+        raise ErroreIA("Non ho capito la risposta dell'assistente: riprova.")
+
+
+def leggi_cornice(foto, tipo):
+    """Foto della Cornice VIN sul parabrezza → seriale, VIN stampato e VIN della targhetta (normalizzati)."""
+    import base64
+    if tipo not in TIPI_FOTO:
+        raise ErroreIA("Formato della foto non supportato: usa JPG o PNG.")
+    if not foto or len(foto) > MAX_FOTO:
+        raise ErroreIA("Foto vuota o troppo grande: riprova, il telefono la ridurrà.")
+    dati = _json(_chiama(
+        max_tokens=2000,
+        system=SISTEMA_CORNICE,
+        output_config={"effort": "medium", "format": {"type": "json_schema", "schema": SCHEMA_CORNICE}},
+        messages=[{"role": "user", "content": [
+            {"type": "image", "source": {"type": "base64", "media_type": tipo,
+                                         "data": base64.standard_b64encode(foto).decode("ascii")}},
+            {"type": "text", "text": "Leggi l'adesivo Cornice VIN e la targhetta che si vede nella finestra."},
+        ]}],
+    ))
+    return {"trovata": bool(dati.get("cornice_trovata")),
+            "seriale": (dati.get("seriale") or "").strip().upper().replace(" ", ""),
+            "vin_stampato": vin_mod.normalizza(dati.get("vin_stampato")),
+            "vin_targhetta": vin_mod.normalizza(dati.get("vin_targhetta")),
+            "targhetta_leggibile": bool(dati.get("targhetta_leggibile")),
+            "integro": bool(dati.get("adesivo_integro", True)),
+            "nota": (dati.get("nota") or "").strip()}
+
+
+def leggi_ddt_ingresso(parti):
+    """parti: [(bytes, tipo)] foto delle pagine o un PDF → mittente, numero, data e veicoli con il telaio."""
+    import base64
+    contenuto = []
+    for dati, tipo in parti:
+        if tipo == "application/pdf":
+            if len(dati) > MAX_PDF:
+                raise ErroreIA("PDF troppo grande (massimo 20 MB).")
+            contenuto.append({"type": "document", "source": {"type": "base64", "media_type": "application/pdf",
+                                                             "data": base64.standard_b64encode(dati).decode("ascii")}})
+        elif tipo in TIPI_FOTO:
+            if len(dati) > MAX_FOTO:
+                raise ErroreIA("Una foto è troppo grande: riprova, il telefono la ridurrà.")
+            contenuto.append({"type": "image", "source": {"type": "base64", "media_type": tipo,
+                                                          "data": base64.standard_b64encode(dati).decode("ascii")}})
+        else:
+            raise ErroreIA("Formato non supportato: carica foto JPG/PNG o un PDF.")
+    if not contenuto:
+        raise ErroreIA("Carica almeno una foto o il PDF del DDT.")
+    contenuto.append({"type": "text", "text": "Elenca i veicoli di questo documento di trasporto."})
+    dati = _json(_chiama(
+        max_tokens=8000,
+        system=SISTEMA_DDT_INGRESSO,
+        output_config={"effort": "medium", "format": {"type": "json_schema", "schema": SCHEMA_DDT_INGRESSO}},
+        messages=[{"role": "user", "content": contenuto}],
+    ))
+    return {"mittente": (dati.get("mittente") or "").strip()[:200], "numero": (dati.get("numero") or "").strip()[:60],
+            "data": (dati.get("data") or "").strip()[:30], "nota": (dati.get("nota") or "").strip()[:300],
+            "veicoli": [{k: (x.get(k) or "").strip()[:120] if isinstance(x.get(k), str) else x.get(k)
+                         for k in ("vin", "sicuro", "marca", "modello", "versione", "colore", "alimentazione")}
+                        for x in dati.get("veicoli") or []]}

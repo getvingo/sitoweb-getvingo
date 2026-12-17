@@ -63,6 +63,8 @@
       <a href="{{ url_for('main.miei_ddt') }}">{{ i('doc') }}<b>I tuoi DDT</b><small>{{ t.miei_ddt }} in corso</small></a>
       {% if idea('inventario') %}<a href="{{ url_for('idee.inventario') }}">{{ i('nfc') }}<b>Conta lo stock</b><small>giro a tocchi</small></a>{% endif %}
       {% if idea('consegne') %}<a href="{{ url_for('idee.consegne') }}">{{ i('chiave') }}<b>Consegne</b><small>verbale firmato</small></a>{% endif %}
+      {% if idea('cornice') %}<a href="{{ url_for('idee.leggi') }}">{{ i('foto') }}<b>Cornice VIN</b><small>foto o QR</small></a>{% endif %}
+      {% if idea('ingresso_ddt') %}<a href="{{ url_for('idee.ingresso') }}">{{ i('doc') }}<b>DDT d'ingresso</b><small>bisarca arrivata</small></a>{% endif %}
     </div>
     {% if idea('riepilogo') %}<a class="pz-continua" href="{{ url_for('idee.riepilogo') }}"><span><b>Riepilogo di giornata</b><small>Già scritto dai dati di oggi e dalle tue note</small></span>{{ i('freccia') }}</a>{% endif %}
   </div>

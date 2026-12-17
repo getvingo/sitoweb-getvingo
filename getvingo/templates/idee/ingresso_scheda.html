@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i %}
+{% block titolo %}DDT d'ingresso · Getvingo{% endblock %}
+{% block larghezza %}largo{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='idee.css', v=versione_statici) }}">{% endblock %}
+{% block contenuto %}
+{# 17/12/2026, demo nuove idee: i telai letti dal DDT del trasportatore, da controllare prima di farli entrare in stock. #}
+<div class="pz pz-pagina">
+  <header class="pz-pagina-testa"><div><h1 class="pz-h">{{ 'Veicoli entrati in stock' if x.confermato_at else 'Controlla i veicoli letti' }}</h1>
+    <small>{{ x.mittente or 'Trasportatore non indicato' }}{% if x.numero %} · DDT {{ x.numero }}{% endif %}{% if x.data_documento %} del {{ x.data_documento }}{% endif %} · {{ righe|length }} {{ 'veicolo' if righe|length == 1 else 'veicoli' }}</small></div>
+    <div class="cv-azioni"><a class="pz-btn-chiaro" href="{{ url_for('idee.ingresso') }}">{{ i('indietro', 's') }} DDT d'ingresso</a><span class="pz-demo">Demo nuove idee</span></div></header>
+
+  {% if x.origine == 'esempio' %}<p class="cv-avviso giallo">{{ i('attenzione', 's') }} DDT di esempio: i telai sono inventati.</p>{% endif %}
+  {% if x.nota and x.origine != 'esempio' %}<p class="cv-avviso giallo">{{ i('attenzione', 's') }} {{ x.nota }}</p>{% endif %}
+
+  {% if x.confermato_at %}
+  <div class="pz-g">
+    <div class="pz-g-testa"><b>Entrati il {{ x.confermato_at.strftime('%d/%m/%Y alle %H:%M') }}{% if x.sede %} · {{ x.sede.nome }}{% endif %}</b><small>Le Cornici VIN sono pronte da stampare</small></div>
+    {% for v in veicoli %}<a class="cv-riga cv-riga-link" href="{{ url_for('main.veicolo', veicolo_id=v.id) }}"><span class="pz-mono cv-ser">…{{ (v.vin or '')[-8:] }}</span><span><b>{{ v.descrizione }}</b><small>{{ v.versione or '' }}{% if v.colore %} · {{ v.colore }}{% endif %}</small></span><span class="pz-freccia">›</span></a>{% endfor %}
+    <a class="pz-btn-scuro" href="{{ url_for('idee.etichette', v=ids) }}">{{ i('scarica', 's') }} Stampa le etichette</a>
+  </div>
+  {% else %}
+  <form class="pz-g pz-modulo" method="post" action="{{ url_for('idee.ingresso_conferma', ingresso_id=x.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="n" value="{{ righe|length }}">
+    <label class="pz-campo cv-sede"><span>Dove sono arrivati</span>
+      <select name="sede_id" required><option value="">Scegli la sede o il piazzale…</option>
+        {% for s in sedi %}<option value="{{ s.id }}" {{ 'selected' if s.id == x.sede_id or sedi|length == 1 }}>{{ s.nome }}{% if s.comune %} · {{ s.comune }}{% endif %}</option>{% endfor %}</select></label>
+    <div class="cv-tabella">
+      {% for r in righe %}{% set k = loop.index0 %}
+      <fieldset class="cv-veicolo {{ 'attenzione' if not r.valido or r.doppio or not r.sicuro or r.avviso }}" data-cv-riga>
+        <legend><label class="cv-includi"><input type="checkbox" name="includi_{{ k }}" value="1" {{ 'checked' if r.includi and not r.doppio }}> Veicolo {{ loop.index }}</label>
+          {% if r.esistente %}<span class="pz-tag {{ 'rosso' if r.esistente.stato == 'consegnato' else 'verde' }}">{{ 'tra i consegnati' if r.esistente.stato == 'consegnato' else 'già in stock' }}</span>{% endif %}
+          {% if not r.sicuro %}<span class="pz-tag giallo">telaio da controllare</span>{% endif %}
+          {% if r.doppio %}<span class="pz-tag rosso">ripetuto</span>{% endif %}</legend>
+        <label class="pz-campo cv-vin"><span>Telaio</span><input name="vin_{{ k }}" value="{{ r.vin }}" maxlength="17" class="pz-mono" autocomplete="off" autocapitalize="characters">
+          {% if r.avviso %}<small class="rosso">{{ r.avviso }}</small>{% elif r.esistente %}<small>{{ r.esistente.descrizione }} · resta com'è, si stampano solo le etichette</small>{% endif %}</label>
+        <label class="pz-campo"><span>Marca</span><input name="marca_{{ k }}" value="{{ r.marca }}" maxlength="80"></label>
+        <label class="pz-campo"><span>Modello</span><input name="modello_{{ k }}" value="{{ r.modello }}" maxlength="120"></label>
+        <label class="pz-campo"><span>Versione</span><input name="versione_{{ k }}" value="{{ r.versione }}" maxlength="120" placeholder="Da completare"></label>
+        <label class="pz-campo"><span>Colore</span><input name="colore_{{ k }}" value="{{ r.colore }}" maxlength="80" placeholder="Da completare"></label>
+        <label class="pz-campo"><span>Alimentazione</span><select name="alimentazione_{{ k }}"><option value="">Da completare</option>
+          {% for a in ALIMENTAZIONI %}<option {{ 'selected' if r.alimentazione == a }}>{{ a }}</option>{% endfor %}</select></label>
+        <label class="pz-campo"><span>Condizione</span><select name="condizione_{{ k }}">
+          {% for c, nome in CONDIZIONI.items() %}<option value="{{ c }}" {{ 'selected' if (r.condizione or 'nuovo') == c }}>{{ nome }}</option>{% endfor %}</select></label>
+        <label class="pz-campo"><span>Km</span><input name="km_{{ k }}" value="{{ r.km }}" inputmode="numeric" placeholder="Solo usati e importati"></label>
+      </fieldset>
+      {% endfor %}
+    </div>
+    <div class="cv-piede">
+      <small>I veicoli nuovi entrano in stock nella sede scelta; quelli già presenti restano come sono. Poi si stampano Cornici ed etichette.</small>
+      <button class="pz-btn-scuro" type="submit">{{ i('check', 's') }} Conferma e stampa le etichette</button>
+    </div>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}
+{% block script %}<script src="{{ url_for('static', filename='cornice.js', v=versione_statici) }}"></script>{% endblock %}

@@ -156,7 +156,10 @@
     {% if idea('inventario') %}<a href="{{ url_for('idee.inventario') }}" class="{{ 'attivo' if ep in ('idee.inventario', 'idee.inventario_esito') }}">{{ i('nfc') }}<span>Conta lo stock</span></a>{% endif %}
     {% if idea('consegne') %}<a href="{{ url_for('idee.consegne') }}" class="{{ 'attivo' if ep in ('idee.consegne', 'idee.consegna') }}">{{ i('chiave') }}<span>Giro delle consegne</span></a>{% endif %}
     {% if idea('veicolo') %}<a href="{{ url_for('idee.veicolo') }}" class="{{ pc }} {{ 'attivo' if ep == 'idee.veicolo' }}">{{ i('auto') }}<span>Veicolo</span></a>{% endif %}
-    {% if idea('riepilogo') %}<a href="{{ url_for('idee.riepilogo') }}" class="{{ 'attivo' if ep == 'idee.riepilogo' }}">{{ i('matita') }}<span>Riepilogo di giornata</span></a>{% endif %}{% endif %}
+    {% if idea('riepilogo') %}<a href="{{ url_for('idee.riepilogo') }}" class="{{ 'attivo' if ep == 'idee.riepilogo' }}">{{ i('matita') }}<span>Riepilogo di giornata</span></a>{% endif %}
+    {% if idea('cornice') %}<a href="{{ url_for('idee.leggi') }}" class="{{ 'attivo' if ep in ('idee.leggi', 'idee.cornice_link', 'idee.lettura') }}">{{ i('foto') }}<span>Leggi la Cornice VIN</span></a>
+    <a href="{{ url_for('idee.cornici') }}" class="{{ pc }} {{ 'attivo' if ep in ('idee.cornici', 'idee.etichette') }}">{{ i('auto') }}<span>Cornici VIN ed etichette</span></a>{% endif %}
+    {% if idea('ingresso_ddt') %}<a href="{{ url_for('idee.ingresso') }}" class="{{ 'attivo' if ep in ('idee.ingresso', 'idee.ingresso_scheda') }}">{{ i('doc') }}<span>DDT d'ingresso</span></a>{% endif %}{% endif %}
     {% else %}
     <a href="{{ url_for('main.home') }}" class="{{ 'attivo' if ep == 'main.home' }}">{{ i('chiave') }}<span>Lavorazioni</span></a>
     <a href="{{ url_for('main.archivio_ddt') }}" class="{{ pc }} {{ 'attivo' if ep.startswith('main.ddt') or ep == 'main.archivio_ddt' }}">{{ i('doc') }}<span>DDT</span></a>

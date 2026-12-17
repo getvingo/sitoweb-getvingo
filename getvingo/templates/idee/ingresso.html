@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i %}
+{% block titolo %}Scansiona il DDT d'ingresso · Getvingo{% endblock %}
+{% block larghezza %}largo{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='idee.css', v=versione_statici) }}">{% endblock %}
+{% block contenuto %}
+{# 17/12/2026, demo nuove idee: i veicoli appena arrivati con la bisarca entrano in stock dal DDT del trasportatore
+   (foto delle pagine o PDF) senza scrivere i telai a mano; poi si stampano subito Cornici VIN ed etichette delle chiavi. #}
+<div class="pz pz-pagina">
+  <header class="pz-pagina-testa"><div><h1 class="pz-h">Scansiona il DDT d'ingresso</h1>
+    <small>Veicoli appena arrivati: dal documento del trasportatore allo stock, con le etichette pronte da stampare</small></div>
+    <span class="pz-demo">Demo nuove idee</span></header>
+
+  {% macro scegli_sede(id) %}
+  <label class="pz-campo"><span>Dove sono arrivati</span>
+    <select name="sede_id" id="{{ id }}" required><option value="">Scegli la sede o il piazzale…</option>
+      {% for s in sedi %}<option value="{{ s.id }}" {{ 'selected' if s.id == sede_id or sedi|length == 1 }}>{{ s.nome }}{% if s.comune %} · {{ s.comune }}{% endif %}</option>{% endfor %}</select></label>
+  {% endmacro %}
+
+  <div class="pz-grafici pz-grafici-2">
+    <div class="cv-colonna">
+      {% if ia_attiva %}
+      <form class="pz-g pz-modulo" method="post" action="{{ url_for('idee.ingresso_leggi') }}" data-cv-ingresso>
+        <div class="pz-g-testa"><b>Fotografa il DDT</b><small>Tutte le pagine con la tabella dei veicoli, oppure il PDF ricevuto per email</small></div>
+        {{ scegli_sede('sede-foto') }}
+        <div class="cv-azioni">
+          <label class="pz-btn-scuro cv-file">{{ i('foto', 's') }} Fotografa una pagina<input type="file" accept="image/*" capture="environment"></label>
+          <label class="pz-btn-chiaro cv-file">{{ i('carica', 's') }} Carica foto o PDF<input type="file" accept="image/*,application/pdf" multiple></label>
+        </div>
+        <ul class="cv-file-elenco" data-cv-file></ul>
+        <p class="cv-stato" role="status" aria-live="polite" data-cv-stato></p>
+        <button class="pz-btn-scuro" type="submit" data-cv-invia disabled>{{ i('check', 's') }} Leggi i telai</button>
+        <small>L'assistente legge telai, marca, modello, versione e colore: li controlli tu prima di confermare.</small>
+      </form>
+      {% else %}
+      <div class="pz-g"><div class="pz-g-testa"><b>Fotografa il DDT</b><small>Serve l'assistente (ANTHROPIC_API_KEY su Render): oggi non è attivo</small></div>
+        <p class="pz-vuoto">Intanto scrivi i telai qui sotto o prova con il DDT di esempio.</p></div>
+      {% endif %}
+
+      <details class="pz-g cv-ripiega" {{ 'open' if not ia_attiva }}>
+        <summary><b>Scrivi o incolla i telai</b><small>Uno per riga, anche copiati da un'email o da Excel</small></summary>
+        <form class="pz-modulo" method="post" action="{{ url_for('idee.ingresso_a_mano') }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          {{ scegli_sede('sede-mano') }}
+          <div class="cv-campi-2">
+            <label class="pz-campo"><span>Trasportatore</span><input name="mittente" maxlength="200" placeholder="Facoltativo"></label>
+            <label class="pz-campo"><span>Numero del DDT</span><input name="numero" maxlength="60" placeholder="Facoltativo"></label>
+          </div>
+          <label class="pz-campo"><span>Telai</span><textarea name="telai" rows="5" class="pz-mono" placeholder="ZFA31200000A12345&#10;VF1RJA00968123456"></textarea></label>
+          <button class="pz-btn-scuro" type="submit">Controlla i telai</button>
+        </form>
+      </details>
+
+      <form class="pz-g pz-modulo" method="post" action="{{ url_for('idee.ingresso_esempio') }}">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <div class="pz-g-testa"><b>Prova con un DDT di esempio</b><small>Cinque veicoli con telai inventati, per vedere il giro completo</small></div>
+        {{ scegli_sede('sede-esempio') }}
+        <button class="pz-btn-chiaro" type="submit">Usa il DDT di esempio</button>
+      </form>
+    </div>
+
+    <div class="pz-g"><div class="pz-g-testa"><b>Ultimi DDT scansionati</b><small>I più recenti prima</small></div>
+      {% for x in storico %}
+      <a class="cv-riga cv-riga-link" href="{{ url_for('idee.ingresso_scheda', ingresso_id=x.id) }}">
+        <span class="cv-segno-piccolo {{ 'ok' if x.confermato_at else 'attesa' }}" aria-hidden="true">{{ (x.righe or [])|length }}</span>
+        <span><b>{{ x.mittente or 'Trasportatore non indicato' }}{% if x.numero %} · DDT {{ x.numero }}{% endif %}</b>
+          <small>{{ x.creato_at.strftime('%d/%m %H:%M') }} · {{ {'foto': 'da foto', 'pdf': 'da PDF', 'a_mano': 'scritto a mano', 'esempio': 'esempio'}.get(x.origine, '') }} · {{ ('entrati il ' ~ x.confermato_at.strftime('%d/%m')) if x.confermato_at else 'da confermare' }}{% if x.sede %} · {{ x.sede.nome }}{% endif %}</small></span>
+        <span class="pz-freccia">›</span></a>
+      {% else %}<p class="pz-vuoto">Nessun DDT ancora.</p>{% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block script %}<script src="{{ url_for('static', filename='cornice.js', v=versione_statici) }}"></script>{% endblock %}

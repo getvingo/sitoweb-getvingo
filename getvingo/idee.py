@@ -870,3 +870,7 @@ def partner_scheda(sede_id):
         mesi.append({"nome": dashboard.MESI[mth - 1][:3].capitalize(), "n": len(ms),
                      "pct": round(100 * ok / len(fatti)) if fatti else None})
     return render_template("idee/partner_scheda.html", p=p, mesi=mesi, TIPI=Sede.TIPI)
+
+
+# 17/12/2026: Cornice VIN, scansione del DDT d'ingresso ed etichetta per le chiavi (rotte sullo stesso blueprint)
+from . import idee_cornice  # noqa: E402,F401

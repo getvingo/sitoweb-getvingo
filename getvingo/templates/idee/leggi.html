@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i %}
+{% block titolo %}Leggi la Cornice VIN · Getvingo{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='idee.css', v=versione_statici) }}">{% endblock %}
+{% block contenuto %}
+{# 17/12/2026, demo nuove idee: lettura della Cornice VIN. Dal link del QR (fotocamera del telefono) la firma è già
+   controllata; da qui si scatta la foto dell'adesivo sul parabrezza. Al primo abbinamento la foto è obbligatoria. #}
+{% set primo = c is not none and c.stato == 'stampata' %}
+<div class="pz pz-pagina cv-stretta">
+  <header class="pz-pagina-testa"><div><h1 class="pz-h">{{ 'Primo abbinamento' if primo else ('Lettura veloce' if c else 'Leggi la Cornice VIN') }}</h1>
+    <small>{% if c %}{{ c.veicolo.descrizione }} · …{{ c.vin[-8:] }}{% else %}Inquadra tutto l'adesivo sul parabrezza, targhetta compresa{% endif %}</small></div>
+    <span class="pz-demo">Demo nuove idee</span></header>
+
+  {% if c %}
+  <div class="pz-g cv-esito-testa">
+    <div class="cv-seriale"><small>Seriale</small><b class="pz-mono">{{ c.seriale }}</b><span class="pz-tag {{ 'verde' if c.stato == 'certificata' else ('rosso' if c.stato == 'annullata' else 'giallo') }}">{{ STATI[c.stato] }}</span></div>
+    {% if firma and not firma_ok %}<p class="cv-avviso rosso">{{ i('attenzione', 's') }} Il QR non è stato generato da Getvingo per questo seriale: possibile copia. Non applicarlo e avvisa l'ufficio.</p>
+    {% elif firma_ok %}<p class="cv-ok">{{ i('check', 's') }} QR firmato da Getvingo</p>{% endif %}
+    {% if c.stato == 'annullata' %}<p class="cv-avviso rosso">{{ i('attenzione', 's') }} Questo adesivo è stato annullato il {{ c.annullata_at.strftime('%d/%m/%Y') }}: {{ c.annullata_motivo }}.</p>{% endif %}
+  </div>
+  {% endif %}
+
+  {% if not c or c.stato != 'annullata' %}
+  <form class="pz-g pz-modulo" method="post" action="{{ url_for('idee.leggi_invia') }}" data-cv-leggi {{ 'data-serve-foto' if primo or not c }}>
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="qr" value="{{ request.url if c else '' }}">
+    {% if primo %}
+    <ol class="pz-passi-testo">
+      <li>Applica l'adesivo dall'interno del vetro, con la finestra attorno alla targhetta del costruttore.</li>
+      <li>Scatta una foto in cui si leggono la targhetta, il VIN stampato e il seriale.</li>
+      <li>Getvingo fa i quattro controlli: se ne manca uno, l'abbinamento non si chiude.</li>
+    </ol>
+    {% endif %}
+    <label class="cv-scatta">
+      <input type="file" name="foto" accept="image/*" capture="environment" data-cv-foto>
+      {{ i('foto') }}<b>{{ 'Scatta la foto dell’adesivo' if primo or not c else 'Scatta la foto (consigliata)' }}</b>
+      <small>{{ 'Tutta la cornice, targhetta compresa, senza riflessi' }}</small>
+    </label>
+    <img class="cv-anteprima" alt="Foto dell'adesivo" data-cv-anteprima hidden>
+    {% if (primo or not c) and not ia_attiva %}
+    <label class="pz-campo"><span>Ultime 6 cifre lette sulla targhetta</span>
+      <input name="ultime6" maxlength="6" autocomplete="off" autocapitalize="characters" class="pz-mono" placeholder="Es. A12345">
+      <small>L'assistente non è attivo su questo server: scrivile guardando la targhetta dentro la finestra.</small></label>
+    {% endif %}
+    <p class="cv-stato" role="status" aria-live="polite" data-cv-stato></p>
+    <button type="button" class="pz-btn-chiaro" data-cv-riprova hidden>Riprova la posizione</button>
+    <div class="cv-azioni">
+      <button type="submit" class="pz-btn-scuro" data-cv-invia disabled>{{ i('check', 's') }} {{ 'Controlla e abbina' if primo else 'Controlla e registra' }}</button>
+      {% if c and c.stato == 'certificata' %}<button type="button" class="pz-btn-chiaro" data-cv-senza-foto disabled>Registra senza foto</button>{% endif %}
+    </div>
+  </form>
+  {% endif %}
+  {% if not c %}
+  <p class="pz-nota">Senza app: apri la fotocamera del telefono e inquadra il QR dell'adesivo, poi tocca il link che compare.</p>
+  {% endif %}
+</div>
+{% endblock %}
+{% block script %}<script src="{{ url_for('static', filename='cornice.js', v=versione_statici) }}"></script>{% endblock %}

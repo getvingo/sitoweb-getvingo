@@ -53,6 +53,7 @@
         <div class="pz-ve-azioni">
           {% if v.stato == 'in_sede' and lat is not none %}<a class="pz-btn-chiaro" href="{{ url_for('main.trova', veicolo_id=v.id) }}">{{ i('pin', 's') }} Trova l'auto</a>{% endif %}
           {% if funzione('danni') %}<a class="pz-btn-chiaro" href="{{ url_for('main.nuovo_danno', veicolo_id=v.id) }}">{{ i('attenzione', 's') }} Segnala un danno</a>{% endif %}
+          {% if idea('cornice') or idea('bindella') %}<a class="pz-btn-chiaro" href="{{ url_for('idee.etichette', v=v.id) }}">{{ i('scarica', 's') }} Stampa le etichette</a>{% endif %}
           <a class="pz-btn-scuro" href="{{ url_for('main.veicolo', veicolo_id=v.id) }}">{{ i('auto', 's') }} Scheda completa</a>
         </div>
       </div>

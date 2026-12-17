@@ -1641,6 +1641,11 @@ def tap(codice):
     if v is not None and _tocco_aggiorna_posizione(v):
         servizi.registra_evento(v, "tocco", g.utente, lat, lon, precisione=getattr(g, "precisione", None))
         db.session.commit()
+    return prosegui_dal_tocco(v, tag)
+
+
+def prosegui_dal_tocco(v, tag=None):
+    """Dove porta un tocco dopo che la posizione è salvata (anche la lettura della Cornice VIN, 17/12/2026)."""
     if g.utente.venditore:  # 23/11/2026: il venditore dal tocco vede la scheda della sua auto (o di una libera)
         if v is None or not servizi.puo_vedere_veicolo(v, g.utente):
             abort(403, "Questa auto è di un altro venditore." if v is not None else "Le auto nuove le carica l'ufficio.")
