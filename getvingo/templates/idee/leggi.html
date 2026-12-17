@@ -48,8 +48,8 @@
     </label>
     <img class="cv-anteprima" alt="Foto dell'adesivo" data-cv-anteprima hidden>
     {% if (primo or not c) and not ia_attiva %}
-    <label class="pz-campo"><span>Ultime 6 cifre lette sulla targhetta</span>
-      <input name="ultime6" maxlength="6" autocomplete="off" autocapitalize="characters" class="pz-mono" placeholder="Es. A12345">
+    <label class="pz-campo"><span>Ultime 8 cifre lette sulla targhetta</span>
+      <input name="ultime8" maxlength="8" autocomplete="off" autocapitalize="characters" class="pz-mono" placeholder="Es. RA123456">
       <small>L'assistente non è attivo su questo server: scrivile guardando la targhetta dentro la finestra.</small></label>
     {% endif %}
     <p class="cv-stato" role="status" aria-live="polite" data-cv-stato></p>

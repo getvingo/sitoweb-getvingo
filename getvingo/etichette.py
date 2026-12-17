@@ -1,7 +1,7 @@
 """17/12/2026, demo nuove idee: PDF delle etichette da stampare (reportlab).
 
 - **Cornice VIN** 160×70 mm (proposta grafica v2): fondo asfalto, impronta del veicolo a sinistra, finestra sulla
-  targhetta al centro con gli angoli verdi, QR firmato a destra, VIN stampato sotto con le ultime 6 in verde, seriale e
+  targhetta al centro con gli angoli verdi, QR firmato a destra, VIN stampato sotto con le ultime 8 in verde, seriale e
   tagli di sicurezza in basso. La finestra va lasciata senza stampa (vinile trasparente con fustella).
 - **Bindella delle chiavi** 60×30 mm: QR che apre la scheda corta del veicolo (solo con l'accesso), nome, ultime 8 del
   telaio, colore e seriale.
@@ -100,7 +100,7 @@ def cornice(c, x, y, cv, v, link):
     c.setFillColor(BIANCO)
     c.roundRect(x + w - 36 * mm, y + 22 * mm, t, t, 2 * mm, stroke=0, fill=1)
     _qr(c, link, x + w - 34 * mm, y + 24 * mm, 26 * mm)
-    # 5 VIN stampato, ultime 6 in verde
+    # 5 VIN stampato, ultime 8 in verde
     vin = cv.vin or ""
     c.setFillColor(FILO)
     c.setFont("Helvetica-Bold", 6.5)
@@ -110,9 +110,9 @@ def cornice(c, x, y, cv, v, link):
     vx = fx + fw / 2 - larga / 2
     c.setFont("Courier-Bold", corpo)
     c.setFillColor(BIANCO)
-    c.drawString(vx, y + 11.5 * mm, vin[:-6])
+    c.drawString(vx, y + 11.5 * mm, vin[:-8])
     c.setFillColor(VERDE)
-    c.drawString(vx + c.stringWidth(vin[:-6], "Courier-Bold", corpo), y + 11.5 * mm, vin[-6:])
+    c.drawString(vx + c.stringWidth(vin[:-8], "Courier-Bold", corpo), y + 11.5 * mm, vin[-8:])
     # 6 seriale e tagli di sicurezza
     c.setStrokeColor(GRIGIO)
     c.setLineWidth(0.5)

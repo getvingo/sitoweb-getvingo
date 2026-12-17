@@ -330,24 +330,24 @@ def leggi_invia():
             c.avvisi += 1
         if c.stato == "stampata":
             lettura.tipo = "primo"
-            ultime6 = re.sub(r"[^0-9A-Z]", "", (request.form.get("ultime6") or "").upper())
-            # 1 targhetta letta (dall'assistente o, senza, le ultime 6 scritte da chi è davanti all'auto)
+            ultime8 = re.sub(r"[^0-9A-Z]", "", (request.form.get("ultime8") or "").upper())
+            # 1 targhetta letta (dall'assistente o, senza, le ultime 8 scritte da chi è davanti all'auto)
             if targhetta:
                 controlli.append(_controllo("targhetta", "Targhetta letta", "ok", targhetta))
-            elif len(ultime6) == 6:
-                controlli.append(_controllo("targhetta", "Targhetta letta", "ok", f"…{ultime6} scritte a mano guardando la targhetta"))
+            elif len(ultime8) == 8:
+                controlli.append(_controllo("targhetta", "Targhetta letta", "ok", f"…{ultime8} scritte a mano guardando la targhetta"))
             else:
                 controlli.append(_controllo("targhetta", "Targhetta letta", "no",
-                                            nota_ia or "Non si legge: avvicinati, togli i riflessi, oppure scrivi le ultime 6 cifre"))
+                                            nota_ia or "Non si legge: avvicinati, togli i riflessi, oppure scrivi le ultime 8 cifre"))
             # 2 VIN stampato uguale alla targhetta
             if targhetta:
                 n = _uguali(targhetta, c.vin)
                 controlli.append(_controllo("uguali", "VIN stampato uguale alla targhetta", "ok" if n == 17 else "no",
                                             f"{n} caratteri su 17" + ("" if n == 17 else f" · stampato {c.vin}")))
-            elif len(ultime6) == 6:
-                ok6 = ultime6 == c.vin[-6:]
-                controlli.append(_controllo("uguali", "VIN stampato uguale alla targhetta", "ok" if ok6 else "no",
-                                            "ultime 6 cifre uguali" if ok6 else f"sulla targhetta …{ultime6}, stampato …{c.vin[-6:]}"))
+            elif len(ultime8) == 8:
+                ok8 = ultime8 == c.vin[-8:]
+                controlli.append(_controllo("uguali", "VIN stampato uguale alla targhetta", "ok" if ok8 else "no",
+                                            "ultime 8 cifre uguali" if ok8 else f"sulla targhetta …{ultime8}, stampato …{c.vin[-8:]}"))
             else:
                 controlli.append(_controllo("uguali", "VIN stampato uguale alla targhetta", "no", "manca la targhetta"))
             # 3 impronta firmata Getvingo

@@ -1280,7 +1280,7 @@ class CorniceVin(PerOrganizzazione, db.Model):
     stampata_at = db.Column(db.DateTime)  # primo PDF scaricato
     certificata_at = db.Column(db.DateTime)
     certificata_da_id = db.Column(db.Integer, db.ForeignKey("utente.id"))
-    certificata_come = db.Column(db.String(12), default="")  # "foto" (letta dall'assistente) · "a_mano" (ultime 6)
+    certificata_come = db.Column(db.String(12), default="")  # "foto" (letta dall'assistente) · "a_mano" (ultime 8)
     annullata_at = db.Column(db.DateTime)
     annullata_motivo = db.Column(db.String(200), default="")
     avvisi = db.Column(db.Integer, nullable=False, default=0)  # seriale visto in due posti lontani, firma sbagliata

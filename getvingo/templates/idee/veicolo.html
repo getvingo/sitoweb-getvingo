@@ -43,7 +43,7 @@
     <div class="pz-ve-centro">
       <div class="pz-ve-palco">
         <div class="pz-ve-palco-testa"><b>{{ logo_marca(v.marca, 24) }} {{ v.descrizione }}</b><span class="pz-tag {{ TAG_FASE.get(fase, 'grigio') }}">{{ FASI[fase] }}</span></div>
-        <div class="pz-ve-auto">{{ sagoma(colore(v.colore), 'grande') }}<span class="pz-ve-vin">…<b>{{ (v.vin or '')[-6:] }}</b></span></div>
+        <div class="pz-ve-auto">{{ sagoma(colore(v.colore), 'grande') }}<span class="pz-ve-vin">…<b>{{ (v.vin or '')[-8:] }}</b></span></div>
         <div class="pz-ve-misure">
           <span>{{ i('pin', 's') }} {{ v.sede.nome if v.sede else '—' }}</span>
           {% if v.stato_dal %}<span>da {{ v.stato_dal.strftime('%d/%m') }}</span>{% endif %}

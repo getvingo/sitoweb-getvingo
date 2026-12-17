@@ -91,12 +91,12 @@ class TestCorniceVin(Base):
         # primo abbinamento senza foto e senza targhetta: non si chiude
         j = self.c.post("/nuove-idee/leggi", data={"qr": link, **pos}).get_json()
         self.assertFalse(j["ok"])
-        # con la foto e le ultime 6 sbagliate: non si chiude
-        j = self.c.post("/nuove-idee/leggi", data={"qr": link, "ultime6": "ZZZZZZ", "foto": (__import__("io").BytesIO(FOTO), "f.jpg"), **pos},
+        # con la foto e le ultime 8 sbagliate: non si chiude
+        j = self.c.post("/nuove-idee/leggi", data={"qr": link, "ultime8": "ZZZZZZZZ", "foto": (__import__("io").BytesIO(FOTO), "f.jpg"), **pos},
                         content_type="multipart/form-data").get_json()
         self.assertFalse(j["ok"])
         # giuste: certificata, tocco registrato
-        j = self.c.post("/nuove-idee/leggi", data={"qr": link, "ultime6": vin0[-6:], "foto": (__import__("io").BytesIO(FOTO), "f.jpg"), **pos},
+        j = self.c.post("/nuove-idee/leggi", data={"qr": link, "ultime8": vin0[-8:], "foto": (__import__("io").BytesIO(FOTO), "f.jpg"), **pos},
                         content_type="multipart/form-data").get_json()
         self.assertTrue(j["ok"], j)
         self.assertIn("Abbinamento certificato", self.c.get(j["url"]).get_data(as_text=True))
@@ -198,7 +198,7 @@ class TestCorniceAlPostoDellNfc(TestCorniceVin):
         self.assertIn(seriale, self.c.get(f"/veicolo/{vid}").get_data(as_text=True))
         link = f"https://getvingo.com/nuove-idee/cv/{seriale}?f={firma}"
         pos = {"lat": "45.66", "lon": "12.24", "acc": "6"}
-        j = self.c.post("/nuove-idee/leggi", data={"qr": link, "ultime6": vin[-6:], "foto": (io.BytesIO(FOTO), "f.jpg"), **pos},
+        j = self.c.post("/nuove-idee/leggi", data={"qr": link, "ultime8": vin[-8:], "foto": (io.BytesIO(FOTO), "f.jpg"), **pos},
                         content_type="multipart/form-data").get_json()
         self.assertTrue(j["ok"], j)
         # dal lettore dal vivo: si va diritti a cosa fare col veicolo, come dopo il tocco
