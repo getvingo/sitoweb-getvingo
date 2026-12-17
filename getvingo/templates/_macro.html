@@ -466,13 +466,13 @@
    su iPhone il foglio spiega come leggerlo (i siti non possono leggere l'NFC) (app.js, data-leggi-nfc) #}
 {% macro tocca_adesivo() %}
 {% if idea('cornice') %}{# 17/12/2026, demo nuove idee: la Cornice VIN al posto dell'NFC #}
-<a class="tocca-adesivo" href="{{ url_for('idee.leggi', scan=1) }}">
+<a class="tocca-adesivo" href="{{ url_for('idee.leggi', scan=1) }}" data-gps-presto>
   <span class="onde-nfc" aria-hidden="true">{{ i('qr') }}</span>
   <b>Inquadra il QR dell'adesivo</b>
   <small>La Cornice VIN sul parabrezza: ti mostro cosa c'è da fare</small>
 </a>
 {% else %}
-<button type="button" class="tocca-adesivo" data-leggi-nfc>
+<button type="button" class="tocca-adesivo" data-leggi-nfc data-gps-presto>
   <span class="onde-nfc" aria-hidden="true"><i></i><i></i><i></i>{{ i('nfc') }}</span>
   <b>Tocca l'adesivo dell'auto</b>
   <small data-nfc-stato>Avvicina il telefono al parabrezza: ti mostro cosa c'è da fare</small>

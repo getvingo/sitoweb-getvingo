@@ -6,27 +6,78 @@
 // aspetta ancora qualche secondo perché il GPS affina; dopo 30 secondi senza, errore con codice 4.
 window.GETVINGO_PRECISIONE_MAX = 20;
 window.GETVINGO_PRECISIONE_OTTIMA = 5;
+// 17/12/2026, richiesta dell'utente: "mantieni la precisione GPS ma rendi più veloce il tracciamento". Stesse soglie
+// (entro GETVINGO_PRECISIONE_MAX m, meglio GETVINGO_PRECISIONE_OTTIMA), ma: un solo ascolto del GPS per pagina, acceso
+// appena si apre una pagina che ne avrà bisogno (getvingoGpsAvvia); una lettura precisa degli ultimi 15 secondi si
+// riusa subito (anche dalla pagina prima, sessionStorage); per affinare si aspetta 1 s sotto i 10 m e 2 s fino ai 20.
+window.GETVINGO_GPS_FRESCA_MS = 15000;
+(function () {
+  var id = null, ultima = null, ascolti = [], spegni = null, caldo = false, CHIAVE = 'getvingo-gps';
+  var copia = function (lat, lon, acc, at) { return { coords: { latitude: lat, longitude: lon, accuracy: acc }, timestamp: at }; };
+  var salva = function (p) {
+    if (!ultima || p.coords.accuracy <= ultima.coords.accuracy || Date.now() - ultima.timestamp > 5000) {
+      ultima = copia(p.coords.latitude, p.coords.longitude, p.coords.accuracy, Date.now());
+      if (ultima.coords.accuracy <= window.GETVINGO_PRECISIONE_MAX) {
+        try { sessionStorage.setItem(CHIAVE, JSON.stringify([ultima.coords.latitude, ultima.coords.longitude, ultima.coords.accuracy, ultima.timestamp])); } catch (e) {}
+      }
+    }
+  };
+  var ferma = function () {
+    if (id !== null && !ascolti.length && !caldo) { navigator.geolocation.clearWatch(id); id = null; }
+  };
+  var accendi = function () {
+    if (id !== null || !navigator.geolocation) return;
+    id = navigator.geolocation.watchPosition(function (p) {
+      salva(p);
+      ascolti.slice().forEach(function (a) { a.lettura(p); });
+    }, function (e) {
+      ascolti.slice().forEach(function (a) { a.errore(e); });
+      if (e.code === 1) { id = null; }
+    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+  };
+  // la lettura precisa più recente (questa pagina o la precedente), se ha meno di maxEta ms
+  window.getvingoGpsRecente = function (maxEta) {
+    var r = ultima;
+    if (!r) { try { var x = JSON.parse(sessionStorage.getItem(CHIAVE) || 'null'); if (x) r = copia(x[0], x[1], x[2], x[3]); } catch (e) {} }
+    return r && r.coords.accuracy <= window.GETVINGO_PRECISIONE_MAX && Date.now() - r.timestamp <= (maxEta || window.GETVINGO_GPS_FRESCA_MS) ? r : null;
+  };
+  // GPS acceso in anticipo per durata ms (si spegne prima se la pagina va in secondo piano)
+  window.getvingoGpsAvvia = function (durata) {
+    caldo = true;
+    accendi();
+    clearTimeout(spegni);
+    spegni = setTimeout(function () { caldo = false; ferma(); }, durata || 120000);
+  };
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { clearTimeout(spegni); caldo = false; ferma(); } });
+  window._getvingoGpsAscolta = function (a) { ascolti.push(a); accendi(); return function () { ascolti = ascolti.filter(function (x) { return x !== a; }); ferma(); }; };
+})();
 window.getvingoPosizioneEsatta = function (ok, ko, avanza) {
   if (!navigator.geolocation) { ko({ code: 2 }); return; }
-  var migliore = null, finito = false, id = null, timer = null, affina = null;
+  var recente = window.getvingoGpsRecente();
+  if (recente && recente.coords.accuracy <= 10) { setTimeout(function () { ok(recente); }, 0); return; }
+  var migliore = recente, finito = false, togli = null, timer = null, affina = null, attesa = null;
   var fine = function (esito, dato) {
     if (finito) return;
     finito = true;
-    if (id !== null) navigator.geolocation.clearWatch(id);
+    if (togli) togli();
     clearTimeout(timer); clearTimeout(affina);
     esito(dato);
   };
-  id = navigator.geolocation.watchPosition(function (p) {
-    if (!migliore || p.coords.accuracy <= migliore.coords.accuracy) migliore = p;
+  var valuta = function () {
     var acc = migliore.coords.accuracy;
     if (acc <= window.GETVINGO_PRECISIONE_OTTIMA) return fine(ok, migliore);
-    if (acc <= window.GETVINGO_PRECISIONE_MAX && affina === null) {
-      affina = setTimeout(function () { fine(ok, migliore); }, 4000);  // buona: ancora 4 secondi per affinarla
+    var serve = acc <= 10 ? 1000 : (acc <= window.GETVINGO_PRECISIONE_MAX ? 2000 : null);
+    if (serve !== null && (attesa === null || serve < attesa)) {  // buona: ancora un attimo per affinarla
+      clearTimeout(affina); attesa = serve;
+      affina = setTimeout(function () { fine(ok, migliore); }, serve);
     }
     if (avanza) avanza(Math.round(acc), acc <= window.GETVINGO_PRECISIONE_MAX);
-  }, function (e) {
-    if (e.code === 1 || !migliore) fine(ko, e);  // negata (o nessuna lettura): inutile aspettare
-  }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+  };
+  togli = window._getvingoGpsAscolta({
+    lettura: function (p) { if (!migliore || p.coords.accuracy <= migliore.coords.accuracy) migliore = p; valuta(); },
+    errore: function (e) { if (e.code === 1 || !migliore) fine(ko, e); }  // negata (o nessuna lettura): inutile aspettare
+  });
+  if (migliore) valuta();
   timer = setTimeout(function () {
     if (migliore && migliore.coords.accuracy <= window.GETVINGO_PRECISIONE_MAX) return fine(ok, migliore);
     fine(ko, migliore ? { code: 4, precisione: Math.round(migliore.coords.accuracy) } : { code: 3 });
@@ -53,6 +104,19 @@ window.getvingoScriviPrecisione = function (form, p) {
   if (!acc) { acc = document.createElement('input'); acc.type = 'hidden'; acc.name = 'acc'; form.appendChild(acc); }
   acc.value = Math.round(p.coords.accuracy);
 };
+
+// GPS acceso in anticipo dove servirà la posizione: conferma d'arrivo, tocco, lettura della Cornice, DDT multiplo
+// (chiede il permesso se manca); home e Cerca del telefono solo se il permesso c'è già (niente richieste a sorpresa)
+(function () {
+  if (!navigator.geolocation || document.body.hasAttribute('data-demo')) return;
+  var serve = document.querySelector('form[data-gps-obbligatorio], #form-tocco, form[data-cv-leggi], [data-gps-presto]');
+  if (!serve) return;
+  if (!serve.hasAttribute('data-gps-presto')) { window.getvingoGpsAvvia(120000); return; }
+  if (!navigator.permissions || serve.offsetParent === null) return;  // nascosto (es. home da computer)
+  navigator.permissions.query({ name: 'geolocation' }).then(function (st) {
+    if (st.state === 'granted') window.getvingoGpsAvvia(60000);
+  }).catch(function () {});
+})();
 
 (function () {
   // Posizione: si chiede solo al tocco NFC (tocco.html) e alla conferma d'arrivo. Gli altri moduli

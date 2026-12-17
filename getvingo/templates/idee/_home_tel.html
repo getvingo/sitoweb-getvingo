@@ -23,8 +23,8 @@
   </a>
 
   <div class="pz-rapidi">
-    {% if idea('cornice') %}<a class="pz-rapido primo" href="{{ url_for('idee.leggi', scan=1) }}">{{ i('qr') }}<b>Inquadra</b><small>il QR</small></a>
-    {% else %}<button type="button" class="pz-rapido primo" data-leggi-nfc>{{ i('nfc') }}<b>Tocca</b><small data-nfc-stato>l'adesivo</small></button>{% endif %}
+    {% if idea('cornice') %}<a class="pz-rapido primo" href="{{ url_for('idee.leggi', scan=1) }}" data-gps-presto>{{ i('qr') }}<b>Inquadra</b><small>il QR</small></a>
+    {% else %}<button type="button" class="pz-rapido primo" data-leggi-nfc data-gps-presto>{{ i('nfc') }}<b>Tocca</b><small data-nfc-stato>l'adesivo</small></button>{% endif %}
     <a class="pz-rapido" href="{{ url_for('main.miei_ddt') }}">{{ i('doc') }}<b>DDT</b><small>{{ t.miei_ddt }} in corso</small>{% if t.miei_ddt %}<i class="pz-pallino"></i>{% endif %}</a>
     <a class="pz-rapido" href="{{ url_for('main.cerca') }}">{{ i('cerca') }}<b>Cerca</b><small>un veicolo</small></a>
     {% if idea('riepilogo') %}<a class="pz-rapido" href="{{ url_for('idee.riepilogo') }}">{{ i('matita') }}<b>Riepilogo</b><small>{{ (t.ritardi ~ ' in ritardo') if t.ritardi else 'di oggi' }}</small>{% if t.ritardi %}<i class="pz-pallino rosso"></i>{% endif %}</a>
