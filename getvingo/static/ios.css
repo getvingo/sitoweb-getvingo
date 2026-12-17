@@ -2503,3 +2503,27 @@ dialog.benvenuto { max-width: 520px; }
 .mappa-auto-nota { margin: 0; font-size: 12px; color: var(--arancio-testo); }
 .mappa-auto-azioni { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
 .mappa-auto-azioni .btn { justify-content: center; min-height: 40px; margin: 0; }
+
+/* 19. Finestre secondarie di Nuovi clienti (17/12/2026, segnalazione dell'utente). Il menu ••• delle carte stava dentro
+   la bacheca, che scorre di lato: copriva le carte vicine e il riquadro "Chiudi la trattativa" veniva tagliato.
+   Ora app.js lo porta sopra la pagina (position: fixed, .cs-altro-fuori) e dentro è un elenco: stato, Chiudi che si
+   apre nel menu stesso, Elimina. Il foglio Nuovo contatto ha la testata con i margini del modulo. */
+.cs-bc-piede .btn { white-space: nowrap; }
+.cs-altro-menu.cs-altro-fuori { position: fixed; right: auto; z-index: 1000; width: 280px; max-width: calc(100vw - var(--sp-4));
+  overflow-y: auto; overscroll-behavior: contain; }
+.cs-altro-menu .cs-stato-tratt { display: grid; grid-template-columns: 1fr; gap: var(--sp-2); }
+.cs-altro-menu .cs-stato-scelta select { width: 100%; height: 40px; }
+.cs-altro-menu .cs-chiudi > summary { width: 100%; justify-content: center; min-height: 40px; }
+.cs-altro-menu .cs-chiudi-foglio { position: static; width: auto; margin-top: var(--sp-2); padding: var(--sp-3); box-shadow: none;
+  background: var(--ios-riempimento-3); border: 0; border-radius: 12px; }
+.cs-altro-menu > form { margin: 0; padding-top: var(--sp-2); border-top: .5px solid var(--ios-separatore); }
+.cs-altro-menu > form .btn { width: 100%; justify-content: center; min-height: 40px; }
+dialog.foglio > .maniglia { margin-top: var(--sp-2); }
+dialog.foglio > .foglio-testa { padding: var(--sp-4) var(--sp-6) 0; margin: 0; align-items: flex-start; gap: var(--sp-4); }
+dialog.foglio > .foglio-testa p { margin: var(--sp-1) 0 0; }
+dialog.foglio > .foglio-testa .btn-link { flex: none; white-space: nowrap; }
+dialog.foglio > .foglio-testa + form.cs-griglia-campi { padding: var(--sp-6) var(--sp-6) calc(var(--sp-6) + env(safe-area-inset-bottom)); }
+@media (max-width: 760px) {
+  dialog.foglio > .foglio-testa { padding: var(--sp-3) var(--sp-5, 20px) 0; }
+  dialog.foglio > .foglio-testa + form.cs-griglia-campi { padding: var(--sp-5, 20px) var(--sp-5, 20px) calc(var(--sp-6) + env(safe-area-inset-bottom)); }
+}

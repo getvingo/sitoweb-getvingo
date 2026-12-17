@@ -1698,3 +1698,43 @@ document.addEventListener('click', function (e) {
     if (!gia && d.hasAttribute('data-benvenuto-auto') && !navigator.webdriver) setTimeout(function () { d.showModal(); }, 600);
   });
 })();
+
+// 17/12/2026, segnalazione dell'utente ("attenzione alle finestre secondarie nella pagina nuovi clienti"): il menu •••
+// delle carte di Nuovi clienti sta dentro una bacheca che scorre di lato e ne veniva tagliato. Aperto, esce sopra la
+// pagina (position: fixed) sotto il suo pulsante, o sopra se in basso non c'è spazio, sempre dentro lo schermo;
+// si rimette a posto quando la pagina o la bacheca scorrono e quando si apre "Chiudi la trattativa" al suo interno.
+(function () {
+  var MARGINE = 8;
+  function metti(d) {
+    var m = d.querySelector('.cs-altro-menu'), s = d.querySelector('summary');
+    if (!m || !s || !d.open) return;
+    m.classList.add('cs-altro-fuori');
+    m.style.maxHeight = '';
+    var r = s.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
+    var vw = document.documentElement.clientWidth, vh = window.innerHeight;
+    var left = Math.min(Math.max(MARGINE, r.right - w), vw - w - MARGINE);
+    var sotto = vh - r.bottom - MARGINE - 4, sopra = r.top - MARGINE - 4, top;
+    if (h <= sotto || sotto >= sopra) { top = r.bottom + 4; if (h > sotto) m.style.maxHeight = sotto + 'px'; }
+    else { top = Math.max(MARGINE, r.top - 4 - h); if (h > sopra) m.style.maxHeight = sopra + 'px'; }
+    m.style.left = left + 'px'; m.style.top = top + 'px';
+  }
+  function togli(d) {
+    var m = d.querySelector('.cs-altro-menu');
+    if (m) { m.classList.remove('cs-altro-fuori'); m.removeAttribute('style'); }
+  }
+  document.querySelectorAll('details.cs-altro').forEach(function (d) {
+    d.addEventListener('toggle', function () {
+      if (d.open) {
+        document.querySelectorAll('details.cs-altro[open]').forEach(function (x) { if (x !== d) x.open = false; });
+        metti(d);
+      } else togli(d);
+    });
+    d.querySelectorAll('details').forEach(function (dentro) { dentro.addEventListener('toggle', function () { metti(d); }); });
+  });
+  var tutti = function () { document.querySelectorAll('details.cs-altro[open]').forEach(metti); };
+  window.addEventListener('resize', tutti);
+  document.addEventListener('scroll', tutti, true);  // anche lo scorrimento della bacheca
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') document.querySelectorAll('details.cs-altro[open]').forEach(function (x) { x.open = false; });
+  });
+})();
