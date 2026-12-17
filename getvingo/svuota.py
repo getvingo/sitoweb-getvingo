@@ -9,11 +9,14 @@ from datetime import date, datetime
 
 from sqlalchemy import inspect
 
-from .models import (Azione, Danno, DannoFoto, Ddt, DdtArchivio, DdtRevisione, Evento, Movimento, Organizzazione,
-                     Preparazione, PreparazioneFase, Sollecito, Tag, Veicolo, db)
+from .models import (Azione, CorniceVin, Danno, DannoFoto, Ddt, DdtArchivio, DdtRevisione, Evento, IngressoDdt, Inventario,
+                     LetturaCornice, Movimento, Organizzazione, Preparazione, PreparazioneFase, RiepilogoGiornata,
+                     Sollecito, Tag, Veicolo, VerbaleConsegna, db)
 
 # ordine di cancellazione: prima chi rimanda agli altri
-ORDINE = (DannoFoto, Danno, PreparazioneFase, Preparazione, Azione, Evento, Sollecito, DdtRevisione, DdtArchivio,
+# 18/12/2026: anche ciò che nasce nella demo nuove idee (Cornici VIN e letture, verbali di consegna, giri dello stock,
+# DDT d'ingresso, riepiloghi di giornata): senza, lo svuotamento della demo si fermava sulle chiavi esterne
+ORDINE = (LetturaCornice, CorniceVin, VerbaleConsegna, Inventario, IngressoDdt, RiepilogoGiornata, DannoFoto, Danno, PreparazioneFase, Preparazione, Azione, Evento, Sollecito, DdtRevisione, DdtArchivio,
           Ddt, Movimento, Tag, Veicolo)
 TUTTE = {"tutte_le_organizzazioni": True}
 

@@ -67,6 +67,25 @@
   </div>
   <p class="ios-nota spiega">Ripristina: toglie quello che hai fatto nelle prove e ricarica una trentina di veicoli in ogni stato, con DDT, lavorazioni, preparazioni, danni e consegne.</p>
 </section>
+{# 18/12/2026, richiesta dell'utente: provare la demo nuove idee sia vuota sia con i veicoli di prova #}
+<section class="scheda" id="veicoli-prova">
+  <div class="y-box-testa"><h2>Veicoli di prova</h2><span class="dato">{{ n.get(demo.id, {}).get('auto', 0) }} veicoli adesso · {{ 'con i veicoli di prova' if con_prova else ('vuota' if not n.get(demo.id, {}).get('auto', 0) else 'senza i veicoli di prova') }}</span></div>
+  <div class="ios-gruppo">
+    <div class="ios-riga">
+      <span class="ios-testo"><b>Aggiungi i veicoli di prova</b><small>Una trentina di veicoli in ogni stato, con DDT, lavorazioni, preparazioni, danni e consegne. I veicoli che hai già restano.</small></span>
+      <form method="post" action="{{ url_for('piattaforma.prova_veicoli') }}" data-una-volta>
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="aggiungi">
+        <button class="btn{{ ' primario' if not con_prova }}"{{ ' disabled' if con_prova }}>{{ i('piu', 's') }} {{ 'Già aggiunti' if con_prova else 'Aggiungi' }}</button></form>
+    </div>
+    <div class="ios-riga">
+      <span class="ios-testo"><b>Togli tutti i veicoli</b><small>Demo vuota: via veicoli, DDT, adesivi, Cornici VIN e giri dello stock (resta una copia di sicurezza). Restano persone, sedi, partner e idee accese.</small></span>
+      <form method="post" action="{{ url_for('piattaforma.prova_veicoli') }}" data-una-volta
+            onsubmit="return confirm('Svuotare la demo nuove idee? Tutti i veicoli, i DDT, gli adesivi e le Cornici della demo si cancellano (resta una copia di sicurezza).')">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="togli">
+        <button class="btn"{{ ' disabled' if not n.get(demo.id, {}).get('auto', 0) }}>{{ i('x', 's') }} Svuota</button></form>
+    </div>
+  </div>
+</section>
 {# 15/12/2026 sera, richiesta dell'utente: un interruttore per ogni idea; spenta sparisce dalla demo (voce, pulsanti, pagina) #}
 <section class="scheda" id="idee">
   <div class="y-box-testa"><h2>Le idee in prova</h2><span>{{ idee|length - (idee_spente|length) }} accese su {{ idee|length }} · valgono solo in questa demo</span></div>

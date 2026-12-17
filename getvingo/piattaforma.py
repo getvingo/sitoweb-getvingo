@@ -2038,6 +2038,7 @@ def prova_demo():
     dealer = console.demo_dealer()
     db.session.commit()
     return render_template("console/prova.html", demo=demo, n=console.numeri(), test=console.concessionarie_test(),
+                           con_prova=_ha_veicoli_di_prova(demo) if demo else False,
                            scheda=scheda, dealer=dealer, idee=console.IDEE, idee_spente=console.idee_spente(), piani=Piano.query.order_by(Piano.canone_cent, Piano.id).all())
 
 
@@ -2142,17 +2143,34 @@ def prova_idea():
 def prova_ripristina():
     """Riporta la Demo GETVINGO come appena creata: toglie veicoli, DDT e adesivi (copia di sicurezza in
     instance/svuotamenti) e ricarica le vetture di prova in ogni stato."""
-    import os
-    from . import prova, svuota as svuota_mod
     demo = _demo_scelta()
     if demo is None:
         abort(404)
     come_dealer = demo.id == console.id_demo_dealer()
-    mia, demo_id = g.org_id, demo.id
+    _svuota_demo(demo)
+    n = _carica_prova_demo(demo, come_dealer)
+    nome = "Demo come i dealer" if come_dealer else "Demo GETVINGO"
+    console.registra(f"{nome} ripristinata con {n} vetture", demo.id)
+    db.session.commit()
+    if n:
+        flash(f"{nome} ripristinata: {n} veicoli in ogni stato, DDT ripartiti dal n. 1.", "ok")
+    return redirect(url_for("piattaforma.prova_demo", **({"scheda": "dealer"} if come_dealer else {})))
+
+
+def _svuota_demo(demo):
+    """Via veicoli, DDT, adesivi e ciò che è legato ai veicoli (copia di sicurezza in instance/svuotamenti)."""
+    import os
+    from . import svuota as svuota_mod
     cartella = os.path.join(current_app.instance_path, "svuotamenti")
     os.makedirs(cartella, exist_ok=True)
-    svuota_mod.esporta(demo_id, os.path.join(cartella, adesso().strftime(f"org{demo_id}-%Y%m%d-%H%M%S.json")))
-    svuota_mod.svuota(demo_id)
+    svuota_mod.esporta(demo.id, os.path.join(cartella, adesso().strftime(f"org{demo.id}-%Y%m%d-%H%M%S.json")))
+    svuota_mod.svuota(demo.id)
+
+
+def _carica_prova_demo(demo, come_dealer=False):
+    """Carica i veicoli di prova nella demo (una trentina in ogni stato). Ritorna quanti, 0 se non riesce."""
+    from . import prova
+    mia, demo_id = g.org_id, demo.id
     g.org_id = demo_id
     n = 0
     # 15/12/2026: la demo come i dealer ha un pacchetto (es. Start senza preparazioni) che bloccherebbe i veicoli di
@@ -2175,17 +2193,47 @@ def prova_ripristina():
             db.session.get(Organizzazione, demo_id).funzioni = funzioni_pacchetto
             g.pop("_funzioni_dealer", None)
         db.session.commit()
-    except Exception as e:  # noqa: BLE001 — la demo resta vuota, si riprova
+    except Exception as e:  # noqa: BLE001 — la demo resta com'era, si riprova
         db.session.rollback()
-        current_app.logger.exception("Vetture di prova non ricaricate nella demo %s", demo_id)
-        flash(f"Demo svuotata, veicoli di prova non ricaricati: {e}", "errore")
+        current_app.logger.exception("Vetture di prova non caricate nella demo %s", demo_id)
+        flash(f"Veicoli di prova non caricati: {e}", "errore")
     g.org_id = mia
-    nome = "Demo come i dealer" if come_dealer else "Demo GETVINGO"
-    console.registra(f"{nome} ripristinata con {n} vetture", demo_id)
-    db.session.commit()
-    if n:
-        flash(f"{nome} ripristinata: {n} veicoli in ogni stato, DDT ripartiti dal n. 1.", "ok")
-    return redirect(url_for("piattaforma.prova_demo", **({"scheda": "dealer"} if come_dealer else {})))
+    return n
+
+
+def _ha_veicoli_di_prova(demo):
+    from . import prova
+    mia = g.org_id
+    g.org_id = demo.id
+    try:
+        return prova.gia_caricate()
+    finally:
+        g.org_id = mia
+
+
+@bp.route("/prova/veicoli", methods=["POST"])
+@solo_gestore
+def prova_veicoli():
+    """18/12/2026, richiesta dell'utente: nella demo nuove idee si aggiungono e si tolgono i veicoli di prova, per
+    provarla sia vuota sia piena. Togli = demo vuota (tutti i veicoli, DDT, adesivi, Cornici; restano persone, sedi,
+    partner veri e impostazioni); Aggiungi = la trentina di veicoli in ogni stato, se non ci sono già."""
+    demo = console.demo_getvingo()
+    if demo is None:
+        abort(404)
+    if request.form.get("azione") == "togli":
+        _svuota_demo(demo)
+        console.registra("Demo nuove idee svuotata: niente veicoli", demo.id)
+        db.session.commit()
+        flash("Demo nuove idee vuota: niente veicoli, DDT, adesivi né Cornici. I DDT ripartono dal n. 1.", "ok")
+    elif _ha_veicoli_di_prova(demo):
+        flash("I veicoli di prova ci sono già.", "errore")
+    else:
+        n = _carica_prova_demo(demo)
+        if n:
+            console.registra(f"Demo nuove idee: aggiunti {n} veicoli di prova", demo.id)
+            db.session.commit()
+            flash(f"Aggiunti {n} veicoli di prova in ogni stato, con DDT, lavorazioni, preparazioni, danni e consegne.", "ok")
+    return redirect(url_for("piattaforma.prova_demo") + "#veicoli-prova")
 
 
 @bp.route("/vendite/demo")

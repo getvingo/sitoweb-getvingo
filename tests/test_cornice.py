@@ -161,6 +161,28 @@ class TestCorniceVin(Base):
         for vista in ("da_applicare", "certificate", "avvisi", "annullate"):
             self.assertEqual(self.c.get(f"/nuove-idee/cornici?vista={vista}").status_code, 200)
 
+    def test_veicoli_di_prova_si_tolgono_e_si_aggiungono(self):
+        # 18/12/2026: demo nuove idee vuota o con i veicoli di prova, anche con Cornici e DDT d'ingresso già creati
+        from getvingo.models import CorniceVin, Veicolo
+        self.c.post("/nuove-idee/ingresso/esempio", data={"sede_id": self._sede()})
+        self.c.post("/piattaforma/torna")
+        pagina = self.c.get("/piattaforma/prova").get_data(as_text=True)
+        self.assertIn("Veicoli di prova", pagina)
+        r = self.c.post("/piattaforma/prova/veicoli", data={"azione": "togli"}, follow_redirects=True)
+        self.assertIn("Demo nuove idee vuota", r.get_data(as_text=True))
+        with self.app.app_context():
+            self.assertEqual(self._q(Veicolo).count(), 0)
+            self.assertEqual(self._q(CorniceVin).count(), 0)
+        r = self.c.post("/piattaforma/prova/veicoli", data={"azione": "aggiungi"}, follow_redirects=True)
+        self.assertIn("veicoli di prova in ogni stato", r.get_data(as_text=True))
+        with self.app.app_context():
+            self.assertGreater(self._q(Veicolo).count(), 20)
+        r = self.c.post("/piattaforma/prova/veicoli", data={"azione": "aggiungi"}, follow_redirects=True)
+        self.assertIn("ci sono già", r.get_data(as_text=True))
+        self.assertIn("Già aggiunti", r.get_data(as_text=True))
+        self.c.post(f"/piattaforma/{self.prove}/entra")
+        self.assertEqual(self.c.get("/").status_code, 200)
+
     def test_ingresso_con_assistente_e_a_mano(self):
         from getvingo import ia
         from getvingo.models import IngressoDdt
