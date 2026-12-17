@@ -125,6 +125,20 @@ class TestCorniceVin(Base):
         self.assertIn("Dove si trova", pagina)
         self.assertIn(vin0[-8:], pagina)
         self.assertEqual(self.c.get(f"/nuove-idee/k/{vid}-AAAAAAAA").status_code, 404)
+        # dal telefono con l'account della console (fuori dalla demo): si entra da soli nella demo e si apre la scheda
+        self.c.post("/piattaforma/torna")
+        pagina = self.c.get(f"/nuove-idee/k/{token}", follow_redirects=True).get_data(as_text=True)
+        self.assertIn("Dove si trova", pagina)
+        self.c.post("/piattaforma/torna")
+        self.c.post("/logout")
+        r = self.c.get(f"/nuove-idee/k/{token}")
+        self.assertIn("/login", r.headers["Location"])
+        r = self.c.post(r.headers["Location"], data={"email": "console@getvingo.com", "password": "pw"})
+        self.assertIn(f"/nuove-idee/k/{token}", r.headers["Location"])
+        r = self.c.get(r.headers["Location"])  # entra nella demo come Supporto e riapre la stessa etichetta
+        self.assertIn(f"/nuove-idee/k/{token}", r.headers["Location"])
+        self.assertIn("Dove si trova", self.c.get(r.headers["Location"]).get_data(as_text=True))
+        self.c.post(f"/piattaforma/{self.prove}/entra")
         # annulla e rifai: il vecchio seriale viene rifiutato
         r = self.c.post(f"/nuove-idee/cornici/{c.id}/annulla", data={"nuova": "1"}, follow_redirects=True)
         self.assertIn("annullato", r.get_data(as_text=True))

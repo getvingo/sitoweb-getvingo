@@ -134,6 +134,10 @@ def init_app(app):
         ep = request.endpoint or ""
         if ep == "static" or ep.startswith("auth."):
             return None
+        if ep in ETICHETTE_DEMO and (u.organizzazione.piattaforma or not console.nuove_idee()):
+            r = _apri_etichetta_nella_demo()
+            if r is not None:
+                return r
         if u.organizzazione.piattaforma:
             if not gestore(u):
                 session.clear()
@@ -1955,6 +1959,12 @@ def entra(org_id):
     if not assistenza_aperta(org):
         flash(f"{org.nome} non ha consentito l'assistenza: mandagli una richiesta di accesso da questa pagina.", "errore")
         return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="assistenza"))
+    _entra_come_supporto(org)
+    flash(f"Sei dentro {org.nome} come Supporto Getvingo: vedi e modifichi tutto.", "ok")
+    return redirect(url_for("main.home"))
+
+
+def _entra_come_supporto(org):
     gestore_id, gestore_ph, gestore_email = g.utente.id, g.utente.password_hash[-16:], g.utente.email
     supporto = _utente_supporto(org)
     supporto.ultimo_accesso_at = adesso()
@@ -1967,8 +1977,20 @@ def entra(org_id):
     session.clear()
     session.permanent = True
     session.update(uid=supporto.id, gestore_uid=gestore_id, gestore_ph=gestore_ph)
-    flash(f"Sei dentro {org.nome} come Supporto Getvingo: vedi e modifichi tutto.", "ok")
-    return redirect(url_for("main.home"))
+
+
+# 17/12/2026, segnalazione dell'utente ("il QR della bindella non funziona"): un gestore che inquadra il QR di una
+# bindella o di una Cornice VIN finiva nella console (o in un 404 dalla sua organizzazione). Le etichette esistono
+# solo nella Demo nuove idee: il gestore ci entra da solo come Supporto e si apre la pagina dell'etichetta.
+ETICHETTE_DEMO = ("idee.bindella", "idee.cornice_link")
+
+
+def _apri_etichetta_nella_demo():
+    org = console.demo_getvingo()
+    if org is None or not gestore(g.utente):
+        return None
+    _entra_come_supporto(org)
+    return redirect(request.full_path if request.query_string else request.path)
 
 
 @bp.route("/torna", methods=["POST"])
