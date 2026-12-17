@@ -162,4 +162,56 @@ class TestCorniceVin(Base):
         self.c.post(f"/piattaforma/{self.prove}/entra")
         for url in ("/nuove-idee/cornici", "/nuove-idee/leggi", "/nuove-idee/ingresso"):
             self.assertEqual(self.c.get(url).status_code, 404, url)
-        self.assertNotIn("Leggi la Cornice VIN", self.c.get("/").get_data(as_text=True))
+        home = self.c.get("/").get_data(as_text=True)
+        self.assertNotIn("Inquadra il QR", home)
+        self.assertNotIn("/nuove-idee/leggi", home)
+
+
+class TestCorniceAlPostoDellNfc(TestCorniceVin):
+    """17/12/2026, richiesta dell'utente: nella demo nuove idee la Cornice VIN prende il posto dell'adesivo NFC."""
+
+    def test_nuovo_veicolo_lettura_dal_vivo_e_conta_lo_stock(self):
+        import io
+        from getvingo.models import CorniceVin, Evento, Inventario, Veicolo
+        home = self.c.get("/").get_data(as_text=True)
+        self.assertIn("Inquadra il QR", home)
+        self.assertIn("data-cv-scan", self.c.get("/nuove-idee/leggi?scan=1").get_data(as_text=True))
+        sede = self._sede()
+        vin = "ZFA31200000777777"
+        pagina = self.c.get("/piazzale/nuova").get_data(as_text=True)
+        self.assertNotIn('name="tag"', pagina)
+        self.assertIn("Cornice VIN", pagina)
+        r = self.c.post("/piazzale/nuova", data={"vin": vin, "sede_id": sede, "condizione": "nuovo", "tipologia": "vettura",
+                                                 "marca": "Fiat", "modello": "500", "versione": "1.0 Hybrid", "colore": "Bianco",
+                                                 "anno": "2026", "alimentazione": "Ibrida benzina"})
+        self.assertIn("/nuove-idee/etichette", r.headers.get("Location", ""), r.get_data(as_text=True)[:3000])
+        with self.app.app_context():
+            v = self._q(Veicolo).filter_by(vin=vin).one()
+            self.assertIsNone(v.tag)
+            c = self._q(CorniceVin).filter_by(veicolo_id=v.id).one()
+            vid, seriale = v.id, c.seriale
+            from getvingo import idee_cornice
+            with self.app.test_request_context("/"):
+                from flask import g
+                g.org_id = self.prove
+                firma = idee_cornice.firma_cornice(c)
+        self.assertIn(seriale, self.c.get(f"/veicolo/{vid}").get_data(as_text=True))
+        link = f"https://getvingo.com/nuove-idee/cv/{seriale}?f={firma}"
+        pos = {"lat": "45.66", "lon": "12.24", "acc": "6"}
+        j = self.c.post("/nuove-idee/leggi", data={"qr": link, "ultime6": vin[-6:], "foto": (io.BytesIO(FOTO), "f.jpg"), **pos},
+                        content_type="multipart/form-data").get_json()
+        self.assertTrue(j["ok"], j)
+        # dal lettore dal vivo: si va diritti a cosa fare col veicolo, come dopo il tocco
+        self.assertIn("data-cv-subito", self.c.get(f"/nuove-idee/cv/{seriale}?f={firma}&subito=1").get_data(as_text=True))
+        j = self.c.post("/nuove-idee/leggi", data={"qr": link, "subito": "1", **pos}).get_json()
+        self.assertTrue(j["url"].endswith("/continua"), j)
+        # Conta lo stock coi QR
+        self.c.post("/nuove-idee/inventario/avvia", data={"sede_id": sede})
+        self.assertIn("Inquadra i QR", self.c.get("/nuove-idee/inventario").get_data(as_text=True))
+        j = self.c.post("/nuove-idee/inventario/tocco", data={"link": link, **pos}).get_json()
+        self.assertTrue(j["ok"], j)
+        j = self.c.post("/nuove-idee/inventario/tocco", data={"link": f"https://x.it/nuove-idee/cv/{seriale}?f=AAAAAAAAAA"}).get_json()
+        self.assertFalse(j["ok"])
+        with self.app.app_context():
+            self.assertGreaterEqual(self._q(Evento).filter_by(veicolo_id=vid, tipo="tocco").count(), 3)
+            self.assertEqual(self._q(Inventario).count(), 1)

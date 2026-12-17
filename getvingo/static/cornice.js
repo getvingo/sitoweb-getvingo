@@ -25,6 +25,90 @@
       .then(function (r) { return r.json().then(function (j) { if (!r.ok && !j.url) throw new Error(j.errore || 'Errore ' + r.status); return j; }); });
   }
 
+  // ---------------------------------------------------------------- QR dal vivo (17/12/2026)
+  // Nella demo nuove idee la Cornice VIN prende il posto dell'adesivo NFC: si inquadra il QR con la fotocamera.
+  // BarcodeDetector dove c'è (Chrome su Android), altrimenti ZXing (iPhone e il resto), scaricato solo quando serve.
+  var ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+  function caricaZxing() {
+    if (window.ZXing) return Promise.resolve();
+    return new Promise(function (ok, no) {
+      var s = document.createElement('script'); s.src = ZXING;
+      s.onload = function () { ok(); }; s.onerror = function () { no(new Error('Lettore del QR non scaricato: controlla la rete.')); };
+      document.head.appendChild(s);
+    });
+  }
+  window.getvingoScansionaQr = function (video, trovato, errore) {
+    var flusso = null, fermo = false, tela = document.createElement('canvas');
+    var rileva = null;
+    var ferma = function () {
+      fermo = true;
+      if (flusso) flusso.getTracks().forEach(function (t) { t.stop(); });
+      video.srcObject = null;
+    };
+    var pronto = ('BarcodeDetector' in window) ? Promise.resolve().then(function () {
+      var det = new window.BarcodeDetector({ formats: ['qr_code'] });
+      rileva = function () { return det.detect(video).then(function (r) { return r.length ? r[0].rawValue : ''; }); };
+    }) : caricaZxing().then(function () {
+      var lettore = new window.ZXing.QRCodeReader();
+      rileva = function () {
+        var w = video.videoWidth, h = video.videoHeight;
+        if (!w) return Promise.resolve('');
+        var k = Math.min(1, 800 / Math.max(w, h));
+        tela.width = Math.round(w * k); tela.height = Math.round(h * k);
+        tela.getContext('2d').drawImage(video, 0, 0, tela.width, tela.height);
+        try {
+          var bmp = new window.ZXing.BinaryBitmap(new window.ZXing.HybridBinarizer(
+            new window.ZXing.HTMLCanvasElementLuminanceSource(tela)));
+          return Promise.resolve(lettore.decode(bmp).getText());
+        } catch (e) { return Promise.resolve(''); }
+      };
+    });
+    var giro = function () {
+      if (fermo) return;
+      rileva().catch(function () { return ''; }).then(function (testo) {
+        if (fermo) return;
+        if (testo && trovato(testo) === false) { setTimeout(giro, 250); return; }
+        if (testo) return;
+        setTimeout(giro, 200);
+      });
+    };
+    pronto.then(function () {
+      return navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+    }).then(function (s) {
+      if (fermo) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
+      flusso = s; video.srcObject = s; video.setAttribute('playsinline', ''); video.muted = true;
+      return video.play().then(giro);
+    }).catch(function (e) {
+      ferma();
+      if (errore) errore(e && e.name === 'NotAllowedError' ? 'Permesso della fotocamera negato: consentilo nelle impostazioni del browser.'
+        : (e && e.message) || 'Fotocamera non disponibile.');
+    });
+    return ferma;
+  };
+  var CV_RE = /\/cv\/GV-[0-9A-Z]{4}-[0-9A-Z]{2}/i;
+  window.getvingoQrCornice = function (testo) { return CV_RE.test(testo || ''); };
+
+  // pagina Leggi senza cornice: si inquadra il QR e si va alla sua lettura (subito = registra senza foto)
+  var sc = document.querySelector('[data-cv-scan]');
+  if (sc) {
+    var vid = sc.querySelector('video'), scSt = sc.querySelector('[data-cv-scan-stato]');
+    var avvia = sc.querySelector('[data-cv-scan-avvia]');
+    var parti = function () {
+      avvia.hidden = true; sc.classList.add('attivo');
+      scSt.textContent = 'Inquadra il QR dell’adesivo sul parabrezza…';
+      var stop = window.getvingoScansionaQr(vid, function (testo) {
+        if (!window.getvingoQrCornice(testo)) { scSt.textContent = 'Questo QR non è di una Cornice VIN.'; return false; }
+        stop(); if (navigator.vibrate) navigator.vibrate(40);
+        scSt.textContent = 'Letto: apro il veicolo…';
+        var u = new URL(testo, location.href);
+        u.searchParams.set('subito', '1');
+        location.href = u.pathname + u.search;
+      }, function (msg) { scSt.textContent = msg; avvia.hidden = false; sc.classList.remove('attivo'); });
+    };
+    avvia.addEventListener('click', parti);
+    if (sc.hasAttribute('data-cv-scan-subito')) parti();
+  }
+
   // ---------------------------------------------------------------- lettura della Cornice VIN
   var f = document.querySelector('form[data-cv-leggi]');
   if (f) {
@@ -55,6 +139,9 @@
         pronto();
       }, function (acc) { scrivi(window.getvingoTestoAvanza(acc)); });
     };
+    // arrivati dal lettore del QR con una cornice già certificata: si registra da sola appena c'è la posizione
+    var subito = f.hasAttribute('data-cv-subito') && senza;
+    var provaSubito = function () { if (subito && (posizione || demo)) { subito = false; spedisci(false); } };
     gps();
     if (riprova) riprova.addEventListener('click', gps);
     f.querySelector('[data-cv-foto]').addEventListener('change', function (e) {
@@ -89,6 +176,10 @@
       });
     };
     f.addEventListener('submit', function (e) { e.preventDefault(); spedisci(true); });
+    var conta = 0, attesa = setInterval(function () {
+      if (!subito || ++conta > 150) { clearInterval(attesa); return; }
+      provaSubito();
+    }, 200);
     if (senza) senza.addEventListener('click', function () { spedisci(false); });
   }
 

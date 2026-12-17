@@ -20,9 +20,19 @@
   </div>
   {% endif %}
 
+  {% if not c %}
+  {# 17/12/2026: nella demo nuove idee la Cornice VIN prende il posto dell'NFC: si inquadra il QR dal vivo #}
+  <div class="pz-g cv-scan" data-cv-scan {{ 'data-cv-scan-subito' if request.args.get('scan') }}>
+    <video class="cv-video" muted playsinline aria-label="Fotocamera"></video>
+    <button type="button" class="pz-btn-scuro" data-cv-scan-avvia>{{ i('qr', 's') }} Inquadra il QR</button>
+    <p class="cv-stato" role="status" aria-live="polite" data-cv-scan-stato>Vale come il tocco dell'adesivo: posizione, stock e cosa fare dopo.</p>
+  </div>
+  <div class="pz-g-testa cv-oppure"><b>Primo abbinamento o QR rovinato</b><small>Scatta la foto di tutta la cornice</small></div>
+  {% endif %}
   {% if not c or c.stato != 'annullata' %}
-  <form class="pz-g pz-modulo" method="post" action="{{ url_for('idee.leggi_invia') }}" data-cv-leggi {{ 'data-serve-foto' if primo or not c }}>
+  <form class="pz-g pz-modulo" method="post" action="{{ url_for('idee.leggi_invia') }}" data-cv-leggi {{ 'data-serve-foto' if primo or not c }} {{ 'data-cv-subito' if request.args.get('subito') and c and c.stato == 'certificata' and firma_ok }}>
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    {% if request.args.get('subito') %}<input type="hidden" name="subito" value="1">{% endif %}
     <input type="hidden" name="qr" value="{{ request.url if c else '' }}">
     {% if primo %}
     <ol class="pz-passi-testo">
@@ -51,7 +61,7 @@
   </form>
   {% endif %}
   {% if not c %}
-  <p class="pz-nota">Senza app: apri la fotocamera del telefono e inquadra il QR dell'adesivo, poi tocca il link che compare.</p>
+  <p class="pz-nota">Anche senza aprire Getvingo: inquadra il QR con la fotocamera del telefono e tocca il link che compare.</p>
   {% endif %}
 </div>
 {% endblock %}

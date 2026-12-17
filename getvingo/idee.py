@@ -33,11 +33,18 @@ VOCI = (("ingressi", "Ingressi in stock"), ("ddt", "DDT emessi"), ("arrivi", "Ar
         ("passi", "Passi di preparazione"), ("consegne", "Consegne ai clienti"))
 
 
+PARTNER_CORNICE = {"idee.leggi", "idee.cornice_link", "idee.leggi_invia", "idee.lettura", "idee.lettura_continua",
+                   "idee.lettura_foto"}
+
+
 @bp.before_request
 def _solo_nella_demo_nuove_idee():
     if g.get("utente") is None:
         return redirect(url_for("auth.login", next=request.full_path))
-    if not g.utente.interno or not console.nuove_idee():
+    if not console.nuove_idee():
+        abort(404)
+    # 17/12/2026: la Cornice VIN prende il posto dell'NFC anche per i partner, ma solo per leggerla
+    if not g.utente.interno and request.endpoint not in PARTNER_CORNICE:
         abort(404)
     chiave = console.IDEA_DI.get(request.endpoint)
     if chiave and not console.idea(chiave):  # 15/12/2026: spenta dalla console (Demo → Nuove idee)
@@ -416,6 +423,11 @@ def numeri():
     tocchi = (Evento.query.join(Veicolo, Evento.veicolo_id == Veicolo.id)
               .filter(Evento.tipo == "tocco", Evento.at >= ora - timedelta(days=30)).count())
     con_adesivo = Tag.query.filter(Tag.veicolo_id.in_([v.id for v in attive] or [0])).count()
+    if console.idea("cornice"):  # 17/12/2026: la Cornice VIN al posto dell'adesivo NFC
+        from .models import CorniceVin
+        con_adesivo = (CorniceVin.query.filter(CorniceVin.veicolo_id.in_([v.id for v in attive] or [0]),
+                                               CorniceVin.stato == "certificata")
+                       .with_entities(CorniceVin.veicolo_id).distinct().count())
     return render_template(
         "idee/numeri.html", n_stock=len(attive), delta_stock=serie_stock[-1] - serie_stock[0], punti_stock=_punti(serie_stock),
         giorni_medi=round(sum(eta) / len(eta)) if eta else 0, pct_tempi=round(100 * entro / finiti) if finiti else None,
@@ -603,7 +615,7 @@ def inventario_avvia():
             sede_id = None
         db.session.add(Inventario(sede_id=sede_id, utente_id=g.utente.id, esito={}))
         db.session.commit()
-        flash("Giro avviato: tocca gli adesivi dei veicoli uno dopo l'altro.", "ok")
+        flash("Giro avviato: leggi gli adesivi dei veicoli uno dopo l'altro.", "ok")
     return redirect(url_for("idee.inventario"))
 
 
@@ -650,10 +662,18 @@ def inventario_tocco():
     inv = _inventario_aperto()
     if inv is None:
         return jsonify(ok=False, errore="Nessun giro aperto."), 400
-    tag = _tag_da_lettura(request.form.get("link"), request.form.get("serie"))
-    if tag is None or not tag.veicolo_id:
-        return jsonify(ok=False, errore="Adesivo non abbinato a un veicolo di questo dealer."), 404
-    v = Veicolo.query.filter_by(id=tag.veicolo_id).first()
+    link = request.form.get("link") or ""
+    if "/cv/" in link.lower():
+        # 17/12/2026: Cornice VIN al posto dell'NFC, il QR inquadrato dal vivo
+        from .idee_cornice import veicolo_dal_qr
+        v, errore = veicolo_dal_qr(link)
+        if v is None:
+            return jsonify(ok=False, errore=errore), 404
+    else:
+        tag = _tag_da_lettura(link, request.form.get("serie"))
+        if tag is None or not tag.veicolo_id:
+            return jsonify(ok=False, errore="Adesivo non abbinato a un veicolo di questo dealer."), 404
+        v = Veicolo.query.filter_by(id=tag.veicolo_id).first()
     if v is None:
         return jsonify(ok=False, errore="Veicolo non trovato."), 404
     lat, lon, acc = (request.form.get(k, type=float) for k in ("lat", "lon", "acc"))
@@ -719,7 +739,7 @@ def consegna(veicolo_id):
         if not v.cliente_nome:
             v.cliente_nome = cliente
         db.session.commit()
-        flash("Verbale firmato. Per chiudere la consegna tocca l'adesivo del veicolo.", "ok")
+        flash("Verbale firmato. Per chiudere la consegna leggi l'adesivo del veicolo.", "ok")
         return redirect(url_for("idee.consegna", veicolo_id=v.id))
     return render_template("idee/consegna.html", v=v, verbale=verbale, CONTROLLI=CONTROLLI_CONSEGNA,
                            FASI=Veicolo.FASI, TAG_FASE=TAG_FASE)

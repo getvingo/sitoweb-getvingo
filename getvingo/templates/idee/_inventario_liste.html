@@ -21,6 +21,6 @@
       {{ logo_marca(r.v.marca, 28) }}
       <span><b>{{ r.v.descrizione }}</b><small class="pz-mono">…{{ (r.v.vin or '')[-8:] }} · {{ r.e.at.strftime('%H:%M') }}{% if r.e.utente %} · {{ r.e.utente.nome }}{% endif %}</small></span>
       {% if r.fuori %}<span class="pz-tag rosso">Fuori posto</span>{% else %}<span class="pz-tag verde">{{ i('check', 's') }} Qui</span>{% endif %}</a>
-    {% else %}{% if not s.altrove %}<p class="pz-vuoto">Nessun tocco ancora: tocca il primo adesivo.</p>{% endif %}{% endfor %}
+    {% else %}{% if not s.altrove %}<p class="pz-vuoto">Nessun veicolo ancora: leggi il primo adesivo.</p>{% endif %}{% endfor %}
   </div>
 </div>

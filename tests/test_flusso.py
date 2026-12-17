@@ -7010,3 +7010,50 @@ class TestNuovoDdtPartner(Base):
     def test_il_personale_va_al_ddt_multiplo(self):
         self.entra("admin")
         self.assertIn("/ddt/multiplo", self.c.get("/ddt/nuovo").headers["Location"])
+
+    def _verso_partner(self, acceso):
+        with self.app.app_context():
+            from getvingo import funzioni
+            from getvingo.models import Organizzazione
+            u = Utente.query.filter_by(email="carr@t.it").one()
+            g.utente = u
+            funzioni.imposta_su_misura(db.session.get(Organizzazione, u.org_id), u, "permesso",
+                                       "ddt_verso_partner", acceso, "test")
+            db.session.commit()
+
+    def test_verso_un_altro_partner_solo_con_l_interruttore(self):
+        """17/12/2026, richiesta dell'utente: DDT da un partner a un altro partner della rete, con un interruttore."""
+        vid = self._da_carrozzeria()
+        self.c.post("/profilo-guida", data={"mezzo": "Su strada (guidata)", "firma": FIRMA})
+        officina = self._id(Sede, nome="Officina D")
+        invio = {"a_sede_id": officina, "firma": FIRMA, "lavorazione": "Meccanica / tagliando",
+                 "lavorazione_note": "Tagliando"}
+        # spento di base: solo le sedi del dealer, niente altri partner, clienti o destinazioni nuove
+        pagina = self.c.get(f"/veicolo/{vid}/sposta?da=nuovo").get_data(as_text=True)
+        self.assertIn("Sede A", pagina)
+        for altro in ("Officina D", "Cliente C", "nuova_destinazione"):
+            self.assertNotIn(altro, pagina)
+        self.assertIn("serve l'autorizzazione del dealer", pagina)
+        prima = self.ddt()
+        self.c.post(f"/veicolo/{vid}/sposta", data=invio)
+        self.assertEqual(self.ddt(), prima)
+        r = self.c.post(f"/veicolo/{vid}/sposta", data={"nuova_destinazione": "Carrozzeria Nuova", "tipo": "carrozzeria",
+                                                         "firma": FIRMA})
+        self.assertEqual(self.ddt(), prima)
+        # acceso: l'altro partner c'è e il DDT parte; il cliente resta fuori
+        self._verso_partner(True)
+        pagina = self.c.get(f"/veicolo/{vid}/sposta?da=nuovo").get_data(as_text=True)
+        self.assertIn("Officina D", pagina)
+        self.assertNotIn("Cliente C", pagina)
+        r = self.c.post(f"/veicolo/{vid}/sposta", data=invio)
+        self.assertIn("/ddt/", r.headers["Location"])
+        d = self.ddt()
+        with self.app.app_context():
+            self.assertEqual((self.mov(d).da_sede.nome, self.mov(d).a_sede.nome), ("Carrozzeria B", "Officina D"))
+
+    def test_l_interruttore_c_e_nella_console_e_vale_per_i_dipendenti_no(self):
+        with self.app.app_context():
+            from getvingo import funzioni
+            self.assertIn("ddt_verso_partner", [a[0] for a in funzioni.autorizzazioni_di("fornitore")])
+            self.assertFalse(funzioni.permessi_di_base("fornitore")["ddt_verso_partner"])
+            self.assertTrue(funzioni.permessi_di_base("fornitore")["emettere_ddt"])

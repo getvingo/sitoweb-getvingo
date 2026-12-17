@@ -4,6 +4,7 @@
 {% block larghezza %}largo{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='idee.css', v=versione_statici) }}">{% endblock %}
 {% block contenuto %}
+{% set qr = idea('cornice') %}
 {# 15/12/2026, demo nuove idee (terza tornata): inventario a tocchi. Si avvia un giro, chi lo fa tocca gli adesivi uno dopo
    l'altro (da Android la pagina legge di continuo; da iPhone il tocco normale, poi si torna qui) e alla fine si vede
    chi c'è, chi manca e chi è stato trovato ma era atteso altrove. #}
@@ -16,16 +17,18 @@
   <div class="pz-grafici pz-grafici-2">
     <form class="pz-g pz-modulo" method="post" action="{{ url_for('idee.inventario_avvia') }}">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      <div class="pz-g-testa"><b>Nuovo giro</b><small>Chi è in sede, nei luoghi scelti, deve risultare toccato</small></div>
+      <div class="pz-g-testa"><b>Nuovo giro</b><small>Chi è in sede, nei luoghi scelti, deve risultare {{ 'letto' if qr else 'toccato' }}</small></div>
       <label class="pz-campo"><span>Dove conti</span>
         <select name="sede_id"><option value="">Tutte le sedi e i piazzali</option>
           {% for s in sedi %}<option value="{{ s.id }}">{{ s.nome }}{% if s.comune %} · {{ s.comune }}{% endif %}</option>{% endfor %}</select></label>
       <ol class="pz-passi-testo">
-        <li>Avvia il giro: da questo momento ogni tocco conta.</li>
-        <li>Passa tra i veicoli e tocca ogni adesivo. Da Android la pagina legge di continuo; da iPhone avvicina il telefono come sempre e torna qui.</li>
+        {% if qr %}<li>Avvia il giro: da questo momento ogni Cornice VIN letta conta.</li>
+        <li>Passa tra i veicoli e inquadra il QR di ogni adesivo sul parabrezza: la fotocamera resta accesa e li legge uno dopo l'altro.</li>
+        {% else %}<li>Avvia il giro: da questo momento ogni tocco conta.</li>
+        <li>Passa tra i veicoli e tocca ogni adesivo. Da Android la pagina legge di continuo; da iPhone avvicina il telefono come sempre e torna qui.</li>{% endif %}
         <li>Chiudi il giro: restano in rosso i veicoli da cercare.</li>
       </ol>
-      <button class="pz-btn-scuro" type="submit">{{ i('nfc', 's') }} Avvia il giro</button>
+      <button class="pz-btn-scuro" type="submit">{{ i('qr' if qr else 'nfc', 's') }} Avvia il giro</button>
     </form>
     <div class="pz-g"><div class="pz-g-testa"><b>Ultimi giri</b><small>I più recenti prima</small></div>
       {% for x in storico %}
@@ -47,10 +50,11 @@
     </div>
     {% if not chiuso %}
     <div class="pz-inv-azioni">
-      <button type="button" class="pz-btn-scuro" data-inv-leggi data-url="{{ url_for('idee.inventario_tocco') }}">{{ i('nfc', 's') }} Leggi gli adesivi</button>
+      <button type="button" class="pz-btn-scuro" data-inv-leggi data-url="{{ url_for('idee.inventario_tocco') }}" {{ 'data-inv-qr' if qr }}>{{ i('qr' if qr else 'nfc', 's') }} {{ 'Inquadra i QR' if qr else 'Leggi gli adesivi' }}</button>
       <form method="post" action="{{ url_for('idee.inventario_chiudi', inv_id=inv.id) }}" onsubmit="return confirm('Chiudere il giro? I veicoli non toccati restano da cercare.')">
         <input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="pz-btn-chiaro" type="submit">Chiudi il giro</button></form>
-      <small class="pz-inv-stato" data-inv-stato role="status" aria-live="polite">Da iPhone: tocca l'adesivo come sempre, poi torna qui.</small>
+      <small class="pz-inv-stato" data-inv-stato role="status" aria-live="polite">{{ "Inquadra un QR dopo l'altro: ogni Cornice letta conta." if qr else "Da iPhone: tocca l'adesivo come sempre, poi torna qui." }}</small>
+      {% if qr %}<video class="cv-video" muted playsinline hidden data-inv-video aria-label="Fotocamera"></video>{% endif %}
     </div>
     {% else %}
     <div class="pz-inv-azioni"><a class="pz-btn-chiaro" href="{{ url_for('idee.inventario') }}">Nuovo giro</a></div>
@@ -62,4 +66,4 @@
   {% endif %}
 </div>
 {% endblock %}
-{% block script %}<script src="{{ url_for('static', filename='idee.js', v=versione_statici) }}"></script>{% endblock %}
+{% block script %}{% if idea('cornice') %}<script src="{{ url_for('static', filename='cornice.js', v=versione_statici) }}"></script>{% endif %}<script src="{{ url_for('static', filename='idee.js', v=versione_statici) }}"></script>{% endblock %}

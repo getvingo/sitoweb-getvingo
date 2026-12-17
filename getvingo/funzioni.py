@@ -560,6 +560,10 @@ AUTORIZZAZIONI = [
 AUTORIZZAZIONI_PARTNER = [
     ("prendere_in_carico", "Prendere in carico i DDT assegnati e partire", "Il ritiro preparato per lui: firma, scorre e parte con il veicolo.", None),
     ("emettere_ddt", "Far partire un veicolo con un DDT nuovo", "Dal tocco dell'adesivo o da Nuovo DDT, verso un altro luogo; anche il rientro fatto sul posto.", None),
+    # 17/12/2026, richiesta dell'utente: un partner manda il veicolo a un altro partner della rete del dealer
+    ("ddt_verso_partner", "Mandare un veicolo a un altro partner del dealer",
+     "Con un DDT nuovo verso un'altra carrozzeria, officina o allestitore della rete. Spento: il partner riporta "
+     "i veicoli solo alle sedi del dealer.", None),
     ("ricevere", "Confermare l'arrivo dei veicoli", "Chiude il DDT quando il veicolo arriva da lui.", None),
     ("fine_lavori", "Segnare i lavori finiti", "E preparare il DDT di rientro verso il dealer.", "lavorazioni"),
     ("rispondere_solleciti", "Rispondere ai solleciti", "Motivo del ritardo e nuova fine prevista.", "lavorazioni"),
@@ -567,6 +571,8 @@ AUTORIZZAZIONI_PARTNER = [
 ]
 NOMI_AUT = {a[0]: a[1] for a in AUTORIZZAZIONI + AUTORIZZAZIONI_PARTNER}
 CHIAVI_PARTNER = {a[0] for a in AUTORIZZAZIONI_PARTNER}
+# autorizzazioni dei partner spente finché il gestore non le accende (le altre sono accese di base)
+PARTNER_SPENTE_DI_BASE = {"ddt_verso_partner"}
 
 
 def autorizzazioni_di(base):
@@ -589,7 +595,7 @@ DESCR_RUOLI = {
 def permessi_di_base(ruolo):
     from .models import Utente
     if ruolo == "fornitore":
-        return {a[0]: True for a in AUTORIZZAZIONI_PARTNER}
+        return {a[0]: a[0] not in PARTNER_SPENTE_DI_BASE for a in AUTORIZZAZIONI_PARTNER}
     return {a[0]: ruolo == "admin" or ruolo in Utente.PERMESSI.get(a[0], ()) for a in AUTORIZZAZIONI}
 
 
@@ -614,7 +620,7 @@ def puo(utente, azione):
     if azione in CHIAVI_PARTNER and utente.ruolo != "fornitore":
         return False
     if org is None or not has_app_context():
-        return utente.ruolo == "fornitore" if azione in CHIAVI_PARTNER else utente.ruolo in Utente.PERMESSI.get(azione, ())
+        return (utente.ruolo == "fornitore" and azione not in PARTNER_SPENTE_DI_BASE) if azione in CHIAVI_PARTNER else utente.ruolo in Utente.PERMESSI.get(azione, ())
     tipo = chiave_di(utente)
     mio = su_misura(org, utente.id)
     chiave = (org.id, tipo, utente.id if mio else None)

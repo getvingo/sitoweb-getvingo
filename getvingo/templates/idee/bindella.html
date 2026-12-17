@@ -20,7 +20,7 @@
   <div class="pz-g">
     <div class="pz-g-testa"><b>{{ i('pin', 's') }} Dove si trova</b>
       <small>{% if v.stato == 'in_viaggio' and v.movimento_aperto %}In viaggio verso {{ v.movimento_aperto.a_sede.nome }}{% elif v.sede %}{{ v.sede.nome }}{% if v.sede.dove %} · {{ v.sede.dove }}{% endif %}{% else %}Luogo non indicato{% endif %}</small></div>
-    {% if v.fuori_posto %}<p class="cv-avviso rosso">{{ i('attenzione', 's') }} Spostata senza DDT: un tocco l'ha trovata lontano dal suo luogo.</p>{% endif %}
+    {% if v.fuori_posto %}<p class="cv-avviso rosso">{{ i('attenzione', 's') }} Spostata senza DDT: una lettura l'ha trovata lontano dal suo luogo.</p>{% endif %}
     {% if tocco %}<p class="cv-dove"><b>Ultima posizione rilevata {{ tocco.at.strftime('%d/%m alle %H:%M') }}</b>
       <small>{{ tocco.utente.nome if tocco.utente else '' }}{% if tocco.precisione %} · precisione ±{{ tocco.precisione }} m{% endif %} · da lì va cercata</small></p>
     {% else %}<p class="pz-vuoto">Posizione nel piazzale non ancora rilevata: c'è solo quella del luogo.</p>{% endif %}

@@ -4,7 +4,7 @@
 {% block larghezza %}largo{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='idee.css', v=versione_statici) }}">{% endblock %}
 {% block contenuto %}
-{# 17/12/2026, demo nuove idee: registro delle Cornici VIN (accanto agli adesivi NFC) e stampa delle etichette. #}
+{# 17/12/2026, demo nuove idee: registro delle Cornici VIN (al posto degli adesivi NFC) e stampa delle etichette. #}
 <div class="pz pz-pagina">
   <header class="pz-pagina-testa"><div><h1 class="pz-h">Cornici VIN ed etichette</h1>
     <small>Adesivo sul parabrezza con il VIN stampato e il QR firmato, ed etichetta per le chiavi</small></div>
@@ -47,7 +47,7 @@
         </div>
         {% if senza %}<button class="pz-btn-scuro" type="submit">{{ i('scarica', 's') }} Prepara le etichette</button>{% endif %}
       </form>
-      <div class="pz-g"><div class="pz-g-testa"><b>Ultime letture</b><small>Ogni lettura vale come un tocco</small></div>
+      <div class="pz-g"><div class="pz-g-testa"><b>Ultime letture</b><small>Ogni lettura aggiorna posizione e stock</small></div>
         {% for x in letture %}
         <a class="cv-riga cv-riga-link" href="{{ url_for('idee.lettura', lettura_id=x.id) }}">
           <span class="cv-segno-piccolo {{ 'ok' if x.ok else 'no' }}" aria-hidden="true">{{ '✓' if x.ok else '!' }}</span>

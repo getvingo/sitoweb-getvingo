@@ -2223,6 +2223,7 @@ dialog.foglio form { padding: 16px 16px calc(20px + env(safe-area-inset-bottom))
   border: 2px solid var(--marchio-via); border-radius: var(--r-l); background: linear-gradient(160deg, var(--asfalto-2), var(--marchio-asfalto)); color: #fff;
   font: inherit; text-align: center; cursor: pointer; box-shadow: 0 10px 24px rgba(17, 23, 29, .25); }
 .tocca-adesivo b { font-size: var(--fs-20); }
+a.tocca-adesivo, a.tocca-adesivo:hover { text-decoration: none; color: #fff; }  /* 17/12/2026: Cornice VIN, link al lettore del QR */
 .tocca-adesivo small { font-size: var(--fs-14); opacity: .85; }
 /* 16/11/2026: contorno e cerchio con le onde nel verde via del marchio */
 .tocca-adesivo .onde-nfc { width: 64px; height: 64px; background: color-mix(in srgb, var(--marchio-via) 18%, transparent); color: var(--marchio-via); }

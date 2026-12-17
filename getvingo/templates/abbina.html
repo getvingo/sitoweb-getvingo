@@ -17,7 +17,7 @@
     <div class="na-testa-riga">
       <a class="na-chiudi" href="{{ url_for('main.home') if tag else url_for('main.piazzale') }}" aria-label="Esci senza salvare">{{ i('x') }}</a>
       <div class="na-testa-t"><b>Nuovo veicolo in stock</b>
-        <small>{% if tag %}{{ i('nfc', 's') }} Adesivo {{ tag.codice }} · nuovo{% else %}Da computer, con un adesivo libero{% endif %}</small></div>
+        <small>{% if tag %}{{ i('nfc', 's') }} Adesivo {{ tag.codice }} · nuovo{% elif cornice %}{{ i('qr', 's') }} Dopo il salvataggio stampi la sua Cornice VIN{% else %}Da computer, con un adesivo libero{% endif %}</small></div>
     </div>
     <div class="na-passi" aria-hidden="true"><span data-p="0">VIN</span><span data-p="1">Dati</span><span data-p="2">Salva</span></div>
   </header>
@@ -126,7 +126,7 @@
     <div class="na-righe" data-trovati></div>
 
     <div hidden data-campi>
-      {% if not tag %}
+      {% if not tag and not cornice %}
       <div class="na-campo" data-campo="tag" data-nome="Adesivo">
         <button type="button" class="na-riga" data-apri><span class="et">Adesivo</span><span class="val" data-val></span>{{ i('matita', 's') }}</button>
         <div class="na-scegli"><div class="na-scegli-t"><b>Adesivo da attaccare</b><small>il codice scritto sull'adesivo</small></div>
@@ -203,9 +203,9 @@
     <div class="na-azioni na-salva">
       <button type="button" class="na-manca-ancora" data-manca-ancora hidden>{{ i('attenzione', 's') }} <span></span></button>
       <div class="na-nu">
-        <button type="submit" name="condizione" value="nuovo" {{ 'disabled' if not tag and not tag_liberi }}>{{ i('brilla') }} Nuova</button>
-        <button type="submit" name="condizione" value="usato" class="usata" {{ 'disabled' if not tag and not tag_liberi }}>{{ i('contakm') }} Usata</button>
-        <button type="submit" name="condizione" value="importato" class="usata" {{ 'disabled' if not tag and not tag_liberi }}>{{ i('mondo') }} Importata</button>
+        <button type="submit" name="condizione" value="nuovo" {{ 'disabled' if not tag and not tag_liberi and not cornice }}>{{ i('brilla') }} Nuova</button>
+        <button type="submit" name="condizione" value="usato" class="usata" {{ 'disabled' if not tag and not tag_liberi and not cornice }}>{{ i('contakm') }} Usata</button>
+        <button type="submit" name="condizione" value="importato" class="usata" {{ 'disabled' if not tag and not tag_liberi and not cornice }}>{{ i('mondo') }} Importata</button>
       </div>
     </div>
   </section>

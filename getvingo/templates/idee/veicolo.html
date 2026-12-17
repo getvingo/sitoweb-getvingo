@@ -30,7 +30,7 @@
         <div><small>{{ i('cronometro', 's') }} Giorni in stock</small><b>{{ giorni if giorni is not none else '—' }}</b></div>
         <div><small>{{ i('brilla', 's') }} Preparazione</small><b>{{ (prep.avanzamento ~ '%') if prep else '—' }}</b></div>
         <div><small>{{ i('attenzione', 's') }} Danni aperti</small><b class="{{ 'rosso' if v.danni_aperti }}">{{ v.danni_aperti|length }}</b></div>
-        <div><small>{{ i('nfc', 's') }} Ultimo tocco</small><b>{{ tocco.at.strftime('%d/%m %H:%M') if tocco else '—' }}</b></div>
+        <div><small>{{ i('qr' if idea('cornice') else 'nfc', 's') }} Ultima lettura</small><b>{{ tocco.at.strftime('%d/%m %H:%M') if tocco else '—' }}</b></div>
       </div>
       <div class="pz-card pz-ve-info">
         <div class="pz-card-testa"><b>{{ i('doc', 's') }} Anagrafica</b><a href="{{ url_for('main.veicolo', veicolo_id=v.id) }}">Scheda completa</a></div>
@@ -69,7 +69,7 @@
         </div>
         <div class="pz-card"><div class="pz-card-testa"><b>{{ i('pin', 's') }} Dov'è</b>{% if v.lat is not none %}<small>{{ 'posizione del veicolo' if v.lat is not none else 'posizione del luogo' }}</small>{% endif %}</div>
           {% if lat is not none %}<div class="pz-mini-mappa-l" id="pz-mini-mappa" data-lat="{{ lat }}" data-lon="{{ lon }}" role="img" aria-label="Posizione del veicolo"></div>
-          {% else %}<p class="pz-vuoto">Posizione non ancora rilevata: tocca l'adesivo.</p>{% endif %}
+          {% else %}<p class="pz-vuoto">Posizione non ancora rilevata: leggi l'adesivo.</p>{% endif %}
         </div>
       </div>
       {% if storia %}

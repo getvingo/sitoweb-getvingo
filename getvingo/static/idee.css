@@ -557,3 +557,10 @@ b.rosso{color:var(--pz-rosso)}
 .pz :is(.pz-btn-scuro,.pz-btn-chiaro):disabled{opacity:.45;cursor:not-allowed}
 [data-cv-riprova]{font-size:14px;min-height:40px;padding:8px 16px;align-self:flex-start;border:1px solid var(--pz-filo)}
 .pz-campo input.pz-mono,.pz-campo textarea.pz-mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+
+/* 17/12/2026: lettore del QR dal vivo (Cornice VIN al posto dell'NFC) */
+.cv-scan{display:flex;flex-direction:column;gap:var(--sp-3,12px)}
+.cv-video{width:100%;max-height:min(60vh,480px);aspect-ratio:3/4;object-fit:cover;border-radius:12px;background:#11171D;display:none}
+.cv-scan.attivo .cv-video,.cv-video[data-inv-video]:not([hidden]){display:block}
+.cv-scan .pz-btn-scuro{min-height:48px;justify-content:center}
+.cv-oppure{margin-top:var(--sp-2,8px)}

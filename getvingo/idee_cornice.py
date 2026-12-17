@@ -81,6 +81,13 @@ def cornice_attiva(v):
             .order_by(CorniceVin.id.desc()).first())
 
 
+@bp.app_template_global("cornice_di")
+def cornice_di(v):
+    """La Cornice VIN del veicolo da mostrare al posto dell'adesivo NFC (solo nella demo nuove idee)."""
+    from .console import idea
+    return cornice_attiva(v) if v is not None and v.id and idea("cornice") else None
+
+
 def crea_cornice(v):
     c = CorniceVin(seriale=nuovo_seriale(), veicolo_id=v.id, vin=v.vin, creata_da_id=g.utente.id)
     db.session.add(c)
@@ -199,6 +206,33 @@ def _da_link(testo):
     return m.group(1).upper(), firma.upper()
 
 
+def veicolo_dal_qr(link):
+    """Il veicolo di una Cornice VIN certificata dal link del suo QR, con la firma giusta: (veicolo, errore).
+    Per il giro di Conta lo stock; una firma sbagliata conta come avviso sulla cornice."""
+    seriale, firma = _da_link(link)
+    c = CorniceVin.query.filter_by(seriale=seriale).first() if seriale else None
+    if c is None:
+        return None, "Cornice VIN non registrata da questo dealer."
+    if not hmac.compare_digest(firma, firma_cornice(c)):
+        c.avvisi += 1
+        db.session.commit()
+        return None, f"QR di {c.seriale} non valido: possibile copia."
+    if c.stato == "annullata":
+        return None, f"{c.seriale} è annullata: stampane una nuova."
+    if c.stato != "certificata":
+        return None, f"{c.seriale} non è ancora abbinata: fai prima il primo abbinamento con la foto."
+    v = Veicolo.query.filter_by(id=c.veicolo_id).first()
+    return (v, "") if v is not None else (None, "Veicolo non trovato.")
+
+
+def _per_il_partner(c):
+    """Il partner legge solo Cornici già certificate di veicoli che sono da lui o gli stanno arrivando."""
+    if g.utente.interno:
+        return True
+    from .routes import _tocco_aggiorna_posizione
+    return c is not None and c.stato == "certificata" and c.veicolo is not None and _tocco_aggiorna_posizione(c.veicolo)
+
+
 @bp.route("/leggi")
 def leggi():
     return render_template("idee/leggi.html", c=None, firma="", ia_attiva=ia.disponibile())
@@ -213,6 +247,8 @@ def cornice_link(seriale):
     if c is None:
         altra = CorniceVin.query.filter_by(seriale=seriale.upper()).execution_options(tutte_le_organizzazioni=True).first()
         abort(404, "Cornice VIN di un altro dealer." if altra else "Cornice VIN non registrata in Getvingo.")
+    if not _per_il_partner(c):
+        abort(404, "Questo veicolo non è da te.")
     return render_template("idee/leggi.html", c=c, firma=firma, firma_ok=hmac.compare_digest(firma, firma_cornice(c)),
                            ia_attiva=ia.disponibile(), STATI=CorniceVin.STATI)
 
@@ -263,6 +299,8 @@ def leggi_invia():
     if not seriale and letto and RE_SERIALE.fullmatch(letto["seriale"] or ""):
         seriale = letto["seriale"]
     c = CorniceVin.query.filter_by(seriale=seriale).first() if seriale else None
+    if c is not None and not _per_il_partner(c):
+        return jsonify(ok=False, errore="Questo veicolo non è da te: la Cornice la legge chi lo ha in carico."), 403
     lat, lon, acc = (request.form.get(k, type=float) for k in ("lat", "lon", "acc"))
     if not servizi.posizione_esatta(acc):
         lat = lon = acc = None
@@ -376,12 +414,17 @@ def leggi_invia():
     lettura.controlli = controlli
     db.session.add(lettura)
     db.session.commit()
+    if lettura.ok and lettura.tipo == "veloce" and request.form.get("subito"):
+        # dal lettore del QR: come dopo il tocco dell'adesivo, subito a cosa fare con il veicolo
+        return jsonify(ok=True, url=url_for("idee.lettura_continua", lettura_id=lettura.id))
     return jsonify(ok=lettura.ok, url=url_for("idee.lettura", lettura_id=lettura.id))
 
 
 @bp.route("/lettura/<int:lettura_id>")
 def lettura(lettura_id):
     x = LetturaCornice.query.filter_by(id=lettura_id).first_or_404()
+    if not g.utente.interno and x.utente_id != g.utente.id:
+        abort(404)
     return render_template("idee/lettura.html", x=x, c=x.cornice, v=x.veicolo, TAG_FASE=TAG_FASE, FASI=Veicolo.FASI)
 
 
@@ -398,6 +441,8 @@ def lettura_continua(lettura_id):
 @bp.route("/lettura/<int:lettura_id>/foto")
 def lettura_foto(lettura_id):
     x = LetturaCornice.query.filter_by(id=lettura_id).first_or_404()
+    if not g.utente.interno and x.utente_id != g.utente.id:
+        abort(404)
     if not x.foto:
         abort(404)
     return send_from_directory(current_app.config["FOTO_DIR"], x.foto, max_age=86400)

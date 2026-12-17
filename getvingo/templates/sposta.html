@@ -29,6 +29,7 @@
     {% if distanza is not none %}<span class="{{ 'ok-testo' if distanza <= raggio else 'attenzione-testo' }}">{{ i('pin', 's') }} {% if distanza <= raggio %}Confermata dalla posizione del tocco{% else %}Il tocco risulta a {{ '%.0f m'|format(distanza) if distanza < 1000 else ('%.1f km'|format(distanza / 1000))|replace('.', ',') }} da qui: il mittente resta {{ v.sede.nome }}{% endif %}</span>{% endif %}
   </div>
 </section>
+{% if not g.utente.interno %}<p class="tenue">{% if g.utente.puo('ddt_verso_partner') %}Puoi riportare il veicolo a una sede del dealer o mandarlo a un altro suo partner.{% else %}Puoi riportare il veicolo a una sede del dealer. Per mandarlo a un altro partner serve l'autorizzazione del dealer.{% endif %}</p>{% endif %}
 <form method="post" data-una-volta class="destinazioni">
   {{ csrf_input() }}{{ gps() }}
   {{ firma_dal_vivo('Firma del conducente', g.utente.nome, none, (g.utente.sede.nome if g.utente.sede else g.utente.organizzazione.nome)) }}
@@ -43,7 +44,7 @@
 </form>
 
 {# Destinazione che non c'è in elenco: si scrive e si parte lo stesso #}
-{% if v.fase != 'pronta' %}
+{% if v.fase != 'pronta' and g.utente.interno %}
 <form method="post" data-una-volta class="scheda destinazione-nuova">
   {{ csrf_input() }}
   {{ firma_dal_vivo('Firma del conducente', g.utente.nome, none, (g.utente.sede.nome if g.utente.sede else g.utente.organizzazione.nome)) }}

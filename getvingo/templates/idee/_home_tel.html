@@ -23,7 +23,8 @@
   </a>
 
   <div class="pz-rapidi">
-    <button type="button" class="pz-rapido primo" data-leggi-nfc>{{ i('nfc') }}<b>Tocca</b><small data-nfc-stato>l'adesivo</small></button>
+    {% if idea('cornice') %}<a class="pz-rapido primo" href="{{ url_for('idee.leggi', scan=1) }}">{{ i('qr') }}<b>Inquadra</b><small>il QR</small></a>
+    {% else %}<button type="button" class="pz-rapido primo" data-leggi-nfc>{{ i('nfc') }}<b>Tocca</b><small data-nfc-stato>l'adesivo</small></button>{% endif %}
     <a class="pz-rapido" href="{{ url_for('main.miei_ddt') }}">{{ i('doc') }}<b>DDT</b><small>{{ t.miei_ddt }} in corso</small>{% if t.miei_ddt %}<i class="pz-pallino"></i>{% endif %}</a>
     <a class="pz-rapido" href="{{ url_for('main.cerca') }}">{{ i('cerca') }}<b>Cerca</b><small>un veicolo</small></a>
     {% if idea('riepilogo') %}<a class="pz-rapido" href="{{ url_for('idee.riepilogo') }}">{{ i('matita') }}<b>Riepilogo</b><small>{{ (t.ritardi ~ ' in ritardo') if t.ritardi else 'di oggi' }}</small>{% if t.ritardi %}<i class="pz-pallino rosso"></i>{% endif %}</a>
@@ -39,7 +40,7 @@
       <span><b>{{ c.azione }}</b><small>{{ c.v.descrizione }} · …{{ (c.v.vin or '')[-8:] }}{% if c.dove %} · {{ c.dove }}{% endif %}</small></span>
     </a>
     {% else %}
-    <p class="pz-vuoto">Niente da fare per te adesso. Tocca l'adesivo di un veicolo per vedere cosa c'è da fare.</p>
+    <p class="pz-vuoto">Niente da fare per te adesso. {{ "Inquadra il QR dell'adesivo" if idea('cornice') else "Tocca l'adesivo" }} di un veicolo per vedere cosa c'è da fare.</p>
     {% endfor %}
   </div>
 
@@ -58,12 +59,13 @@
       <button type="submit" class="pz-btn-scuro">{{ i('check', 's') }} Salva la nota</button>
     </form>{% endif %}
     <div class="pz-griglia">
-      <button type="button" data-leggi-nfc>{{ i('nfc') }}<b>Tocca</b><small data-nfc-stato>l'adesivo</small></button>
+      {% if idea('cornice') %}<a href="{{ url_for('idee.leggi', scan=1) }}">{{ i('qr') }}<b>Inquadra</b><small>il QR</small></a>
+      {% else %}<button type="button" data-leggi-nfc>{{ i('nfc') }}<b>Tocca</b><small data-nfc-stato>l'adesivo</small></button>{% endif %}
       <a href="{{ url_for('main.cerca') }}">{{ i('cerca') }}<b>Cerca</b><small>un veicolo</small></a>
       <a href="{{ url_for('main.miei_ddt') }}">{{ i('doc') }}<b>I tuoi DDT</b><small>{{ t.miei_ddt }} in corso</small></a>
-      {% if idea('inventario') %}<a href="{{ url_for('idee.inventario') }}">{{ i('nfc') }}<b>Conta lo stock</b><small>giro a tocchi</small></a>{% endif %}
+      {% if idea('inventario') %}<a href="{{ url_for('idee.inventario') }}">{{ i('qr' if idea('cornice') else 'nfc') }}<b>Conta lo stock</b><small>{{ 'giro coi QR' if idea('cornice') else 'giro a tocchi' }}</small></a>{% endif %}
       {% if idea('consegne') %}<a href="{{ url_for('idee.consegne') }}">{{ i('chiave') }}<b>Consegne</b><small>verbale firmato</small></a>{% endif %}
-      {% if idea('cornice') %}<a href="{{ url_for('idee.leggi') }}">{{ i('foto') }}<b>Cornice VIN</b><small>foto o QR</small></a>{% endif %}
+      {% if idea('cornice') %}<a href="{{ url_for('idee.leggi') }}">{{ i('foto') }}<b>Primo abbinamento</b><small>foto della Cornice</small></a>{% endif %}
       {% if idea('ingresso_ddt') %}<a href="{{ url_for('idee.ingresso') }}">{{ i('doc') }}<b>DDT d'ingresso</b><small>bisarca arrivata</small></a>{% endif %}
     </div>
     {% if idea('riepilogo') %}<a class="pz-continua" href="{{ url_for('idee.riepilogo') }}"><span><b>Riepilogo di giornata</b><small>Già scritto dai dati di oggi e dalle tue note</small></span>{{ i('freccia') }}</a>{% endif %}

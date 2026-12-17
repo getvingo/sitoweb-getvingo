@@ -34,11 +34,11 @@
         </svg>
         <div class="pz-leg"><span><i class="pz-p verde"></i>Entrate in stock</span><span><i class="pz-p grigio"></i>Consegne</span></div>
       </div>
-      <div class="pz-g pz-scura"><div class="pz-g-testa"><b>Veicoli con l'adesivo</b><small>Si trovano in piazzale con un tocco</small></div>
+      <div class="pz-g pz-scura"><div class="pz-g-testa"><b>Veicoli con l'adesivo</b><small>{{ 'Cornice VIN certificata' if idea('cornice') else 'Si trovano in piazzale con un tocco' }}</small></div>
         {% set pct_ad = (100 * con_adesivo / n_stock)|round|int if n_stock else 0 %}
         <div class="pz-grande">{{ pct_ad }}%<small>{{ con_adesivo }} su {{ n_stock }}</small></div>
         <div class="pz-puntini" aria-hidden="true">{% for n in range(60) %}<i class="{{ 'pieno' if n < (pct_ad * 60 / 100)|round|int }}"></i>{% endfor %}</div>
-        <div class="pz-righe-s"><span>Tocchi degli adesivi in 30 giorni</span><b>{{ tocchi }}</b></div>
+        <div class="pz-righe-s"><span>Letture degli adesivi in 30 giorni</span><b>{{ tocchi }}</b></div>
       </div>
       <div class="pz-g"><div class="pz-g-testa"><b>Veicoli per stato</b><small>{{ n_stock }} oggi</small></div>
         {% set ordine = [('in_sede', 's1'), ('preparazione', 's2'), ('lavorazione', 's3'), ('in_viaggio', 's4'), ('pronta', 's5'), ('da_ritirare', 's6')] %}

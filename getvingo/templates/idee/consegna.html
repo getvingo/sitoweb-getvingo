@@ -27,7 +27,7 @@
       <a class="pz-btn-scuro" href="{{ url_for('idee.verbale_pdf', verbale_id=verbale.id) }}">{{ i('doc', 's') }} Scarica il verbale</a>
       {% if v.stato != 'consegnato' %}<a class="pz-btn-chiaro" href="{{ url_for('main.trova', veicolo_id=v.id) }}">Trova l'auto</a>{% endif %}
     </div>
-    {% if v.stato != 'consegnato' %}<p class="pz-nota">Per chiudere la consegna tocca l'adesivo del veicolo: si apre la schermata di consegna di sempre.</p>{% endif %}
+    {% if v.stato != 'consegnato' %}<p class="pz-nota">Per chiudere la consegna leggi l'adesivo del veicolo: si apre la schermata di consegna di sempre.</p>{% endif %}
   </div>
   {% endif %}
 

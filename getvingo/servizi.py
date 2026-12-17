@@ -179,6 +179,31 @@ def puo_emettere_dal_luogo(veicolo, utente):
     return account_del_luogo(veicolo.sede, utente) or rientro_sul_posto(veicolo, utente)
 
 
+# 17/12/2026, richiesta dell'utente: un partner lavorazioni manda i veicoli solo nella rete del dealer. Sempre
+# alle sedi del dealer e tra le sue sedi; a un altro partner (carrozzeria, officina, allestitore, altro) solo con
+# l'autorizzazione "ddt_verso_partner", spenta di base. Mai a clienti, esposizioni, concessionari o luoghi nuovi.
+def verso_altro_partner(utente):
+    return not utente.interno and utente.puo("ddt_verso_partner")
+
+
+def meta_permessa(utente, a_sede):
+    if utente.interno or a_sede is None:
+        return True
+    if a_sede.tipo == "propria" or a_sede.id in utente.sedi_ids:
+        return True
+    return a_sede.esterna and verso_altro_partner(utente)
+
+
+def controlla_meta(utente, a_sede_id):
+    a_sede = db.session.get(Sede, a_sede_id or 0)
+    if a_sede is not None and not meta_permessa(utente, a_sede):
+        if a_sede.esterna:
+            raise Vietato(f"Non puoi mandare veicoli a {a_sede.nome}: verso un altro partner del dealer serve "
+                          "l'autorizzazione del dealer. Riporta il veicolo a una sua sede.")
+        raise Vietato(f"Da partner i veicoli vanno solo alle sedi del dealer o agli altri suoi partner, "
+                      f"non a {a_sede.nome}.")
+
+
 # 13/12/2026, richiesta dell'utente: un'auto spostata senza DDT non riparte finché lo spostamento non è regolarizzato
 FUORI_POSTO_BLOCCA = ("{auto} risulta spostata senza DDT: l'ultima posizione rilevata è a {dist} da {luogo}. Prima "
                       "regolarizza lo spostamento (DDT a posteriori) o tocca l'adesivo dove si trova davvero.")
@@ -277,6 +302,7 @@ def crea_movimento(veicolo, dati, utente, firma_conducente=None, lat=None, lon=N
     # si confrontano gli oggetti, non gli id: l'id si aggiorna solo al salvataggio
     if veicolo.sede is not None and dati["a_sede_id"] == veicolo.sede.id:
         raise Vietato("La destinazione è il luogo in cui l'auto si trova già.")
+    controlla_meta(utente, dati["a_sede_id"])
     dati = _rendi_interno(dati, veicolo.sede)
     if verso_il_cliente(dati["a_sede_id"], dati.get("causale")):
         controlla_targa_consegna(veicolo)
@@ -376,6 +402,7 @@ def crea_ddt_multiplo(veicoli, dati, utente, firma_conducente=None, lat=None, lo
                           "da ritirare oppure la bolla la emette un altro account.")
     if origine is not None and dati["a_sede_id"] == origine.id:
         raise Vietato("La destinazione è il luogo in cui le auto si trovano già.")
+    controlla_meta(utente, dati["a_sede_id"])
     dati = _rendi_interno(dati, origine)
     if verso_il_cliente(dati["a_sede_id"], dati.get("causale")):
         for v in veicoli:
@@ -734,7 +761,7 @@ def destinazioni_rapide(veicolo, utente):
     sedi = Sede.query.filter(Sede.attiva.is_(True), Sede.id != (veicolo.sede_id or 0))
     if veicolo.fase == "pronta":
         sedi = sedi.filter(Sede.id == veicolo.consegna_sede_id)
-    sedi = sedi.order_by(Sede.tipo != "propria", Sede.tipo, Sede.nome).all()
+    sedi = [s for s in sedi.order_by(Sede.tipo != "propria", Sede.tipo, Sede.nome).all() if meta_permessa(utente, s)]
     uso = dict(db.session.query(Movimento.a_sede_id, func.count())
                .filter(Movimento.partenza_utente_id == utente.id).group_by(Movimento.a_sede_id).all())
     preferite = sorted((s for s in sedi if uso.get(s.id)), key=lambda s: -uso[s.id])[:4]
@@ -754,7 +781,7 @@ def destinazioni_ordinate(veicolo, utente):
     sedi = Sede.query.filter(Sede.attiva.is_(True), Sede.id != (veicolo.sede_id or 0))
     if veicolo.fase == "pronta":
         sedi = sedi.filter(Sede.id == veicolo.consegna_sede_id)
-    sedi = sedi.all()
+    sedi = [s for s in sedi.all() if meta_permessa(utente, s)]
     storia = (db.session.query(Movimento.a_sede_id, Veicolo.marca, Veicolo.modello, Veicolo.tipologia,
                                Movimento.partenza_utente_id)
               .join(Veicolo, Movimento.veicolo_id == Veicolo.id)

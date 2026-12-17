@@ -248,11 +248,43 @@
   setInterval(function () { if (!document.hidden) ricarica(); }, 8000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) location.reload(); });
   if (!btn) return;
-  if (!('NDEFReader' in window)) { btn.hidden = true; return; }
   var ultimo = {}, posizione = {};
-  if (navigator.geolocation) navigator.geolocation.watchPosition(function (p) {
-    posizione = { lat: p.coords.latitude, lon: p.coords.longitude, acc: Math.round(p.coords.accuracy) };
-  }, function () {}, { enableHighAccuracy: true, maximumAge: 5000 });
+  var conGps = function () {
+    if (navigator.geolocation) navigator.geolocation.watchPosition(function (p) {
+      posizione = { lat: p.coords.latitude, lon: p.coords.longitude, acc: Math.round(p.coords.accuracy) };
+    }, function () {}, { enableHighAccuracy: true, maximumAge: 5000 });
+  };
+  var registra = function (link, serie) {
+    var dati = new URLSearchParams({ link: link, serie: serie || '' });
+    if (posizione.lat) { dati.set('lat', posizione.lat); dati.set('lon', posizione.lon); dati.set('acc', posizione.acc); }
+    fetch(btn.dataset.url, { method: 'POST', headers: { 'X-CSRF': window.DOVIN_CSRF || '' }, body: dati, credentials: 'same-origin' })
+      .then(function (r) { return r.json(); }).then(function (j) {
+        if (!j.ok) { if (stato) stato.textContent = j.errore; if (navigator.vibrate) navigator.vibrate([60, 60, 60]); return; }
+        if (navigator.vibrate) navigator.vibrate(j.atteso ? 40 : [40, 80, 40]);
+        if (stato) stato.textContent = (j.atteso ? '✓ ' : '⚠ atteso altrove · ') + j.veicolo + ' …' + j.vin + ' · ' + j.trovati + ' di ' + j.attesi;
+        aggiornaNumeri(j); ricarica();
+      }).catch(function () { if (stato) stato.textContent = 'Lettura non salvata: controlla la rete.'; });
+  };
+  // 17/12/2026: con la Cornice VIN si inquadrano i QR, uno dopo l'altro, con la fotocamera sempre accesa
+  if (btn.hasAttribute('data-inv-qr')) {
+    var video = document.querySelector('[data-inv-video]'), stop = null;
+    btn.addEventListener('click', function () {
+      if (stop) { stop(); stop = null; video.hidden = true; btn.textContent = 'Inquadra i QR'; return; }
+      conGps();
+      video.hidden = false; btn.textContent = 'Spegni la fotocamera';
+      if (stato) stato.textContent = 'Inquadra il QR di un adesivo dopo l’altro.';
+      stop = window.getvingoScansionaQr(video, function (testo) {
+        if (!window.getvingoQrCornice(testo)) { if (stato) stato.textContent = 'Questo QR non è di una Cornice VIN.'; return false; }
+        if (ultimo[testo] && Date.now() - ultimo[testo] < 6000) return false;  // lo stesso QR ancora inquadrato
+        ultimo[testo] = Date.now();
+        registra(testo);
+        return false;  // la fotocamera resta accesa per il prossimo
+      }, function (msg) { if (stato) stato.textContent = msg; video.hidden = true; stop = null; btn.textContent = 'Inquadra i QR'; });
+    });
+    return;
+  }
+  if (!('NDEFReader' in window)) { btn.hidden = true; return; }
+  conGps();
   btn.addEventListener('click', function () {
     var lettore = new NDEFReader();
     lettore.scan().then(function () {
@@ -266,15 +298,7 @@
         var chiave = link || e.serialNumber;
         if (ultimo[chiave] && Date.now() - ultimo[chiave] < 4000) return;  // lo stesso adesivo letto due volte di fila
         ultimo[chiave] = Date.now();
-        var dati = new URLSearchParams({ link: link, serie: e.serialNumber || '' });
-        if (posizione.lat) { dati.set('lat', posizione.lat); dati.set('lon', posizione.lon); dati.set('acc', posizione.acc); }
-        fetch(btn.dataset.url, { method: 'POST', headers: { 'X-CSRF': window.DOVIN_CSRF || '' }, body: dati, credentials: 'same-origin' })
-          .then(function (r) { return r.json(); }).then(function (j) {
-            if (!j.ok) { if (stato) stato.textContent = j.errore; if (navigator.vibrate) navigator.vibrate([60, 60, 60]); return; }
-            if (navigator.vibrate) navigator.vibrate(j.atteso ? 40 : [40, 80, 40]);
-            if (stato) stato.textContent = (j.atteso ? '✓ ' : '⚠ atteso altrove · ') + j.veicolo + ' …' + j.vin + ' · ' + j.trovati + ' di ' + j.attesi;
-            aggiornaNumeri(j); ricarica();
-          }).catch(function () { if (stato) stato.textContent = 'Tocco non salvato: controlla la rete.'; });
+        registra(link, e.serialNumber);
       };
     }).catch(function (err) { if (stato) stato.textContent = 'Lettura non avviata: ' + (err && err.message || err); });
   });

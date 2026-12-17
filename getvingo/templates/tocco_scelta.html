@@ -168,7 +168,7 @@
     {% endfor %}
   </div>
   {% if proposte|length > 4 %}<button type="button" class="btn pieno vedi-tutte" data-vedi-tutte>Vedi tutte le destinazioni ({{ proposte|length }})</button>{% endif %}
-  <a class="btn-link altra-destinazione" href="{{ url_for('main.sposta', veicolo_id=v.id) }}">+ Non è in elenco? Nuova destinazione</a>
+  {% if g.utente.interno %}<a class="btn-link altra-destinazione" href="{{ url_for('main.sposta', veicolo_id=v.id) }}">+ Non è in elenco? Nuova destinazione</a>{% endif %}
 
   <dialog class="foglio" id="foglio-partenza" aria-labelledby="foglio-titolo">
     <form method="post" action="{{ url_for('main.sposta', veicolo_id=v.id) }}" data-una-volta>

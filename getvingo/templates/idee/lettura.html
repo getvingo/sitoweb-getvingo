@@ -31,7 +31,7 @@
       <small>{{ 'Uno dei controlli non è riuscito: rifai la foto o, se l’adesivo è rovinato, annullalo e stampane uno nuovo.' if x.tipo == 'primo' else 'Controlla i punti segnati e riprova.' }}</small></div>
     {% endif %}
     <div class="cv-azioni">
-      {% if x.ok %}<a class="pz-btn-scuro" href="{{ url_for('idee.lettura_continua', lettura_id=x.id) }}">{{ i('freccia', 's') }} Continua come dopo un tocco</a>
+      {% if x.ok %}<a class="pz-btn-scuro" href="{{ url_for('idee.lettura_continua', lettura_id=x.id) }}">{{ i('freccia', 's') }} Continua: cosa fai col veicolo</a>
       <a class="pz-btn-chiaro" href="{{ url_for('main.veicolo', veicolo_id=v.id) }}">Apri scheda auto</a>
       {% else %}<a class="pz-btn-scuro" href="{{ url_for('idee.cornice_link', seriale=c.seriale) if c and c.stato != 'annullata' else url_for('idee.leggi') }}">{{ i('foto', 's') }} Riprova</a>
       {% if c and c.stato != 'annullata' and g.utente.interno %}

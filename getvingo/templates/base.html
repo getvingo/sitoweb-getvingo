@@ -46,6 +46,7 @@
   <symbol id="i-utente" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
   <symbol id="i-chiave" viewBox="0 0 24 24"><path d="M15 4a5 5 0 0 0-4.6 6.9L4 17.3V20h2.7l6.4-6.4A5 5 0 0 0 20 9l-3 1-2-2 1-3z"/></symbol>
   <symbol id="i-nfc" viewBox="0 0 24 24"><path d="M6 8.5a5 5 0 0 1 0 7M9.5 6a9 9 0 0 1 0 12M13 4a12 12 0 0 1 0 16"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2zM16 16h2v2h-2z"/></symbol>
   <symbol id="i-foto" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
   <symbol id="i-sede" viewBox="0 0 24 24"><path d="M4 21V5l8-3 8 3v16M9 21v-5h6v5M8 9h1M15 9h1M8 13h1M15 13h1"/></symbol>
   <symbol id="i-contakm" viewBox="0 0 24 24"><path d="M4.6 17.5a9 9 0 1 1 14.8 0"/><path d="M12 14l4-4.5"/><circle cx="12" cy="14" r="1.4"/><path d="M8.5 19.5h7"/></symbol>
@@ -153,11 +154,11 @@
     {% if idea('numeri') %}<a href="{{ url_for('idee.numeri') }}" class="{{ pc }} {{ 'attivo' if ep == 'idee.numeri' }}">{{ i('barre') }}<span>Numeri</span></a>{% endif %}
     {% if idea('stock_fermo') %}<a href="{{ url_for('idee.stock_fermo') }}" class="{{ pc }} {{ 'attivo' if ep == 'idee.stock_fermo' }}">{{ i('cronometro') }}<span>Stock che invecchia</span></a>{% endif %}
     {% if idea('partner') %}<a href="{{ url_for('idee.partner') }}" class="{{ pc }} {{ 'attivo' if ep in ('idee.partner', 'idee.partner_scheda') }}">{{ i('gestione') }}<span>Pagella dei partner</span></a>{% endif %}
-    {% if idea('inventario') %}<a href="{{ url_for('idee.inventario') }}" class="{{ 'attivo' if ep in ('idee.inventario', 'idee.inventario_esito') }}">{{ i('nfc') }}<span>Conta lo stock</span></a>{% endif %}
+    {% if idea('inventario') %}<a href="{{ url_for('idee.inventario') }}" class="{{ 'attivo' if ep in ('idee.inventario', 'idee.inventario_esito') }}">{{ i('qr' if idea('cornice') else 'nfc') }}<span>Conta lo stock</span></a>{% endif %}
     {% if idea('consegne') %}<a href="{{ url_for('idee.consegne') }}" class="{{ 'attivo' if ep in ('idee.consegne', 'idee.consegna') }}">{{ i('chiave') }}<span>Giro delle consegne</span></a>{% endif %}
     {% if idea('veicolo') %}<a href="{{ url_for('idee.veicolo') }}" class="{{ pc }} {{ 'attivo' if ep == 'idee.veicolo' }}">{{ i('auto') }}<span>Veicolo</span></a>{% endif %}
     {% if idea('riepilogo') %}<a href="{{ url_for('idee.riepilogo') }}" class="{{ 'attivo' if ep == 'idee.riepilogo' }}">{{ i('matita') }}<span>Riepilogo di giornata</span></a>{% endif %}
-    {% if idea('cornice') %}<a href="{{ url_for('idee.leggi') }}" class="{{ 'attivo' if ep in ('idee.leggi', 'idee.cornice_link', 'idee.lettura') }}">{{ i('foto') }}<span>Leggi la Cornice VIN</span></a>
+    {% if idea('cornice') %}<a href="{{ url_for('idee.leggi') }}" class="{{ 'attivo' if ep in ('idee.leggi', 'idee.cornice_link', 'idee.lettura') }}">{{ i('qr') }}<span>Inquadra il QR</span></a>
     <a href="{{ url_for('idee.cornici') }}" class="{{ pc }} {{ 'attivo' if ep in ('idee.cornici', 'idee.etichette') }}">{{ i('auto') }}<span>Cornici VIN ed etichette</span></a>{% endif %}
     {% if idea('ingresso_ddt') %}<a href="{{ url_for('idee.ingresso') }}" class="{{ 'attivo' if ep in ('idee.ingresso', 'idee.ingresso_scheda') }}">{{ i('doc') }}<span>DDT d'ingresso</span></a>{% endif %}{% endif %}
     {% else %}
@@ -311,8 +312,10 @@
       <p>Dal telefono trovi i dealer, i loro account, le proposte e le rate.</p>
       <a class="btn primario" href="{{ url_for('piattaforma.indice') }}">{{ i('home', 's') }} Panoramica</a>
       {% else %}
-      <p>Dal telefono tocca l'adesivo di un'auto oppure cercala.</p>
-      <a class="btn primario" href="{{ url_for('main.home') }}">{{ i('nfc', 's') }} Tocca un'auto</a>
+      {% if idea('cornice') %}<p>Dal telefono inquadra il QR dell'adesivo di un veicolo oppure cercalo.</p>
+      <a class="btn primario" href="{{ url_for('idee.leggi', scan=1) }}">{{ i('qr', 's') }} Inquadra un veicolo</a>
+      {% else %}<p>Dal telefono tocca l'adesivo di un'auto oppure cercala.</p>
+      <a class="btn primario" href="{{ url_for('main.home') }}">{{ i('nfc', 's') }} Tocca un'auto</a>{% endif %}
       {% if g.utente.interno %}<a class="btn" href="{{ url_for('main.cerca') }}">{{ i('cerca', 's') }} Cerca un'auto</a>{% endif %}
       {% endif %}
     </section>

@@ -1904,6 +1904,8 @@ def sposta(veicolo_id):
         if lat is None:  # il telefono non ha ancora risposto: vale la posizione appena rilevata al tocco
             lat, lon = v.lat, v.lon
         try:
+            if nuova and not g.utente.interno:  # 17/12/2026: il partner resta nella rete del dealer
+                raise Vietato("Da partner scegli una sede del dealer o uno dei suoi partner.")
             if nuova:
                 sede = servizi.destinazione_scritta(request.form["nuova_destinazione"], request.form.get("tipo"))
             else:
@@ -2143,7 +2145,10 @@ def _targa_insolita():
 @bp.route("/piazzale/nuova", methods=["GET", "POST"])
 @solo_interni
 def nuova_auto():
-    """Auto nuova in stock: entra solo abbinata al suo adesivo NFC (scelto tra quelli liberi)."""
+    """Auto nuova in stock: entra solo abbinata al suo adesivo NFC (scelto tra quelli liberi). Nella demo nuove
+    idee con la Cornice VIN (17/12/2026) entra senza NFC: riceve la sua Cornice e si va a stampare le etichette."""
+    from .console import idea
+    cornice = idea("cornice")
     sedi = Sede.query.filter_by(attiva=True, tipo="propria").order_by(Sede.nome).all()
     # 09/12/2026: abbinamento definitivo, si scelgono solo adesivi mai stati su un telaio
     liberi = Tag.query.filter(Tag.veicolo_id.is_(None), or_(Tag.primo_vin.is_(None), Tag.primo_vin == ""),
@@ -2159,11 +2164,11 @@ def nuova_auto():
             flash(_manca_km(condizione), "errore")
         elif _manca_targa(condizione):
             flash(_manca_targa(condizione), "errore")
-        elif tag is None:
+        elif tag is None and not cornice:
             flash("Scegli l'adesivo NFC da attaccare all'auto: senza adesivo l'auto non entra in stock.", "errore")
         elif not vin_mod.valido(vin):
             flash("VIN non valido: servono 17 caratteri (lettere I, O, Q non ammesse).", "errore")
-        elif servizi.blocco_telaio(tag, vin):
+        elif tag is not None and servizi.blocco_telaio(tag, vin):
             flash(servizi.blocco_telaio(tag, vin), "errore")
         elif Veicolo.query.filter_by(vin=vin).filter(Veicolo.sede_id.isnot(None)).first():
             flash("Questo VIN è già in Getvingo.", "errore")
@@ -2192,15 +2197,23 @@ def nuova_auto():
             if errore:
                 db.session.rollback()
                 flash(errore, "errore")
-                return render_template("abbina.html", tag=None, sedi=sedi, tag_liberi=liberi, form=request.form)
-            servizi.abbina_tag(tag, v, g.utente)
+                return render_template("abbina.html", tag=None, sedi=sedi, tag_liberi=liberi, form=request.form, cornice=cornice)
+            if tag is not None:
+                servizi.abbina_tag(tag, v, g.utente)
             servizi.registra_evento(v, "inserimento", g.utente, *_coord())
+            if tag is None:  # demo nuove idee: la Cornice VIN al posto dell'adesivo NFC
+                from .idee_cornice import assicura_cornice
+                db.session.flush()
+                cv = assicura_cornice(v)
             db.session.commit()
             marchi.assicura(v.marca)  # marca nuova: il logo si scarica da solo
+            if tag is None:
+                flash(f"{v.descrizione} aggiunta allo stock con la Cornice VIN {cv.seriale}: stampala e applicala.", "ok")
+                return redirect(url_for("idee.etichette", v=v.id))
             flash(f"{v.descrizione} aggiunta allo stock con l'adesivo {tag.codice}.", "ok")
             return redirect(url_for("main.veicolo", veicolo_id=v.id))
-        return render_template("abbina.html", tag=None, sedi=sedi, tag_liberi=liberi, form=request.form)
-    return render_template("abbina.html", tag=None, sedi=sedi, tag_liberi=liberi, form={})
+        return render_template("abbina.html", tag=None, sedi=sedi, tag_liberi=liberi, form=request.form, cornice=cornice)
+    return render_template("abbina.html", tag=None, sedi=sedi, tag_liberi=liberi, form={}, cornice=cornice)
 
 
 @bp.route("/veicolo/<int:veicolo_id>/modifica", methods=["GET", "POST"])
