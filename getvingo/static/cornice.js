@@ -209,15 +209,48 @@
         })).then(function (pronti) { file = file.concat(pronti).slice(0, 10); mostra(); });
       });
     });
+    // 18/12/2026: senza assistente le foto le legge il telefono (Tesseract, come il lettore del VIN) e al server
+    // arriva il testo; i PDF vanno al server, che legge il loro testo
+    var senzaIa = d.hasAttribute('data-cv-senza-ia');
+    var TESSERACT = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+    var caricaOcr = function () {
+      if (window.Tesseract) return Promise.resolve();
+      return new Promise(function (ok, no) {
+        var sc = document.createElement('script'); sc.src = TESSERACT; sc.onload = ok;
+        sc.onerror = function () { no(new Error('Lettore del testo non scaricato: controlla la rete e riprova.')); };
+        document.head.appendChild(sc);
+      });
+    };
+    var leggiFoto = function (foto) {
+      if (!senzaIa || !foto.length) return Promise.resolve('');
+      return caricaOcr().then(function () { return Tesseract.createWorker('eng'); }).then(function (w) {
+        return w.setParameters({ tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/-.: ' }).then(function () {
+          var testi = [];
+          return foto.reduce(function (p, x, k) {
+            return p.then(function () {
+              st.textContent = 'Leggo la pagina ' + (k + 1) + ' di ' + foto.length + ' sul telefono…';
+              return w.recognize(x).then(function (r) { testi.push(r.data.text || ''); });
+            });
+          }, Promise.resolve()).then(function () { w.terminate(); return testi.join('\n'); });
+        });
+      });
+    };
     d.addEventListener('submit', function (e) {
       e.preventDefault();
       var dati = new FormData();
       dati.append('sede_id', d.querySelector('[name=sede_id]').value);
-      file.forEach(function (x, k) { dati.append('file', x, x.name || (x.type === 'application/pdf' ? 'ddt.pdf' : 'pagina-' + (k + 1) + '.jpg')); });
+      var foto = file.filter(function (x) { return x.type !== 'application/pdf'; });
+      file.forEach(function (x, k) {
+        if (senzaIa && x.type !== 'application/pdf') return;  // la foto resta sul telefono: va solo il testo letto
+        dati.append('file', x, x.name || (x.type === 'application/pdf' ? 'ddt.pdf' : 'pagina-' + (k + 1) + '.jpg'));
+      });
       go.disabled = true; go.classList.add('in-corso');
       st.classList.remove('errore');
-      st.textContent = 'Leggo il DDT: di solito servono 10–30 secondi…';
-      invia(d.action, dati).then(function (j) { location.href = j.url; }).catch(function (err) {
+      st.textContent = senzaIa ? 'Leggo il DDT…' : 'Leggo il DDT: di solito servono 10–30 secondi…';
+      leggiFoto(foto).then(function (testo) {
+        if (senzaIa) { dati.append('testo', testo); dati.append('senza_ia', '1'); st.textContent = 'Cerco i telai…'; }
+        return invia(d.action, dati);
+      }).then(function (j) { location.href = j.url; }).catch(function (err) {
         go.disabled = false; go.classList.remove('in-corso');
         st.textContent = err.message; st.classList.add('errore');
       });

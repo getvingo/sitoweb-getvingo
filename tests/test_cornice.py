@@ -203,6 +203,46 @@ class TestCorniceVin(Base):
         with self.app.app_context():
             self.assertEqual(self._q(IngressoDdt).count(), 2)
 
+    def test_ingresso_senza_assistente_da_pdf_e_foto(self):
+        # 18/12/2026: DDT d'ingresso senza IA: testo del PDF letto dal server, testo delle foto letto dal telefono
+        import io
+        from reportlab.pdfgen import canvas
+        from getvingo import ia
+        from getvingo.models import IngressoDdt
+        sede = self._sede()
+        self.assertIn("Senza assistente", self.c.get("/nuove-idee/ingresso").get_data(as_text=True))
+        b = io.BytesIO()
+        cv = canvas.Canvas(b)
+        for k, riga in enumerate(("DDT N. 77/A del 18/12/2026", "1 ZFA31200000A12345 FIAT 500", "2 VF1RJA00 968123456 CLIO",
+                                  "Cod. articolo 12345678901234567")):
+            cv.drawString(40, 800 - 20 * k, riga)
+        cv.save()
+        with mock.patch.object(ia, "disponibile", return_value=False):
+            j = self.c.post("/nuove-idee/ingresso/leggi", data={"sede_id": sede, "file": (io.BytesIO(b.getvalue()), "ddt.pdf")},
+                            content_type="multipart/form-data").get_json()
+            self.assertTrue(j["ok"], j)
+            pagina = self.c.get(j["url"]).get_data(as_text=True)
+            self.assertIn("ZFA31200000A12345", pagina)
+            self.assertIn("VF1RJA00968123456", pagina)
+            self.assertNotIn("12345678901234567", pagina)
+            with self.app.app_context():
+                x = self._q(IngressoDdt).order_by(IngressoDdt.id.desc()).first()
+                self.assertEqual((x.origine, x.numero, len(x.righe)), ("pdf", "77/A", 2))
+                self.assertEqual(x.righe[0]["marca"], "Fiat")
+            # foto: arriva solo il testo letto dal telefono
+            j = self.c.post("/nuove-idee/ingresso/leggi", data={"sede_id": sede, "senza_ia": "1",
+                                                                  "testo": "TELAIO WVWZZZ AW ZRU 123456\nnient'altro"}).get_json()
+            self.assertTrue(j["ok"], j)
+            self.assertIn("WVWZZZAWZRU123456", self.c.get(j["url"]).get_data(as_text=True))
+            # PDF scansionato (senza testo) e foto illeggibile: errore che dice cosa fare
+            vuoto = io.BytesIO()
+            canvas.Canvas(vuoto).save()
+            j = self.c.post("/nuove-idee/ingresso/leggi", data={"sede_id": sede, "file": (io.BytesIO(vuoto.getvalue()), "s.pdf")},
+                            content_type="multipart/form-data").get_json()
+            self.assertIn("scansione senza testo", j["errore"])
+            j = self.c.post("/nuove-idee/ingresso/leggi", data={"sede_id": sede, "senza_ia": "1", "testo": "illeggibile"}).get_json()
+            self.assertIn("Non trovo telai validi", j["errore"])
+
     def test_idee_spente_e_fuori_dalla_demo(self):
         self.c.post("/piattaforma/torna")
         for k in ("cornice", "ingresso_ddt", "bindella"):

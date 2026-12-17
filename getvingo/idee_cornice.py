@@ -18,6 +18,7 @@ import base64
 import hashlib
 import hmac
 import os
+import io
 import re
 import secrets
 import time
@@ -496,12 +497,88 @@ def ingresso():
                            sede_id=getattr(getattr(g.utente, "sede_lavoro", None), "id", None))
 
 
+# ---- 18/12/2026, richiesta dell'utente: DDT d'ingresso anche senza assistente IA ("si, con foto o pdf").
+# PDF col testo: lo legge il server (pypdf). Foto: il testo lo legge il telefono (OCR Tesseract, come il lettore del
+# VIN) e arriva qui come "testo". Dai testi si tengono solo i telai validi: 17 caratteri, costruttore noto o cifra di
+# controllo giusta; marca e alimentazione dal VIN, il resto si completa nella tabella di controllo.
+RE_NUMERO_DDT = re.compile(r"(?:D\.?D\.?T\.?|DOCUMENTO DI TRASPORTO|BOLLA)[^\n]{0,25}?N(?:UM(?:ERO)?|R)?[°º.:]*\s*([A-Z0-9][A-Z0-9/\-]{0,19})")
+
+
+def testo_dei_pdf(parti):
+    """Testo delle pagine dei PDF. Ritorna (testo, quanti PDF senza testo: scansioni fatte come immagine)."""
+    from pypdf import PdfReader
+    pezzi, senza = [], 0
+    for dati, tipo in parti:
+        if tipo != "application/pdf":
+            continue
+        try:
+            t = "\n".join((pag.extract_text() or "") for pag in PdfReader(io.BytesIO(dati)).pages[:20])
+        except Exception:  # noqa: BLE001 — PDF rovinato o protetto: come se non avesse testo
+            t = ""
+        if len(re.sub(r"\s", "", t)) < 20:
+            senza += 1
+        pezzi.append(t)
+    return "\n".join(pezzi), senza
+
+
+def _vin_credibile(vin):
+    if not vin_mod.valido(vin):
+        return None
+    if vin_mod.controllo_obbligatorio(vin) and not vin_mod.controllo_ok(vin):
+        return vin_mod.correggi_ocr(vin)
+    if vin_mod.controllo_ok(vin) or vin_mod.marca_da_vin(vin):
+        return vin
+    return None
+
+
+def telai_dal_testo(testo):
+    """Telai trovati in un testo (PDF o OCR), nell'ordine, senza doppioni. Anche spezzati in 2–4 pezzi sulla riga."""
+    trovati = []
+    for riga in (testo or "").upper().splitlines():
+        pezzi = [p for p in re.split(r"[\s|;,:]+", riga) if p]
+        pezzi = [re.sub(r"[^A-Z0-9]", "", p) for p in pezzi]
+        for i in range(len(pezzi)):
+            for n in (1, 2, 3, 4):
+                cand = "".join(pezzi[i:i + n])
+                if len(cand) > 17:
+                    break
+                if len(cand) == 17:
+                    vin = _vin_credibile(vin_mod.normalizza(cand))
+                    if vin and vin not in trovati:
+                        trovati.append(vin)
+                    break
+    return trovati
+
+
+def _ingresso_senza_ia(parti, testo_ocr):
+    testo_pdf, scansioni = testo_dei_pdf(parti)
+    testo = testo_pdf + "\n" + (testo_ocr or "")
+    vins = telai_dal_testo(testo)[:MAX_RIGHE_DDT]
+    m = RE_NUMERO_DDT.search(testo.upper())
+    nota = "Letto senza assistente: controlla i telai e completa modello, versione e colore."
+    if scansioni:
+        nota += f" {scansioni} PDF erano scansioni senza testo: per quelli fotografa le pagine."
+    return {"veicoli": [{"vin": v, "sicuro": vin_mod.controllo_ok(v)} for v in vins], "mittente": "",
+            "numero": m.group(1) if m else "", "data": "", "nota": nota, "scansioni": scansioni}
+
+
 @bp.route("/ingresso/leggi", methods=["POST"])
 def ingresso_leggi():
     parti = []
     for f in request.files.getlist("file")[:10]:
         if f and f.filename:
             parti.append((f.read(), (f.mimetype or "").lower()))
+    testo_ocr = (request.form.get("testo") or "")[:200000]
+    if not ia.disponibile() or request.form.get("senza_ia"):
+        letto = _ingresso_senza_ia(parti, testo_ocr)
+        if not letto["veicoli"]:
+            if letto["scansioni"]:
+                errore = "Il PDF è una scansione senza testo: fotografa le pagine con la tabella dei veicoli."
+            else:
+                errore = ("Non trovo telai validi. Fotografa la pagina dritta, intera e ben illuminata, "
+                          "oppure scrivi o incolla i telai qui sotto.")
+            return jsonify(ok=False, errore=errore), 400
+        return _salva_ingresso(parti, letto, origine="pdf" if any(t == "application/pdf" for _, t in parti) else "foto")
     try:
         letto = ia.leggi_ddt_ingresso(parti)
     except ia.ErroreIA as e:
@@ -517,7 +594,16 @@ def ingresso_leggi():
     if not righe:
         return jsonify(ok=False, errore=letto["nota"] or "Nel documento non trovo telai: controlla che si legga la tabella dei veicoli."), 400
     pdf = any(t == "application/pdf" for _, t in parti)
-    x = IngressoDdt(utente_id=g.utente.id, sede_id=_sede_scelta(), origine="pdf" if pdf else "foto",
+    return _salva_ingresso(parti, letto, righe=righe, origine="pdf" if pdf else "foto")
+
+
+def _salva_ingresso(parti, letto, righe=None, origine="foto"):
+    if righe is None:
+        righe = _righe_da_vin([x["vin"] for x in letto["veicoli"]])
+        sicuri = {x["vin"]: x["sicuro"] for x in letto["veicoli"]}
+        for r in righe:
+            r["sicuro"] = sicuri.get(r["vin"], True)
+    x = IngressoDdt(utente_id=g.utente.id, sede_id=_sede_scelta(), origine=origine,
                     mittente=letto["mittente"], numero=letto["numero"], data_documento=letto["data"], righe=righe,
                     nota=letto["nota"])
     db.session.add(x)

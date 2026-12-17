@@ -19,8 +19,8 @@
 
   <div class="pz-grafici pz-grafici-2">
     <div class="cv-colonna">
-      {% if ia_attiva %}
-      <form class="pz-g pz-modulo" method="post" action="{{ url_for('idee.ingresso_leggi') }}" data-cv-ingresso>
+      {# 18/12/2026: anche senza assistente (testo dei PDF letto dal server, foto lette dal telefono con l'OCR) #}
+      <form class="pz-g pz-modulo" method="post" action="{{ url_for('idee.ingresso_leggi') }}" data-cv-ingresso{{ ' data-cv-senza-ia' if not ia_attiva }}>
         <div class="pz-g-testa"><b>Fotografa il DDT</b><small>Tutte le pagine con la tabella dei veicoli, oppure il PDF ricevuto per email</small></div>
         {{ scegli_sede('sede-foto') }}
         <div class="cv-azioni">
@@ -30,14 +30,14 @@
         <ul class="cv-file-elenco" data-cv-file></ul>
         <p class="cv-stato" role="status" aria-live="polite" data-cv-stato></p>
         <button class="pz-btn-scuro" type="submit" data-cv-invia disabled>{{ i('check', 's') }} Leggi i telai</button>
+        {% if ia_attiva %}
         <small>L'assistente legge telai, marca, modello, versione e colore: li controlli tu prima di confermare.</small>
+        {% else %}
+        <small>Senza assistente: il PDF si legge dal suo testo, le foto le legge il telefono. Si tengono solo i telai validi (marca e alimentazione dal telaio); modello, versione e colore li completi nella tabella. Foto dritta, intera e ben illuminata.</small>
+        {% endif %}
       </form>
-      {% else %}
-      <div class="pz-g"><div class="pz-g-testa"><b>Fotografa il DDT</b><small>Serve l'assistente (ANTHROPIC_API_KEY su Render): oggi non è attivo</small></div>
-        <p class="pz-vuoto">Intanto scrivi i telai qui sotto o prova con il DDT di esempio.</p></div>
-      {% endif %}
 
-      <details class="pz-g cv-ripiega" {{ 'open' if not ia_attiva }}>
+      <details class="pz-g cv-ripiega">
         <summary><b>Scrivi o incolla i telai</b><small>Uno per riga, anche copiati da un'email o da Excel</small></summary>
         <form class="pz-modulo" method="post" action="{{ url_for('idee.ingresso_a_mano') }}">
           <input type="hidden" name="csrf" value="{{ csrf_token() }}">
