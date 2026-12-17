@@ -138,6 +138,18 @@ class TestCorniceVin(Base):
         r = self.c.get(r.headers["Location"])  # entra nella demo come Supporto e riapre la stessa etichetta
         self.assertIn(f"/nuove-idee/k/{token}", r.headers["Location"])
         self.assertIn("Dove si trova", self.c.get(r.headers["Location"]).get_data(as_text=True))
+        # dal telefono già dentro un'altra concessionaria come Supporto: si passa da soli alla demo nuove idee
+        self.c.post("/piattaforma/torna")
+        self.c.post("/piattaforma/prova/dealer/nuova")
+        from getvingo import console
+        with self.app.app_context():
+            altra = console.id_demo_dealer()
+        self.assertTrue(altra)
+        self.c.post(f"/piattaforma/{altra}/entra")
+        r = self.c.get(f"/nuove-idee/k/{token}")
+        self.assertEqual(r.status_code, 302)
+        self.assertIn("Dove si trova", self.c.get(r.headers["Location"]).get_data(as_text=True))
+        self.c.post("/piattaforma/torna")
         self.c.post(f"/piattaforma/{self.prove}/entra")
         # annulla e rifai: il vecchio seriale viene rifiutato
         r = self.c.post(f"/nuove-idee/cornici/{c.id}/annulla", data={"nuova": "1"}, follow_redirects=True)

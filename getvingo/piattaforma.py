@@ -1986,9 +1986,13 @@ ETICHETTE_DEMO = ("idee.bindella", "idee.cornice_link")
 
 
 def _apri_etichetta_nella_demo():
+    """Vale anche se il gestore è già dentro un'altra concessionaria come Supporto (18/12/2026: dal telefono la
+    demo «come i dealer» o un cliente davano 404): si torna al gestore e si entra nella Demo nuove idee."""
     org = console.demo_getvingo()
-    if org is None or not gestore(g.utente):
+    chi = g.get("gestore_originale") or g.get("utente")
+    if org is None or chi is None or not gestore(chi):
         return None
+    g.utente = chi
     _entra_come_supporto(org)
     return redirect(request.full_path if request.query_string else request.path)
 

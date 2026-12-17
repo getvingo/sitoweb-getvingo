@@ -42,13 +42,22 @@ def _solo_nella_demo_nuove_idee():
     if g.get("utente") is None:
         return redirect(url_for("auth.login", next=request.full_path))
     if not console.nuove_idee():
+        if request.endpoint in ("idee.bindella", "idee.cornice_link"):
+            from .piattaforma import _apri_etichetta_nella_demo
+            r = _apri_etichetta_nella_demo()  # un gestore entra da solo nella Demo nuove idee
+            if r is not None:
+                return r
+            abort(404, f"Questa etichetta è della Demo nuove idee di Getvingo: si apre con un account della demo "
+                       f"o con l'account della console. Adesso sei entrato come {g.utente.nome} "
+                       f"({g.utente.organizzazione.nome}).")
         abort(404)
     # 17/12/2026: la Cornice VIN prende il posto dell'NFC anche per i partner, ma solo per leggerla
     if not g.utente.interno and request.endpoint not in PARTNER_CORNICE:
         abort(404)
     chiave = console.IDEA_DI.get(request.endpoint)
     if chiave and not console.idea(chiave):  # 15/12/2026: spenta dalla console (Demo → Nuove idee)
-        abort(404)
+        nome = next((x[1] for x in console.IDEE if x[0] == chiave), chiave)
+        abort(404, f"L'idea «{nome}» è spenta: si accende dalla console, Demo → Nuove idee → Le idee in prova.")
 
 
 def colore_hex(nome):
