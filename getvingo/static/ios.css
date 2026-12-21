@@ -2794,3 +2794,23 @@ ol.timeline small { font-size: var(--fs-12); color: var(--ios-testo-2); }
 .ric-stato { margin: 0; font-weight: 600; }
 .ric-nfc { justify-self: center; min-height: 44px; margin-top: var(--sp-2); }
 .tocca-adesivo + .ric-nfc { display: flex; margin-inline: auto; }
+
+/* 21/12/2026, richiesta dell'utente (vince sul blocco del design v2 qui sopra): barra laterale da computer di nuovo con
+   il logo in alto, il pulsante Riduci la barra nell'angolo in alto a sinistra e il profilo in basso a sinistra
+   (il menu del profilo si apre verso l'alto). */
+@media (min-width: 1024px) {
+  body.con-barra .bl-testa { order: -3; margin-top: 0; opacity: 1; justify-content: flex-start;
+    padding: 0 0 0 calc(32px + var(--sp-3)); min-height: 32px; }
+  body.con-barra .barra-laterale:has(.bl-riquadro) .bl-testa { margin-top: 0; }
+  body.con-barra .bl-cerca { order: -2; }
+  body.con-barra .bl-riquadro { order: 1; margin-top: auto; }
+  body.con-barra .bl-utente { order: 2; margin-top: auto !important; }
+  body.con-barra .barra-laterale:has(.bl-riquadro) .bl-utente { margin-top: 0 !important; }
+  body.con-barra .bl-utente summary { padding-right: var(--sp-3); }
+  body.con-barra .bl-utente summary > .icona { transform: rotate(-90deg); }
+  body.con-barra .bl-utente[open] summary > .icona { transform: rotate(90deg); }
+  body.con-barra .bl-utente .bl-tendina { top: auto; bottom: calc(100% + var(--sp-2)); transform-origin: bottom left; }
+  body.con-barra .barra-laterale .bl-riduci { top: var(--sp-6); left: var(--sp-4); right: auto; }
+  html.barra-ridotta body.con-barra .bl-testa { padding: 0; justify-content: center; }
+  html.barra-ridotta body.con-barra .barra-laterale .bl-riduci { position: static; align-self: center; order: -4; }
+}
