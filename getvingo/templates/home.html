@@ -2,7 +2,7 @@
 {% from "_macro.html" import i, tocca_adesivo, marchio, badge_condizione, logo_marca, auto_in_riga %}
 {% block titolo %}Home · Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
-{% block head %}{% if idee_tel %}<link rel="stylesheet" href="{{ url_for('static', filename='idee.css', v=versione_statici) }}">{% endif %}{% endblock %}
+{% block head %}{% endblock %}
 {# Home B1 (22/11/2026, getvingo-dashboard-B1-specifiche.md e i due riferimenti dell'utente).
    Ogni numero dice cosa conta e su quale periodo; ogni colore ha accanto il suo testo. #}
 
@@ -15,7 +15,6 @@
 {% block contenuto %}
 
 {# ======================= TELEFONO DEL PERSONALE: solo ciò che serve per muovere e preparare le auto ======================= #}
-{% if idee_tel %}{% include "idee/_home_tel.html" %}{% else %}
 <section class="y-tel solo-telefono">
   {{ tocca_adesivo() }}
   <div class="y-tel-testa"><h1>Da fare per te</h1><span>{{ compiti|length }}</span></div>
@@ -47,7 +46,6 @@
   </section>
   {% endif %}
 </section>
-{% endif %}
 
 {# ======================= COMPUTER: HOME DEI GESTORI (14/12/2026: dal telefono non c'è più, nemmeno per l'amministratore) ======================= #}
 <div class="y-home solo-computer">
@@ -203,7 +201,7 @@
 
 </div>
 {% endblock %}
-{% block script %}{% if idee_tel %}<script src="{{ url_for('static', filename='idee.js', v=versione_statici) }}"></script>{% endif %}
+{% block script %}
 <script src="{{ url_for('static', filename='righe.js', v=versione_statici) }}"></script>
 <script>
   // righe dell'agenda: tutta la riga apre la vettura (anche con Invio); aggiornamento ogni 60 secondi

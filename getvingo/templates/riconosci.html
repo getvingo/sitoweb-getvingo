@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i, csrf_input, indietro %}
+{% block titolo %}Riconosci il veicolo · Getvingo{% endblock %}
+{# 21/12/2026, NFC digitale: al posto del tocco si inquadra l'adesivo stampato (QR) o la targhetta del telaio
+   (vin.js, eventi "vin-fase"); in alternativa si scrive il codice dell'adesivo o il telaio. Gli adesivi NFC già
+   attaccati si toccano come prima. Il veicolo trovato prosegue da /t/<codice>: posizione, poi cosa fare. #}
+{% block contenuto %}
+{{ indietro(url_for('main.home'), 'Home') }}
+<div class="titolo-pagina"><div><h1>Riconosci il veicolo</h1>
+  <p class="descrizione-pagina">Inquadra l'adesivo Getvingo o l'etichetta del telaio: ti mostro cosa c'è da fare.</p></div></div>
+
+{% if errore %}<p class="avviso errore">{{ i('attenzione') }}<span>{{ errore }}</span></p>{% endif %}
+
+<div class="ric">
+  <label class="na-mirino" data-ric-mirino>
+    <span class="na-riga-scan" aria-hidden="true"></span>
+    <span class="na-mirino-t"><span class="na-tondo">{{ i('foto') }}</span><b>Inquadra l'adesivo o il telaio</b>
+      <small>L'adesivo si legge prima. Se non si vede bene, inquadra l'etichetta del VIN.</small></span>
+    <input type="file" id="foto-vin" accept="image/*" capture="environment" hidden{% if ia_disponibile() %} data-ia="1"{% endif %}>
+  </label>
+  <p class="ric-stato" data-ric-stato aria-live="polite" hidden></p>
+
+  <form method="post" class="scheda modulo" data-ric-form>
+    {{ csrf_input() }}
+    <fieldset class="gruppo-campi">
+      <legend>Oppure scrivilo</legend>
+      <div class="campi-2">
+        <label class="campo"><span>Codice dell'adesivo</span>
+          <input name="codice" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Es. CDEMO-0042-K7Q4M2"></label>
+        <label class="campo"><span>Oppure il telaio (VIN)</span>
+          <input name="vin" id="vin" maxlength="17" autocomplete="off" autocapitalize="characters" spellcheck="false" class="na-vin-input" placeholder="17 caratteri"></label>
+      </div>
+    </fieldset>
+    <div class="modulo-piede"><button class="btn primario">Cerca il veicolo</button></div>
+  </form>
+
+  <button type="button" class="btn ric-nfc" data-leggi-nfc>{{ i('nfc', 's') }} Ha un adesivo NFC? Toccalo</button>
+</div>
+{% endblock %}
+{% block script %}
+<script src="{{ url_for('static', filename='vin.js', v=versione_statici) }}"></script>
+<script>
+  (function () {
+    var form = document.querySelector('[data-ric-form]'), stato = document.querySelector('[data-ric-stato]');
+    function scrivi(t) { stato.hidden = false; stato.textContent = t; }
+    document.addEventListener('vin-fase', function (e) {
+      var d = e.detail;
+      if (d.fase === 'foto') scrivi('Sto leggendo…');
+      if (d.fase === 'caratteri') scrivi('Leggo i caratteri del telaio…');
+      if (d.fase === 'adesivo') { scrivi('Adesivo letto'); if (navigator.vibrate) navigator.vibrate(60); location.href = d.link; }
+      if (d.fase === 'letto') { scrivi('Telaio letto: ' + d.vin); form.codice.value = ''; form.vin.value = d.vin; form.submit(); }
+      if (d.fase === 'errore') scrivi((d.nota ? d.nota + ' ' : '') + 'Non riesco a leggerlo: riprova più vicino e senza riflessi, oppure scrivilo qui sotto.');
+    });
+  })();
+</script>
+{% endblock %}

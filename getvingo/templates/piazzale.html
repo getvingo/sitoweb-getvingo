@@ -10,7 +10,10 @@
   <p class="descrizione-pagina">Tutte le auto finché non sono consegnate al cliente: in sede, {{ 'in preparazione, pronte, ' if funzione('preparazione') }}dai partner o in viaggio, con la posizione sulla mappa.</p></div>
   <div class="azioni-titolo">
   {% if funzione('file') and g.utente.puo('statistiche') %}<a class="btn piccolo" href="{{ url_for('main.esporta', cosa='veicoli') }}" title="Tutti i veicoli in stock in un file che si apre con Excel">{{ i('scarica', 's') }} Scarica in Excel</a>{% endif %}
-  {% if not g.utente.venditore %}<a class="btn piccolo primario" href="{{ url_for('main.nuova_auto') }}">+ Nuovo veicolo</a>{% endif %}</div></div>
+  {# 21/12/2026: veicoli fatturati da Excel direttamente in stock #}
+  {% if funzione('import_gestionale') and g.utente.puo('modificare_auto') %}<a class="btn piccolo" href="{{ url_for('main.carica_fatturate') }}" title="Carica l'Excel dei veicoli fatturati in un periodo">{{ i('carica', 's') }} Carica fatturati</a>{% endif %}
+  {% if not g.utente.venditore %}<a class="btn piccolo" href="{{ url_for('main.stampa_adesivi') }}" target="_blank" rel="noopener" title="Gli adesivi di tutti i veicoli in stock, 10 per foglio A4">{{ i('qr', 's') }} Stampa adesivi</a>
+  <a class="btn piccolo primario" href="{{ url_for('main.nuova_auto') }}">+ Nuovo veicolo</a>{% endif %}</div></div>
 
 {# 14/12/2026, rifacimento fase 2 (menu approvato): i veicoli per stato, prima nella barra laterale, stanno qui in cima #}
 {% set stati = stati_vetture() %}
@@ -48,15 +51,27 @@
 <div class="stock-layout">
 <aside class="stock-mappa">
 {% if piazzali %}
-<div id="mappa-piazzale"></div>
-<p class="tenue piccolo" id="mappa-aiuto" style="margin:-8px 0 var(--sp-4)">Tocca una sede per vedere come sono disposte le auto.</p>
+{# 18/12/2026, design definitivo v2 (stile "tracciamento"): da computer elenco a carte a sinistra, mappa grande a toni
+   chiari al centro, scheda del veicolo scelto che galleggia a destra sopra la mappa (✕ ed Esc), controlli in basso a destra #}
+<div class="trk-mappa">
+  <div id="mappa-piazzale"></div>
+  <p class="trk-leg" id="mappa-aiuto">Tocca una sede per vedere come sono disposte le auto.</p>
+  <div class="trk-zoom" aria-label="Controlli della mappa">
+    <button type="button" data-trk-zoom="centra" aria-label="Centra la mappa" title="Centra">{{ i('centra', 's') }}</button>
+    <span class="trk-zoom-gruppo"><button type="button" data-trk-zoom="meno" aria-label="Allontana" title="Allontana">{{ i('meno', 's') }}</button><button type="button" data-trk-zoom="piu" aria-label="Avvicina" title="Avvicina">{{ i('piu', 's') }}</button></span>
+  </div>
+  <aside class="trk-scheda" data-trk-scheda aria-label="Veicolo scelto" hidden>
+    <div class="trk-scheda-testa"><b>Veicolo scelto</b><span><kbd>esc</kbd><button type="button" class="trk-chiudi" data-trk-chiudi>{{ i('x', 's') }} Chiudi</button></span></div>
+    <div data-trk-corpo></div>
+  </aside>
+</div>
 {% else %}
 <div class="mappa-vuota">{{ i('pin') }}
   <p><b>La mappa compare appena i piazzali hanno la loro posizione.</b>
   {% if g.utente.ruolo == 'admin' %}Apri <a href="{{ url_for('admin.sedi') }}">Gestione → Sedi e piazzali</a> e per ognuno verifica l'indirizzo sulla mappa.{% else %}Chiedi all'amministratore di completare gli indirizzi in Gestione.{% endif %}
   Le auto compaiono al primo tocco dell'adesivo.</p></div>
 {% endif %}
-{% if piazzali and senza_posizione %}<p class="tenue piccolo" style="margin:-6px 0 var(--sp-4)">{{ senza_posizione }} {{ 'piazzale non è' if senza_posizione == 1 else 'piazzali non sono' }} sulla mappa: manca la posizione{% if g.utente.ruolo == 'admin' %} (<a href="{{ url_for('admin.sedi') }}">completa</a>){% endif %}.</p>{% endif %}
+{% if piazzali and senza_posizione %}<p class="tenue piccolo trk-nota">{{ senza_posizione }} {{ 'piazzale non è' if senza_posizione == 1 else 'piazzali non sono' }} sulla mappa: manca la posizione{% if g.utente.ruolo == 'admin' %} (<a href="{{ url_for('admin.sedi') }}">completa</a>){% endif %}.</p>{% endif %}
 </aside>
 <div class="stock-elenco">
 {# Elenco a righe (13/11/2026): una riga per auto, il colore della fase sul bordo e sulla pillola dello stato #}
@@ -99,7 +114,12 @@
   (function () {
     // righe cliccabili (tranne i pulsanti), ricerca che filtra mentre si scrive, insieme alla sede scelta
     document.querySelectorAll('.riga-stock[data-url]').forEach(function (r) {
-      r.addEventListener('click', function (e) { if (!e.target.closest('a, button')) location.href = r.dataset.url; });
+      r.addEventListener('click', function (e) {
+        if (e.target.closest('a, button')) return;
+        // da computer, con la mappa accanto, la carta sceglie il veicolo (scheda sopra la mappa); altrimenti lo apre
+        if (window.scegliAutoStock && window.scegliAutoStock(r.dataset.id)) return;
+        location.href = r.dataset.url;
+      });
     });
     var campo = document.getElementById('cerca-stock'), nessuna = document.getElementById('stock-nessuna');
     window.sedeStock = '';
@@ -128,10 +148,33 @@
     if (!document.getElementById('mappa-piazzale')) return;  // nessun piazzale con la posizione
     var auto = {{ auto|tojson }}, piazzali = {{ piazzali|tojson }};
     var ZOOM_AUTO = 16;  // da qui in su si vedono le singole auto
-    var mappa = L.map('mappa-piazzale', { zoomControl: true });
+    var mappa = L.map('mappa-piazzale', { zoomControl: false });
     bloccaMappa(mappa);
-    // sfondo realistico: satellite con strade e nomi (Google se c'è la chiave, altrimenti Esri)
-    GetvingoMappa.sfondo(mappa);
+    // 18/12/2026, design v2: toni chiari desaturati (grigio Esri), da vicino il satellite schiarito per riconoscere il piazzale
+    GetvingoMappa.sfondoChiaro(mappa, ZOOM_AUTO + 1);
+    // scheda del veicolo scelto sopra la mappa (da computer largo); dal telefono resta il fumetto sul punto
+    var LARGO = window.matchMedia('(min-width: 1100px)');
+    var scheda = document.querySelector('[data-trk-scheda]'), corpo = scheda && scheda.querySelector('[data-trk-corpo]');
+    function segnaRiga(id) {
+      document.querySelectorAll('.riga-stock.scelta').forEach(function (r) { r.classList.remove('scelta'); r.removeAttribute('aria-current'); });
+      var r = id != null && document.getElementById('auto-' + id);
+      if (r) { r.classList.add('scelta'); r.setAttribute('aria-current', 'true'); }
+    }
+    function apriScheda(a) {
+      if (!scheda) return;
+      corpo.replaceChildren(GetvingoMappa.schedaAuto(a, colore(a.fase)));
+      scheda.hidden = false; segnaRiga(a.id);
+    }
+    function chiudiScheda() { if (scheda && !scheda.hidden) { scheda.hidden = true; segnaRiga(null); mostrata = null; return true; } return false; }
+    if (scheda) scheda.querySelector('[data-trk-chiudi]').addEventListener('click', chiudiScheda);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && chiudiScheda()) e.stopPropagation(); });
+    document.querySelectorAll('[data-trk-zoom]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var cosa = b.dataset.trkZoom;
+        if (cosa === 'piu') mappa.zoomIn(); else if (cosa === 'meno') mappa.zoomOut();
+        else if (window.sedeStock) scegli(window.sedeStock); else mappa.flyToBounds(tutti, { maxZoom: 14, duration: 0.8 });
+      });
+    });
     function colore(fase) {
       var el = document.createElement('i'); el.className = fase; document.body.appendChild(el);
       var c = getComputedStyle(el).getPropertyValue('--fase').trim() || '#00A86B'; el.remove(); return c;
@@ -145,8 +188,20 @@
     auto.forEach(function (a) {
       marcatori[a.id] = L.circleMarker([a.lat, a.lon], { radius: 11, color: '#fff', weight: 3, fillColor: colore(a.fase), fillOpacity: 1 })
         .bindTooltip(a.titolo, { direction: 'top', offset: [0, -10], className: 'etichetta-mappa' })
-        .bindPopup(GetvingoMappa.schedaAuto(a, colore(a.fase)), { className: 'popup-auto', minWidth: 240, maxWidth: 300 }).addTo(strato_auto);
+        .addTo(strato_auto);
+      marcatori[a.id].on('click', function () {
+        if (LARGO.matches && scheda) { mostrata = a.id; apriScheda(a); return; }
+        L.popup({ className: 'popup-auto', minWidth: 240, maxWidth: 300 }).setLatLng(marcatori[a.id].getLatLng())
+          .setContent(GetvingoMappa.schedaAuto(a, colore(a.fase))).openOn(mappa);
+      });
     });
+    window.scegliAutoStock = function (id) {
+      var a = auto.filter(function (x) { return String(x.id) === String(id); })[0];
+      if (!a || !LARGO.matches || !scheda) return false;
+      mostrata = a.id; apriScheda(a);
+      mappa.flyTo([a.lat, a.lon], 19, { duration: 0.8 });
+      return true;
+    };
     // "Sulla mappa" dall'elenco: la mappa va sull'auto e la evidenzia
     // 13/11/2026: ricliccando lo stesso pulsante la mappa torna com'era all'inizio (tutte le sedi)
     var mostrata = null;
@@ -156,7 +211,7 @@
         if (!a) return;
         document.querySelectorAll('[data-sulla-mappa]').forEach(function (x) { x.classList.remove('attivo'); x.setAttribute('aria-pressed', 'false'); });
         if (mostrata === a.id) {
-          mostrata = null; mappa.closePopup();
+          mostrata = null; mappa.closePopup(); chiudiScheda();
           chip.forEach(function (c) { c.classList.toggle('attivo', c.dataset.sede === (window.sedeStock || '')); });
           if (window.sedeStock) scegli(window.sedeStock); else mappa.flyToBounds(tutti, { maxZoom: 14, duration: 0.8 });
           return;
@@ -164,7 +219,7 @@
         mostrata = a.id; b.classList.add('attivo'); b.setAttribute('aria-pressed', 'true');
         chip.forEach(function (c) { c.classList.toggle('attivo', c.dataset.sede === String(a.sede)); });
         mappa.flyTo([a.lat, a.lon], 19, { duration: 0.8 });
-        mappa.once('moveend', function () { marcatori[a.id].openPopup(); });
+        mappa.once('moveend', function () { marcatori[a.id].fire('click'); });
         if (window.matchMedia('(max-width: 1023px)').matches) document.getElementById('mappa-piazzale').scrollIntoView({ behavior: 'smooth', block: 'center' });
       });
     });

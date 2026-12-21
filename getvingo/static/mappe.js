@@ -20,8 +20,8 @@ window.GetvingoMappa = (function () {
     });
   }
 
-  function esri(mappa) {
-    var opz = { maxZoom: 20, maxNativeZoom: L.Browser.retina ? 18 : 19, detectRetina: true };
+  function esri(mappa, classe) {
+    var opz = { maxZoom: 20, maxNativeZoom: L.Browser.retina ? 18 : 19, detectRetina: true, className: classe || '' };
     L.tileLayer(ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', Object.assign({ attribution: 'Tiles © Esri' }, opz)).addTo(mappa);
     // strade e nomi sopra il satellite: si riconosce dove si è
     L.tileLayer(ESRI + 'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', opz).addTo(mappa);
@@ -49,8 +49,29 @@ window.GetvingoMappa = (function () {
     return d;
   }
 
+  // 18/12/2026, design definitivo v2 (stile "tracciamento"): mappe a toni chiari e desaturati (Esri Light/Dark Gray,
+  // col tema del portale); da "vicino" in su si aggiunge il satellite schiarito (classe mappa-sat in ios.css), così in
+  // piazzale si riconoscono ancora le file delle auto
+  function sfondoChiaro(mappa, vicino) {
+    var scuro = document.documentElement.getAttribute('data-tema') === 'scuro';
+    var G = ESRI + 'Canvas/World_' + (scuro ? 'Dark' : 'Light') + '_Gray_';
+    L.tileLayer(G + 'Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 20, maxNativeZoom: 16, attribution: 'Tiles © Esri' }).addTo(mappa);
+    L.tileLayer(G + 'Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom: 20, maxNativeZoom: 16 }).addTo(mappa);
+    var sat = L.layerGroup();
+    esri(sat, 'mappa-sat');
+    mappa.getContainer().classList.add('mappa-chiara');
+    function aggiorna() {
+      var z = mappa.getZoom();
+      if (z >= (vicino || 17)) { if (!mappa.hasLayer(sat)) sat.addTo(mappa); }
+      else if (mappa.hasLayer(sat)) mappa.removeLayer(sat);
+    }
+    mappa.on('zoomend', aggiorna);
+    mappa.whenReady(aggiorna);
+  }
+
   return {
     schedaAuto: schedaAuto,
+    sfondoChiaro: sfondoChiaro,
     google: !!CHIAVE,
     chiave: CHIAVE,
     sfondo: function (mappa) {

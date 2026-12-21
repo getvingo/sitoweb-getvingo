@@ -464,20 +464,15 @@
 
 {# Grande "Tocca l'adesivo" della home sul telefono: su Android legge l'adesivo restando nell'app (Web NFC),
    su iPhone il foglio spiega come leggerlo (i siti non possono leggere l'NFC) (app.js, data-leggi-nfc) #}
+{# 21/12/2026, NFC digitale: il gesto principale è Inquadra (adesivo stampato o telaio, pagina /riconosci);
+   gli adesivi NFC già attaccati si toccano ancora dal pulsante piccolo sotto #}
 {% macro tocca_adesivo() %}
-{% if idea('cornice') %}{# 17/12/2026, demo nuove idee: la Cornice VIN al posto dell'NFC #}
-<a class="tocca-adesivo" href="{{ url_for('idee.leggi', scan=1) }}" data-gps-presto>
-  <span class="onde-nfc" aria-hidden="true">{{ i('qr') }}</span>
-  <b>Inquadra il QR dell'adesivo</b>
-  <small>La Cornice VIN sul parabrezza: ti mostro cosa c'è da fare</small>
+<a class="tocca-adesivo" href="{{ url_for('main.riconosci') }}" data-gps-presto>
+  <span class="onde-nfc" aria-hidden="true"><i></i><i></i><i></i>{{ i('foto') }}</span>
+  <b>Inquadra il veicolo</b>
+  <small>L'adesivo Getvingo o l'etichetta del telaio: ti mostro cosa c'è da fare</small>
 </a>
-{% else %}
-<button type="button" class="tocca-adesivo" data-leggi-nfc data-gps-presto>
-  <span class="onde-nfc" aria-hidden="true"><i></i><i></i><i></i>{{ i('nfc') }}</span>
-  <b>Tocca l'adesivo dell'auto</b>
-  <small data-nfc-stato>Avvicina il telefono al parabrezza: ti mostro cosa c'è da fare</small>
-</button>
-{% endif %}
+<button type="button" class="btn ric-nfc" data-leggi-nfc>{{ i('nfc', 's') }} Ha un adesivo NFC? Toccalo</button>
 {% endmacro %}
 
 {# Nota a voce (come nella demo): un pulsante grande col microfono; toccandolo si detta (o, se il telefono
@@ -599,4 +594,54 @@
 <nav class="nav-operativita" aria-label="Operatività">
   {% for k, url, icona, nome, f in voci if funzione(f) %}<a href="{{ url }}" class="{{ 'attivo' if k == attiva }}" {{ 'aria-current=page' if k == attiva }}>{{ i(icona, 's') }}<span>{{ nome }}</span></a>{% endfor %}
 </nav>
+{% endmacro %}
+
+
+{# ===================== 18/12/2026, design definitivo v2 (stile "tracciamento"): componenti comuni ===================== #}
+
+{# Riquadro verde tenue in fondo alla barra laterale, solo quando c'è qualcosa da dire (es. "Prova · 12 giorni",
+   "Avvio 60%"). pct = barra di avanzamento (0–100, none = senza barra) #}
+{% macro riquadro_barra(titolo, valore, pct=none, testo='') %}
+<section class="bl-riquadro" aria-label="{{ titolo }}">
+  <div class="bl-riquadro-testa"><b>{{ titolo }}</b><span>{{ valore }}</span></div>
+  {% if pct is not none %}<div class="bl-riquadro-barra" role="progressbar" aria-label="{{ titolo }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ pct }}"><span style="--p:{{ pct }}%"></span></div>{% endif %}
+  {% if testo %}<p>{{ testo }}</p>{% endif %}
+</section>
+{% endmacro %}
+
+{# TRATTA di un DDT o di un viaggio: pallino · linea piena fino al punto raggiunto · tratteggio · pallino, indirizzi sotto.
+   stato = predisposto (da ritirare) · aperto (in viaggio) · chiuso (arrivato) · annullato; pct = punto raggiunto (0–100) #}
+{% macro tratta(da, a, da_sotto='', a_sotto='', stato='aperto', pct=none, compatta=false) %}
+{% set p = pct if pct is not none else ({'predisposto': 0, 'aperto': 50, 'chiuso': 100}.get(stato, 0)) %}
+<div class="trk-tratta stato-{{ stato }}{{ ' compatta' if compatta }}" style="--pct:{{ p }}%">
+  <div class="trk-tratta-linea" role="img" aria-label="{{ {'predisposto': 'Da ritirare', 'aperto': 'In viaggio', 'chiuso': 'Arrivato', 'annullato': 'Cancellato'}.get(stato, '') }}: da {{ da }} a {{ a }}">
+    <i class="trk-capo"></i><span class="trk-linea"><span class="trk-fatto"></span>{% if stato == 'aperto' %}<span class="trk-mezzo">{{ i('camion', 's') }}</span>{% endif %}</span><i class="trk-capo fine"></i>
+  </div>
+  <div class="trk-luoghi">
+    <span><b>{{ da }}</b>{% if da_sotto %}<small>{{ da_sotto }}</small>{% endif %}</span>
+    <span class="dx"><b>{{ a }}</b>{% if a_sotto %}<small>{{ a_sotto }}</small>{% endif %}{% if caller is defined %}{{ caller() }}{% endif %}</span>
+  </div>
+</div>
+{% endmacro %}
+
+{# TIMELINE: pallino verde = fatto, grigio = da fare; testo in grassetto e data sotto; oltre "mostra" le voci si
+   ripiegano con "Mostra altre N" (app.js, data-oltre / data-mostra-oltre). Uso:
+   {% call timeline(n) %}{{ tl_voce('Emesso', '12/12 10:30') }}…{% endcall %} #}
+{% macro timeline(n=0, mostra=6) %}
+<ol class="timeline">{{ caller() }}</ol>
+{% if n > mostra %}<button type="button" class="btn-link timeline-altre" data-mostra-oltre>Mostra altre {{ n - mostra }}</button>{% endif %}
+{% endmacro %}
+{% macro tl_voce(titolo, quando='', fatto=true, indice=1, mostra=6) %}
+<li class="{{ 'fatto' if fatto else 'da-fare' }}"{% if indice > mostra %} data-oltre hidden{% endif %}><span class="tl-nodo" aria-hidden="true"></span>
+  <div><b>{{ titolo }}</b>{% if quando %}<small>{{ quando }}</small>{% endif %}{% if caller is defined %}{{ caller() }}{% endif %}</div></li>
+{% endmacro %}
+
+{# SCHEDA PERSONA: avatar con le iniziali, nome, ruolo e contatti con "copia" (app.js, data-copia) #}
+{% macro scheda_persona(nome, ruolo='', email='', telefono='', arancio=false) %}
+<div class="trk-persona">
+  <div class="trk-persona-testa"><span class="trk-avatar{{ ' arancio' if arancio }}" aria-hidden="true">{% if nome %}{{ (nome|iniziali)[:2] }}{% else %}{{ i('utente', 's') }}{% endif %}</span>
+    <span class="trk-chi"><b>{{ nome or 'Non indicato' }}</b>{% if ruolo %}<small>{{ ruolo }}</small>{% endif %}</span></div>
+  {% if telefono %}<div class="trk-contatto">{{ i('telefono', 's') }}<a href="tel:{{ telefono }}">{{ telefono }}</a><button type="button" class="trk-copia" data-copia="{{ telefono }}" aria-label="Copia il numero">{{ i('copia', 's') }}</button></div>{% endif %}
+  {% if email %}<div class="trk-contatto">{{ i('email', 's') }}<a href="mailto:{{ email }}">{{ email }}</a><button type="button" class="trk-copia" data-copia="{{ email }}" aria-label="Copia l'email">{{ i('copia', 's') }}</button></div>{% endif %}
+</div>
 {% endmacro %}

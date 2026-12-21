@@ -49,8 +49,8 @@ CATALOGO = [
      "Dettatura del DDT e chat sui mezzi (serve la chiave Anthropic).", "mic",
      ("main.assistente_ddt", "main.assistente_chat")),
     ("import_gestionale", "Strumenti", "Import dal gestionale",
-     "Caricamento delle anagrafiche delle auto da file CSV.", "carica",
-     ("admin.importa",)),
+     "Caricamento delle anagrafiche delle auto da file CSV e dei veicoli fatturati da Excel.", "carica",
+     ("admin.importa", "main.carica_fatturate")),
     ("catalogo", "Strumenti", "Catalogo e uniforma dati",
      "Catalogo dei veicoli, loghi dal catalogo e correzione dei dati già caricati.", "archivio",
      ("admin.catalogo", "admin.catalogo_loghi", "admin.uniforma_auto")),
@@ -528,6 +528,8 @@ def init_app(app):
             return redirect(request.referrer or url_for("main.home"))
         return render_template("funzione_spenta.html", nome=NOMI[chiave], messaggio=messaggio), 403
 
+    init_pagine(app)  # 18/12/2026: pagine diverse per ogni mansione dal computer
+
 
 def org_o_404(org_id):
     org = db.session.get(Organizzazione, org_id)
@@ -839,3 +841,249 @@ def attivita_per_mansione(org, ruolo):
             r["oltre"] = oltre or (g_chiave == "fuori")
         out.append((titolo, voci, oltre))
     return out, suo
+
+
+# ---------------------------------------------------------------- pagine diverse per ogni mansione (18/12/2026)
+# Richiesta dell'utente: dal computer ogni mansione entra nella sua pagina e ha nel menu laterale le sue voci per prime;
+# le altre restano dopo, sotto "Altro" (nessuno perde niente). Il gestore (console → Funzioni → una mansione) può
+# NASCONDERE pagine a una mansione, dealer per dealer, e cambiarle la pagina d'ingresso. Solo navigazione: i permessi
+# restano in puo(). Telefono, amministratore e partner come prima. Salvato in "ruoli"[ruolo]["pagine"] =
+# {"ingresso": chiave, "nascoste": [chiavi]}, solo le differenze dalla tabella di base.
+
+# (chiave, nome, endpoint dell'elenco, icona, endpoint che accendono la voce): come la barra laterale di base.html
+PAGINE = [
+    ("home", "Panoramica", "main.home", "home", ("main.home", "main.calendario_completo")),
+    ("stock", "Veicoli in stock", "main.piazzale", "auto",
+     ("main.piazzale", "main.cerca", "main.veicolo", "main.nuova_auto", "main.modifica_auto")),
+    ("lavorazioni", "Lavorazioni", "main.lavorazioni", "chiave", ("main.lavorazioni",)),
+    ("preparazione", "Preparazioni", "main.preparazione", "brilla", ("main.preparazione",)),
+    ("ddt", "DDT", "main.archivio_ddt", "doc",
+     ("main.archivio_ddt", "main.ddt_dettaglio", "main.ddt_anteprima", "main.ddt_pdf", "main.ddt_copia_archivio",
+      "main.ddt_modifica", "main.ddt_annulla", "main.ddt_arrivo", "main.ddt_presa_in_carico", "main.ddt_rinnova",
+      "main.ddt_lavorazione", "main.ddt_lavorazione_completata", "main.ddt_multiplo", "main.ddt_multiplo_raccolta",
+      "main.ddt_nuovo")),
+    ("danni", "Danni", "main.danni", "attenzione", ("main.danni", "main.nuovo_danno", "main.danno")),
+    ("consegne", "Consegne", "main.consegne", "bandiera", ("main.consegne",)),
+    ("statistiche", "Statistiche", "main.analisi", "cronometro", ("main.analisi",)),
+]
+CHIAVI_PAGINE = [p[0] for p in PAGINE]
+NOMI_PAGINE = {p[0]: p[1] for p in PAGINE}
+_PAGINA = {p[0]: p for p in PAGINE}
+_PAGINA_DI_ELENCO = {p[2]: p[0] for p in PAGINE}
+# la funzione (CATALOGO) e l'autorizzazione che servono per vedere la voce, come le condizioni di base.html
+PAGINA_FUNZIONE = {"lavorazioni": "lavorazioni", "preparazione": "preparazione", "danni": "danni",
+                   "consegne": "consegne", "statistiche": "statistiche"}
+PAGINA_PERMESSO = {"consegne": "fissare_consegne", "statistiche": "statistiche"}
+PAGINE_FISSE = {"home"}  # la Panoramica serve al telefono: non si nasconde, può solo non essere l'ingresso
+MENU_DI_BASE = {
+    "backoffice": {"ingresso": "home", "ordine": ["home", "ddt", "lavorazioni", "stock", "danni"]},
+    "venditore": {"ingresso": "home", "ordine": ["home", "stock", "ddt"]},  # 18/12: home = "I miei veicoli", in cima
+    "consegne": {"ingresso": "ddt", "ordine": ["ddt", "preparazione", "stock"]},
+    "preparatore": {"ingresso": "preparazione", "ordine": ["preparazione", "danni", "stock"]},
+    "resp_commerciale": {"ingresso": "home", "ordine": ["home", "statistiche", "stock", "preparazione"]},
+    "admin": {"ingresso": "home", "ordine": list(CHIAVI_PAGINE)},
+}
+COOKIE_SCHERMO = "getvingo-schermo"  # "pc" da 1024 px in su, "tel" sotto (lo scrive base.html)
+
+
+def da_computer():
+    """La richiesta viene da uno schermo da computer (cookie scritto da base.html). Senza cookie: no, come prima."""
+    return request.cookies.get(COOKIE_SCHERMO) == "pc"
+
+
+def _base_pagine(org, ruolo):
+    base = base_di(ruolo, org) or ruolo
+    return base, MENU_DI_BASE.get(base)
+
+
+def ordine_mansione(org, ruolo):
+    """Le chiavi delle pagine della mansione nell'ordine della tabella di base (le tipologie in più: della loro base)."""
+    _, di_base = _base_pagine(org, ruolo)
+    return list(di_base["ordine"]) if di_base else []
+
+
+def pagine_mansione(org, ruolo):
+    """{"ingresso": chiave, "nascoste": [chiavi]} della mansione per il dealer: tabella di base + scelte del gestore.
+    L'amministratore (e i partner) non hanno mai pagine nascoste."""
+    base, di_base = _base_pagine(org, ruolo)
+    if di_base is None or base == "admin":
+        return {"ingresso": "home", "nascoste": []}
+    salvate = _leggi(org).get("ruoli", {}).get(ruolo, {}).get("pagine", {}) if org is not None else {}
+    salvate = salvate if isinstance(salvate, dict) else {}
+    nascoste = [k for k in CHIAVI_PAGINE if k in (salvate.get("nascoste") or []) and k not in PAGINE_FISSE]
+    ingresso = salvate.get("ingresso") if salvate.get("ingresso") in CHIAVI_PAGINE else di_base["ingresso"]
+    if ingresso in nascoste:  # l'ingresso non può essere nascosto
+        ingresso = "home"
+    return {"ingresso": ingresso, "nascoste": nascoste}
+
+
+def _salva_pagine(org, ruolo, ingresso, nascoste, chi, testo):
+    """Salva solo le differenze dalla tabella di base, senza toccare nome, massimo, spente e permessi."""
+    _, di_base = _base_pagine(org, ruolo)
+    dati = _leggi(org)
+    r = dati.setdefault("ruoli", {}).setdefault(ruolo, {})
+    pagine = {}
+    if ingresso != di_base["ingresso"]:
+        pagine["ingresso"] = ingresso
+    if nascoste:
+        pagine["nascoste"] = [k for k in CHIAVI_PAGINE if k in nascoste]
+    if pagine:
+        r["pagine"] = pagine
+    else:
+        r.pop("pagine", None)
+    if not r:
+        dati["ruoli"].pop(ruolo, None)
+    dati["storia"].append({"quando": adesso().strftime("%d/%m/%Y %H:%M"), "chi": chi, "funzione": "pagine:" + ruolo,
+                           "accesa": True, "testo": f"{nome_ruolo(ruolo, org)}: {testo}"})
+    dati["storia"] = dati["storia"][-STORIA_MAX:]
+    org.funzioni = json.dumps(dati, ensure_ascii=False)
+    g.pop("_menu_pc", None)
+
+
+def _si_limita(org, ruolo):
+    base, di_base = _base_pagine(org, ruolo)
+    return di_base is not None and base != "admin"
+
+
+def imposta_pagina_mansione(org, ruolo, chiave, visibile, chi):
+    """Mostra o nasconde una pagina dal menu da computer della mansione. Nascondere l'ingresso lo riporta alla
+    Panoramica. Ritorna True se è cambiato qualcosa."""
+    if not _si_limita(org, ruolo) or chiave not in CHIAVI_PAGINE or chiave in PAGINE_FISSE:
+        return False
+    ora = pagine_mansione(org, ruolo)
+    nascoste = set(ora["nascoste"])
+    if visibile == (chiave not in nascoste):
+        return False
+    ingresso = ora["ingresso"]
+    if visibile:
+        nascoste.discard(chiave)
+        testo = f"{NOMI_PAGINE[chiave]} di nuovo nel menu"
+    else:
+        nascoste.add(chiave)
+        testo = f"{NOMI_PAGINE[chiave]} nascosta dal menu"
+        if ingresso == chiave:
+            ingresso = "home"
+            testo += ", si entra dalla Panoramica"
+    _salva_pagine(org, ruolo, ingresso, nascoste, chi, testo)
+    return True
+
+
+def imposta_ingresso_mansione(org, ruolo, chiave, chi):
+    """Sceglie la pagina d'ingresso da computer della mansione (una nascosta torna visibile). True se cambiato."""
+    if not _si_limita(org, ruolo) or chiave not in CHIAVI_PAGINE:
+        return False
+    ora = pagine_mansione(org, ruolo)
+    if ora["ingresso"] == chiave and chiave not in ora["nascoste"]:
+        return False
+    nascoste = [k for k in ora["nascoste"] if k != chiave]
+    _salva_pagine(org, ruolo, chiave, nascoste, chi, f"si entra da {NOMI_PAGINE[chiave]}")
+    return True
+
+
+def _non_per_lei(chiave, base, funzione_ok, permesso_ok):
+    """Perché la pagina comunque non si vede (funzione spenta, autorizzazione, pagine vietate al venditore) o None."""
+    f = PAGINA_FUNZIONE.get(chiave)
+    if f is not None and not funzione_ok(f):
+        return f"{NOMI[f]} spenta"
+    p = PAGINA_PERMESSO.get(chiave)
+    if base == "venditore" and chiave == "consegne":
+        p = None  # come in base.html: il venditore vede le sue consegne anche senza fissarle
+    if p is not None and not permesso_ok(p):
+        return f"senza l'autorizzazione «{NOMI_AUT[p]}»"
+    if base == "venditore":
+        from .routes import PAGINE_NON_VENDITORE
+        if _PAGINA[chiave][2].split(".")[-1] in PAGINE_NON_VENDITORE:
+            return "non disponibile per il venditore"
+    return None
+
+
+def _menu_utente(utente):
+    """(base, ingresso effettivo, [voci]) del menu da computer o None (partner, console, senza utente). Una volta per
+    richiesta."""
+    if utente is None or not utente.interno or utente.organizzazione is None or utente.organizzazione.piattaforma:
+        return None
+    cache = g.get("_menu_pc")
+    if cache is not None and cache[0] == utente.id:
+        return cache[1]
+    org = utente.organizzazione
+    tipo = chiave_di(utente)
+    base = "admin" if utente.ruolo == "admin" else (base_di(tipo, org) or utente.ruolo)
+    if base == "admin":
+        scelte, ordine = {"ingresso": "home", "nascoste": []}, list(CHIAVI_PAGINE)
+    else:
+        scelte, ordine = pagine_mansione(org, tipo), ordine_mansione(org, tipo)
+    visibili = [k for k in CHIAVI_PAGINE if k not in scelte["nascoste"]
+                and _non_per_lei(k, base, accesa, utente.puo) is None]
+    ingresso = scelte["ingresso"] if scelte["ingresso"] in visibili else "home"
+    prime = [k for k in ordine if k in visibili]
+    altre = [] if base == "admin" else [k for k in visibili if k not in prime]
+    voci = []
+    for k in prime + altre:
+        _, nome, ep, icona, attivi = _PAGINA[k]
+        if k == "home":
+            nome = "I miei veicoli" if base == "venditore" else nome
+            url = url_for(ep, panoramica=1) if ingresso != "home" else url_for(ep)
+        else:
+            url = url_for(ep)
+        voci.append({"chiave": k, "nome": nome, "url": url, "icona": icona, "attivi": attivi, "altro": k in altre})
+    out = (base, ingresso, voci, set(scelte["nascoste"]))
+    g._menu_pc = (utente.id, out)
+    return out
+
+
+def menu_pc(utente):
+    """Voci del menu laterale da computer per la persona: prima quelle della sua mansione ("altro": False), poi le
+    altre visibili ("altro": True). Amministratore: tutte nell'ordine di sempre. Partner o console: None."""
+    m = _menu_utente(utente)
+    return None if m is None else m[2]
+
+
+def ingresso_pc(utente):
+    """Indirizzo della pagina d'ingresso da computer (la Panoramica se l'ingresso scelto non si può vedere)."""
+    m = _menu_utente(utente)
+    return url_for("main.home") if m is None else url_for(_PAGINA[m[1]][2])
+
+
+def deve_entrare_altrove(utente):
+    """Da routes.home: True se da computer la persona va portata alla sua pagina d'ingresso."""
+    if utente is None or utente.ruolo == "admin" or not da_computer() or request.args.get("panoramica") == "1":
+        return False
+    m = _menu_utente(utente)
+    return m is not None and m[1] != "home"
+
+
+def pagine_per_console(org, ruolo):
+    """Righe della scheda Funzioni → mansione: [{"chiave","nome","visibile","ingresso","spenta","fissa","motivo"}]
+    nell'ordine della mansione, poi le altre."""
+    base = base_di(ruolo, org) or ruolo
+    scelte = pagine_mansione(org, ruolo)
+    st = stato(org)
+    spente = set(mansioni(org).get(ruolo, {}).get("spente", []))
+    perm = permessi(org, ruolo) if base != "fornitore" else {}
+    ordine = ordine_mansione(org, ruolo)
+    righe = []
+    for k in ordine + [k for k in CHIAVI_PAGINE if k not in ordine]:
+        motivo = _non_per_lei(k, base, lambda f: st.get(f, True) and f not in spente, lambda p: perm.get(p, False))
+        righe.append({"chiave": k, "nome": "I miei veicoli" if base == "venditore" and k == "home" else NOMI_PAGINE[k], "visibile": k not in scelte["nascoste"],
+                      "ingresso": scelte["ingresso"] == k, "spenta": motivo is not None, "fissa": k in PAGINE_FISSE,
+                      "motivo": motivo or "", "sua": k in ordine})
+    return righe
+
+
+def init_pagine(app):
+    """Menu e ingresso da computer nei modelli; pagine nascoste riportano all'ingresso (solo l'elenco)."""
+    app.jinja_env.globals["menu_pc"] = lambda: menu_pc(g.get("utente"))
+    app.jinja_env.globals["ingresso_pc"] = lambda: ingresso_pc(g.get("utente"))
+
+    @app.before_request
+    def pagine_nascoste():
+        chiave = _PAGINA_DI_ELENCO.get(request.endpoint or "")
+        utente = g.get("utente")
+        if chiave is None or chiave in PAGINE_FISSE or request.method != "GET" or utente is None \
+                or utente.ruolo == "admin" or not da_computer():
+            return None
+        m = _menu_utente(utente)
+        if m is None or chiave not in m[3]:
+            return None
+        flash("Questa pagina non è nel tuo menu.", "ok")
+        return redirect(ingresso_pc(utente))

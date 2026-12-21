@@ -1,4 +1,4 @@
-{% from "_macro.html" import i, badge_ddt, badge_veicolo, badge_condizione, marchio, durata, azioni_ddt, dove_scritto, avviso_fuori_posto, metri, indirizzo_posizione %}
+{% from "_macro.html" import tratta, i, badge_ddt, badge_veicolo, badge_condizione, marchio, durata, azioni_ddt, dove_scritto, avviso_fuori_posto, metri, indirizzo_posizione %}
 
 {# Carta dell'auto: si riconosce a colpo d'occhio (logo, modello, versione, colore, targa, adesivo, telaio).
    Il bordo luminoso in alto ha il colore della fase in cui si trova l'auto. #}
@@ -25,9 +25,7 @@
     <div><dt>Colore</dt><dd>{{ v.colore or '—' }}</dd></div>
     <div><dt>{{ 'Alimentazione · anno' if v.alimentazione else 'Anno' }}</dt><dd>{% if v.alimentazione %}{{ v.alimentazione }}{% if v.anno %} · {{ v.anno }}{% endif %}{% else %}{{ v.anno or '—' }}{% endif %}</dd></div>
     <div><dt>Condizione</dt><dd>{{ badge_condizione(v) or '—' }}{% if v.km is not none %}<span class="km-auto">{{ v.km_testo }}</span>{% endif %}</dd></div>
-    {% if idea('cornice') %}{% set cv = cornice_di(v) %}
-    <div><dt>Cornice VIN</dt><dd>{% if cv %}{{ i('qr', 's') }} {{ cv.seriale }} <span class="tenue">· {{ {'stampata': 'da applicare', 'certificata': 'certificata'}.get(cv.stato, cv.stato) }}</span>{% else %}<a href="{{ url_for('idee.etichette', v=v.id) }}">stampala</a>{% endif %}</dd></div>
-    {% else %}<div><dt>Adesivo</dt><dd>{% if v.tag %}{{ i('nfc', 's') }} {{ v.tag.codice }}{% else %}<span class="tenue">non abbinato</span>{% endif %}</dd></div>{% endif %}
+    <div><dt>Adesivo</dt><dd>{% if v.tag %}{{ i('nfc' if v.tag.origine != 'digitale' else 'qr', 's') }} {{ v.tag.codice }}{% if v.tag.origine == 'digitale' %} <span class="tenue">· digitale</span>{% endif %}{% if g.utente.interno and v.stato != 'consegnato' %} · <a href="{{ url_for('main.stampa_adesivi', veicolo=v.id) }}" target="_blank" rel="noopener">Stampa l'adesivo</a>{% endif %}{% else %}<span class="tenue">non abbinato</span>{% endif %}</dd></div>
   </dl>
 </section>
 {% endmacro %}
@@ -73,7 +71,7 @@
   <a class="ddt-mini-testa" href="{{ url_for('main.ddt_dettaglio', ddt_id=d.id) }}">
     <b>N. {{ d.sigla }}</b>{{ badge_ddt(d) }}
   </a>
-  <div class="ddt-mini-tratta">{{ m.da_sede.nome if m.da_sede else '—' }} {{ i('freccia', 's') }} {{ m.a_sede.nome }}</div>
+  {{ tratta(m.da_sede.nome if m.da_sede else '—', m.a_sede.nome, stato=('annullato' if d.annullato_at else k), compatta=true) }}
   <div class="tenue piccolo">{{ d.emesso_at|data('%d/%m/%Y %H:%M') }} · {{ m.causale }}{% if m.con_lavorazione %} · {{ m.lavorazione }}{% endif %}</div>
   {% if k == 'aperto' %}
   <p class="ddt-mini-viaggio">{{ i('camion', 's') }} In viaggio da {{ in_viaggio_da(m) }}</p>

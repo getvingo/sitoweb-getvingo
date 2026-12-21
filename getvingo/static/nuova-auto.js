@@ -9,7 +9,8 @@
   var $$ = function (sel, el) { return Array.prototype.slice.call((el || form).querySelectorAll(sel)); };
   var campoVin = $('#vin');
   var VALIDO = /^[A-HJ-NPR-Z0-9]{17}$/;
-  var OBBLIGATORI = ['tag', 'marca', 'modello', 'versione', 'anno', 'colore', 'alimentazione', 'sede_id'];
+  var OBBLIGATORI = ['marca',  // 21/12/2026: l'adesivo no, di base è il codice digitale
+                      'modello', 'versione', 'anno', 'colore', 'alimentazione', 'sede_id'];
   var COLORI_BASE = ['Bianco', 'Nero', 'Grigio', 'Blu', 'Rosso', 'Argento'];
   var dati = {}, daFoto = false, distribuiti = false, chiaveVersioni = '';
 
@@ -128,6 +129,7 @@
   }
   function testo(c) {
     var v = valore(c);
+    if (!v && c === 'tag') return 'Codice digitale nuovo';  // 21/12/2026: NFC digitale di base
     if (!v) return '';
     if (c === 'tipologia') return v === 'commerciale' ? 'Veicolo commerciale' : 'Vettura';
     var x = el(c);

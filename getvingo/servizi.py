@@ -523,7 +523,9 @@ def sigla_valida(sigla, org_id):
 
 def adesivi_usati(org):
     """Adesivi della concessionaria che contano per il limite del contratto (quelli di prova "-P" no)."""
-    return Tag.query.filter(Tag.org_id == org.id, ~Tag.codice.like("%-P%")).execution_options(
+    # 21/12/2026: i codici digitali (senza adesivo fisico) non contano
+    return Tag.query.filter(Tag.org_id == org.id, ~Tag.codice.like("%-P%"),
+                            or_(Tag.origine.is_(None), Tag.origine != "digitale")).execution_options(
         tutte_le_organizzazioni=True).count()
 
 
@@ -1495,6 +1497,8 @@ def elimina_veicolo(v, utente, demo=False):
     for m in v.movimenti:
         db.session.delete(m)
     db.session.flush()
+    from .svuota import togli_orfane_di  # 18/12/2026 sera: righe rimaste delle idee tolte
+    togli_orfane_di("veicolo", v.id)
     db.session.delete(v)
     return foto
 
@@ -2321,6 +2325,8 @@ def elimina_utente(u, admin):
     if u.ruolo == "admin" and Utente.query.filter_by(ruolo="admin", attivo=True, eliminato=False, supporto=False).count() <= 1:
         raise Vietato("È l'unico amministratore: nominane un altro prima di eliminarlo.")
     if _riferimenti(u) == 0:
+        from .svuota import togli_orfane_di  # 18/12/2026 sera: righe rimaste delle idee tolte
+        togli_orfane_di("utente", u.id)
         db.session.delete(u)
         return True
     u.eliminato, u.attivo, u.invito_in_attesa = True, False, False
@@ -2355,6 +2361,8 @@ def elimina_fornitore(sede, admin):
         db.session.delete(vettore)
         db.session.flush()
     if _riferimenti(sede) == 0:
+        from .svuota import togli_orfane_di  # 18/12/2026 sera: righe rimaste delle idee tolte
+        togli_orfane_di("sede", sede.id)
         db.session.delete(sede)
         return True
     sede.eliminata, sede.attiva = True, False

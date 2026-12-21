@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i, indietro, selettore_periodo %}
 {% from "console/_fee.html" import fee_dealer %}
-{% from "console/_macro.html" import numero, barre, salute as badge_salute, stato as badge_stato, voci_mansione, percorso_barra %}
+{% from "console/_macro.html" import numero, barre, salute as badge_salute, stato as badge_stato, voci_mansione, pagine_mansione, percorso_barra %}
 {% block titolo %}{{ org.nome }} · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block head %}{% if scheda == 'account' %}<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">{% endif %}{% endblock %}
@@ -645,6 +645,11 @@
     {% endif %}
     <div class="modulo-piede"><button class="btn primario">Salva la mansione</button></div>
   </form>
+  {# 18/12/2026, richiesta dell'utente: pagine dal computer e pagina d'ingresso della mansione (non per i partner) #}
+  {% set p_admin = pagine_admin is defined and pagine_admin %}
+  {% if pagine_m is defined and (pagine_m or p_admin) and m.base != 'fornitore' %}
+  {{ pagine_mansione(org, mansione, m.nome, pagine_m, p_admin) }}
+  {% endif %}
   <h3 class="ios-sezione">Ultime modifiche</h3>
   {% set mie = storia|selectattr('funzione', 'in', ['mansione:' ~ mansione, 'permessi:' ~ mansione])|list %}
   {% if mie %}

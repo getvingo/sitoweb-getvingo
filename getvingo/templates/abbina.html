@@ -17,7 +17,7 @@
     <div class="na-testa-riga">
       <a class="na-chiudi" href="{{ url_for('main.home') if tag else url_for('main.piazzale') }}" aria-label="Esci senza salvare">{{ i('x') }}</a>
       <div class="na-testa-t"><b>Nuovo veicolo in stock</b>
-        <small>{% if tag %}{{ i('nfc', 's') }} Adesivo {{ tag.codice }} · nuovo{% elif cornice %}{{ i('qr', 's') }} Dopo il salvataggio stampi la sua Cornice VIN{% else %}Da computer, con un adesivo libero{% endif %}</small></div>
+        <small>{% if tag %}{{ i('nfc', 's') }} Adesivo {{ tag.codice }} · nuovo{% else %}Da computer, con un adesivo libero{% endif %}</small></div>
     </div>
     <div class="na-passi" aria-hidden="true"><span data-p="0">VIN</span><span data-p="1">Dati</span><span data-p="2">Salva</span></div>
   </header>
@@ -126,14 +126,13 @@
     <div class="na-righe" data-trovati></div>
 
     <div hidden data-campi>
-      {% if not tag and not cornice %}
+      {% if not tag %}
       <div class="na-campo" data-campo="tag" data-nome="Adesivo">
         <button type="button" class="na-riga" data-apri><span class="et">Adesivo</span><span class="val" data-val></span>{{ i('matita', 's') }}</button>
-        <div class="na-scegli"><div class="na-scegli-t"><b>Adesivo da attaccare</b><small>il codice scritto sull'adesivo</small></div>
-          {% if tag_liberi %}
-          <select name="tag" class="na-libero">{% if tag_liberi|length != 1 %}<option value="">Scegli…</option>{% endif %}
-            {% for t in tag_liberi %}<option value="{{ t.codice }}" {{ 'selected' if form.get('tag') == t.codice }}>{{ t.codice }}</option>{% endfor %}</select>
-          {% else %}<p class="avviso errore">{{ i('attenzione') }}<span>Non ci sono adesivi liberi: creali in Gestione → Adesivi NFC.</span></p>{% endif %}
+        <div class="na-scegli"><div class="na-scegli-t"><b>Adesivo</b><small>di base il codice digitale: l'adesivo si stampa dopo</small></div>
+          {# 21/12/2026, NFC digitale: il prossimo codice progressivo; un adesivo NFC fisico libero resta sceglibile #}
+          <select name="tag" class="na-libero"><option value="">Codice digitale nuovo</option>
+            {% for t in tag_liberi %}<option value="{{ t.codice }}" {{ 'selected' if form.get('tag') == t.codice }}>Adesivo NFC {{ t.codice }}</option>{% endfor %}</select>
         </div>
       </div>
       {% endif %}
@@ -203,9 +202,9 @@
     <div class="na-azioni na-salva">
       <button type="button" class="na-manca-ancora" data-manca-ancora hidden>{{ i('attenzione', 's') }} <span></span></button>
       <div class="na-nu">
-        <button type="submit" name="condizione" value="nuovo" {{ 'disabled' if not tag and not tag_liberi and not cornice }}>{{ i('brilla') }} Nuova</button>
-        <button type="submit" name="condizione" value="usato" class="usata" {{ 'disabled' if not tag and not tag_liberi and not cornice }}>{{ i('contakm') }} Usata</button>
-        <button type="submit" name="condizione" value="importato" class="usata" {{ 'disabled' if not tag and not tag_liberi and not cornice }}>{{ i('mondo') }} Importata</button>
+        <button type="submit" name="condizione" value="nuovo">{{ i('brilla') }} Nuova</button>
+        <button type="submit" name="condizione" value="usato" class="usata">{{ i('contakm') }} Usata</button>
+        <button type="submit" name="condizione" value="importato" class="usata">{{ i('mondo') }} Importata</button>
       </div>
     </div>
   </section>

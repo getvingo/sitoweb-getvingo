@@ -134,10 +134,6 @@ def init_app(app):
         ep = request.endpoint or ""
         if ep == "static" or ep.startswith("auth."):
             return None
-        if ep in ETICHETTE_DEMO and (u.organizzazione.piattaforma or not console.nuove_idee()):
-            r = _apri_etichetta_nella_demo()
-            if r is not None:
-                return r
         if u.organizzazione.piattaforma:
             if not gestore(u):
                 session.clear()
@@ -251,7 +247,7 @@ SEZIONE_DI = {
     "clienti": "dealer", "cliente": "dealer", "nuova": "dealer",
     "comunicazioni": "comunicazioni", "incassi": "incassi", "piani": "pacchetti", "piano": "pacchetti", "piano_nuovo": "pacchetti",
     "analisi": "analisi", "mappa": "analisi",
-    "prova_demo": "demo", "demo_clienti": "demo", "demo_aspetto": "demo",
+    "prova_demo": "demo", "demo_clienti": "demo",
     "profilo": "impostazioni", "sicurezza": "impostazioni", "team": "impostazioni", "glossario": "impostazioni",
     "tipologie": "impostazioni", "sistema": "impostazioni", "registro": "impostazioni",
 }
@@ -290,12 +286,12 @@ SOTTOMENU = {
                 ("pacchetti", "Pacchetti e prezzi", "piani", {})],
     "analisi": [("analisi", "Analisi e previsioni", "analisi", {}),
                 ("mappa", "Mappa della rete", "mappa", {})],
-    # 15/12/2026, richiesta dell'utente: tre demo, versione attuale · nuove idee · onboarding dei clienti
+    # 15/12/2026, richiesta dell'utente: tre demo, versione attuale · demo di prova · onboarding dei clienti
+    # 18/12/2026 sera: tolte le nuove idee e la proposta Nuovo aspetto; la Demo Getvingo resta come demo di prova
     "demo": [("dealer", "Versione attuale", "prova_demo", {"scheda": "dealer"}),
-             ("getvingo", "Nuove idee", "prova_demo", {}),
+             ("getvingo", "Demo Getvingo", "prova_demo", {}),
              ("clienti", "Onboarding clienti", "demo_clienti", {}),
-             ("test", "Dealer di test", "prova_demo", {"scheda": "test"}),
-             ("aspetto", "Nuovo aspetto (proposta)", "demo_aspetto", {})],
+             ("test", "Dealer di test", "prova_demo", {"scheda": "test"})],
     "impostazioni": [("profilo", "Il mio profilo", "profilo", {}), ("sicurezza", "Sicurezza", "sicurezza", {}),
                      ("team", "Team Getvingo", "team", {}), ("tipologie", "Ruoli e permessi", "tipologie", {}),
                      ("glossario", "Glossario", "glossario", {}),
@@ -795,6 +791,9 @@ def cliente(org_id):
             ctx["gruppi"], _ = funzioni.attivita_per_mansione(org, mansione)
             ctx["m"] = ctx["mansioni"][mansione]
             ctx["compresa"] = ctx["attivi"] is None or ctx["m"]["base"] in ctx["attivi"]
+            # 18/12/2026: pagine del menu da computer e pagina d'ingresso della mansione
+            ctx["pagine_admin"] = ctx["m"]["base"] == "admin"
+            ctx["pagine_m"] = [] if ctx["m"]["base"] in ("admin", "fornitore") else funzioni.pagine_per_console(org, mansione)
     if scheda == "prezzo":
         sedi_n = max(1, console.con_org(org.id, lambda: Sede.query.filter(Sede.tipo == "propria", Sede.attiva.is_(True),
                                                                           Sede.sede_legale.isnot(True)).count()))
@@ -1628,6 +1627,16 @@ def mansione_voce(org_id, ruolo):
             (base in Utente.RUOLI_INTERNI or base == "fornitore") and base != "admin":
         cambiato = bool(funzioni.imposta_permessi(org, ruolo, {chiave: attiva}, _chi()))
         voce = funzioni.NOMI_AUT[chiave]
+    elif tipo in ("pagina", "ingresso") and base in ("admin", "fornitore"):
+        abort(400)  # 18/12/2026: l'amministratore non si limita, i partner hanno il loro menu
+    elif tipo == "pagina" and chiave in funzioni.CHIAVI_PAGINE and chiave not in funzioni.PAGINE_FISSE:
+        # 18/12/2026, richiesta dell'utente: pagina mostrata o nascosta nel menu da computer della mansione
+        cambiato = funzioni.imposta_pagina_mansione(org, ruolo, chiave, attiva, _chi())
+        voce = f"pagina {funzioni.NOMI_PAGINE[chiave]} nel menu"
+    elif tipo == "ingresso" and chiave in funzioni.CHIAVI_PAGINE:
+        attiva = True  # si sceglie un ingresso, non si spegne
+        cambiato = funzioni.imposta_ingresso_mansione(org, ruolo, chiave, _chi())
+        voce = f"si entra da {funzioni.NOMI_PAGINE[chiave]}"
     else:
         abort(400)
     if cambiato:
@@ -1979,24 +1988,6 @@ def _entra_come_supporto(org):
     session.update(uid=supporto.id, gestore_uid=gestore_id, gestore_ph=gestore_ph)
 
 
-# 17/12/2026, segnalazione dell'utente ("il QR della bindella non funziona"): un gestore che inquadra il QR di una
-# bindella o di una Cornice VIN finiva nella console (o in un 404 dalla sua organizzazione). Le etichette esistono
-# solo nella Demo nuove idee: il gestore ci entra da solo come Supporto e si apre la pagina dell'etichetta.
-ETICHETTE_DEMO = ("idee.bindella", "idee.cornice_link")
-
-
-def _apri_etichetta_nella_demo():
-    """Vale anche se il gestore è già dentro un'altra concessionaria come Supporto (18/12/2026: dal telefono la
-    demo «come i dealer» o un cliente davano 404): si torna al gestore e si entra nella Demo nuove idee."""
-    org = console.demo_getvingo()
-    chi = g.get("gestore_originale") or g.get("utente")
-    if org is None or chi is None or not gestore(chi):
-        return None
-    g.utente = chi
-    _entra_come_supporto(org)
-    return redirect(request.full_path if request.query_string else request.path)
-
-
 @bp.route("/torna", methods=["POST"])
 def torna():
     """Dalla concessionaria cliente si torna alla console, con il proprio account di gestore."""
@@ -2039,7 +2030,7 @@ def prova_demo():
     db.session.commit()
     return render_template("console/prova.html", demo=demo, n=console.numeri(), test=console.concessionarie_test(),
                            con_prova=_ha_veicoli_di_prova(demo) if demo else False,
-                           scheda=scheda, dealer=dealer, idee=console.IDEE, idee_spente=console.idee_spente(), piani=Piano.query.order_by(Piano.canone_cent, Piano.id).all())
+                           scheda=scheda, dealer=dealer, piani=Piano.query.order_by(Piano.canone_cent, Piano.id).all())
 
 
 def _demo_scelta():
@@ -2113,29 +2104,6 @@ def prova_dealer_pacchetto():
     db.session.commit()
     flash(f"La demo come i dealer ora ha il pacchetto {piano.nome}: vede quello che vede un dealer {piano.nome}.", "ok")
     return redirect(url_for("piattaforma.prova_demo", scheda="dealer"))
-
-
-@bp.route("/prova/aspetto")
-@solo_gestore
-def demo_aspetto():
-    """15/12/2026, richiesta dell'utente: proposta di aspetto (telefono, centro di comando, veicolo, numeri) ispirata a
-    quattro video, da vedere nella console prima di portarla nelle pagine vere. Solo dati di esempio segnati Demo:
-    non legge né scrive il database."""
-    return render_template("console/demo_aspetto.html")
-
-
-@bp.route("/prova/idea", methods=["POST"])
-@solo_gestore
-def prova_idea():
-    """15/12/2026 sera, richiesta dell'utente: ogni idea della demo nuove idee si accende e si spegne da sola
-    (console → Demo → Nuove idee, interruttori che salvano subito). Spenta: niente voce né pulsanti, pagine 404."""
-    chiave, accesa = request.form.get("chiave"), request.form.get("attiva") == "1"
-    if not console.imposta_idea(chiave, accesa):
-        abort(400)
-    nome = next(n for k, n, *_ in console.IDEE if k == chiave)
-    console.registra(f"Demo nuove idee: {nome} {'accesa' if accesa else 'spenta'}")
-    db.session.commit()
-    return {"ok": True}
 
 
 @bp.route("/prova/ripristina", methods=["POST"])
@@ -2214,23 +2182,23 @@ def _ha_veicoli_di_prova(demo):
 @bp.route("/prova/veicoli", methods=["POST"])
 @solo_gestore
 def prova_veicoli():
-    """18/12/2026, richiesta dell'utente: nella demo nuove idee si aggiungono e si tolgono i veicoli di prova, per
-    provarla sia vuota sia piena. Togli = demo vuota (tutti i veicoli, DDT, adesivi, Cornici; restano persone, sedi,
+    """18/12/2026, richiesta dell'utente: nella Demo Getvingo si aggiungono e si tolgono i veicoli di prova, per
+    provarla sia vuota sia piena. Togli = demo vuota (tutti i veicoli, DDT, adesivi; restano persone, sedi,
     partner veri e impostazioni); Aggiungi = la trentina di veicoli in ogni stato, se non ci sono già."""
     demo = console.demo_getvingo()
     if demo is None:
         abort(404)
     if request.form.get("azione") == "togli":
         _svuota_demo(demo)
-        console.registra("Demo nuove idee svuotata: niente veicoli", demo.id)
+        console.registra("Demo Getvingo svuotata: niente veicoli", demo.id)
         db.session.commit()
-        flash("Demo nuove idee vuota: niente veicoli, DDT, adesivi né Cornici. I DDT ripartono dal n. 1.", "ok")
+        flash("Demo Getvingo vuota: niente veicoli, DDT né adesivi. I DDT ripartono dal n. 1.", "ok")
     elif _ha_veicoli_di_prova(demo):
         flash("I veicoli di prova ci sono già.", "errore")
     else:
         n = _carica_prova_demo(demo)
         if n:
-            console.registra(f"Demo nuove idee: aggiunti {n} veicoli di prova", demo.id)
+            console.registra(f"Demo Getvingo: aggiunti {n} veicoli di prova", demo.id)
             db.session.commit()
             flash(f"Aggiunti {n} veicoli di prova in ogni stato, con DDT, lavorazioni, preparazioni, danni e consegne.", "ok")
     return redirect(url_for("piattaforma.prova_demo") + "#veicoli-prova")

@@ -717,6 +717,9 @@ def sollecito_pagina(mov_id):
 def home():
     if not g.utente.interno:
         return _home_fornitore()
+    # 18/12/2026, richiesta dell'utente: dal computer ogni mansione entra nella sua pagina (?panoramica=1 = resta qui)
+    if funzioni.deve_entrare_altrove(g.utente):
+        return redirect(funzioni.ingresso_pc(g.utente))
     if g.utente.venditore:  # 23/11/2026: le sue vetture, le libere da vendere, le sue consegne
         return _pagina_venditore("mie")
     # 22/11/2026: Home "Getvingo Yard" B1 (getvingo-dashboard-B1-specifiche.md): da computer la giornata in tre
@@ -773,14 +776,7 @@ def home():
         periodo=periodo, agenda=agende[periodo], conta_agenda={k: len(v) for k, v in agende.items()}, solo_mie=solo_mie,
         calendario=calendario, cal_dal=cal_dal, giorni_brevi=dashboard.GIORNI_BREVI, mesi=dashboard.MESI,
         piazzali=dashboard.piazzali(attivi, ids), registro=dashboard.registro_oggi(ids=ids), fornitori=dashboard.fornitori_30(ids),
-        compiti=dashboard.compiti_telefono(), timedelta=timedelta, calendario_tel=calendario_tel, tipi_tel=tipi_tel,
-        # 15/12/2026: nella demo nuove idee la Home del telefono nuova (idee.home_telefono)
-        idee_tel=_idee_tel())
-
-
-def _idee_tel():
-    from . import console, idee
-    return idee.home_telefono() if console.idea("home_tel") else None
+        compiti=dashboard.compiti_telefono(), timedelta=timedelta, calendario_tel=calendario_tel, tipi_tel=tipi_tel)
 
 
 @bp.route("/analisi")
@@ -1636,6 +1632,10 @@ def tap(codice):
                                imprecisa=getattr(g, "posizione_imprecisa", None), precisione_max=servizi.PRECISIONE_MAX_M)
     session["posizione_tocco"] = {"lat": lat, "lon": lon, "at": time.time()}
     v = tag.veicolo
+    from . import adesivi_digitali  # 21/12/2026: stesso veicolo letto da poco lontano da qui = adesivo forse copiato
+    copia = adesivi_digitali.avviso_copia(v, lat, lon)
+    if copia:
+        flash(copia, "errore")
     if v is not None:  # "fatto" premuto subito dopo questo tocco vale come conferma (vedi tocco_passo)
         session["ultimo_tocco"] = {"veicolo": v.id, "at": time.time()}
     if v is not None and _tocco_aggiorna_posizione(v):
@@ -1645,7 +1645,7 @@ def tap(codice):
 
 
 def prosegui_dal_tocco(v, tag=None):
-    """Dove porta un tocco dopo che la posizione è salvata (anche la lettura della Cornice VIN, 17/12/2026)."""
+    """Dove porta un tocco dopo che la posizione è salvata."""
     if g.utente.venditore:  # 23/11/2026: il venditore dal tocco vede la scheda della sua auto (o di una libera)
         if v is None or not servizi.puo_vedere_veicolo(v, g.utente):
             abort(403, "Questa auto è di un altro venditore." if v is not None else "Le auto nuove le carica l'ufficio.")
@@ -1681,6 +1681,71 @@ def prosegui_dal_tocco(v, tag=None):
         if m and m.ddt and servizi.puo_vedere(m.ddt, g.utente):
             return _torna_al_ddt(m.ddt)
     abort(403, "Questa auto non è in carico alla tua sede.")
+
+
+@bp.route("/q/<testo>", methods=["GET", "POST"])
+def adesivo_stampato(testo):
+    """21/12/2026: QR dell'adesivo stampato (SIGLA-0042-K7Q4M2). Il codice di controllo deve tornare con la chiave
+    segreta della concessionaria; poi è un tocco come quello dell'NFC (posizione, poi cosa fare)."""
+    from . import adesivi_digitali
+    tag = adesivi_digitali.verifica(testo)
+    if tag is None:
+        return render_template("errore.html", codice=404, titolo="Adesivo non valido",
+                               spiegazione="Il codice di questo adesivo non è giusto: potrebbe essere una copia o un "
+                                           "adesivo rovinato. Riconosci il veicolo inquadrando il telaio."), 404
+    if g.utente is None:
+        return _pagina_pubblica(tag)
+    if tag.org_id != g.org_id:
+        return _pagina_pubblica(tag, altra_org=True)
+    return tap(tag.codice)
+
+
+@bp.route("/riconosci", methods=["GET", "POST"])
+@login_richiesto
+def riconosci():
+    """21/12/2026, NFC digitale: al posto del tocco si inquadra il QR dell'adesivo stampato o la targhetta del telaio,
+    oppure si scrive il codice dell'adesivo. Il veicolo trovato prosegue come dopo un tocco."""
+    from . import adesivi_digitali
+    errore = None
+    if request.method == "POST":
+        testo = (request.form.get("codice") or "").strip()
+        vin = vin_mod.normalizza(request.form.get("vin"))
+        if testo:
+            tag = adesivi_digitali.verifica(testo)
+            if tag is None or tag.org_id != g.org_id:
+                errore = "Codice non riconosciuto: controlla di averlo scritto tutto, con i 6 caratteri finali."
+            else:
+                return redirect(url_for("main.tap", codice=tag.codice))
+        elif vin_mod.valido(vin):
+            v = Veicolo.query.filter_by(vin=vin).first()
+            if v is None or v.stato == "consegnato":
+                if not g.utente.interno:
+                    abort(403, "Questo telaio non è tra i veicoli in carico.")
+                return redirect(url_for("main.nuova_auto", vin=vin))
+            tag = v.tag or adesivi_digitali.assegna(v, g.utente)
+            db.session.commit()
+            return redirect(url_for("main.tap", codice=tag.codice))
+        else:
+            errore = "Telaio non valido: servono 17 caratteri (lettere I, O e Q non ammesse)."
+    return render_template("riconosci.html", errore=errore)
+
+
+@bp.route("/adesivi/stampa.pdf")
+@solo_interni
+def stampa_adesivi():
+    """21/12/2026: adesivi da stampare (A4, 10 per foglio) con impronta, QR e codice. ?veicolo=1&veicolo=2…, oppure
+    senza veicoli tutti quelli in stock."""
+    from . import adesivi_digitali
+    ids = request.args.getlist("veicolo", type=int)
+    q = Veicolo.query.filter(Veicolo.stato != "consegnato")
+    if ids:
+        q = q.filter(Veicolo.id.in_(ids))
+    veicoli = q.order_by(Veicolo.marca, Veicolo.modello, Veicolo.id).all()
+    tags = [v.tag or adesivi_digitali.assegna(v, g.utente) for v in veicoli]
+    db.session.commit()
+    nome = f"adesivi-{tags[0].codice}.pdf" if len(tags) == 1 else "adesivi-getvingo.pdf"
+    return Response(adesivi_digitali.pdf(tags), mimetype="application/pdf",
+                    headers={"Content-Disposition": f"inline; filename={nome}"})
 
 
 @bp.route("/demo/tocco")
@@ -2145,10 +2210,7 @@ def _targa_insolita():
 @bp.route("/piazzale/nuova", methods=["GET", "POST"])
 @solo_interni
 def nuova_auto():
-    """Auto nuova in stock: entra solo abbinata al suo adesivo NFC (scelto tra quelli liberi). Nella demo nuove
-    idee con la Cornice VIN (17/12/2026) entra senza NFC: riceve la sua Cornice e si va a stampare le etichette."""
-    from .console import idea
-    cornice = idea("cornice")
+    """Auto nuova in stock: entra solo abbinata al suo adesivo NFC (scelto tra quelli liberi)."""
     sedi = Sede.query.filter_by(attiva=True, tipo="propria").order_by(Sede.nome).all()
     # 09/12/2026: abbinamento definitivo, si scelgono solo adesivi mai stati su un telaio
     liberi = Tag.query.filter(Tag.veicolo_id.is_(None), or_(Tag.primo_vin.is_(None), Tag.primo_vin == ""),
@@ -2156,7 +2218,9 @@ def nuova_auto():
     if request.method == "POST":
         vin = vin_mod.normalizza(request.form.get("vin"))
         sede = db.session.get(Sede, request.form.get("sede_id", type=int) or 0)
-        tag = Tag.query.filter_by(codice=(request.form.get("tag") or "").strip().upper(), veicolo_id=None).first()
+        scelto = (request.form.get("tag") or "").strip().upper()
+        # 21/12/2026, NFC digitale: senza adesivo fisico scelto il veicolo prende il prossimo codice adesivo
+        tag = Tag.query.filter_by(codice=scelto, veicolo_id=None).first() if scelto else None
         condizione = request.form.get("condizione", "")
         if condizione not in Veicolo.CONDIZIONI:
             flash("Indica se l'auto è nuova, usata o importata.", "errore")
@@ -2164,13 +2228,14 @@ def nuova_auto():
             flash(_manca_km(condizione), "errore")
         elif _manca_targa(condizione):
             flash(_manca_targa(condizione), "errore")
-        elif tag is None and not cornice:
-            flash("Scegli l'adesivo NFC da attaccare all'auto: senza adesivo l'auto non entra in stock.", "errore")
+        elif scelto and tag is None:
+            flash(f"L'adesivo {scelto} non è libero: scegline un altro o lascia il codice digitale.", "errore")
         elif not vin_mod.valido(vin):
             flash("VIN non valido: servono 17 caratteri (lettere I, O, Q non ammesse).", "errore")
-        elif tag is not None and servizi.blocco_telaio(tag, vin):
+        elif servizi.blocco_telaio(tag, vin):
             flash(servizi.blocco_telaio(tag, vin), "errore")
-        elif Veicolo.query.filter_by(vin=vin).filter(Veicolo.sede_id.isnot(None)).first():
+        elif (gia := Veicolo.query.filter_by(vin=vin).first()) is not None and (gia.tag is not None or gia.stato == "consegnato"):
+            # 21/12/2026: un veicolo caricato dal file dei fatturati è in stock senza adesivo: qui lo si abbina
             flash("Questo VIN è già in Getvingo.", "errore")
         elif sede is None or sede.tipo != "propria":
             flash("Scegli in quale sede si trova.", "errore")
@@ -2197,23 +2262,71 @@ def nuova_auto():
             if errore:
                 db.session.rollback()
                 flash(errore, "errore")
-                return render_template("abbina.html", tag=None, sedi=sedi, tag_liberi=liberi, form=request.form, cornice=cornice)
+                return render_template("abbina.html", tag=None, sedi=sedi, tag_liberi=liberi, form=request.form)
             if tag is not None:
                 servizi.abbina_tag(tag, v, g.utente)
+            else:
+                from . import adesivi_digitali
+                tag = adesivi_digitali.assegna(v, g.utente)
             servizi.registra_evento(v, "inserimento", g.utente, *_coord())
-            if tag is None:  # demo nuove idee: la Cornice VIN al posto dell'adesivo NFC
-                from .idee_cornice import assicura_cornice
-                db.session.flush()
-                cv = assicura_cornice(v)
             db.session.commit()
             marchi.assicura(v.marca)  # marca nuova: il logo si scarica da solo
-            if tag is None:
-                flash(f"{v.descrizione} aggiunta allo stock con la Cornice VIN {cv.seriale}: stampala e applicala.", "ok")
-                return redirect(url_for("idee.etichette", v=v.id))
-            flash(f"{v.descrizione} aggiunta allo stock con l'adesivo {tag.codice}.", "ok")
+            flash(f"{v.descrizione} aggiunta allo stock con il codice {tag.codice}.", "ok")
             return redirect(url_for("main.veicolo", veicolo_id=v.id))
-        return render_template("abbina.html", tag=None, sedi=sedi, tag_liberi=liberi, form=request.form, cornice=cornice)
-    return render_template("abbina.html", tag=None, sedi=sedi, tag_liberi=liberi, form={}, cornice=cornice)
+        return render_template("abbina.html", tag=None, sedi=sedi, tag_liberi=liberi, form=request.form)
+    # 21/12/2026: da Inquadra con un telaio non ancora in stock, il VIN arriva già scritto
+    vin_letto = vin_mod.normalizza(request.args.get("vin"))
+    return render_template("abbina.html", tag=None, sedi=sedi, tag_liberi=liberi, form={"vin": vin_letto} if vin_letto else {})
+
+
+@bp.route("/stock/fatturati", methods=["GET", "POST"])
+@solo_interni
+def carica_fatturate():
+    """21/12/2026, richiesta dell'utente: Excel con i veicoli fatturati in un periodo -> in stock con i dati compilati
+    da soli (fatturate.py). Prima l'anteprima riga per riga, poi "Metti in stock"."""
+    from . import fatturate
+    serve_permesso("modificare_auto", "I veicoli li caricano backoffice, responsabile commerciale e amministratore.")
+    sedi = Sede.query.filter_by(attiva=True, tipo="propria").order_by(Sede.sede_legale.desc(), Sede.nome).all()
+    oggi = adesso().date()
+    modulo = {"dal": request.form.get("dal") or oggi.replace(day=1).isoformat(),
+              "al": request.form.get("al") or oggi.isoformat(),
+              "condizione": request.form.get("condizione") if request.form.get("condizione") in Veicolo.CONDIZIONI else "nuovo",
+              "sede_id": request.form.get("sede_id", type=int) or (sedi[0].id if sedi else None)}
+    pagina = lambda **k: render_template("fatturati.html", sedi=sedi, modulo=modulo, condizioni=Veicolo.CONDIZIONI, **k)  # noqa: E731
+    if request.method == "GET":
+        return pagina()
+    sede = next((s for s in sedi if s.id == modulo["sede_id"]), None)
+    if sede is None:
+        flash("Scegli in quale sede entrano i veicoli.", "errore")
+        return pagina()
+    dal, al = fatturate.periodo(modulo["dal"], modulo["al"])
+    if request.form.get("azione") == "conferma":
+        salvato = fatturate.leggi_anteprima(request.form.get("codice"))
+        if salvato is None:
+            flash("L'anteprima è scaduta o è già stata usata: carica di nuovo il file.", "errore")
+            return pagina()
+        voci, conta = fatturate.applica(salvato["righe"], dal, al, modulo["condizione"], sede, g.utente)
+        db.session.commit()
+        for marca in {v["dati"]["marca"] for v in voci if v.get("nuovo") and v["dati"].get("marca")}:
+            marchi.assicura(marca)  # marca nuova: il logo si scarica da solo
+        n = conta["entra"] + conta["completa"]
+        flash(f"{n} {'veicolo messo' if n == 1 else 'veicoli messi'} in stock a {sede.nome}"
+              + (f", {conta['aggiorna']} già in stock completati" if conta["aggiorna"] else "") + ".", "ok")
+        return pagina(voci=voci, conta=conta, fatto=True, sede=sede, dal=dal, al=al)
+    file = request.files.get("file")
+    if not file or not file.filename:
+        flash("Scegli il file Excel con i veicoli fatturati.", "errore")
+        return pagina()
+    try:
+        righe, colonne = fatturate.leggi(file.filename, file.read())
+    except fatturate.FileNonValido as e:
+        flash(str(e), "errore")
+        return pagina()
+    voci = fatturate.prepara(righe, dal, al, modulo["condizione"])
+    conta = Counter(v["esito"] for v in voci)
+    codice = fatturate.salva_anteprima({"righe": righe}) if conta["entra"] + conta["completa"] + conta["aggiorna"] else ""
+    return pagina(voci=voci, conta=conta, codice=codice, colonne=colonne, sede=sede, dal=dal, al=al,
+                  nome_file=file.filename)
 
 
 @bp.route("/veicolo/<int:veicolo_id>/modifica", methods=["GET", "POST"])

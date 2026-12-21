@@ -1726,6 +1726,9 @@ dialog.cs-foglio-account .foglio-testa p { margin: var(--sp-1) 0 0; }
   html.barra-ridotta .bl-marchio { display: flex !important; justify-content: center; }
   html.barra-ridotta .bl-marchio .logo-tema { display: none; }
   html.barra-ridotta .bl-marchio .bl-marchio-icona { display: block; width: 36px; height: 36px; border-radius: 9px; }
+  /* 18/12/2026, pagine per mansione: dal computer il logo porta alla pagina d'ingresso; quello del cassetto del telefono
+     (verso la Home) resta nascosto anche con la barra ridotta */
+  html.barra-ridotta .bl-marchio.solo-telefono { display: none !important; }
 }
 .bl-fumetto { position: fixed; z-index: 1000; pointer-events: none; padding: 6px var(--sp-2); border-radius: 8px;
   background: var(--ios-testo); color: var(--ios-sfondo); font-size: 13px; font-weight: 500; line-height: 1.3;
@@ -2527,3 +2530,267 @@ dialog.foglio > .foglio-testa + form.cs-griglia-campi { padding: var(--sp-6) var
   dialog.foglio > .foglio-testa { padding: var(--sp-3) var(--sp-5, 20px) 0; }
   dialog.foglio > .foglio-testa + form.cs-griglia-campi { padding: var(--sp-5, 20px) var(--sp-5, 20px) calc(var(--sp-6) + env(safe-area-inset-bottom)); }
 }
+/* 18/12/2026, richiesta dell'utente: console → Funzioni → mansione → Pagine dal computer (console/_macro.pagine_mansione).
+   Tendina della pagina d'ingresso a destra nella riga, sotto il testo dal telefono; elenco staccato dalla tendina */
+.cs-pagine-ingresso { flex-wrap: wrap; }
+.cs-pagine-ingresso select { flex: 0 1 calc(var(--sp-12) * 4); width: auto; min-width: 0; }
+.cs-pagine-elenco { margin-top: var(--sp-4); }
+@media (max-width: 559px) {
+  .cs-pagine-ingresso select { flex-basis: 100%; }
+}
+
+/* =====================================================================================================
+   20. STILE "TRACCIAMENTO" SU TUTTO IL PORTALE (18/12/2026 sera, design-definitivo-v2.txt: scelta di Enrico dopo la
+   prova nella Demo; dealer, partner e console, chiaro e scuro). Nato dalla prova nella Demo Getvingo,
+   qui generalizzato. Solo token (--ios-*, --sp-*, --fs-*, --st-*); tema scuro con :where([data-tema="scuro"]).
+   20.1 cornice da computer · 20.2 barra laterale · 20.3 carte a filo e pillole tenui · 20.4 elenco · mappa · scheda
+   20.5 tratta, timeline, scheda persona
+   ===================================================================================================== */
+
+/* ---- 20.1 Cornice da computer (≥ 1024 px): fondo grigio, barra chiara PIENA, contenuto in un pannello bianco (22 px)
+   staccato dal fondo. Dal telefono niente pannello: testata e barra a schede come prima. */
+@media (min-width: 1024px) {
+  body.con-barra { background: var(--ios-sfondo); }
+  body.con-barra main.pannello-app { background: var(--ios-superficie); border-radius: var(--ios-r-grande);
+    margin: var(--sp-3) var(--sp-3) var(--sp-3) 0; min-height: calc(100vh - 2 * var(--sp-3)); box-shadow: 0 0 0 1px var(--bordo);
+    padding: var(--sp-8) var(--sp-8) var(--sp-10); max-width: none; }
+  body.con-barra main.pannello-app:has(.y-home) { padding: var(--sp-8) var(--sp-8) var(--sp-10); }
+  /* le barre del gestore stanno sopra il pannello, sul fondo grigio */
+  body.con-barra .barra-gestore { margin: var(--sp-3) var(--sp-3) 0 0; border-radius: var(--ios-r-comando); }
+}
+
+/* ---- 20.2 Barra laterale: chiara e piena (niente vetro). In cima l'azienda (quadratino con le iniziali, nome, email)
+   con Riduci a destra; "Cerca ⌘K" a pillola con filo; voce attiva = fondo bianco + filo + testo scuro + icona verde;
+   contatori grigi a destra; in fondo il riquadro verde tenue (solo se c'è qualcosa) e il logo. */
+.bl-tendina-chi { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-2) var(--sp-3) var(--sp-3); margin-bottom: var(--sp-1);
+  border-bottom: 1px solid var(--bordo); }
+.bl-tendina-chi b { font-size: var(--fs-14); font-weight: 600; color: var(--ios-testo); }
+.bl-tendina-chi small { font-size: var(--fs-12); color: var(--ios-testo-2); }
+.bl-riquadro { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-4); border-radius: var(--ios-r-carta);
+  background: var(--ios-tinta-tenue); color: var(--ios-testo); }
+.bl-riquadro-testa { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-2); }
+.bl-riquadro-testa b { font-size: var(--fs-14); font-weight: 600; }
+.bl-riquadro-testa span { font-size: var(--fs-13); font-weight: 600; color: var(--ios-tinta); white-space: nowrap; }
+.bl-riquadro-barra { height: 6px; border-radius: var(--ios-r-pillola); background: var(--ios-riempimento); overflow: hidden; }
+.bl-riquadro-barra span { display: block; height: 100%; width: var(--p, 0%); border-radius: inherit; background: var(--ios-tinta); }
+.bl-riquadro p { margin: 0; font-size: var(--fs-12); line-height: 1.35; color: var(--ios-testo-2); }
+html.barra-ridotta .bl-riquadro { display: none; }
+@media (max-width: 1023px) { .bl-riquadro { margin-top: var(--sp-2); } }
+
+@media (min-width: 1024px) {
+  body.con-barra .barra-laterale { background: var(--ios-sfondo) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+    border-right: 0 !important; box-shadow: none !important; gap: var(--sp-4); }
+  body.con-barra .bl-utente { order: -2; margin-top: 0 !important; }
+  body.con-barra .bl-cerca { order: -1; }
+  body.con-barra .bl-riquadro { order: 1; margin-top: auto; }
+  body.con-barra .bl-testa { order: 2; justify-content: flex-start; padding: 0 var(--sp-3); opacity: .7; }
+  body.con-barra .bl-testa { margin-top: auto; }
+  body.con-barra .barra-laterale:has(.bl-riquadro) .bl-testa { margin-top: 0; }
+  body.con-barra .bl-testa .bl-marchio img { width: 88px; }
+  html.barra-ridotta body.con-barra .bl-testa { justify-content: center; padding: 0; }
+  html.barra-ridotta body.con-barra .bl-testa .bl-marchio img { width: auto; }
+  body.con-barra .bl-utente summary { padding-right: var(--sp-12); }
+  body.con-barra .bl-utente .avatar.avatar-azienda { border-radius: var(--ios-r-s) !important; width: 36px; height: 36px; flex: none;
+    background: var(--ios-tinta) !important; color: var(--ios-tinta-testo) !important; font-size: var(--fs-13); font-weight: 700; }
+  body.con-barra .bl-chi b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.con-barra .bl-chi small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.con-barra .bl-utente summary > .icona { transform: rotate(90deg); }
+  body.con-barra .bl-utente[open] summary > .icona { transform: rotate(-90deg); }
+  body.con-barra .bl-utente .bl-tendina { top: calc(100% + var(--sp-2)); bottom: auto; transform-origin: top left; }
+  body.con-barra .barra-laterale .bl-riduci { position: absolute; top: calc(var(--sp-6) + var(--sp-1)); right: var(--sp-3); left: auto; bottom: auto;
+    margin: 0 !important; width: 32px; height: 32px; border: 0; border-radius: var(--ios-r-s); background: none; box-shadow: none; color: var(--ios-testo-2); }
+  body.con-barra .barra-laterale .bl-riduci:hover { background: var(--ios-riempimento); color: var(--ios-testo); }
+  html.barra-ridotta body.con-barra .barra-laterale .bl-riduci { position: static; align-self: center; order: -3; }
+  html.barra-ridotta body.con-barra .bl-utente summary { padding-right: 0; }
+  body.con-barra .bl-cerca { min-height: 40px; border-radius: var(--ios-r-pillola) !important; background: var(--ios-superficie) !important;
+    box-shadow: 0 0 0 1px var(--bordo) !important; }
+  body.con-barra .bl-cerca:hover { box-shadow: 0 0 0 1px var(--bordo-forte) !important; }
+  body.con-barra .bl-menu a, body.con-barra .bl-voce-btn { color: var(--ios-testo-2) !important; font-weight: 500; }
+  body.con-barra .bl-menu a .icona { color: var(--ios-testo-2) !important; }
+  body.con-barra .bl-menu a:hover { background: var(--ios-riempimento-3) !important; color: var(--ios-testo) !important; }
+  body.con-barra .bl-menu a.attivo { background: var(--ios-superficie) !important; color: var(--ios-testo) !important; font-weight: 600;
+    box-shadow: 0 0 0 1px var(--bordo), var(--ios-ombra-1) !important; }
+  body.con-barra .bl-menu a.attivo .icona { color: var(--ios-tinta) !important; }
+  body.con-barra .bl-menu .bl-conta, body.con-barra .bl-menu a.attivo .bl-conta { background: none; color: var(--ios-testo-2); font-weight: 600; }
+  body.con-barra .bl-menu .bl-conta.rosso { color: var(--danno-scuro, #B4141F); }
+  /* il fumetto della voce con la barra ridotta: pillola bianca con filo, non più verde piena */
+  body.con-barra .bl-menu a.bl-con-fumetto { background: var(--ios-superficie) !important; color: var(--ios-testo) !important; box-shadow: 0 0 0 1px var(--bordo) !important; }
+}
+
+/* ---- 20.3 Carte a filo sottile (1 px, raggio 16) al posto dell'ombra; ombra morbida solo per ciò che galleggia.
+   Dentro il pannello le ombre "da carta" dei token diventano il filo: vale per tutte le carte che le usano. */
+main.pannello-app { --ios-ombra-1: 0 0 0 1px var(--bordo); --ios-ombra-2: 0 0 0 1px var(--bordo); --ombra: 0 0 0 1px var(--bordo); }
+main.pannello-app :is(.scheda, .y-box, .y-num, .voce, .vuoto, .ddt-sezione, .calendario, .tabella-stock, .blocco-fase, .blocco-lavoro, .carta-lavoro,
+  .scheda-danno, .note-interne, .info-striscia, .oggi-pronte, .ios-gruppo, .carta-auto, .ddt-mini, .trova-voce, .cs-carta, .cs-num, .cs-piano) {
+  box-shadow: 0 0 0 1px var(--bordo) !important; border-color: transparent; }
+main.pannello-app :is(.scheda, .y-box, .y-num, .voce, .ddt-sezione, .calendario, .tabella-stock, .ios-gruppo) { border-radius: var(--ios-r-carta) !important; }
+/* carta scelta: bordo 1,5 px verde + anello tenue */
+main.pannello-app :is(.scelta, [aria-selected="true"]):is(.voce, .trk-carta, .riga-stock, .scheda) { box-shadow: 0 0 0 1.5px var(--ios-tinta), 0 0 0 5px var(--ios-tinta-tenue) !important; }
+
+/* pillole di stato tenui (fondo tenue del colore + testo nel colore), mai piene: veicolo e DDT */
+.badge.aperto { --fase: var(--st-viaggio); --fase-pieno: var(--st-viaggio); }
+.badge.predisposto { --fase: var(--st-ritiro); --fase-pieno: var(--st-ritiro-pieno); }
+.badge.scaduto { --fase: var(--arancio); --fase-pieno: var(--arancio-testo); }
+.badge.chiuso { --fase: var(--st-pronta); --fase-pieno: var(--st-pronta-pieno); }
+.badge:is(.in_viaggio, .lavorazione, .da_ritirare, .preparazione, .pronta, .in_sede, .consegnato, .aperto, .predisposto, .scaduto, .chiuso) {
+  background: color-mix(in srgb, var(--fase-pieno, var(--fase)) 13%, transparent) !important; color: var(--fase-pieno, var(--fase)) !important; }
+.badge.consegnato { --fase-pieno: var(--ios-testo-2); }
+:where([data-tema="scuro"]) .badge:is(.in_viaggio, .lavorazione, .da_ritirare, .preparazione, .pronta, .in_sede, .consegnato, .aperto, .predisposto, .scaduto, .chiuso) {
+  background: color-mix(in srgb, var(--fase) 24%, transparent) !important; color: color-mix(in srgb, var(--fase) 62%, var(--ios-testo)) !important; }
+
+/* ---- 20.4 Pagine con la mappa (Veicoli in stock): elenco a carte compatte a sinistra · mappa grande a toni chiari ·
+   scheda del veicolo scelto che galleggia a destra sopra la mappa (✕ ed Esc) · controlli in pillole bianche con filo
+   in basso a destra. Stesse informazioni e azioni dell'elenco a righe. */
+.trk-mappa { position: relative; margin-bottom: var(--sp-4); }
+.trk-mappa #mappa-piazzale { margin: 0; border: 0; border-radius: var(--ios-r-grande); box-shadow: 0 0 0 1px var(--bordo); background: var(--ios-superficie-2); }
+.mappa-chiara.leaflet-container { background: var(--ios-superficie-2); font-family: var(--ios-font); }
+.mappa-sat { filter: saturate(.45) brightness(1.06); }
+:where([data-tema="scuro"]) .mappa-sat { filter: saturate(.45) brightness(.8); }
+.trk-leg { position: absolute; z-index: 500; top: var(--sp-3); left: var(--sp-3); max-width: calc(100% - 2 * var(--sp-3)); margin: 0;
+  padding: var(--sp-1) var(--sp-3); border-radius: var(--ios-r-pillola); background: var(--ios-superficie); box-shadow: 0 0 0 1px var(--bordo);
+  font-size: var(--fs-12); line-height: 1.5; color: var(--ios-testo-2); pointer-events: none; }
+.trk-nota { margin: 0 0 var(--sp-4); }
+.trk-zoom { position: absolute; z-index: 500; right: var(--sp-3); bottom: var(--sp-3); display: flex; align-items: center; gap: var(--sp-2); }
+.trk-zoom button, .trk-zoom-gruppo { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; height: 40px; padding: 0;
+  border: 0; border-radius: var(--ios-r-pillola); background: var(--ios-superficie); color: var(--ios-testo); box-shadow: 0 0 0 1px var(--bordo); cursor: pointer; }
+.trk-zoom-gruppo button { box-shadow: none; background: none; }
+.trk-zoom button:hover { background: var(--ios-riempimento-3); }
+.trk-zoom .icona { width: 18px; height: 18px; }
+.trk-scheda { position: absolute; z-index: 600; top: var(--sp-3); right: var(--sp-3); width: min(320px, calc(100% - 2 * var(--sp-3)));
+  max-height: calc(100% - 2 * var(--sp-3) - var(--sp-12)); overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-2);
+  padding: var(--sp-3) 0 0; border-radius: var(--ios-r-carta); background: var(--ios-superficie); box-shadow: var(--ios-ombra-3); }
+.trk-scheda[hidden] { display: none; }
+.trk-scheda-testa { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: 0 var(--sp-2) 0 var(--sp-4); }
+.trk-scheda-testa b { font-size: var(--fs-13); font-weight: 600; color: var(--ios-testo-2); }
+.trk-scheda-testa > span { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.trk-scheda .mappa-auto { padding-top: 0; }
+.trk-scheda .mappa-auto-testa { padding-right: 0; }
+.trk-chiudi { display: inline-flex; align-items: center; gap: var(--sp-1); min-height: 40px; padding: 0 var(--sp-2); border: 0; border-radius: var(--ios-r-s);
+  background: none; color: var(--ios-testo-2); font: 500 var(--fs-13) var(--ios-font); cursor: pointer; }
+.trk-chiudi:hover { background: var(--ios-riempimento); color: var(--ios-testo); }
+.leaflet-container .etichetta-mappa { border: 0; border-radius: var(--ios-r-pillola); box-shadow: var(--ios-ombra-2); font-size: var(--fs-12); font-weight: 600; }
+
+@media (min-width: 1100px) {
+  .stock-layout:has(.tabella-stock) { grid-template-columns: minmax(340px, 400px) minmax(0, 1fr); grid-template-areas: "elenco mappa"; gap: 0 var(--sp-6); }
+  .stock-layout .stock-mappa { grid-area: mappa; position: sticky; top: var(--sp-6); }
+  .stock-layout .stock-elenco { grid-area: elenco; }
+  .stock-layout .trk-mappa #mappa-piazzale { height: calc(100vh - 2 * var(--sp-6) - var(--sp-8)); min-height: 520px; }
+  /* l'elenco accanto alla mappa: carte compatte a filo (stesse informazioni della riga) */
+  .stock-layout .stock-elenco .tabella-stock { display: block; background: none !important; box-shadow: none !important; border: 0; }
+  .stock-layout .stock-elenco .tabella-stock :is(colgroup, thead) { display: none; }
+  .stock-layout .stock-elenco .tabella-stock tbody { display: flex; flex-direction: column; gap: var(--sp-2); margin-bottom: var(--sp-4); }
+  .stock-layout .stock-elenco .tabella-stock tbody[hidden], .stock-layout .stock-elenco .riga-stock[hidden] { display: none; }
+  .stock-layout .stock-elenco .riga-gruppo, .stock-layout .stock-elenco .riga-gruppo th { display: block; }
+  .stock-layout .stock-elenco .riga-gruppo th { padding: var(--sp-2) var(--sp-1) 0 !important; border: 0 !important; background: none !important; text-align: left; }
+  .stock-layout .stock-elenco .riga-stock { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "auto mappa" "stato da";
+    align-items: center; gap: var(--sp-2) var(--sp-3); padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-4); border-radius: var(--ios-r-carta);
+    background: var(--ios-superficie); box-shadow: 0 0 0 1px var(--bordo); cursor: pointer;
+    transition: box-shadow var(--ios-breve) var(--ios-curva); }
+  .stock-layout .stock-elenco .riga-stock:hover { box-shadow: 0 0 0 1px var(--bordo-forte); background: var(--ios-superficie); }
+  .stock-layout .stock-elenco .riga-stock.scelta { box-shadow: 0 0 0 1.5px var(--ios-tinta), 0 0 0 5px var(--ios-tinta-tenue); }
+  .stock-layout .stock-elenco .riga-stock > td { display: block; padding: 0 !important; border: 0 !important; background: none !important; min-width: 0; }
+  .stock-layout .stock-elenco .riga-stock > td.cella-telaio { display: none; }
+  .stock-layout .stock-elenco .riga-stock > td.cella-auto { grid-area: auto; }
+  .stock-layout .stock-elenco .riga-stock > td.cella-mappa { grid-area: mappa; }
+  .stock-layout .stock-elenco .riga-stock > td.cella-stato { grid-area: stato; }
+  .stock-layout .stock-elenco .riga-stock > td.cella-da { grid-area: da; font-size: var(--fs-12); color: var(--ios-testo-2); text-align: right; }
+  .stock-layout .stock-elenco .vin-in-auto { display: inline; font-size: var(--fs-12); color: var(--ios-testo-2); white-space: nowrap; }
+}
+@media (max-width: 1099px) {
+  .trk-scheda { position: static; width: auto; max-height: none; margin-top: var(--sp-3); box-shadow: 0 0 0 1px var(--bordo); }
+  .trk-scheda-testa kbd { display: none; }
+}
+@media (max-width: 559px) {
+  .trk-zoom button, .trk-zoom-gruppo, .trk-chiudi { min-width: 44px; min-height: 44px; height: 44px; }
+  .trk-leg { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .stock-layout .riga-stock { transition: none !important; } }
+
+/* ---- 20.5 Componenti comuni (macro in _macro.html): TRATTA del DDT/viaggio, TIMELINE, SCHEDA PERSONA */
+/* tratta: pallino pieno, linea piena fino al punto raggiunto, tratteggio fino all'arrivo, pallino; indirizzi sotto */
+.trk-tratta { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.trk-tratta-linea { display: grid; grid-template-columns: 10px minmax(0, 1fr) 10px; align-items: center; gap: var(--sp-1); }
+.trk-capo { width: 10px; height: 10px; border-radius: 50%; background: var(--ios-tinta); }
+.trk-capo.fine { background: var(--ios-superficie); box-shadow: inset 0 0 0 2px var(--ios-separatore-forte); }
+.trk-linea { position: relative; height: 24px; margin: 0 var(--sp-1);
+  background: repeating-linear-gradient(90deg, var(--ios-separatore-forte) 0 4px, transparent 4px 8px) center / 100% 2px no-repeat; }
+.trk-fatto { position: absolute; left: 0; top: 50%; width: var(--pct, 0%); height: 3px; border-radius: var(--ios-r-pillola); background: var(--ios-tinta); transform: translateY(-50%); }
+.trk-mezzo { position: absolute; left: var(--pct, 50%); top: 50%; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--ios-tinta); color: var(--ios-tinta-testo); transform: translate(-50%, -50%); box-shadow: 0 0 0 3px var(--ios-superficie); }
+.trk-mezzo .icona { width: 14px; height: 14px; }
+.trk-tratta.stato-predisposto .trk-capo:not(.fine) { background: var(--st-ritiro); }
+.trk-tratta.stato-chiuso .trk-capo.fine { background: var(--ios-tinta); box-shadow: none; }
+.trk-tratta.stato-annullato :is(.trk-capo, .trk-fatto) { background: var(--ios-separatore-forte); box-shadow: none; }
+.trk-luoghi { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
+.trk-luoghi span { display: flex; flex-direction: column; min-width: 0; }
+.trk-luoghi b { font-size: var(--fs-14); font-weight: 600; color: var(--ios-testo); overflow-wrap: anywhere; }
+.trk-luoghi small { font-size: var(--fs-12); color: var(--ios-testo-2); overflow-wrap: anywhere; }
+.trk-luoghi .dx { text-align: right; align-items: flex-end; }
+.trk-tratta.compatta { gap: var(--sp-1); margin: var(--sp-2) 0; }
+.trk-tratta.compatta .trk-linea { height: 16px; }
+.trk-tratta.compatta .trk-luoghi b { font-size: var(--fs-13); }
+/* nella pagina del DDT la tratta sta sopra le tre tappe (Emesso · Partito · Arrivato) */
+.ddt-percorso:has(.trk-tratta) { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-5); }
+
+/* timeline: pallino verde = fatto, grigio = da fare; testo in grassetto, data sotto */
+.timeline { list-style: none; margin: 0; padding: 0; }
+ol.timeline > li { position: relative; display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: var(--sp-3); padding-bottom: var(--sp-4); }
+ol.timeline > li[hidden] { display: none; }
+ol.timeline > li:not(:last-child)::before { content: ""; position: absolute; left: 5px; top: 16px; bottom: 0; width: 2px; background: var(--bordo); }
+ol.timeline > li:last-child { padding-bottom: 0; }
+.tl-nodo { width: 12px; height: 12px; margin-top: 4px; border-radius: 50%; background: var(--ios-separatore-forte); }
+ol.timeline > li.fatto .tl-nodo { background: var(--ios-tinta); }
+ol.timeline > li > div { display: flex; flex-direction: column; min-width: 0; }
+ol.timeline b { font-size: var(--fs-14); font-weight: 600; }
+ol.timeline > li.da-fare b { color: var(--ios-testo-2); }
+ol.timeline small { font-size: var(--fs-12); color: var(--ios-testo-2); }
+.timeline-altre { min-height: 44px; }
+/* la cronologia del DDT con lo stesso aspetto: ogni passo è fatto (verde), "in attesa" è da fare (grigio) */
+.cronologia.timeline li { padding-left: var(--sp-6); padding-bottom: var(--sp-4); }
+.cronologia.timeline li::before { left: 5px; top: 18px; width: 2px; background: var(--bordo); }
+.cronologia.timeline .punto, .cronologia.timeline .punto.creato, .cronologia.timeline .punto.arrivo, .cronologia.timeline .punto.modifica {
+  top: 4px; width: 12px; height: 12px; border: 0; background: var(--ios-tinta); box-shadow: none; }
+.cronologia.timeline li.da-fare .punto { background: var(--ios-separatore-forte); }
+.cronologia.timeline li > b { font-size: var(--fs-14); font-weight: 600; }
+
+/* scheda persona: avatar con le iniziali, nome, ruolo, contatti con "copia" */
+.trk-persona { display: flex; flex-direction: column; gap: var(--sp-2); }
+.trk-persona-testa { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+.trk-avatar { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--ios-superficie-2);
+  color: var(--ios-testo-2); font-size: var(--fs-14); font-weight: 700; }
+.trk-avatar.arancio { background: var(--arancio-tenue); color: var(--arancio-testo); }
+.trk-chi { display: flex; flex-direction: column; min-width: 0; }
+.trk-chi b { font-size: var(--fs-15); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trk-chi small { font-size: var(--fs-12); color: var(--ios-testo-2); }
+.trk-contatto { display: flex; align-items: center; gap: var(--sp-2); min-height: 44px; padding: 0 var(--sp-1) 0 var(--sp-3); border-radius: var(--ios-r-comando);
+  background: var(--ios-superficie-2); color: var(--ios-testo-2); }
+.trk-contatto a { flex: 1; min-width: 0; font-size: var(--fs-14); color: var(--ios-testo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trk-copia { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: var(--ios-r-s); background: none; color: var(--ios-testo-2); cursor: pointer; }
+.trk-copia:hover { background: var(--ios-riempimento); color: var(--ios-testo); }
+@media (max-width: 559px) { .trk-copia { width: 44px; height: 44px; } }
+.cella-tratta .trk-tratta.compatta { margin: 0 0 var(--sp-1); }
+.cella-tratta .trk-luoghi b { font-weight: 500; }
+.cella-tratta .trk-luoghi .dx b { font-weight: 600; }
+
+/* 21/12/2026: Carica i veicoli fatturati (fatturati.html) — elenco a righe, esito a destra */
+.fatt-sintesi { display: grid; gap: var(--sp-2); margin-bottom: var(--sp-4); }
+.fatt-sintesi p { margin: 0; }
+.fatt-numeri { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); list-style: none; margin: 0; padding: 0; }
+.fatt-manca { color: var(--arancio-testo); }
+.fatt-elenco { list-style: none; margin: 0 0 var(--sp-4); padding: 0; }
+.fatt-riga { display: grid; grid-template-columns: 72px minmax(0, 1fr) minmax(180px, 280px); gap: var(--sp-2) var(--sp-4);
+  align-items: start; padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--ios-separatore, rgba(60, 60, 67, .12)); }
+.fatt-riga:first-child { border-top: 0; }
+.fatt-auto, .fatt-esito { display: grid; gap: var(--sp-1); min-width: 0; }
+.fatt-esito { justify-items: start; }
+.fatt-esito small { font-size: 13px; }
+.fatt-salta .fatt-auto { opacity: .7; }
+@media (max-width: 759px) {
+  .fatt-riga { grid-template-columns: minmax(0, 1fr); padding: var(--sp-3) var(--sp-5); }
+}
+
+/* 21/12/2026: Riconosci il veicolo (riconosci.html) e pulsante NFC secondario sotto "Inquadra il veicolo" */
+.ric { display: grid; gap: var(--sp-6); max-width: 760px; }
+.ric-stato { margin: 0; font-weight: 600; }
+.ric-nfc { justify-self: center; min-height: 44px; margin-top: var(--sp-2); }
+.tocca-adesivo + .ric-nfc { display: flex; margin-inline: auto; }

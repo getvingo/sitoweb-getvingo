@@ -706,7 +706,8 @@ class Tag(PerOrganizzazione, db.Model):
 
     ORIGINI = {"scritto": "Scritto dal telefono con Getvingo", "prepara": "Preparato dal telefono", "link_unico": "Link unico, registrato al primo tocco",
                "manuale": "Creato a mano da computer", "trasferito": "Arrivato con l'auto da un altro dealer",
-               "iphone": "Link generato per iPhone (scritto con un'app NFC)"}
+               "iphone": "Link generato per iPhone (scritto con un'app NFC)",
+               "digitale": "Digitale: codice dato all'ingresso in stock, senza adesivo NFC"}
 
     preparato_da = db.relationship("Utente", foreign_keys=[preparato_da_id])
     primo_abbinamento_da = db.relationship("Utente", foreign_keys=[primo_abbinamento_da_id])
@@ -1218,119 +1219,9 @@ class Azione(PerOrganizzazione, db.Model):
         return self.NOMI.get(self.tipo, self.tipo)
 
 
-class RiepilogoGiornata(PerOrganizzazione, db.Model):
-    """15/12/2026, demo nuove idee: il riepilogo di giornata di una persona, scritto da solo dai dati del portale
-    (tocchi, DDT, arrivi, preparazioni, consegne), dal meteo e dalle sue note a voce. Uno per persona al giorno."""
-    id = db.Column(db.Integer, primary_key=True)
-    giorno = db.Column(db.Date, nullable=False, index=True)
-    utente_id = db.Column(db.Integer, db.ForeignKey("utente.id"), nullable=False)
-    conteggi = db.Column(db.JSON, default=dict)  # solo i numeri corretti a mano: {"ddt": 5}
-    note = db.Column(db.Text, default="")
-    meteo = db.Column(db.String(200), default="")
-    ritardi_inclusi = db.Column(db.Boolean, default=True)
-    inviato_at = db.Column(db.DateTime)
-    aggiornato_at = db.Column(db.DateTime, default=adesso)
-
-    utente = db.relationship("Utente")
-
-
-class Inventario(PerOrganizzazione, db.Model):
-    """15/12/2026, demo nuove idee: "Conta lo stock". Un giro del piazzale a tocchi: contano i tocchi degli adesivi
-    fatti da quando parte a quando si chiude (Evento "tocco"), confrontati con i veicoli che dovrebbero esserci."""
-    id = db.Column(db.Integer, primary_key=True)
-    sede_id = db.Column(db.Integer, db.ForeignKey("sede.id"))  # None = tutte le sedi
-    utente_id = db.Column(db.Integer, db.ForeignKey("utente.id"), nullable=False)
-    avviato_at = db.Column(db.DateTime, nullable=False, default=adesso)
-    chiuso_at = db.Column(db.DateTime)
-    esito = db.Column(db.JSON, default=dict)  # alla chiusura: attesi, trovati, mancanti, altrove (id dei veicoli)
-
-    utente = db.relationship("Utente")
-    sede = db.relationship("Sede")
-
-
-class VerbaleConsegna(PerOrganizzazione, db.Model):
-    """15/12/2026, demo nuove idee: verbale della consegna al cliente, con i controlli fatti e la firma del cliente."""
-    id = db.Column(db.Integer, primary_key=True)
-    veicolo_id = db.Column(db.Integer, db.ForeignKey("veicolo.id"), nullable=False, index=True)
-    utente_id = db.Column(db.Integer, db.ForeignKey("utente.id"), nullable=False)
-    cliente = db.Column(db.String(200), nullable=False)
-    controlli = db.Column(db.JSON, default=list)  # chiavi dei controlli spuntati
-    km = db.Column(db.Integer)
-    note = db.Column(db.Text, default="")
-    firma_cliente = db.Column(db.Text, nullable=False)  # PNG come data URL
-    creato_at = db.Column(db.DateTime, nullable=False, default=adesso)
-
-    veicolo = db.relationship("Veicolo")
-    utente = db.relationship("Utente")
-
-
-class CorniceVin(PerOrganizzazione, db.Model):
-    """17/12/2026, demo nuove idee: adesivo "Cornice VIN" (proposta grafica v2, 160×70 mm) accanto all'NFC.
-    Si applica sul parabrezza attorno alla targhetta del costruttore: impronta del veicolo, finestra sulla targhetta,
-    VIN stampato, QR firmato con la chiave del server (seriale + VIN) e seriale. Nasce "stampata" quando si stampa
-    per un veicolo; il primo abbinamento con la foto (targhetta = VIN stampato) la rende "certificata"; rovinata o
-    parabrezza nuovo = "annullata" e se ne stampa una nuova con un altro seriale (i seriali non si riusano mai)."""
-    id = db.Column(db.Integer, primary_key=True)
-    seriale = db.Column(db.String(12), unique=True, nullable=False, index=True)  # GV-7Q2K-9X
-    veicolo_id = db.Column(db.Integer, db.ForeignKey("veicolo.id"), nullable=False, index=True)
-    vin = db.Column(db.String(17), nullable=False)  # quello stampato: resta anche se l'auto viene modificata
-    stato = db.Column(db.String(12), nullable=False, default="stampata")  # STATI
-    creata_at = db.Column(db.DateTime, nullable=False, default=adesso)
-    creata_da_id = db.Column(db.Integer, db.ForeignKey("utente.id"))
-    stampata_at = db.Column(db.DateTime)  # primo PDF scaricato
-    certificata_at = db.Column(db.DateTime)
-    certificata_da_id = db.Column(db.Integer, db.ForeignKey("utente.id"))
-    certificata_come = db.Column(db.String(12), default="")  # "foto" (letta dall'assistente) · "a_mano" (ultime 8)
-    annullata_at = db.Column(db.DateTime)
-    annullata_motivo = db.Column(db.String(200), default="")
-    avvisi = db.Column(db.Integer, nullable=False, default=0)  # seriale visto in due posti lontani, firma sbagliata
-
-    STATI = {"stampata": "Da applicare", "certificata": "Certificata", "annullata": "Annullata"}
-
-    veicolo = db.relationship("Veicolo")
-    creata_da = db.relationship("Utente", foreign_keys=[creata_da_id])
-    certificata_da = db.relationship("Utente", foreign_keys=[certificata_da_id])
-
-
-class LetturaCornice(PerOrganizzazione, db.Model):
-    """Ogni lettura di una Cornice VIN: primo abbinamento o lettura veloce, con i controlli fatti, la foto di prova,
-    ora e posizione. Vale come tocco dell'adesivo (si registra anche un Evento "tocco")."""
-    id = db.Column(db.Integer, primary_key=True)
-    cornice_id = db.Column(db.Integer, db.ForeignKey("cornice_vin.id"), index=True)
-    veicolo_id = db.Column(db.Integer, db.ForeignKey("veicolo.id"), index=True)
-    utente_id = db.Column(db.Integer, db.ForeignKey("utente.id"), nullable=False)
-    at = db.Column(db.DateTime, nullable=False, default=adesso)
-    tipo = db.Column(db.String(12), nullable=False)  # primo · veloce · rifiutata
-    ok = db.Column(db.Boolean, nullable=False, default=False)
-    controlli = db.Column(db.JSON, default=list)  # [{"chiave", "nome", "esito": ok|no|salta, "dettaglio"}]
-    foto = db.Column(db.String(80), default="")  # nella cartella foto
-    lat = db.Column(db.Float)
-    lon = db.Column(db.Float)
-    precisione = db.Column(db.Integer)
-
-    cornice = db.relationship("CorniceVin")
-    veicolo = db.relationship("Veicolo")
-    utente = db.relationship("Utente")
-
-
-class IngressoDdt(PerOrganizzazione, db.Model):
-    """17/12/2026, demo nuove idee: DDT del trasportatore dei veicoli appena arrivati, fotografato o in PDF.
-    L'assistente legge i telai, si controllano in una tabella, poi i veicoli entrano in stock e si stampano le etichette."""
-    id = db.Column(db.Integer, primary_key=True)
-    utente_id = db.Column(db.Integer, db.ForeignKey("utente.id"), nullable=False)
-    sede_id = db.Column(db.Integer, db.ForeignKey("sede.id"))
-    creato_at = db.Column(db.DateTime, nullable=False, default=adesso)
-    confermato_at = db.Column(db.DateTime)
-    origine = db.Column(db.String(12), default="")  # foto · pdf · a_mano · esempio
-    mittente = db.Column(db.String(200), default="")
-    numero = db.Column(db.String(60), default="")
-    data_documento = db.Column(db.String(30), default="")
-    righe = db.Column(db.JSON, default=list)  # veicoli letti (e poi corretti) [{vin, marca, modello, …}]
-    veicoli = db.Column(db.JSON, default=list)  # id dei veicoli dopo la conferma
-    nota = db.Column(db.String(300), default="")
-
-    utente = db.relationship("Utente")
-    sede = db.relationship("Sede")
+# 18/12/2026 sera, scelta dell'utente: tolte dal codice le nuove idee. Le loro tabelle (riepilogo_giornata, inventario,
+# verbale_consegna, cornice_vin, lettura_cornice, ingresso_ddt) restano nel database senza modello: si tolgono a
+# parte. Finché ci sono, svuota.TABELLE_ORFANE ne cancella le righe della concessionaria che si svuota.
 
 
 class Evento(PerOrganizzazione, db.Model):
@@ -1360,6 +1251,7 @@ class Evento(PerOrganizzazione, db.Model):
             return f"{'arrivo' if self.tipo == 'arrivo' else 'partenza'} con DDT {self.ddt.sigla}"
         return {"riposizionamento": "a mano (“Parcheggiata qui”)", "abbinamento": "all'abbinamento dell'adesivo",
                 "inserimento": "all'inserimento in stock",
+                "fatturata": "dal file dei veicoli fatturati",
                 "tocco": "toccando l'adesivo",
                 "fine_lavorazione": "alla fine della lavorazione",
                 "regolarizzazione": "con il DDT a posteriori"}.get(self.tipo, "a mano")

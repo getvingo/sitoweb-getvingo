@@ -105,11 +105,11 @@ window.getvingoScriviPrecisione = function (form, p) {
   acc.value = Math.round(p.coords.accuracy);
 };
 
-// GPS acceso in anticipo dove servirà la posizione: conferma d'arrivo, tocco, lettura della Cornice, DDT multiplo
+// GPS acceso in anticipo dove servirà la posizione: conferma d'arrivo, tocco, DDT multiplo
 // (chiede il permesso se manca); home e Cerca del telefono solo se il permesso c'è già (niente richieste a sorpresa)
 (function () {
   if (!navigator.geolocation || document.body.hasAttribute('data-demo')) return;
-  var serve = document.querySelector('form[data-gps-obbligatorio], #form-tocco, form[data-cv-leggi], [data-gps-presto]');
+  var serve = document.querySelector('form[data-gps-obbligatorio], #form-tocco, [data-gps-presto]');
   if (!serve) return;
   if (!serve.hasAttribute('data-gps-presto')) { window.getvingoGpsAvvia(120000); return; }
   if (!navigator.permissions || serve.offsetParent === null) return;  // nascosto (es. home da computer)
@@ -912,19 +912,45 @@ window.getvingoScriviPrecisione = function (form, p) {
 
   // 12/12/2026: funzioni e autorizzazioni di una mansione del dealer (dashboard amministratore), salvate subito
   document.querySelectorAll('form[data-voci]').forEach(function (form) {
+    // 18/12/2026: Pagine dal computer della mansione (console/_macro.pagine_mansione). La pagina d'ingresso è un
+    // menu a tendina (tipo=ingresso, chiave = la pagina scelta); la sua pagina non si può nascondere finché è l'ingresso
+    var ingresso = form.querySelector('select[data-tipo="ingresso"]');
+    if (ingresso) ingresso.setAttribute('data-prima', ingresso.value);
+    function aggiornaPagine(scelta) {
+      form.querySelectorAll('[data-pagina]').forEach(function (riga) {
+        var c = riga.querySelector('input[data-chiave]'), nota = riga.querySelector('[data-nota-pagina]');
+        if (!c || c.hasAttribute('data-bloccata')) return;
+        var eIngresso = riga.getAttribute('data-pagina') === scelta;
+        c.disabled = eIngresso;
+        if (nota) nota.textContent = eIngresso ? "Pagina d'ingresso: scegline un'altra per nasconderla" : '';
+        var o = ingresso && ingresso.querySelector('option[value="' + riga.getAttribute('data-pagina') + '"]');
+        if (o) o.disabled = !c.checked;
+      });
+    }
     form.addEventListener('change', function (e) {
       var sw = e.target;
-      if (!sw.matches('[data-chiave]')) return;
+      var scelta = sw.matches('select[data-tipo="ingresso"]');
+      if (!sw.matches('[data-chiave]') && !scelta) return;
       var dati = new FormData();
       dati.append('csrf', window.DOVIN_CSRF || '');
       dati.append('tipo', sw.getAttribute('data-tipo'));
-      dati.append('chiave', sw.getAttribute('data-chiave'));
-      dati.append('attiva', sw.checked ? '1' : '0');
+      dati.append('chiave', scelta ? sw.value : sw.getAttribute('data-chiave'));
+      dati.append('attiva', scelta || sw.checked ? '1' : '0');
       sw.disabled = true;
       fetch(form.action, { method: 'POST', body: dati, credentials: 'same-origin',
                            headers: { 'X-Richiesta': 'fetch', 'X-CSRF': window.DOVIN_CSRF || '' } })
         .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-        .then(function () {
+        .then(function (j) {
+          if (ingresso) {
+            if (scelta) ingresso.setAttribute('data-prima', ingresso.value);
+            else if (j && j.ingresso) { ingresso.value = j.ingresso; ingresso.setAttribute('data-prima', j.ingresso); }
+            aggiornaPagine(ingresso.value);
+          }
+          if (scelta) {
+            var o = sw.options[sw.selectedIndex];
+            window.getvingoAvviso("Pagina d'ingresso · " + (o ? o.textContent : sw.value), 'ok');
+            return;
+          }
           window.getvingoAvviso(sw.getAttribute('data-nome') + (sw.checked ? ' · sì' : ' · no'), 'ok');
           // 16/12/2026: per un singolo account la riga dice se è diversa dalla sua tipologia
           if (sw.hasAttribute('data-tipologia')) {
@@ -933,7 +959,8 @@ window.getvingoScriviPrecisione = function (form, p) {
           }
         })
         .catch(function () {
-          sw.checked = !sw.checked;
+          if (scelta) sw.value = sw.getAttribute('data-prima') || sw.value;
+          else sw.checked = !sw.checked;
           window.getvingoAvviso('Non salvato: controlla la connessione e riprova.', 'errore');
         })
         .then(function () { sw.disabled = false; });
@@ -1499,6 +1526,8 @@ window.getvingoScriviPrecisione = function (form, p) {
     var visti = {}, out = [];
     document.querySelectorAll('.barra-laterale .bl-menu a[href], .barra-laterale .bl-tendina a[href]').forEach(function (a) {
       var t = (a.textContent || '').replace(/\s+/g, ' ').replace(/\d+$/, '').trim(), u = a.getAttribute('href');
+      // 18/12/2026: le copie per il cassetto del telefono di voci che dal computer stanno nel menu della mansione
+      if (a.hasAttribute('data-fuori-palette') && window.matchMedia('(min-width: 1024px)').matches) return;
       if (!t || !u || u === '#' || visti[u]) return;
       visti[u] = 1; out.push({ titolo: t, url: u, sotto: 'Pagina' });
     });
@@ -1738,3 +1767,12 @@ document.addEventListener('click', function (e) {
     if (e.key === 'Escape') document.querySelectorAll('details.cs-altro[open]').forEach(function (x) { x.open = false; });
   });
 })();
+
+// 18/12/2026, design definitivo v2: "copia" accanto ai contatti della scheda persona (_macro.scheda_persona)
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-copia]');
+  if (!b) return;
+  var testo = b.getAttribute('data-copia');
+  function fatto() { if (window.getvingoAvviso) window.getvingoAvviso('Copiato: ' + testo, 'ok'); }
+  if (navigator.clipboard) navigator.clipboard.writeText(testo).then(fatto).catch(function () {});
+});

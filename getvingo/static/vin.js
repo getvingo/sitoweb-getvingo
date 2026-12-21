@@ -103,11 +103,20 @@
     }).catch(function () { document.dispatchEvent(new CustomEvent('vin-precompilato', { detail: { vin: vin } })); });
   }
 
+  // 21/12/2026: QR dell'adesivo stampato Getvingo (…/q/SIGLA-0042-K7Q4M2): vale più del telaio
+  var ADESIVO = 'adesivo';
+  function adesivo(testo) {
+    var m = (testo || '').match(/\/q\/([A-Za-z0-9-]{8,30})/);
+    if (!m) return false;
+    fase('adesivo', { link: '/q/' + m[1] });
+    return true;
+  }
   async function barcodeNativo(img) {
     if (!('BarcodeDetector' in window)) return null;
     var det = new BarcodeDetector({ formats: ['code_39', 'code_128', 'data_matrix', 'qr_code', 'pdf417'] });
     var codici = await det.detect(img);
     for (var i = 0; i < codici.length; i++) {
+      if (adesivo(codici[i].rawValue)) return ADESIVO;
       var v = estrai(codici[i].rawValue);
       if (v) return v.vin;
     }
@@ -117,6 +126,7 @@
     if (!window.ZXing) return null;
     try {
       var r = await new ZXing.BrowserMultiFormatReader().decodeFromImageUrl(url);
+      if (adesivo(r.getText())) return ADESIVO;
       var v = estrai(r.getText());
       return v && v.vin;
     } catch (e) { return null; }
@@ -204,9 +214,11 @@
     try {
       await img.decode();
       var vin = await barcodeNativo(img);
+      if (vin === ADESIVO) return;
       if (vin) return trovato(vin, 'codice a barre');
       await carica('ZXing');
       vin = await barcodeZxing(url);
+      if (vin === ADESIVO) return;
       if (vin) return trovato(vin, 'codice a barre');
       fase('caratteri');
       var ai = await assistente(img);

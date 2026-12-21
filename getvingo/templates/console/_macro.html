@@ -160,6 +160,48 @@
 {% endmacro %}
 
 
+{# 18/12/2026, richiesta dell'utente: pagine che una mansione vede dal computer e pagina d'ingresso, scelte dal gestore
+   dealer per dealer. Salvate subito come gli altri interruttori (piattaforma.mansione_voce, tipo=pagina|ingresso;
+   app.js form[data-voci]). pagine = [{chiave, nome, visibile, ingresso, spenta, fissa}] #}
+{% macro pagine_mansione(org, mansione, nome_m, pagine, solo_admin=false) %}
+  {% set icone = {'home': 'home', 'stock': 'auto', 'lavorazioni': 'chiave', 'preparazione': 'brilla', 'ddt': 'doc',
+                  'danni': 'attenzione', 'consegne': 'bandiera', 'statistiche': 'cronometro'} %}
+  <h3 class="ios-sezione" id="pagine-pc">Pagine dal computer</h3>
+  {% if solo_admin %}
+  <p class="ios-nota">L'amministratore vede sempre tutte le pagine.</p>
+  {% elif pagine %}
+  <form method="post" action="{{ url_for('piattaforma.mansione_voce', org_id=org.id, ruolo=mansione) }}" data-voci data-pagine-pc>
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div class="ios-gruppo">
+      <label class="ios-riga cs-pagine-ingresso">
+        <span class="ios-icona">{{ i('freccia', 's') }}</span>
+        <span class="ios-testo"><b>Pagina d'ingresso</b><small>Si apre dopo l'accesso dal computer</small></span>
+        <select data-tipo="ingresso" data-nome="Pagina d'ingresso" aria-label="Pagina d'ingresso per {{ nome_m }}">
+          {% for p in pagine %}
+          <option value="{{ p.chiave }}" {{ 'selected' if p.ingresso }} {{ 'disabled' if not p.visibile or p.spenta }}>{{ p.nome }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="ios-gruppo cs-pagine-elenco">
+      {% for p in pagine %}
+      {% set bloccata = p.fissa or p.spenta %}
+      <label class="ios-riga {{ 'spento' if p.spenta }}" data-pagina="{{ p.chiave }}">
+        <span class="ios-icona">{{ i(icone.get(p.chiave, 'doc'), 's') }}</span>
+        <span class="ios-testo"><b>{{ p.nome }}</b>
+          <small class="cs-pac" data-nota-pagina>{% if p.fissa %}Sempre visibile{% elif p.spenta %}{% if p.motivo %}{{ p.motivo[:1]|upper }}{{ p.motivo[1:] }}{% else %}Spenta nelle funzioni{% endif %}{% elif p.ingresso %}Pagina d'ingresso: scegline un'altra per nasconderla{% endif %}</small></span>
+        <input type="checkbox" class="ios-switch" role="switch" data-tipo="pagina" data-chiave="{{ p.chiave }}" data-nome="{{ p.nome }}"
+               {{ 'data-bloccata' if bloccata }} {{ 'checked' if p.visibile and not p.spenta }} {{ 'disabled' if bloccata or p.ingresso }}
+               aria-label="{{ p.nome }} visibile per {{ nome_m }}">
+      </label>
+      {% endfor %}
+    </div>
+    <p class="ios-nota">Nasconde le pagine dal menu del computer di questa mansione. Dal telefono non cambia niente. Non toglie autorizzazioni.</p>
+  </form>
+  {% endif %}
+{% endmacro %}
+
+
 {# 15/12/2026: il percorso del dealer, uguale nella trattativa e nella sua scheda (console.percorso) #}
 {% macro percorso_barra(passi, vista=None) %}
 <ol class="cs-percorso" aria-label="Percorso del dealer">

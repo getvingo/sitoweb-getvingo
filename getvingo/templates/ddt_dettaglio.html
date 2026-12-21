@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macro.html" import firma_dal_vivo, i, marchio, badge_condizione, badge_ddt, csrf_input, gps, firma_pad, immagine_firma, giorni, annulla, indietro, azioni_ddt %}
+{% from "_macro.html" import firma_dal_vivo, i, marchio, badge_condizione, badge_ddt, csrf_input, gps, firma_pad, immagine_firma, giorni, annulla, indietro, azioni_ddt, tratta, scheda_persona %}
 {% from "_arrivo.html" import lavorazione_da_indicare, form_arrivo %}
 {% from "_auto.html" import in_viaggio_da, tocchi, stima %}
 {% block titolo %}DDT {{ d.sigla }} · Getvingo{% endblock %}
@@ -47,14 +47,13 @@
     {% if not d.multiplo and m.veicolo and m.veicolo.impronta is not none %}<div class="testa-impronta">{{ m.veicolo.impronta|impronta(72, riquadro=True, titolo='Impronta di questa auto') }}</div>{% endif %}
   </div>
   <div class="ddt-percorso">
-    <div class="ddt-luogo"><small>Da</small><b>{{ m.da_sede.nome if m.da_sede else '—' }}</b>{% if m.da_sede and m.da_sede.dove %}<span>{{ m.da_sede.dove }}</span>{% endif %}</div>
+    {# 18/12/2026, design v2: la TRATTA (pallino · linea fino al punto raggiunto · tratteggio · pallino), indirizzi sotto #}
+    {% call tratta(m.da_sede.nome if m.da_sede else '—', m.a_sede.nome, (m.da_sede.indirizzo_completo or m.da_sede.dove) if m.da_sede else '', m.a_sede.indirizzo_completo or m.a_sede.dove, ('annullato' if d.annullato_at else m.stato)) %}{% if m.arrivo_sede %}<small class="attenzione-testo">arrivata invece a {{ m.arrivo_sede.nome }}</small>{% endif %}{% endcall %}
     <ol class="ddt-linea">
       <li class="fatto"><b>Emesso</b><small>{{ d.emesso_at|data('%d/%m %H:%M') }}</small></li>
       <li class="{{ 'fatto' if m.partenza_at }}{{ ' ora' if m.stato == 'predisposto' }}"><b>{{ 'Partito' if m.partenza_at else 'Da ritirare' }}</b><small>{{ m.partenza_at|data('%d/%m %H:%M') if m.partenza_at else ('entro ' ~ m.ritiro_entro_at|data('%d/%m %H:%M') if m.ritiro_entro_at else '—') }}</small></li>
       <li class="{{ 'fatto' if m.arrivo_at }}{{ ' ora' if m.stato == 'aperto' }}"><b>{{ 'Arrivato' if m.arrivo_at else 'In viaggio' if m.stato == 'aperto' else 'Arrivo' }}</b><small>{{ m.arrivo_at|data('%d/%m %H:%M') if m.arrivo_at else ('da ' ~ in_viaggio_da(m) if m.stato == 'aperto' else 'in attesa') }}</small></li>
     </ol>
-    <div class="ddt-luogo a"><small>A</small><b>{{ m.a_sede.nome }}</b>{% if m.a_sede.dove %}<span>{{ m.a_sede.dove }}</span>{% endif %}
-      {% if m.arrivo_sede %}<span class="attenzione-testo">arrivata invece a {{ m.arrivo_sede.nome }}</span>{% endif %}</div>
   </div>
   {% if not m.arrivo_at and not d.annullato_at %}<div class="ddt-testata-stima">{{ stima(m) }}</div>{% endif %}
 </section>
@@ -107,6 +106,14 @@
       {% if d.multiplo and m.con_lavorazione and m.stato == 'chiuso' %}<span class="tenue piccolo">La fine lavorazione si segna dalla scheda di ogni auto.</span>{% endif %}</dd></div>
   </dl>
 </section>
+{# 18/12/2026, design v2: SCHEDA PERSONA di chi sposta il veicolo (o di chi deve ritirarlo) #}
+{% set chi_p = m.assegnato_a if (m.assegnato_a and (not m.conducente or m.conducente == m.assegnato_a.nome)) else (m.partenza_utente if (m.partenza_utente and m.conducente == m.partenza_utente.nome) else none) %}
+{% if m.conducente or chi_p %}
+<section class="ddt-sezione">
+  <h2 class="ddt-titolo">{{ i('utente', 's') }} {{ 'Responsabile' if d.multiplo else 'Chi la sposta' }}</h2>
+  {{ scheda_persona(m.conducente or chi_p.nome, ('Ritiro assegnato' if m.stato == 'predisposto' else ('Responsabile' if d.multiplo else 'Conducente')) ~ (' · ' ~ m.vettore.nome if m.vettore else ''), chi_p.email if chi_p else '') }}
+</section>
+{% endif %}
 <section class="ddt-sezione ddt-parti">
   <div class="ddt-parte"><h2 class="ddt-titolo">{{ i('sede', 's') }} Mittente</h2>
     <b>{{ mittente[0] }}</b><span>{{ mittente[1] }}</span>{% if mittente[2] %}<span>P. IVA {{ mittente[2] }}</span>{% endif %}</div>
@@ -175,7 +182,7 @@
 {% endif %}
 
 <h2 class="ddt-titolo">{{ i('orologio', 's') }} Cronologia</h2>
-<ul class="cronologia">
+<ul class="cronologia timeline">
   <li><span class="punto creato"></span>
     <b>{{ 'Predisposto' if m.ritiro_entro_at else 'Creato' }} da {{ d.creato_da.nome }}</b><div class="tenue piccolo">{{ d.emesso_at|data }} · {{ d.emesso_at|da_quanto }}</div></li>
   {% if m.ritiro_entro_at and m.partenza_at %}
@@ -200,7 +207,7 @@
       {{ annulla(annullabile(m.veicolo_id, 'lavorazione_completata', d.id), 'Annulla completamento', url_for('main.ddt_dettaglio', ddt_id=d.id)) }}</li>
     {% endif %}
   {% elif not d.annullato_at %}
-  <li><span class="punto"></span><span class="tenue">{{ 'In attesa di ritiro' if m.stato == 'predisposto' else 'In attesa di arrivo a ' ~ m.a_sede.nome }}</span></li>
+  <li class="da-fare"><span class="punto"></span><span class="tenue">{{ 'In attesa di ritiro' if m.stato == 'predisposto' else 'In attesa di arrivo a ' ~ m.a_sede.nome }}</span></li>
   {% endif %}
   {% if d.annullato_at %}
   <li><span class="punto"></span><b>Cancellato da {{ d.annullato_da.nome }}</b><div class="tenue piccolo">{{ d.annullato_at|data }} · {{ d.motivo_annullamento }}</div>

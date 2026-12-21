@@ -1,4 +1,4 @@
-{% from "_macro.html" import i %}
+{% from "_macro.html" import i, riquadro_barra %}
 <!doctype html>
 <html lang="it">
 <head>{% if false %}{% block classe_pagina %}{% endblock %}{% endif %}
@@ -15,6 +15,9 @@
     function a(){var s=t==='scuro'||(t!=='chiaro'&&m.matches);d.setAttribute('data-tema',s?'scuro':'chiaro');d.setAttribute('data-tema-scelto',t||'auto');
       d.style.colorScheme=s?'dark':'light';var c=document.querySelector('meta[name=theme-color]');if(c)c.content=s?'#000000':'#F2F2F7'}
     a();if(m.addEventListener)m.addEventListener('change',a);
+    {# 18/12/2026, pagine per mansione dal computer: il server sa se la pagina si apre da computer o da telefono
+       (pagina d'ingresso della mansione solo dal computer). Riscritto a ogni pagina #}
+    try{document.cookie='getvingo-schermo='+(window.matchMedia('(min-width:1024px)').matches?'pc':'tel')+';path=/;max-age=31536000;samesite=lax'}catch(e){}
     window.getvingoTema=function(n){t=(n==='chiaro'||n==='scuro')?n:null;try{t?localStorage.setItem('getvingo-tema',t):localStorage.removeItem('getvingo-tema')}catch(e){}a()};})();</script>
   <title>{% block titolo %}Getvingo{% endblock %}</title>
   <link rel="icon" href="{{ url_for('static', filename='icone/icona-96.png') }}" sizes="96x96" type="image/png">
@@ -72,6 +75,13 @@
   <symbol id="i-barra" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M9.5 4.5v15"/></symbol>
 <symbol id="i-piu" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
 <symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5M11 8v6M8 11h6"/></symbol>
+{# 18/12/2026, stile "tracciamento" (design definitivo v2): telefono, email, copia, altro, centra, meno #}
+<symbol id="i-telefono" viewBox="0 0 24 24"><path d="M5 4h3.5l1.7 4.3-2.2 1.4a11 11 0 0 0 6.3 6.3l1.4-2.2L20 15.5V19a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/></symbol>
+<symbol id="i-email" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></symbol>
+<symbol id="i-copia" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.5"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/></symbol>
+<symbol id="i-altro" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/></symbol>
+<symbol id="i-centra" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></symbol>
+<symbol id="i-meno" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
 <symbol id="i-mondo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></symbol>
 <symbol id="i-sole" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></symbol>
 <symbol id="i-barre" viewBox="0 0 24 24"><path d="M4 5v14M7 5v14M10 5v14M14 5v14M16 5v14M20 5v14"/></symbol>
@@ -93,9 +103,29 @@
 {# 12/12/2026, richiesta dell'utente: la stessa barra anche dal telefono, come cassetto dal pulsante ☰ della testata.
    Dal telefono si nascondono le voci delle pagine che si usano dal computer (classe bl-solo-pc) #}
 {% set pc = 'bl-solo-pc' if not console and not g.utente.venditore else '' %}
+{# 18/12/2026, richiesta dell'utente: dal computer ogni mansione ha il suo menu (prima le sue pagine, poi "Altro") e la sua
+   pagina d'ingresso, scelti dal gestore nella console. menu_pc() = None per partner, console e chi ha il menu di oggi.
+   Il venditore ha in più "Veicoli liberi" accanto a Veicoli in stock. Dal telefono non cambia niente #}
+{% macro voci_pc(menu, ep, liberi=false) %}
+    {% set ns_m = namespace(altro=false, linea=false) %}
+    {% set ha_altro = menu|selectattr('altro')|list|length > 0 %}
+    {% for v in menu %}
+    {% if v.altro and not ns_m.altro %}{% set ns_m.altro = true %}<span class="bl-linea bl-solo-pc" role="separator"></span><span class="bl-titolo bl-solo-pc">Altro</span>{% endif %}
+    {# 18/12/2026: senza "Altro" (amministratore) resta la linea approvata il 14/12 prima di Danni · Consegne · Statistiche #}
+    {% if not ha_altro and not ns_m.linea and not loop.first and v.chiave in ('danni', 'consegne', 'statistiche') %}{% set ns_m.linea = true %}<span class="bl-linea bl-solo-pc" role="separator"></span>{% endif %}
+    {% set att = ep in v.attivi and not (liberi and v.chiave == 'stock' and request.args.get('vista') == 'libere') %}
+    <a href="{{ v.url }}" class="bl-solo-pc {{ 'attivo' if att }}" {{ 'aria-current=page' if att }}>{{ i(v.icona) }}<span>{{ v.nome }}</span>{% if v.chiave == 'danni' and danni_aperti_n %}<span class="nav-conta" aria-label="{{ danni_aperti_n }} da verificare">{{ danni_aperti_n }}</span>{% endif %}</a>
+    {% if liberi and v.chiave == 'stock' %}<a href="{{ url_for('main.piazzale', vista='libere') }}" class="bl-solo-pc {{ 'attivo' if ep == 'main.piazzale' and request.args.get('vista') == 'libere' }}">{{ i('auto') }}<span>Veicoli liberi</span></a>{% endif %}
+    {% endfor %}
+{% endmacro %}
+{% set menu_m = menu_pc() if (menu_pc is defined and g.utente.interno and not console) else none %}
 <aside class="barra-laterale" id="barra-laterale" aria-label="Menu principale">
   <div class="bl-testa">
-  <a class="bl-marchio" href="{{ url_for('main.home') }}"><img class="bl-marchio-icona" src="{{ url_for('static', filename='icona.svg') }}" alt="getvingo"><span class="logo-tema"><img class="logo-chiaro" src="{{ url_for('static', filename='logo.svg') }}" alt="getvingo"><img class="logo-scuro" src="{{ url_for('static', filename='logo-negativo.svg') }}" alt="" aria-hidden="true"></span></a>
+  {% if menu_m is not none and ingresso_pc is defined %}
+  {# 18/12/2026: dal computer il logo porta alla pagina d'ingresso della mansione; nel cassetto del telefono resta la Home #}
+  <a class="bl-marchio solo-computer" href="{{ ingresso_pc() }}"><img class="bl-marchio-icona" src="{{ url_for('static', filename='icona.svg') }}" alt="getvingo"><span class="logo-tema"><img class="logo-chiaro" src="{{ url_for('static', filename='logo.svg') }}" alt="getvingo"><img class="logo-scuro" src="{{ url_for('static', filename='logo-negativo.svg') }}" alt="" aria-hidden="true"></span></a>
+  {% endif %}
+  <a class="bl-marchio{{ ' solo-telefono' if menu_m is not none and ingresso_pc is defined }}" href="{{ url_for('main.home') }}"><img class="bl-marchio-icona" src="{{ url_for('static', filename='icona.svg') }}" alt="getvingo"><span class="logo-tema"><img class="logo-chiaro" src="{{ url_for('static', filename='logo.svg') }}" alt="getvingo"><img class="logo-scuro" src="{{ url_for('static', filename='logo-negativo.svg') }}" alt="" aria-hidden="true"></span></a>
   <button type="button" class="bl-chiudi" data-chiudi-barra aria-label="Chiudi il menu">{{ i('x') }}</button>
   </div>
   {# 14/12/2026, rifacimento fase 2: ricerca ⌘K in ogni pagina #}
@@ -121,19 +151,31 @@
     {% if voci|selectattr('nome', 'equalto', 'Demo')|list and puo_console('demo') %}
     {% for o in concessionarie_prova() %}
     <form method="post" action="{{ url_for('piattaforma.entra', org_id=o.id) }}" class="bl-form"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      <button class="bl-voce-btn" title="Apri {{ o.nome }} come la vede un dealer">{{ i('freccia') }}<span>{{ 'Apri la versione attuale' if o.id == id_demo_dealer() else 'Apri la demo nuove idee' }}</span></button></form>
+      <button class="bl-voce-btn" title="Apri {{ o.nome }} come la vede un dealer">{{ i('freccia') }}<span>{{ 'Apri la versione attuale' if o.id == id_demo_dealer() else 'Apri la Demo Getvingo' }}</span></button></form>
     {% endfor %}
     {% endif %}
     {% endfor %}
     {% elif g.utente.venditore %}
     {# 23/11/2026: il venditore vede le sue vetture, quelle libere e le sue consegne #}
-    <a href="{{ url_for('main.home') }}" class="{{ 'attivo' if ep == 'main.home' }}">{{ i('home') }}<span>I miei veicoli</span></a>
-    <a href="{{ url_for('main.piazzale') }}" class="{{ 'attivo' if ep in ('main.piazzale', 'main.cerca', 'main.veicolo') and request.args.get('vista') != 'libere' }}">{{ i('pin') }}<span>Veicoli in stock</span></a>
-    <a href="{{ url_for('main.piazzale', vista='libere') }}" class="{{ 'attivo' if ep == 'main.piazzale' and request.args.get('vista') == 'libere' }}">{{ i('auto') }}<span>Veicoli liberi</span></a>
-    {% if funzione('consegne') %}<a href="{{ url_for('main.consegne') }}" class="{{ 'attivo' if ep == 'main.consegne' }}">{{ i('bandiera') }}<span>Consegne</span></a>{% endif %}
+    {# 18/12/2026: dal computer il menu della mansione (voci_pc), dal telefono queste voci come prima #}
+    {% set tel = 'solo-telefono' if menu_m is not none else '' %}
+    <a href="{{ url_for('main.home') }}" {{ 'data-fuori-palette' if tel }} class="{{ tel }} {{ 'attivo' if ep == 'main.home' }}">{{ i('home') }}<span>I miei veicoli</span></a>
+    <a href="{{ url_for('main.piazzale') }}" {{ 'data-fuori-palette' if tel }} class="{{ tel }} {{ 'attivo' if ep in ('main.piazzale', 'main.cerca', 'main.veicolo') and request.args.get('vista') != 'libere' }}">{{ i('pin') }}<span>Veicoli in stock</span></a>
+    <a href="{{ url_for('main.piazzale', vista='libere') }}" {{ 'data-fuori-palette' if tel }} class="{{ tel }} {{ 'attivo' if ep == 'main.piazzale' and request.args.get('vista') == 'libere' }}">{{ i('auto') }}<span>Veicoli liberi</span></a>
+    {% if funzione('consegne') %}<a href="{{ url_for('main.consegne') }}" {{ 'data-fuori-palette' if tel }} class="{{ tel }} {{ 'attivo' if ep == 'main.consegne' }}">{{ i('bandiera') }}<span>Consegne</span></a>{% endif %}
     {# 23/11/2026 sera: i DDT delle sue auto vendute e delle movimentazioni fatte da lui #}
-    <a href="{{ url_for('main.archivio_ddt') }}" class="{{ 'attivo' if ep.startswith('main.ddt') or ep == 'main.archivio_ddt' }}">{{ i('doc') }}<span>DDT</span></a>
+    <a href="{{ url_for('main.archivio_ddt') }}" {{ 'data-fuori-palette' if tel }} class="{{ tel }} {{ 'attivo' if ep.startswith('main.ddt') or ep == 'main.archivio_ddt' }}">{{ i('doc') }}<span>DDT</span></a>
+    {% if menu_m is not none %}{{ voci_pc(menu_m, ep, liberi=true) }}{% endif %}
     {% elif g.utente.interno %}
+    {% if menu_m is not none %}
+    {# 18/12/2026, richiesta dell'utente: menu da computer per mansione (voci da menu_pc(), già filtrate e ordinate:
+       prima quelle della mansione, poi sotto "Altro" le restanti). Il cassetto del telefono resta com'era (solo-telefono) #}
+    <a href="{{ url_for('main.home') }}" data-fuori-palette class="solo-telefono {{ 'attivo' if ep in ('main.home', 'main.calendario_completo') }}">{{ i('home') }}<span>Home</span></a>
+    <a href="{{ url_for('main.cerca') }}" class="solo-telefono {{ 'attivo' if ep in ('main.cerca', 'main.trova') }}">{{ i('cerca') }}<span>Cerca un'auto</span></a>
+    <a href="{{ url_for('main.miei_ddt') }}" class="solo-telefono {{ 'attivo' if ep in ('main.miei_ddt', 'main.miei_ddt_chiusi') }}">{{ i('doc') }}<span>I tuoi DDT</span></a>
+    {% if g.utente.puo('fissare_consegne') and funzione('consegne') %}<a href="{{ url_for('main.consegne') }}" data-fuori-palette class="solo-telefono {{ 'attivo' if ep == 'main.consegne' }}">{{ i('bandiera') }}<span>Consegne</span></a>{% endif %}
+    {{ voci_pc(menu_m, ep) }}
+    {% else %}
     <a href="{{ url_for('main.home') }}" class="{{ 'attivo' if ep in ('main.home', 'main.calendario_completo') }}">{{ i('home') }}<span>Home</span></a>
     <a href="{{ url_for('main.cerca') }}" class="solo-telefono {{ 'attivo' if ep in ('main.cerca', 'main.trova') }}">{{ i('cerca') }}<span>Cerca un'auto</span></a>
     <a href="{{ url_for('main.miei_ddt') }}" class="solo-telefono {{ 'attivo' if ep in ('main.miei_ddt', 'main.miei_ddt_chiusi') }}">{{ i('doc') }}<span>I tuoi DDT</span></a>
@@ -147,20 +189,7 @@
     {% if g.utente.puo('fissare_consegne') and funzione('consegne') %}<a href="{{ url_for('main.consegne') }}" class="{{ 'attivo' if ep == 'main.consegne' }}">{{ i('bandiera') }}<span>Consegne</span></a>{% endif %}
     {% if g.utente.puo('statistiche') and funzione('statistiche') %}
     <a href="{{ url_for('main.analisi') }}" class="{{ pc }} {{ 'attivo' if ep == 'main.analisi' }}">{{ i('cronometro') }}<span>Statistiche</span></a>{% endif %}
-    {# 15/12/2026: solo nella Demo Getvingo (demo nuove idee) le pagine della proposta "Nuovo aspetto" #}
-    {% if nuove_idee() %}<span class="bl-linea" role="separator"></span><span class="bl-titolo {{ pc }}">Nuove idee</span>
-    {% if idea('comando') %}<a href="{{ url_for('idee.comando') }}" class="{{ pc }} {{ 'attivo' if ep == 'idee.comando' }}">{{ i('pin') }}<span>Centro di comando</span></a>{% endif %}
-    {% if idea('flusso') %}<a href="{{ url_for('idee.flusso') }}" class="{{ pc }} {{ 'attivo' if ep == 'idee.flusso' }}">{{ i('freccia') }}<span>Flusso dei veicoli</span></a>{% endif %}
-    {% if idea('numeri') %}<a href="{{ url_for('idee.numeri') }}" class="{{ pc }} {{ 'attivo' if ep == 'idee.numeri' }}">{{ i('barre') }}<span>Numeri</span></a>{% endif %}
-    {% if idea('stock_fermo') %}<a href="{{ url_for('idee.stock_fermo') }}" class="{{ pc }} {{ 'attivo' if ep == 'idee.stock_fermo' }}">{{ i('cronometro') }}<span>Stock che invecchia</span></a>{% endif %}
-    {% if idea('partner') %}<a href="{{ url_for('idee.partner') }}" class="{{ pc }} {{ 'attivo' if ep in ('idee.partner', 'idee.partner_scheda') }}">{{ i('gestione') }}<span>Pagella dei partner</span></a>{% endif %}
-    {% if idea('inventario') %}<a href="{{ url_for('idee.inventario') }}" class="{{ 'attivo' if ep in ('idee.inventario', 'idee.inventario_esito') }}">{{ i('qr' if idea('cornice') else 'nfc') }}<span>Conta lo stock</span></a>{% endif %}
-    {% if idea('consegne') %}<a href="{{ url_for('idee.consegne') }}" class="{{ 'attivo' if ep in ('idee.consegne', 'idee.consegna') }}">{{ i('chiave') }}<span>Giro delle consegne</span></a>{% endif %}
-    {% if idea('veicolo') %}<a href="{{ url_for('idee.veicolo') }}" class="{{ pc }} {{ 'attivo' if ep == 'idee.veicolo' }}">{{ i('auto') }}<span>Veicolo</span></a>{% endif %}
-    {% if idea('riepilogo') %}<a href="{{ url_for('idee.riepilogo') }}" class="{{ 'attivo' if ep == 'idee.riepilogo' }}">{{ i('matita') }}<span>Riepilogo di giornata</span></a>{% endif %}
-    {% if idea('cornice') %}<a href="{{ url_for('idee.leggi') }}" class="{{ 'attivo' if ep in ('idee.leggi', 'idee.cornice_link', 'idee.lettura') }}">{{ i('qr') }}<span>Inquadra il QR</span></a>
-    <a href="{{ url_for('idee.cornici') }}" class="{{ pc }} {{ 'attivo' if ep in ('idee.cornici', 'idee.etichette') }}">{{ i('auto') }}<span>Cornici VIN ed etichette</span></a>{% endif %}
-    {% if idea('ingresso_ddt') %}<a href="{{ url_for('idee.ingresso') }}" class="{{ 'attivo' if ep in ('idee.ingresso', 'idee.ingresso_scheda') }}">{{ i('doc') }}<span>DDT d'ingresso</span></a>{% endif %}{% endif %}
+    {% endif %}{# fine menu di oggi (senza menu per mansione) #}
     {% else %}
     <a href="{{ url_for('main.home') }}" class="{{ 'attivo' if ep == 'main.home' }}">{{ i('chiave') }}<span>Lavorazioni</span></a>
     <a href="{{ url_for('main.archivio_ddt') }}" class="{{ pc }} {{ 'attivo' if ep.startswith('main.ddt') or ep == 'main.archivio_ddt' }}">{{ i('doc') }}<span>DDT</span></a>
@@ -176,13 +205,26 @@
     {% endfor %}
   </div>
   {% endif %}
+  {# 18/12/2026, design definitivo v2: in fondo alla barra un riquadro verde tenue SOLO quando c'è qualcosa da dire.
+     Oggi: l'amministratore di un dealer in prova (giorni che restano, barra della prova). "Avvio N%" è predisposto nella
+     macro riquadro_barra ma il dato non arriva ai modelli del portale del dealer #}
+  {% set org_b = g.utente.organizzazione %}
+  {% if not console and g.utente.ruolo == 'admin' and org_b and org_b.prova_fino and not org_b.attivato_at and not org_b.demo_getvingo %}
+  {% set resta_b = (org_b.prova_fino - adesso().date()).days + 1 %}
+  {% if resta_b > 0 %}{% set tot_b = [org_b.prova_giorni or resta_b, resta_b]|max %}
+  {{ riquadro_barra('Prova', resta_b ~ (' giorno' if resta_b == 1 else ' giorni'), (100 * (tot_b - resta_b) / tot_b)|round|int, 'La prova finisce il ' ~ org_b.prova_fino.strftime('%d/%m/%Y') ~ '.') }}
+  {% endif %}
+  {% endif %}
   {# 14/12/2026, richiesta dell'utente: Riduci la barra appena sopra il profilo, a destra dentro la barra #}
   <button type="button" class="bl-riduci" data-riduci-barra aria-label="Riduci la barra">{{ i('barra') }}</button>
   <details class="bl-utente">
-    <summary><span class="avatar">{{ g.utente.nome|iniziali }}</span><span class="bl-chi"><b>{{ g.utente.nome }}</b><small>{{ mansione_console() if console and mansione_console() else nome_ruolo(g.utente.tipo) }}</small></span>{{ i('chevron', 's') }}</summary>
+    {# 18/12/2026, design definitivo v2: in cima l'azienda (quadratino con le iniziali, nome) e l'email di chi usa il portale #}
+    {% set azienda_b = 'Getvingo' if console else (g.utente.sede.nome if g.utente.ruolo == 'fornitore' and g.utente.sede else g.utente.organizzazione.nome) %}
+    <summary><span class="avatar avatar-azienda" aria-hidden="true">{{ (azienda_b|iniziali)[:2] }}</span><span class="bl-chi"><b>{{ azienda_b }}</b><small>{{ g.utente.email or g.utente.nome }}</small></span>{{ i('chevron', 's') }}</summary>
     {# 03/12/2026, segnalazione dell'utente: niente voci doppie. Nella console Sicurezza e le pagine stanno già nel menu;
        in vista concessionaria la barra verde in alto riporta già alla console #}
     <div class="bl-tendina">
+      <div class="bl-tendina-chi"><b>{{ g.utente.nome }}</b><small>{{ mansione_console() if console and mansione_console() else nome_ruolo(g.utente.tipo) }}</small></div>
       {% if console %}<a href="{{ url_for('piattaforma.profilo') }}">{{ i('utente', 's') }} Il mio profilo</a>{% endif %}
       {% if not g.utente.organizzazione.piattaforma %}
       {% if not console %}<a href="{{ url_for('main.profilo') }}">{{ i('utente', 's') }} Il mio profilo</a>{% endif %}
@@ -205,6 +247,11 @@
       {% for titolo, voci in menu_console() %}{% for v in voci %}
       <a href="{{ v.url }}" class="{{ 'attivo' if v.attiva }}">{{ i(v.icona, 's') }} {{ v.nome }}</a>
       {% endfor %}{% endfor %}
+      {% elif menu_m is not none %}
+      {# 18/12/2026: in alto (computer senza barra laterale) solo le pagine della mansione, nello stesso ordine #}
+      {% for v in menu_m if not v.altro %}
+      <a href="{{ v.url }}" class="{{ 'attivo' if ep in v.attivi }}">{{ i(v.icona, 's') }} {{ v.nome }}{% if v.chiave == 'danni' and danni_aperti_n %} <span class="nav-conta" aria-label="{{ danni_aperti_n }} da verificare">{{ danni_aperti_n }}</span>{% endif %}</a>
+      {% endfor %}
       {% else %}
       <a href="{{ url_for('main.home') }}" class="{{ 'attivo' if ep in ('main.home', 'main.calendario_completo') }}">{{ i('home', 's') }} {{ 'Home' if g.utente.interno else 'Lavorazioni' }}</a>
       {% if g.utente.interno %}
@@ -214,7 +261,7 @@
       {% endif %}
       <a href="{{ url_for('main.archivio_ddt') }}" class="{{ 'attivo' if ep.startswith('main.ddt') or ep == 'main.archivio_ddt' }}">{{ i('doc', 's') }} DDT</a>
       {% endif %}
-      {% if g.utente.interno and funzione('danni') and not console %}<a href="{{ url_for('main.danni') }}" class="{{ 'attivo' if ep in ('main.danni', 'main.nuovo_danno', 'main.danno') }}">{{ i('attenzione', 's') }} Danni{% if danni_aperti_n %} <span class="nav-conta" aria-label="{{ danni_aperti_n }} da verificare">{{ danni_aperti_n }}</span>{% endif %}</a>{% endif %}
+      {% if g.utente.interno and funzione('danni') and not console and menu_m is none %}<a href="{{ url_for('main.danni') }}" class="{{ 'attivo' if ep in ('main.danni', 'main.nuovo_danno', 'main.danno') }}">{{ i('attenzione', 's') }} Danni{% if danni_aperti_n %} <span class="nav-conta" aria-label="{{ danni_aperti_n }} da verificare">{{ danni_aperti_n }}</span>{% endif %}</a>{% endif %}
     </nav>
     <div style="display:flex;align-items:center;gap:var(--sp-2)">
     <details class="menu-utente">
@@ -251,7 +298,7 @@
 {% endif %}
 
 {% if gestore_dentro() %}
-<form method="post" action="{{ url_for('piattaforma.torna') }}" class="barra-gestore">
+<form method="post" action="{{ url_for('piattaforma.torna') }}" class="barra-gestore barra-torna">
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
   <span>{{ i('chiave', 's') }} Sei dentro <b>{{ g.utente.organizzazione.nome }}</b> come Supporto Getvingo{% if not g.utente.organizzazione.attiva %} · <b>accesso sospeso</b>{% endif %}</span>
   <button class="btn piccolo">{{ i('indietro', 's') }} Torna alla console Getvingo</button>
@@ -271,7 +318,7 @@
 </form>
 {% endif %}
 {% block corpo %}
-<main>
+<main class="pannello-app">
   <div class="{% block larghezza %}colonna{% endblock %}">
     {% if config.DEMO and g.utente and ep != 'main.demo_tocco' and not console %}<a class="demo-barra" href="{{ url_for('main.demo_tocco') }}">{{ i('nfc', 's') }} Demo · Simula tocco NFC</a>{% endif %}
     {% if g.utente and not console %}{% set av = avvisi_cliente() %}
@@ -312,10 +359,8 @@
       <p>Dal telefono trovi i dealer, i loro account, le proposte e le rate.</p>
       <a class="btn primario" href="{{ url_for('piattaforma.indice') }}">{{ i('home', 's') }} Panoramica</a>
       {% else %}
-      {% if idea('cornice') %}<p>Dal telefono inquadra il QR dell'adesivo di un veicolo oppure cercalo.</p>
-      <a class="btn primario" href="{{ url_for('idee.leggi', scan=1) }}">{{ i('qr', 's') }} Inquadra un veicolo</a>
-      {% else %}<p>Dal telefono tocca l'adesivo di un'auto oppure cercala.</p>
-      <a class="btn primario" href="{{ url_for('main.home') }}">{{ i('nfc', 's') }} Tocca un'auto</a>{% endif %}
+      <p>Dal telefono tocca l'adesivo di un'auto oppure cercala.</p>
+      <a class="btn primario" href="{{ url_for('main.home') }}">{{ i('nfc', 's') }} Tocca un'auto</a>
       {% if g.utente.interno %}<a class="btn" href="{{ url_for('main.cerca') }}">{{ i('cerca', 's') }} Cerca un'auto</a>{% endif %}
       {% endif %}
     </section>

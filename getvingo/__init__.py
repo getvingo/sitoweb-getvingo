@@ -133,6 +133,11 @@ def create_app(config=None):
                 impronte.assegna_mancanti()
             except (OperationalError, IntegrityError):  # un altro processo del server le ha appena assegnate
                 db.session.rollback()
+            try:  # 21/12/2026: NFC digitale, il codice adesivo ai veicoli in stock che non ce l'hanno
+                from . import adesivi_digitali
+                adesivi_digitali.assegna_mancanti()
+            except (OperationalError, IntegrityError):
+                db.session.rollback()
 
 
     from . import admin, archivio, auth, filtri, piattaforma, routes
@@ -162,8 +167,6 @@ def create_app(config=None):
                        "Il link non porta a nessuna pagina: forse l'auto o il DDT sono stati eliminati.",
                        NotFound.description)
     app.register_blueprint(piattaforma.bp)
-    from . import idee  # 15/12/2026: demo nuove idee (solo nella Demo Getvingo)
-    app.register_blueprint(idee.bp)
     auth.init_app(app)
     from . import funzioni
     funzioni.init_app(app)  # dopo auth: serve g.utente

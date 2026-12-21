@@ -29,14 +29,14 @@
   {% if raccolta %}
   <div class="raccolta-nfc attiva" id="raccolta">
     <span class="tondo">{{ i('nfc') }}</span>
-    <div><b>Tocca l'adesivo sul parabrezza di ogni auto</b>
-      <span>Ogni auto toccata si aggiunge qui. <span id="nfc-stato"></span></span></div>
+    <div><b>Inquadra o tocca l'adesivo di ogni auto</b>
+      <span>Ogni auto riconosciuta si aggiunge qui. <a href="{{ url_for('main.riconosci') }}">Inquadra il veicolo ›</a> <span id="nfc-stato"></span></span></div>
     <button type="submit" class="btn piccolo" formaction="{{ url_for('main.ddt_multiplo_raccolta') }}" formnovalidate data-senza-firma name="azione" value="ferma">Fine</button>
   </div>
   {% else %}
   <div class="metodi" id="metodi">
     <button type="submit" class="metodo" formaction="{{ url_for('main.ddt_multiplo_raccolta') }}" formnovalidate data-senza-firma name="azione" value="avvia">
-      <span class="tondo">{{ i('nfc') }}</span><b>Tocca gli adesivi</b><span>Giri tra le auto e tocchi l'adesivo di ognuna</span>
+      <span class="tondo">{{ i('nfc') }}</span><b>Inquadra o tocca gli adesivi</b><span>Giri tra le auto e riconosci ognuna</span>
     </button>
     <button type="button" class="metodo" id="metodo-telaio" aria-expanded="false">
       <span class="tondo">{{ i('cerca') }}</span><b>Cerca per telaio</b><span>Scrivi le ultime cifre del telaio</span>

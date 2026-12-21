@@ -986,10 +986,12 @@ class TestPiazzaleMappa(Base):
 
 class TestStockEDati(Base):
     def test_nuova_auto_solo_con_adesivo(self):
+        # 21/12/2026, NFC digitale: senza adesivo fisico il veicolo entra col codice digitale (tests/test_nfc_digitale);
+        # qui l'adesivo fisico scelto e un adesivo non libero rifiutato
         dati = {"vin": VIN, "marca": "Volkswagen", "modello": "Golf", "targa": "gh 123 ab", "condizione": "usato", "km": "30000",
                 "colore": "Bianco", "versione": "1.5 eTSI Life", "anno": "2024", "alimentazione": "Benzina",
                 "tipologia": "commerciale", "sede_id": self._id(Sede, nome="Sede A")}
-        self.c.post("/piazzale/nuova", data=dati)  # senza adesivo non entra in stock
+        self.c.post("/piazzale/nuova", data=dict(dati, tag="NONESISTE-1"))  # adesivo che non c'è: non entra
         with self.app.app_context():
             self.assertEqual(Veicolo.query.count(), 0)
         self.c.post("/piazzale/nuova", data=dict(dati, tag="ABCD2345"))
@@ -4049,7 +4051,7 @@ class TestDestinazioniOrdinate(Base):
         self.c.post("/t/ABCD2345", data=POS)
         self.assertIn(f"/veicolo/{vid}/dati", self.c.get(f"/veicolo/{vid}/tocco").get_data(as_text=True))
         pagina = self.c.get(f"/veicolo/{vid}/dati").get_data(as_text=True)
-        for testo in ("Telaio (VIN)", "Versione", "1.5 eTSI Life", "Alimentazione", "Benzina", "Anno", "2024", "Adesivo NFC"):
+        for testo in ("Telaio (VIN)", "Versione", "1.5 eTSI Life", "Alimentazione", "Benzina", "Anno", "2024", "Adesivo", "ABCD2345"):
             self.assertIn(testo, pagina)
 
 

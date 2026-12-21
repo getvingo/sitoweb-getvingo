@@ -61,7 +61,7 @@ AREE_PAGINE = {
     "acquisizione": ("prospect", "vendita", "vendita_stato", "vendita_elimina", "vendita_cliente", "analisi_proposta", "report_dealer",
                      "demo_clienti", "proroga_demo"),
     "pacchetti": ("piani", "piano", "piano_nuovo"),
-    "demo": ("prova_demo", "prova_ripristina", "prova_nuova", "demo_aspetto", "prova_dealer_nuova", "prova_dealer_pacchetto", "prova_idea"),
+    "demo": ("prova_demo", "prova_ripristina", "prova_nuova", "prova_dealer_nuova", "prova_dealer_pacchetto"),
     "comunicazioni": ("comunicazioni",),
     "impostazioni": ("glossario", "sistema", "sistema_archivia_ddt", "registro"),
     "team": ("team", "team_nuovo", "team_modifica", "team_invito"),
@@ -237,91 +237,6 @@ def segna_demo_dealer(org):
     p, dati = impostazioni()
     dati["demo_dealer_id"] = org.id
     p.impostazioni = json.dumps(dati, ensure_ascii=False)
-
-
-# 15/12/2026 sera, richiesta dell'utente ("nella dashboard voglio i pulsanti per accendere e spegnere ogni singola
-# attività"): le idee della demo nuove idee, ognuna con il suo interruttore (console → Demo → Nuove idee).
-# (chiave, nome, icona, a cosa serve, endpoint del blueprint idee che le appartengono)
-IDEE = [
-    ("home_tel", "Home del telefono nuova", "home",
-     "Dal telefono: carta della giornata, azioni rapide, Da fare per te con l'orario e il pulsante + (Registra) per le note a voce.",
-     ()),
-    ("riepilogo", "Riepilogo di giornata", "matita",
-     "A fine giornata il resoconto si scrive da solo coi numeri di oggi; si corregge, si aggiungono note e si invia o condivide.",
-     ("riepilogo", "riepilogo_nota")),
-    ("comando", "Centro di comando", "pin",
-     "Da computer: cosa ha bisogno di te adesso, con un pulsante per carta, e la mappa dei viaggi e dei partner.",
-     ("comando",)),
-    ("flusso", "Flusso dei veicoli", "freccia",
-     "Bacheca a colonne: dai partner, da ritirare, in viaggio, in preparazione, pronte. I problemi in rosso in cima.",
-     ("flusso",)),
-    ("numeri", "Numeri", "barre",
-     "I numeri del dealer in una pagina: stock, DDT, lavorazioni nei tempi, entrate e consegne, partner puntuali.",
-     ("numeri",)),
-    ("stock_fermo", "Stock che invecchia", "cronometro",
-     "Da quanti giorni i veicoli sono in stock, per fasce e per marca: quali spingere prima.",
-     ("stock_fermo",)),
-    ("veicolo", "Veicolo", "auto",
-     "La scheda del veicolo in grande: sagoma col colore, numeri, preparazione, mappa e storia, con la ricerca.",
-     ("veicolo",)),
-    ("inventario", "Conta lo stock", "nfc",
-     "Inventario a tocchi: si tocca ogni adesivo del piazzale e Getvingo dice quali veicoli mancano.",
-     ("inventario", "inventario_avvia", "inventario_chiudi", "inventario_esito", "inventario_tocco")),
-    ("consegne", "Giro delle consegne", "chiave",
-     "Le consegne di oggi in ordine di orario, ognuna con il verbale firmato dal cliente sul telefono e il PDF.",
-     ("consegne", "consegna", "verbale_pdf")),
-    ("partner", "Pagella dei partner", "gestione",
-     "Ogni partner con il voto da A a D: nei tempi, giorni medi, danni al rientro, solleciti, ritardi di adesso.",
-     ("partner", "partner_scheda")),
-    # 17/12/2026, proposta grafica "Nuova proposta qr code" v2: accanto all'NFC
-    ("cornice", "Cornice VIN", "auto",
-     "Adesivo sul parabrezza attorno alla targhetta: primo abbinamento certificato con una foto, poi lettura veloce dal QR. Vale come un tocco.",
-     ("cornici", "cornici_crea", "cornice_annulla", "leggi", "leggi_invia", "cornice_link", "lettura",
-      "lettura_continua", "lettura_foto")),
-    ("ingresso_ddt", "Scansiona il DDT d'ingresso", "doc",
-     "Foto o PDF del DDT della bisarca: l'assistente legge i telai, si controllano, i veicoli entrano in stock e si stampano le etichette.",
-     ("ingresso", "ingresso_leggi", "ingresso_a_mano", "ingresso_esempio", "ingresso_scheda", "ingresso_conferma")),
-    ("bindella", "Etichetta per le chiavi", "chiave",
-     "Bindella 60×30 con il QR: apre la scheda corta del veicolo con dov'è nel piazzale e Trova l'auto (solo con l'accesso).",
-     ("bindella",)),
-]
-IDEA_DI = {f"idee.{e}": k for k, _, _, _, eps in IDEE for e in eps}
-
-
-def idee_spente():
-    return set(impostazioni()[1].get("idee_spente", []))
-
-
-def imposta_idea(chiave, accesa):
-    if chiave not in {k for k, *_ in IDEE}:
-        return False
-    org, dati = impostazioni()
-    spente = set(dati.get("idee_spente", []))
-    (spente.discard if accesa else spente.add)(chiave)
-    dati["idee_spente"] = sorted(spente)
-    org.impostazioni = json.dumps(dati, ensure_ascii=False)
-    return True
-
-
-def idea(chiave):
-    """Accesa e nella demo nuove idee (globale Jinja `idea`). Una volta per richiesta."""
-    if not nuove_idee():
-        return False
-    if "idee_spente" not in g:
-        g.idee_spente = idee_spente()
-    return chiave not in g.idee_spente
-
-
-def nuove_idee():
-    """15/12/2026, richiesta dell'utente (tre demo: versione attuale, nuove idee, onboarding dei clienti): le idee
-    nuove (Centro di comando, Numeri, Veicolo, Riepilogo di giornata, Home del telefono nuova) girano solo nella
-    Demo Getvingo. I dealer, la demo "come i dealer" e le demo per i clienti restano sulla versione attuale."""
-    if "nuove_idee" in g:
-        return g.nuove_idee
-    from .models import org_attiva
-    org = db.session.get(Organizzazione, org_attiva()) if org_attiva() else None
-    g.nuove_idee = bool(org is not None and org.demo_getvingo and not org.demo_scade and org.id != id_demo_dealer())
-    return g.nuove_idee
 
 
 def demo_getvingo():
