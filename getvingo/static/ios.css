@@ -2829,6 +2829,13 @@ ol.timeline small { font-size: var(--fs-12); color: var(--ios-testo-2); }
 .marker-luogo.partner b { background: #B7791F; }
 .marker-luogo.vuoto b { background: #8E8E93; }
 .marker-luogo span { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+/* 22/12/2026 sera, richiesta dell'utente ("i testi nella mappa occupano troppo spazio"): solo il numero,
+   il nome compare passandoci sopra (dal telefono si tocca: si apre il fumetto del luogo) */
+.marker-luogo { padding: 2px; gap: 0; transform: translate(-14px, -50%); }
+.marker-luogo b { min-width: 24px; height: 24px; padding: 0 6px; font-size: 12px; }
+.marker-luogo span { display: none; }
+.marker-luogo-ancora:hover .marker-luogo { gap: var(--sp-1); padding-right: var(--sp-2); }
+.marker-luogo-ancora:hover .marker-luogo span { display: inline; font-size: 12px; }
 :where([data-tema="scuro"]) .marker-luogo { background: #1C1C1E; color: #F2F2F7; box-shadow: 0 0 0 1px rgba(255,255,255,.12), 0 4px 14px rgba(0,0,0,.5); }
 :where([data-tema="scuro"]) .marker-luogo b { background: #00D68F; color: #0B0F12; }
 :where([data-tema="scuro"]) .marker-luogo.partner b { background: #E0A94A; color: #0B0F12; }

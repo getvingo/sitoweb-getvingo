@@ -2286,47 +2286,48 @@ def carica_fatturate():
     da soli (fatturate.py). Prima l'anteprima riga per riga, poi "Metti in stock"."""
     from . import fatturate
     serve_permesso("modificare_auto", "I veicoli li caricano backoffice, responsabile commerciale e amministratore.")
+    # 22/12/2026: sedi e piazzali del dealer; quale per ogni veicolo lo dice il file (colonna Sede)
     sedi = Sede.query.filter_by(attiva=True, tipo="propria").order_by(Sede.sede_legale.desc(), Sede.nome).all()
-    oggi = adesso().date()
-    modulo = {"dal": request.form.get("dal") or oggi.replace(day=1).isoformat(),
-              "al": request.form.get("al") or oggi.isoformat(),
-              "condizione": request.form.get("condizione") if request.form.get("condizione") in Veicolo.CONDIZIONI else "nuovo",
-              "sede_id": request.form.get("sede_id", type=int) or (sedi[0].id if sedi else None)}
-    pagina = lambda **k: render_template("fatturati.html", sedi=sedi, modulo=modulo, condizioni=Veicolo.CONDIZIONI, **k)  # noqa: E731
+    pagina = lambda **k: render_template("fatturati.html", sedi=sedi, tipi=fatturate.FILE_TIPI, **k)  # noqa: E731
     if request.method == "GET":
         return pagina()
-    sede = next((s for s in sedi if s.id == modulo["sede_id"]), None)
-    if sede is None:
-        flash("Scegli in quale sede entrano i veicoli.", "errore")
+    if not sedi:
+        flash("Prima aggiungi una sede in Gestione → Sedi e piazzali.", "errore")
         return pagina()
-    dal, al = fatturate.periodo(modulo["dal"], modulo["al"])
     if request.form.get("azione") == "conferma":
         salvato = fatturate.leggi_anteprima(request.form.get("codice"))
         if salvato is None:
-            flash("L'anteprima è scaduta o è già stata usata: carica di nuovo il file.", "errore")
+            flash("L'anteprima è scaduta o è già stata usata: carica di nuovo i file.", "errore")
             return pagina()
-        voci, conta = fatturate.applica(salvato["righe"], dal, al, modulo["condizione"], sede, g.utente)
+        voci, conta = fatturate.applica(salvato["righe"], sedi, g.utente)
         db.session.commit()
         for marca in {v["dati"]["marca"] for v in voci if v.get("nuovo") and v["dati"].get("marca")}:
             marchi.assicura(marca)  # marca nuova: il logo si scarica da solo
         n = conta["entra"] + conta["completa"]
-        flash(f"{n} {'veicolo messo' if n == 1 else 'veicoli messi'} in stock a {sede.nome}"
+        flash(f"{n} {'veicolo messo' if n == 1 else 'veicoli messi'} in stock"
               + (f", {conta['aggiorna']} già in stock completati" if conta["aggiorna"] else "") + ".", "ok")
-        return pagina(voci=voci, conta=conta, fatto=True, sede=sede, dal=dal, al=al)
-    file = request.files.get("file")
-    if not file or not file.filename:
-        flash("Scegli il file Excel con i veicoli fatturati.", "errore")
+        return pagina(voci=voci, conta=conta, fatto=True)
+    righe, colonne, nomi = [], {}, {}
+    for tipo in fatturate.FILE_TIPI:
+        file = request.files.get("file_" + tipo)
+        if not file or not file.filename:
+            continue
+        try:
+            lette, col = fatturate.leggi(file.filename, file.read())
+        except fatturate.FileNonValido as e:
+            flash(f"{fatturate.FILE_TIPI[tipo]}: {e}", "errore")
+            return pagina()
+        for r in lette:
+            r["_file"] = tipo
+        righe += lette
+        colonne[tipo], nomi[tipo] = col, file.filename
+    if not righe and not nomi:
+        flash("Scegli almeno un file: quello dei veicoli nuovi o quello degli usati e importati.", "errore")
         return pagina()
-    try:
-        righe, colonne = fatturate.leggi(file.filename, file.read())
-    except fatturate.FileNonValido as e:
-        flash(str(e), "errore")
-        return pagina()
-    voci = fatturate.prepara(righe, dal, al, modulo["condizione"])
+    voci = fatturate.prepara(righe, sedi)
     conta = Counter(v["esito"] for v in voci)
     codice = fatturate.salva_anteprima({"righe": righe}) if conta["entra"] + conta["completa"] + conta["aggiorna"] else ""
-    return pagina(voci=voci, conta=conta, codice=codice, colonne=colonne, sede=sede, dal=dal, al=al,
-                  nome_file=file.filename)
+    return pagina(voci=voci, conta=conta, codice=codice, colonne=colonne, nomi=nomi)
 
 
 @bp.route("/veicolo/<int:veicolo_id>/modifica", methods=["GET", "POST"])

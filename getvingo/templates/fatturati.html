@@ -2,18 +2,16 @@
 {% from "_macro.html" import i, csrf_input, indietro, badge_condizione %}
 {% block titolo %}Carica i veicoli fatturati · Getvingo{% endblock %}
 {# 21/12/2026, richiesta dell'utente: Excel dei veicoli fatturati in un periodo -> Veicoli in stock (fatturate.py) #}
-{% macro campi_nascosti() %}{{ csrf_input() }}
-  <input type="hidden" name="dal" value="{{ modulo.dal }}"><input type="hidden" name="al" value="{{ modulo.al }}">
-  <input type="hidden" name="condizione" value="{{ modulo.condizione }}"><input type="hidden" name="sede_id" value="{{ modulo.sede_id }}">{% endmacro %}
+{# 22/12/2026: due file (nuovi · usati e importati), la sede di ogni veicolo dal file, niente periodo #}
 {% macro riga(v) %}
 <li class="fatt-riga fatt-{{ v.esito }}">
-  <span class="fatt-n tenue">Riga {{ v.n }}</span>
+  <span class="fatt-n tenue">{{ {'nuovi': 'Nuovi', 'usati': 'Usati'}.get(v.file, '') }} · riga {{ v.n }}</span>
   <div class="fatt-auto">
     {% if v.dati %}
       <b>{% if v.id %}<a href="{{ url_for('main.veicolo', veicolo_id=v.id) }}">{{ v.dati.marca }} {{ v.dati.modello }}</a>{% else %}{{ v.dati.marca or '—' }} {{ v.dati.modello }}{% endif %}</b>
       <span class="tenue">{{ [v.dati.versione, v.dati.anno, v.dati.alimentazione, v.dati.colore]|select|join(' · ') }}{% if v.dati.km is not none and v.dati.km != '' %} · {{ '{:,}'.format(v.dati.km).replace(',', '.') }} km{% endif %}{% if v.dati.targa %} · {{ v.dati.targa }}{% endif %}</span>
     {% endif %}
-    <span class="vin-riga">{{ v.vin|vin if v.vin else '—' }}{% if v.fattura %} · fattura {{ v.fattura }}{% endif %}{% if v.data %} del {{ v.data[8:10] }}/{{ v.data[5:7] }}/{{ v.data[:4] }}{% endif %}</span>
+    <span class="vin-riga">{{ v.vin|vin if v.vin else '—' }}{% if v.fattura %} · fattura {{ v.fattura }}{% endif %}{% if v.data %} del {{ v.data[8:10] }}/{{ v.data[5:7] }}/{{ v.data[:4] }}{% endif %}{% if v.sede %} · {{ i('pin', 's') }} {{ v.sede }}{% endif %}</span>
   </div>
   <div class="fatt-esito">
     {% if v.esito == 'salta' %}<span class="badge annullato">Non entra</span><small>{{ v.motivo }}</small>
@@ -29,33 +27,20 @@
 {% block contenuto %}
 {{ indietro(url_for('main.piazzale'), 'Veicoli in stock') }}
 <div class="titolo-pagina"><div><h1>Carica i veicoli fatturati</h1>
-  <p class="descrizione-pagina">Carica l'Excel dei veicoli fatturati in un periodo: entrano in stock con marca, modello, versione, anno, alimentazione, colore, tipo, km e targa già compilati. Quello che il file non dice si prende dal telaio, mai inventato. Ogni veicolo prende subito il suo codice adesivo: gli adesivi si stampano alla fine.</p></div></div>
+  <p class="descrizione-pagina">Carica gli Excel dei veicoli fatturati, uno dei nuovi e uno degli usati e importati: entrano in stock nella sede scritta nel file, con marca, modello, versione, anno, alimentazione, colore, tipo, km e targa già compilati. Quello che il file non dice si prende dal telaio, mai inventato. Ogni veicolo prende subito il suo codice adesivo: gli adesivi si stampano alla fine.</p></div></div>
 
 {% if voci is not defined %}
 <form method="post" enctype="multipart/form-data" class="scheda modulo" data-una-volta>
   {{ csrf_input() }}<input type="hidden" name="azione" value="anteprima">
   <fieldset class="gruppo-campi">
-    <legend>Il file</legend>
-    <label class="campo"><span>Excel (.xlsx) o CSV</span>
-      <input type="file" name="file" accept=".xlsx,.xlsm,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" required></label>
-    <p class="spiega">Una riga per veicolo, con l'intestazione delle colonne. Serve il telaio (VIN o Telaio); le altre colonne sono facoltative e si riconoscono dal nome: Marca, Modello, Versione o Allestimento, Colore, Anno, Alimentazione o Carburante, Nuovo/Usato, Tipo, Km, Targa, Data fattura, Numero fattura.</p>
-  </fieldset>
-  <fieldset class="gruppo-campi">
-    <legend>Periodo di fatturazione</legend>
+    <legend>I file</legend>
     <div class="campi-2">
-      <label class="campo"><span>Dal</span><input type="date" name="dal" value="{{ modulo.dal }}" required></label>
-      <label class="campo"><span>Al</span><input type="date" name="al" value="{{ modulo.al }}" required></label>
+      <label class="campo"><span>Veicoli nuovi</span>
+        <input type="file" name="file_nuovi" accept=".xlsx,.xlsm,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"></label>
+      <label class="campo"><span>Usati e importati</span>
+        <input type="file" name="file_usati" accept=".xlsx,.xlsm,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"></label>
     </div>
-    <p class="spiega">Se il file ha la data della fattura, le righe fuori dal periodo non entrano.</p>
-  </fieldset>
-  <fieldset class="gruppo-campi">
-    <legend>Dove entrano</legend>
-    <div class="campi-2">
-      <label class="campo"><span>Sede</span>
-        <select name="sede_id" required>{% for s in sedi %}<option value="{{ s.id }}" {{ 'selected' if s.id == modulo.sede_id }}>{{ s.nome }}{% if s.dove %} · {{ s.dove }}{% endif %}</option>{% endfor %}</select></label>
-      <label class="campo"><span>Se il file non lo dice, sono</span>
-        <select name="condizione">{% for k, n in condizioni.items() %}<option value="{{ k }}" {{ 'selected' if k == modulo.condizione }}>{{ {'nuovo': 'Nuovi', 'usato': 'Usati', 'importato': 'Importati'}[k] }}</option>{% endfor %}</select></label>
-    </div>
+    <p class="spiega">Carica uno o tutti e due i file (Excel .xlsx o CSV), una riga per veicolo con l'intestazione delle colonne. Serve il telaio (VIN o Telaio); la sede si legge dalla colonna Sede (nome della sede o del piazzale, o il comune){% if sedi|length == 1 %}, con una sola sede non serve{% endif %}. Nel file degli usati le righe con Importato nella colonna Nuovo/Usato o Provenienza entrano come importate. Le altre colonne sono facoltative: Marca, Modello, Versione o Allestimento, Colore, Anno, Alimentazione o Carburante, Tipo, Km, Targa, Data e Numero fattura.</p>
   </fieldset>
   <div class="modulo-piede"><a class="btn" href="{{ url_for('main.piazzale') }}">Annulla</a><button class="btn primario">Vedi l'anteprima</button></div>
 </form>
@@ -63,7 +48,9 @@
 {% else %}
 {% set entrano = (conta.entra or 0) + (conta.completa or 0) %}
 <section class="scheda fatt-sintesi">
-  <p>{% if fatto %}<b>Fatto.</b> {% else %}<b>{{ nome_file }}</b> · {% endif %}fatturati dal {{ dal.strftime('%d/%m/%Y') }} al {{ al.strftime('%d/%m/%Y') }} · sede {{ sede.nome }}</p>
+  {% set date = voci|map(attribute='data')|select|sort|list %}
+  {% set luoghi = voci|map(attribute='sede')|select|unique|list %}
+  <p>{% if fatto %}<b>Fatto.</b> {% else %}<b>{{ nomi.values()|join(' · ') }}</b> · {% endif %}{% if date %}fatturati dal {{ date[0][8:10] }}/{{ date[0][5:7] }}/{{ date[0][:4] }} al {{ date[-1][8:10] }}/{{ date[-1][5:7] }}/{{ date[-1][:4] }}{% else %}senza data della fattura{% endif %}{% if luoghi %} · {{ luoghi|join(', ') }}{% endif %}</p>
   <ul class="fatt-numeri">
     <li><b>{{ entrano }}</b> {{ 'entrato' if fatto and entrano == 1 else 'entrati' if fatto else 'entra' if entrano == 1 else 'entrano' }} in stock</li>
     {% if conta.aggiorna %}<li><b>{{ conta.aggiorna }}</b> già in stock</li>{% endif %}
@@ -71,7 +58,7 @@
     {% set da_completare = voci|selectattr('mancano')|rejectattr('esito', 'equalto', 'salta')|list %}
     {% if da_completare %}<li class="fatt-manca"><b>{{ da_completare|length }}</b> da completare dopo</li>{% endif %}
   </ul>
-  {% if colonne is defined %}<p class="spiega">Colonne riconosciute nel file: {{ colonne|join(', ') }}.{% if 'data' not in colonne %} Il file non ha la data della fattura: entrano tutte le righe.{% endif %}</p>{% endif %}
+  {% if colonne is defined %}<p class="spiega">{% for t, col in colonne.items() %}{{ tipi[t] }}, colonne riconosciute: {{ col|join(', ') }}.{% if 'sede' not in col and sedi|length > 1 %} Manca la colonna Sede.{% endif %} {% endfor %}</p>{% endif %}
 </section>
 
 <ul class="fatt-elenco scheda">
@@ -80,17 +67,17 @@
 
 {% if fatto %}
   {% set nuovi = voci|selectattr('id')|map(attribute='id')|list %}
-  <div class="modulo-piede"><a class="btn" href="{{ url_for('main.carica_fatturate') }}">Carica un altro file</a>
+  <div class="modulo-piede"><a class="btn" href="{{ url_for('main.carica_fatturate') }}">Carica altri file</a>
     {% if nuovi %}<a class="btn" href="{{ url_for('main.stampa_adesivi', veicolo=nuovi) }}" target="_blank" rel="noopener">{{ i('qr', 's') }} Stampa gli adesivi ({{ nuovi|length }})</a>{% endif %}
     <a class="btn primario" href="{{ url_for('main.piazzale') }}">Vai a Veicoli in stock</a></div>
 {% elif codice %}
 <form method="post" data-una-volta>
-  {{ campi_nascosti() }}<input type="hidden" name="azione" value="conferma"><input type="hidden" name="codice" value="{{ codice }}">
-  <div class="modulo-piede"><a class="btn" href="{{ url_for('main.carica_fatturate') }}">Cambia file</a>
+  {{ csrf_input() }}<input type="hidden" name="azione" value="conferma"><input type="hidden" name="codice" value="{{ codice }}">
+  <div class="modulo-piede"><a class="btn" href="{{ url_for('main.carica_fatturate') }}">Cambia i file</a>
     <button class="btn primario">{{ i('check') }} Metti in stock {{ entrano }} {{ 'veicolo' if entrano == 1 else 'veicoli' }}</button></div>
 </form>
 {% else %}
-  <div class="modulo-piede"><a class="btn primario" href="{{ url_for('main.carica_fatturate') }}">Carica un altro file</a></div>
+  <div class="modulo-piede"><a class="btn primario" href="{{ url_for('main.carica_fatturate') }}">Carica altri file</a></div>
 {% endif %}
 {% endif %}
 {% endblock %}

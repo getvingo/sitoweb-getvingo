@@ -1,4 +1,5 @@
-"""Veicoli fatturati da file Excel (21/12/2026, richiesta dell'utente).
+"""Veicoli fatturati da file Excel (21/12/2026, richiesta dell'utente; 22/12/2026: due file, uno dei veicoli nuovi
+e uno degli usati e importati insieme, e la sede si legge dal file: niente più periodo né sede da scegliere).
 
 Il dealer carica l'Excel (o CSV) con i veicoli fatturati in un periodo; Getvingo li mette in Veicoli in stock nella
 sede scelta compilando da solo i dati decisi per l'ingresso in stock: telaio, marca, modello, versione, anno,
@@ -17,7 +18,7 @@ import re
 import secrets
 import time
 import unicodedata
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 from flask import current_app, g
 
@@ -35,11 +36,14 @@ COLONNE = {
     "colore": ("colore", "coloreesterno", "colore esterno", "color", "colour", "tinta", "vernice"),
     "anno": ("anno", "annomodello", "modelyear", "my", "annodimodello"),
     "alimentazione": ("alimentazione", "carburante", "fuel", "combustibile"),
-    "condizione": ("condizione", "nuovousato", "nu", "statoveicolo", "nuovooussato", "tipovendita"),
+    "condizione": ("condizione", "nuovousato", "nu", "statoveicolo", "nuovooussato", "tipovendita", "provenienza",
+                   "origine", "importato"),
     "tipologia": ("tipologia", "tipo", "tipoveicolo", "categoria"),
     "km": ("km", "chilometri", "chilometraggio", "kmpercorsi", "percorrenza"),
     "targa": ("targa", "plate", "numerotarga"),
     "data": ("datafattura", "datadocumento", "datadoc", "datafatt", "dataemissione", "data"),
+    "sede": ("sede", "ubicazione", "sedeubicazione", "deposito", "piazzale", "magazzino", "filiale", "luogo",
+             "dove", "dovesitrova", "posizione", "location"),
     "fattura": ("numerofattura", "nfattura", "nrfattura", "fattura", "numerodocumento", "ndocumento", "ndoc"),
 }
 OBBLIGATORI = (("marca", "marca"), ("modello", "modello"), ("versione", "versione"), ("anno", "anno"),
@@ -162,7 +166,7 @@ def condizione_di(testo):
         return "nuovo"
     if t in ("usato", "usata", "u", "used", "usate", "usati"):
         return "usato"
-    if t in ("importato", "importata", "import", "i", "importazione"):
+    if t in ("importato", "importata", "import", "i", "importazione", "estero", "importati", "si", "sì"):
         return "importato"
     return ""
 
@@ -189,7 +193,37 @@ def km_di(testo):
     return int(cifre) if cifre and int(cifre) <= Veicolo.KM_MASSIMI else None
 
 
-def prepara(righe, dal, al, condizione_base):
+FILE_TIPI = {"nuovi": "Veicoli nuovi", "usati": "Usati e importati"}
+
+
+def condizione_del_file(r):
+    """Nel file dei nuovi sono tutti nuovi; in quello degli usati usati, tranne le righe che dicono importato."""
+    if r.get("_file") == "nuovi":
+        return "nuovo"
+    return "importato" if condizione_di(r.get("condizione")) == "importato" else "usato"
+
+
+def _nome_sede(s):
+    return _chiave(s.nome)
+
+
+def sede_di(testo, sedi):
+    """La sede scritta nel file tra le sedi e i piazzali del dealer: nome uguale, poi il comune, poi un nome
+    che contiene l'altro (solo se è uno solo)."""
+    k = _chiave(testo)
+    if not k:
+        return None
+    for s in sedi:
+        if _nome_sede(s) == k:
+            return s
+    per_comune = [s for s in sedi if s.comune and _chiave(s.comune.split("(")[0]) == k]
+    if len(per_comune) == 1:
+        return per_comune[0]
+    simili = [s for s in sedi if k in _nome_sede(s) or (_nome_sede(s) and _nome_sede(s) in k)]
+    return simili[0] if len(simili) == 1 else None
+
+
+def prepara(righe, sedi):
     """Anteprima: per ogni riga cosa succederà. Non scrive niente nel database.
     esito: "entra" (nuovo in stock), "completa" (già in Getvingo senza sede: entra in stock), "aggiorna" (già in stock:
     si riempiono solo i dati vuoti), "salta" (con il motivo)."""
@@ -197,7 +231,8 @@ def prepara(righe, dal, al, condizione_base):
     with db.session.no_autoflush:
         for r in righe:
             vin = vin_mod.normalizza(r.get("vin"))
-            voce = {"n": r["_n"], "vin": vin, "fattura": r.get("fattura", ""), "mancano": [], "motivo": ""}
+            voce = {"n": r["_n"], "file": r.get("_file", ""), "vin": vin, "fattura": r.get("fattura", ""),
+                    "mancano": [], "motivo": "", "sede": "", "sede_id": None}
             giorno = data_di(r.get("data"))
             voce["data"] = giorno.isoformat() if giorno else ""
             uscita.append(voce)
@@ -211,17 +246,11 @@ def prepara(righe, dal, al, condizione_base):
                 voce["esito"], voce["motivo"] = "salta", "stesso telaio già in una riga sopra"
                 continue
             viste.add(vin)
-            if r.get("data") and giorno is None:
-                voce["esito"], voce["motivo"] = "salta", f"data della fattura non leggibile «{r['data']}»"
-                continue
-            if giorno and ((dal and giorno < dal) or (al and giorno > al)):
-                voce["esito"], voce["motivo"] = "salta", f"fatturato il {giorno:%d/%m/%Y}, fuori dal periodo"
-                continue
             esistente = Veicolo.query.filter_by(vin=vin).first()
             if esistente is not None and esistente.stato == "consegnato":
                 voce["esito"], voce["motivo"] = "salta", "già consegnato al cliente"
                 continue
-            dati = _dati(r, esistente, condizione_base)
+            dati = _dati(r, esistente, condizione_del_file(r))
             voce["dati"] = dati
             if esistente is None:
                 voce["esito"] = "entra"
@@ -235,6 +264,15 @@ def prepara(righe, dal, al, condizione_base):
             if errore and voce["esito"] != "aggiorna":
                 voce["esito"], voce["motivo"] = "salta", errore
                 continue
+            if voce["esito"] != "aggiorna":  # dove si trova: dal file (con una sola sede non serve scriverlo)
+                sede = sede_di(r.get("sede"), sedi) if r.get("sede") else (sedi[0] if len(sedi) == 1 else None)
+                if sede is None:
+                    nomi = ", ".join(s.nome for s in sedi)
+                    voce["esito"], voce["motivo"] = "salta", (
+                        f"sede «{r['sede']}» non trovata (le tue: {nomi})" if r.get("sede")
+                        else f"il file non dice la sede (colonna Sede: {nomi})")
+                    continue
+                voce["sede"], voce["sede_id"] = sede.nome, sede.id
             voce["mancano"] = mancanti(dati)
     return uscita
 
@@ -313,11 +351,11 @@ def leggi_anteprima(codice):
 
 # --- salvataggio --------------------------------------------------------------------------------------------------
 
-def applica(righe, dal, al, condizione_base, sede, utente):
+def applica(righe, sedi, utente):
     """Mette in stock le righe dell'anteprima, ricontrollate da capo (nel frattempo qualcuno può aver caricato
     un'auto). Ritorna (voci, conteggi)."""
     from . import adesivi_digitali, servizi
-    voci = prepara(righe, dal, al, condizione_base)
+    voci = prepara(righe, sedi)
     conta = {"entra": 0, "completa": 0, "aggiorna": 0, "salta": 0}
     for voce in voci:
         conta[voce["esito"]] += 1
@@ -335,7 +373,7 @@ def applica(righe, dal, al, condizione_base, sede, utente):
             continue
         for k, val in d.items():
             setattr(v, k, val)
-        v.stato, v.consegnato_at, v.sede_id = "in_sede", None, sede.id
+        v.stato, v.consegnato_at, v.sede_id = "in_sede", None, voce["sede_id"]
         v.creato_at = adesso()  # ingresso in stock = oggi (conta per la fee del mese, come gli altri ingressi)
         servizi.registra_evento(v, "fatturata", utente, None, None)
         adesivi_digitali.assegna(v, utente)  # 21/12/2026: NFC digitale, il codice adesivo subito
@@ -345,15 +383,3 @@ def applica(righe, dal, al, condizione_base, sede, utente):
         if voce.get("nuovo"):
             voce["id"] = Veicolo.query.filter_by(vin=voce["vin"]).first().id
     return voci, conta
-
-
-def periodo(testo_dal, testo_al):
-    """Date del modulo (YYYY-MM-DD); di base dal primo del mese a oggi."""
-    def _d(t):
-        try:
-            return datetime.strptime((t or "").strip(), "%Y-%m-%d").date()
-        except ValueError:
-            return None
-    oggi = adesso().date()
-    dal, al = _d(testo_dal) or oggi.replace(day=1), _d(testo_al) or oggi
-    return (al, dal) if dal > al else (dal, al)

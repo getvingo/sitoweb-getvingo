@@ -82,9 +82,10 @@ window.GetvingoMappa = (function () {
   function sfondoChiaro(mappa, vicino) {
     var scuro = document.documentElement.getAttribute('data-tema') === 'scuro';
     grigioEsri(mappa, scuro);  // sempre sotto: se il vettoriale non si disegna la mappa non resta vuota
-    if (window.L && webgl()) {
+    // nel tema scuro lo stile vettoriale "dark" di OpenFreeMap restava nero (provato il 22/12/2026): lì il grigio Esri
+    if (!scuro && window.L && webgl()) {
       caricaVettoriale().then(function () {
-        L.maplibreGL({ style: 'https://tiles.openfreemap.org/styles/' + (scuro ? 'dark' : 'positron'), interactive: false,
+        L.maplibreGL({ style: 'https://tiles.openfreemap.org/styles/positron', interactive: false,
                        attribution: '© <a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>' })
           .addTo(mappa);
         mappa.getContainer().classList.add('mappa-vettoriale');
