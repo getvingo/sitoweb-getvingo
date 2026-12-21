@@ -91,7 +91,7 @@
     }
     var strato_luoghi = L.featureGroup(), strato_auto = L.featureGroup(), segni = {}, filtro = null, evidenziata = null;
     piazzali.forEach(function (p) {
-      L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', html: '<div class="marker-sede">' + p.n + '</div>', iconSize: [36, 36], iconAnchor: [18, 18] }) })
+      L.marker([p.lat, p.lon], { icon: GetvingoMappa.iconaLuogo(p), title: p.nome || '' })
         .on('click', function () {
           var punti = auto.filter(function (a) { return a.sede === p.id; }).map(function (a) { return [a.lat, a.lon]; });
           if (!punti.length) punti = [[p.lat, p.lon]];

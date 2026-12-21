@@ -2814,3 +2814,26 @@ ol.timeline small { font-size: var(--fs-12); color: var(--ios-testo-2); }
   html.barra-ridotta body.con-barra .bl-testa { padding: 0; justify-content: center; }
   html.barra-ridotta body.con-barra .barra-laterale .bl-riduci { position: static; align-self: center; order: -4; }
 }
+
+/* ---------- 22/12/2026: mappe più nitide (richiesta dell'utente "aumenta la qualità della visualizzazione degli elementi") ----------
+   Sfondo vettoriale (mappe.js, OpenFreeMap) e segnaposti dei luoghi a pillola con numero e nome:
+   sede del dealer in verde, partner in senape, luogo vuoto in grigio. */
+.marker-luogo-ancora { background: none; border: 0; }
+.marker-luogo { position: absolute; left: 0; top: 0; transform: translate(-18px, -50%);
+  display: inline-flex; align-items: center; gap: var(--sp-2); padding: 3px var(--sp-3) 3px 3px; white-space: nowrap;
+  background: var(--ios-sfondo-2, #fff); color: var(--testo); border-radius: 999px;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 2px 6px rgba(0,0,0,.18), 0 8px 20px rgba(0,0,0,.12);
+  font: 600 13px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+.marker-luogo b { display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 var(--sp-2); border-radius: 999px;
+  background: #007A4E; color: #fff; font-weight: 800; font-size: 14px; font-variant-numeric: tabular-nums; }
+.marker-luogo.partner b { background: #B7791F; }
+.marker-luogo.vuoto b { background: #8E8E93; }
+.marker-luogo span { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+:where([data-tema="scuro"]) .marker-luogo { background: #1C1C1E; color: #F2F2F7; box-shadow: 0 0 0 1px rgba(255,255,255,.12), 0 4px 14px rgba(0,0,0,.5); }
+:where([data-tema="scuro"]) .marker-luogo b { background: #00D68F; color: #0B0F12; }
+:where([data-tema="scuro"]) .marker-luogo.partner b { background: #E0A94A; color: #0B0F12; }
+.leaflet-marker-icon.marker-luogo-ancora:hover { z-index: 1000 !important; }
+@media (max-width: 760px) { .marker-luogo span { max-width: 110px; } }
+/* puntini dei veicoli: bordo bianco netto e ombra, così si staccano anche dalla foto satellitare */
+.leaflet-interactive.punto-auto { filter: drop-shadow(0 1px 2px rgba(0,0,0,.45)); }
+.mappa-vettoriale .leaflet-tile-pane { image-rendering: auto; }

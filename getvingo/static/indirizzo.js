@@ -125,6 +125,68 @@
     });
   }
   var sessioneG = null;
+
+  // ---- 22/12/2026, richiesta dell'utente ("le posizioni degli indirizzi non sono mai precise"):
+  // quando la via c'è ma il civico no, il punto finiva a metà della via (anche centinaia di metri lontano).
+  // Ora si cerca il punto del civico: 1) Google (con la chiave), 2) il civico esatto su OpenStreetMap,
+  // 3) stima fra i civici vicini dello stesso lato della via (pari/dispari), 4) il civico vicino più prossimo.
+  function stessaVia(a, b) { return semplice(a) && semplice(a) === semplice(b); }
+  function distanza(a, b) {
+    var R = 6371000, r = Math.PI / 180, dLa = (b[0] - a[0]) * r, dLo = (b[1] - a[1]) * r;
+    var h = Math.sin(dLa / 2) * Math.sin(dLa / 2) + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLo / 2) * Math.sin(dLo / 2);
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+  function civicoGoogle(via, civ, comune, rif) {
+    if (!google) return Promise.resolve(null);
+    return fetch('https://places.googleapis.com/v1/places:searchText', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': GetvingoMappa.chiave,
+                                 'X-Goog-FieldMask': 'places.location,places.addressComponents' },
+      body: JSON.stringify({ textQuery: via + ' ' + civ + ', ' + comune, languageCode: 'it', regionCode: 'IT', pageSize: 3,
+        locationBias: { circle: { center: { latitude: rif[0], longitude: rif[1] }, radius: 5000 } } })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      var giusto = (d.places || []).filter(function (p) {
+        var t = {}; (p.addressComponents || []).forEach(function (x) { (x.types || []).forEach(function (ty) { t[ty] = x.longText; }); });
+        return numero(t.street_number) === numero(civ) && stessaVia(t.route, via);
+      })[0];
+      return giusto ? { lat: giusto.location.latitude, lon: giusto.location.longitude, modo: 'esatto' } : null;
+    }).catch(function () { return null; });
+  }
+  // un civico preciso su OpenStreetMap (Photon), solo sulla stessa via e entro 3 km dal punto della via
+  function civicoOsm(via, n, rif) {
+    var par = new URLSearchParams({ q: via + ' ' + n, limit: 10, lat: rif[0], lon: rif[1], zoom: 15, location_bias_scale: 0.05 });
+    return fetch(PHOTON + 'api/?' + par).then(function (r) { return r.json(); }).then(function (d) {
+      var f = (d.features || []).filter(function (f) {
+        var p = f.properties || {}, c = f.geometry && f.geometry.coordinates;
+        return c && numero(p.housenumber) === String(n) && stessaVia(p.street, via) && distanza(rif, [c[1], c[0]]) < 3000;
+      })[0];
+      return f ? { n: Number(n), lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] } : null;
+    }).catch(function () { return null; });
+  }
+  function trovaCivico(via, civ, comune, rif) {
+    var num = Number(numero(civ));
+    if (!via || !num || !rif) return Promise.resolve(null);
+    return civicoGoogle(via, civ, comune, rif).then(function (g) {
+      if (g) return g;
+      return civicoOsm(via, num, rif).then(function (es) {
+        if (es) return { lat: es.lat, lon: es.lon, modo: 'esatto' };
+        var vicini = [];
+        for (var k = 2; k <= 10; k += 2) { if (num - k > 0) vicini.push(num - k); vicini.push(num + k); }
+        return Promise.all(vicini.map(function (n) { return civicoOsm(via, n, rif); })).then(function (tr) {
+          tr = tr.filter(Boolean);
+          if (!tr.length) return null;
+          var sotto = tr.filter(function (t) { return t.n < num; }).sort(function (a, b) { return b.n - a.n; })[0];
+          var sopra = tr.filter(function (t) { return t.n > num; }).sort(function (a, b) { return a.n - b.n; })[0];
+          if (sotto && sopra && distanza([sotto.lat, sotto.lon], [sopra.lat, sopra.lon]) < 600) {
+            var f = (num - sotto.n) / (sopra.n - sotto.n);
+            return { lat: sotto.lat + (sopra.lat - sotto.lat) * f, lon: sotto.lon + (sopra.lon - sotto.lon) * f, modo: 'stimato',
+                     tra: [sotto.n, sopra.n] };
+          }
+          var piu = tr.sort(function (a, b) { return Math.abs(a.n - num) - Math.abs(b.n - num); })[0];
+          return { lat: piu.lat, lon: piu.lon, modo: 'vicino', vicino: piu.n };
+        });
+      });
+    });
+  }
   function suggerimentiGoogle(q, rif, comune) {
     sessioneG = sessioneG || (Date.now().toString(36) + Math.random().toString(36).slice(2));
     if (comune && comune.nome) q = q + ', ' + comune.nome;
@@ -167,7 +229,7 @@
     var campi = box.querySelector('[data-campi]'), mappaBox = box.querySelector('[data-mappa-box]');
     var campoNome = form && (form.querySelector('[name=nome]:not([disabled])') || form.querySelector('[name=nuova_destinazione]') ||
                              form.querySelector('[name=ragione_sociale]'));
-    var mappa = null, segnaposto = null, giro = 0, verificaTimer = null;
+    var mappa = null, segnaposto = null, giro = 0, giroCivico = 0, verificaTimer = null;
 
     function stato(testo, tipo) { esito.textContent = testo || ''; esito.className = 'indirizzo-esito ' + (tipo || ''); }
     function riferimento() {
@@ -229,7 +291,7 @@
           segnaposto = L.marker([la, lo], { draggable: true }).addTo(mappa);
           segnaposto.on('dragend', function () { var p = segnaposto.getLatLng(); spostato(p.lat, p.lng); });
         } else segnaposto.setLatLng([la, lo]);
-        if (centra !== false) mappa.setView([la, lo], Math.max(mappa.getZoom(), 18));
+        if (centra !== false) mappa.setView([la, lo], Math.max(mappa.getZoom(), 19));
       });
     }
     function spostato(la, lo) {
@@ -258,9 +320,21 @@
         return stato('Quasi fatto: manca ' + manca.join(', ') + '.', 'errore');
       }
       campi.hidden = true;
-      stato(d.civico && d.civico_trovato === false && d.civico !== 'snc'
-        ? 'Indirizzo trovato ✓ · il civico ' + d.civico + ' non è sulla mappa: sposta il segnaposto sul numero giusto se serve'
-        : 'Indirizzo trovato ✓', 'ok');
+      if (d.civico && d.civico_trovato === false && d.civico !== 'snc') return affina(d.via, d.civico, d.comune, d.lat, d.lon);
+      stato('Indirizzo trovato ✓', 'ok');
+    }
+    // il civico non c'era nel risultato: si cerca il suo punto preciso (vedi trovaCivico)
+    function affina(via, civ, comune, la, lo) {
+      var mio = ++giroCivico;
+      stato('Cerco il punto preciso del civico ' + civ + '…');
+      return trovaCivico(via, civ, comune, [Number(la), Number(lo)]).then(function (r) {
+        if (mio !== giroCivico) return;
+        if (!r) return stato('Via trovata ✓ · il civico ' + civ + ' non è sulla mappa: sposta il segnaposto sul numero giusto', 'errore');
+        punto(r.lat, r.lon);
+        stato(r.modo === 'esatto' ? 'Indirizzo trovato ✓ · punto sul civico ' + civ
+          : r.modo === 'stimato' ? 'Indirizzo trovato ✓ · punto stimato fra il ' + r.tra[0] + ' e il ' + r.tra[1] + ': controlla sulla foto e sposta il segnaposto se serve'
+          : 'Indirizzo trovato ✓ · punto vicino al civico ' + r.vicino + ': controlla sulla foto e sposta il segnaposto sul ' + civ, 'ok');
+      });
     }
     function daPosizione(la, lo) {
       stato('Leggo l’indirizzo del punto…');
@@ -419,8 +493,8 @@
         aggiornaScheda();
         punto(r.lat, r.lon);
         if (!civ) return stato('Via trovata · scrivi il numero civico (snc se non c’è)', 'ok');
-        stato(numero(a.house_number) === num || civ === 'snc' ? 'Indirizzo trovato ✓' :
-              'Via trovata ✓ · il civico ' + civ + ' non è sulla mappa: sposta il segnaposto sul numero giusto se serve', 'ok');
+        if (numero(a.house_number) === num || civ === 'snc') return stato('Indirizzo trovato ✓', 'ok');
+        affina(a.road || via, civ, comune, r.lat, r.lon);
       }).catch(function () { stato('Verifica non riuscita: riprova.', 'errore'); });
     }
     c('indirizzo').addEventListener('blur', function () {

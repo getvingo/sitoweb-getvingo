@@ -4,24 +4,45 @@
 window.GetvingoMappa = (function () {
   var CHIAVE = window.GETVINGO_GMAPS || '';
   var ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+  var HD = (window.devicePixelRatio || 1) > 1.2;
+  // 22/12/2026, richiesta dell'utente ("aumenta la qualità della visualizzazione"): sfondo vettoriale OpenFreeMap
+  // (dati OpenStreetMap, gratuito anche per uso commerciale, senza chiave) disegnato da MapLibre: strade e nomi
+  // nitidi a ogni zoom e su schermi retina. Se il telefono non ha WebGL o il servizio non risponde: grigio Esri.
+  var LIB = { css: 'https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css', js: 'https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js',
+              ponte: 'https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.3/leaflet-maplibre-gl.js' };
+  var caricata = null;
+  function script(src) {
+    return new Promise(function (ok, ko) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ko; document.head.appendChild(s); });
+  }
+  function caricaVettoriale() {
+    if (caricata) return caricata;
+    var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = LIB.css; document.head.appendChild(l);
+    caricata = (window.maplibregl ? Promise.resolve() : script(LIB.js)).then(function () { return L.maplibreGL ? null : script(LIB.ponte); });
+    return caricata;
+  }
+  function webgl() {
+    try { var c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; }
+  }
 
   function sessioneGoogle() {
     // la sessione delle tessere dura circa due settimane: si riusa finché non scade
     try {
       var s = JSON.parse(localStorage.getItem('gv-gmaps') || 'null');
-      if (s && s.chiave === CHIAVE && s.scade > Date.now() + 3600e3) return Promise.resolve(s.session);
+      if (s && s.chiave === CHIAVE && s.hd === HD && s.scade > Date.now() + 3600e3) return Promise.resolve(s.session);
     } catch (e) {}
     return fetch('https://tile.googleapis.com/v1/createSession?key=' + encodeURIComponent(CHIAVE), {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mapType: 'satellite', language: 'it-IT', region: 'IT', layerTypes: ['layerRoadmap'] })
+      // 22/12/2026: sugli schermi retina tessere a doppia risoluzione (nitide)
+      body: JSON.stringify(Object.assign({ mapType: 'satellite', language: 'it-IT', region: 'IT', layerTypes: ['layerRoadmap'] },
+                                         HD ? { scale: 'scaleFactor2x', highDpi: true } : {}))
     }).then(function (r) { if (!r.ok) throw new Error('sessione'); return r.json(); }).then(function (d) {
-      try { localStorage.setItem('gv-gmaps', JSON.stringify({ chiave: CHIAVE, session: d.session, scade: Number(d.expiry) * 1000 })); } catch (e) {}
+      try { localStorage.setItem('gv-gmaps', JSON.stringify({ chiave: CHIAVE, hd: HD, session: d.session, scade: Number(d.expiry) * 1000 })); } catch (e) {}
       return d.session;
     });
   }
 
   function esri(mappa, classe) {
-    var opz = { maxZoom: 20, maxNativeZoom: L.Browser.retina ? 18 : 19, detectRetina: true, className: classe || '' };
+    var opz = { maxZoom: 20, maxNativeZoom: L.Browser.retina ? 18 : 19, detectRetina: true, className: classe || '', zIndex: 2 };
     L.tileLayer(ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', Object.assign({ attribution: 'Tiles © Esri' }, opz)).addTo(mappa);
     // strade e nomi sopra il satellite: si riconosce dove si è
     L.tileLayer(ESRI + 'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', opz).addTo(mappa);
@@ -52,11 +73,23 @@ window.GetvingoMappa = (function () {
   // 18/12/2026, design definitivo v2 (stile "tracciamento"): mappe a toni chiari e desaturati (Esri Light/Dark Gray,
   // col tema del portale); da "vicino" in su si aggiunge il satellite schiarito (classe mappa-sat in ios.css), così in
   // piazzale si riconoscono ancora le file delle auto
+  function grigioEsri(mappa, scuro) {
+    var G = ESRI + 'Canvas/World_' + (scuro ? 'Dark' : 'Light') + '_Gray_';
+    var opz = { maxZoom: 20, maxNativeZoom: 16, detectRetina: true, zIndex: 0 };
+    L.tileLayer(G + 'Base/MapServer/tile/{z}/{y}/{x}', Object.assign({ attribution: 'Tiles © Esri' }, opz)).addTo(mappa);
+    L.tileLayer(G + 'Reference/MapServer/tile/{z}/{y}/{x}', opz).addTo(mappa);
+  }
   function sfondoChiaro(mappa, vicino) {
     var scuro = document.documentElement.getAttribute('data-tema') === 'scuro';
-    var G = ESRI + 'Canvas/World_' + (scuro ? 'Dark' : 'Light') + '_Gray_';
-    L.tileLayer(G + 'Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 20, maxNativeZoom: 16, attribution: 'Tiles © Esri' }).addTo(mappa);
-    L.tileLayer(G + 'Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom: 20, maxNativeZoom: 16 }).addTo(mappa);
+    grigioEsri(mappa, scuro);  // sempre sotto: se il vettoriale non si disegna la mappa non resta vuota
+    if (window.L && webgl()) {
+      caricaVettoriale().then(function () {
+        L.maplibreGL({ style: 'https://tiles.openfreemap.org/styles/' + (scuro ? 'dark' : 'positron'), interactive: false,
+                       attribution: '© <a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>' })
+          .addTo(mappa);
+        mappa.getContainer().classList.add('mappa-vettoriale');
+      }).catch(function () {});
+    }
     var sat = L.layerGroup();
     esri(sat, 'mappa-sat');
     mappa.getContainer().classList.add('mappa-chiara');
@@ -69,7 +102,17 @@ window.GetvingoMappa = (function () {
     mappa.whenReady(aggiorna);
   }
 
+  // 22/12/2026: segnaposto di un luogo con il numero dei veicoli e il nome accanto (sede in verde, partner in senape)
+  function iconaLuogo(p) {
+    var d = document.createElement('div');
+    d.className = 'marker-luogo' + (p.esterna ? ' partner' : '') + (p.n ? '' : ' vuoto');
+    var b = document.createElement('b'); b.textContent = p.n; d.appendChild(b);
+    if (p.nome) { var s = document.createElement('span'); s.textContent = p.nome; d.appendChild(s); }
+    return L.divIcon({ className: 'marker-luogo-ancora', html: d.outerHTML, iconSize: null, iconAnchor: [0, 0] });
+  }
+
   return {
+    iconaLuogo: iconaLuogo,
     schedaAuto: schedaAuto,
     sfondoChiaro: sfondoChiaro,
     google: !!CHIAVE,

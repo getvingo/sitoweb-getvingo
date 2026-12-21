@@ -11,7 +11,7 @@
   <div class="azioni-titolo">
   {% if funzione('file') and g.utente.puo('statistiche') %}<a class="btn piccolo" href="{{ url_for('main.esporta', cosa='veicoli') }}" title="Tutti i veicoli in stock in un file che si apre con Excel">{{ i('scarica', 's') }} Scarica in Excel</a>{% endif %}
   {# 21/12/2026: veicoli fatturati da Excel direttamente in stock #}
-  {% if funzione('import_gestionale') and g.utente.puo('modificare_auto') %}<a class="btn piccolo" href="{{ url_for('main.carica_fatturate') }}" title="Carica l'Excel dei veicoli fatturati in un periodo">{{ i('carica', 's') }} Carica fatturati</a>{% endif %}
+  {% if g.utente.puo('modificare_auto') %}<a class="btn piccolo" href="{{ url_for('main.carica_fatturate') }}" title="Carica l'Excel dei veicoli fatturati in un periodo">{{ i('carica', 's') }} Carica fatturati</a>{% endif %}
   {% if not g.utente.venditore %}<a class="btn piccolo" href="{{ url_for('main.stampa_adesivi') }}" target="_blank" rel="noopener" title="Gli adesivi di tutti i veicoli in stock, 10 per foglio A4">{{ i('qr', 's') }} Stampa adesivi</a>
   <a class="btn piccolo primario" href="{{ url_for('main.nuova_auto') }}">+ Nuovo veicolo</a>{% endif %}</div></div>
 
@@ -181,12 +181,12 @@
     }
     var strato_piazzali = L.featureGroup(), strato_auto = L.featureGroup();
     piazzali.forEach(function (p) {
-      L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', html: '<div class="marker-sede">' + p.n + '</div>', iconSize: [36, 36], iconAnchor: [18, 18] }) })
+      L.marker([p.lat, p.lon], { icon: GetvingoMappa.iconaLuogo(p), title: p.nome || '' })
         .on('click', function () { scegli(String(p.id)); }).addTo(strato_piazzali);
     });
     var marcatori = {};
     auto.forEach(function (a) {
-      marcatori[a.id] = L.circleMarker([a.lat, a.lon], { radius: 11, color: '#fff', weight: 3, fillColor: colore(a.fase), fillOpacity: 1 })
+      marcatori[a.id] = L.circleMarker([a.lat, a.lon], { radius: 10, color: '#fff', weight: 3, fillColor: colore(a.fase), fillOpacity: 1, className: 'punto-auto' })
         .bindTooltip(a.titolo, { direction: 'top', offset: [0, -10], className: 'etichetta-mappa' })
         .addTo(strato_auto);
       marcatori[a.id].on('click', function () {
