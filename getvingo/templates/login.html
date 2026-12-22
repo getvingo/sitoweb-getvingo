@@ -26,13 +26,22 @@
 {% endblock %}
 {% block corpo %}
 {% from "_accesso.html" import cornice %}
+{% from "_macro.html" import i %}
 {% call cornice(demo=True) %}
+      <h1 class="titolo-accesso">Accedi a Getvingo</h1>
+      <p class="tenue">Scrivi email e password per entrare.</p>
       <form method="post" action="{{ url_for('auth.login', next=request.args.get('next')) if request.args.get('next') else url_for('auth.login') }}">
         <input type="hidden" name="csrf" value="{{ csrf_token() }}">
         <label class="campo"><span>Email</span><input type="email" name="email" required autofocus autocomplete="username"></label>
-        <label class="campo"><span>Password</span><input type="password" name="password" required autocomplete="current-password"></label>
+        <div class="campo campo-password">
+          <label for="password-accesso">Password</label>
+          <div class="campo-password-riga">
+            <input id="password-accesso" type="password" name="password" required autocomplete="current-password">
+            <button type="button" class="mostra-password" data-mostra-password aria-label="Mostra la password" aria-pressed="false">{{ i('occhio') }}{{ i('occhio-no') }}</button>
+          </div>
+        </div>
+        <p class="accesso-dimenticata"><a href="{{ url_for('auth.password_dimenticata') }}">Password dimenticata?</a></p>
         <button class="btn primario pieno">Accedi</button>
       </form>
-      <p class="link-accesso"><a href="{{ url_for('auth.password_dimenticata') }}">Password dimenticata?</a></p>
 {% endcall %}
 {% endblock %}

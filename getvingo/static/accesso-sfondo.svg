@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+  <!-- 22/12/2026 · Sfondo delle pagine di accesso: capannone buio, portone aperto nella luce verde del marchio,
+       un veicolo fermo nella luce e la tratta a terra (pallino · tratteggio · pin) che lo porta al suo posto. -->
+  <defs>
+    <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#030605"/>
+      <stop offset=".55" stop-color="#07120D"/>
+      <stop offset="1" stop-color="#020403"/>
+    </linearGradient>
+    <radialGradient id="alone" cx="620" cy="560" r="620" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#00D68F" stop-opacity=".42"/>
+      <stop offset=".35" stop-color="#007A4E" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#007A4E" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="portone" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1FE3A2"/>
+      <stop offset=".6" stop-color="#00C483"/>
+      <stop offset="1" stop-color="#7FF5CB"/>
+    </linearGradient>
+    <radialGradient id="cuore" cx="620" cy="700" r="260" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#E9FFF6" stop-opacity=".95"/>
+      <stop offset=".5" stop-color="#8CF7D0" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#00D68F" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="fascio" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9BF8D6" stop-opacity=".75"/>
+      <stop offset=".45" stop-color="#00D68F" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#00D68F" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="parete-s" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#020403"/>
+      <stop offset="1" stop-color="#0B2219"/>
+    </linearGradient>
+    <linearGradient id="parete-d" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0" stop-color="#020403"/>
+      <stop offset="1" stop-color="#0B2219"/>
+    </linearGradient>
+    <linearGradient id="soffitto" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#010202"/>
+      <stop offset="1" stop-color="#0A1D15"/>
+    </linearGradient>
+    <linearGradient id="pavimento" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#030605"/>
+      <stop offset="1" stop-color="#0E2A1F"/>
+    </linearGradient>
+    <linearGradient id="ombra-auto" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#000" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="sfuma" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="28"/></filter>
+    <filter id="sfuma-poco" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="grana" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/>
+      <feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .055 0"/>
+    </filter>
+  </defs>
+
+  <rect width="1600" height="1000" fill="url(#cielo)"/>
+
+  <!-- capannone in prospettiva: punto di fuga sul portone -->
+  <polygon points="0,0 1600,0 760,330 480,330" fill="url(#soffitto)"/>
+  <polygon points="0,0 480,330 480,770 0,1000" fill="url(#parete-s)"/>
+  <polygon points="1600,0 760,330 760,770 1600,1000" fill="url(#parete-d)"/>
+  <polygon points="0,1000 480,770 760,770 1600,1000" fill="url(#pavimento)"/>
+
+  <!-- travi del soffitto e righe della parete -->
+  <g stroke="#123528" stroke-width="2" fill="none" opacity=".55">
+    <path d="M118 80 L1482 80 M236 160 L1364 160 M330 224 L1180 224 M408 278 L960 278"/>
+    <path d="M118 80 V944 M236 160 V888 M330 224 V842 M408 278 V805"/>
+    <path d="M1482 80 V944 M1364 160 V888 M1180 224 V857 M960 278 V805" opacity=".7"/>
+  </g>
+
+  <!-- stalli del piazzale a terra -->
+  <g stroke="#1C4A39" stroke-width="2.4" opacity=".7">
+    <path d="M520 770 L-200 1000 M560 770 L60 1000 M600 770 L330 1000 M680 770 L900 1000 M720 770 L1180 1000 M760 770 L1500 1000"/>
+    <path d="M470 820 L800 820 M390 880 L880 880 M300 950 L980 950" opacity=".6"/>
+  </g>
+
+  <!-- alone del portone -->
+  <rect width="1600" height="1000" fill="url(#alone)"/>
+
+  <!-- portone aperto -->
+  <rect x="520" y="380" width="200" height="390" fill="#00D68F" filter="url(#sfuma)" opacity=".9"/>
+  <rect x="520" y="380" width="200" height="390" fill="url(#portone)"/>
+  <rect x="520" y="380" width="200" height="390" fill="url(#cuore)"/>
+  <!-- serranda alzata e telaio -->
+  <rect x="512" y="372" width="216" height="14" rx="2" fill="#0A1F17"/>
+  <g stroke="#E6FFF4" stroke-opacity=".28" stroke-width="2"><path d="M528 398 H712 M528 410 H712"/></g>
+
+  <!-- fascio di luce sul pavimento -->
+  <polygon points="520,770 720,770 1060,1000 160,1000" fill="url(#fascio)"/>
+  <polygon points="575,770 665,770 760,1000 470,1000" fill="#CFFFEA" opacity=".10"/>
+
+  <!-- tratta: pallino di partenza · tratteggio · pin del posto -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M640 1010 C 640 930, 610 880, 622 812" stroke="#E9FFF6" stroke-opacity=".75" stroke-width="5" stroke-dasharray="2 18"/>
+  </g>
+  <circle cx="640" cy="992" r="9" fill="#E9FFF6" opacity=".55"/>
+
+  <!-- veicolo fermo nella luce (vista da dietro, in controluce) -->
+  <ellipse cx="620" cy="792" rx="98" ry="10" fill="url(#ombra-auto)" filter="url(#sfuma-poco)"/>
+  <path d="M556 784 V760 Q556 748 566 744 L578 716 Q582 708 592 708 H648 Q658 708 662 716 L674 744 Q684 748 684 760 V784 Q684 790 678 790 H666 Q660 790 660 784 V780 H580 V784 Q580 790 574 790 H562 Q556 790 556 784 Z" fill="#04100B"/>
+  <path d="M584 742 L594 718 H646 L656 742 Z" fill="#0C2A1F"/>
+  <rect x="562" y="756" width="22" height="6" rx="3" fill="#FF3B4A" opacity=".85"/>
+  <rect x="656" y="756" width="22" height="6" rx="3" fill="#FF3B4A" opacity=".85"/>
+  <rect x="604" y="764" width="32" height="9" rx="2" fill="#0F2E22"/>
+
+  <!-- pin sopra il veicolo: è al suo posto -->
+  <g transform="translate(620 650)">
+    <circle r="34" fill="#00D68F" opacity=".22" filter="url(#sfuma-poco)"/>
+    <path d="M0 26 C -6 14, -20 4, -20 -10 A20 20 0 1 1 20 -10 C 20 4, 6 14, 0 26 Z" fill="#FFFFFF"/>
+    <circle cy="-10" r="7.5" fill="#007A4E"/>
+  </g>
+
+  <!-- polvere nella luce -->
+  <g fill="#E9FFF6">
+    <circle cx="560" cy="540" r="1.6" opacity=".5"/><circle cx="688" cy="470" r="1.2" opacity=".4"/>
+    <circle cx="612" cy="430" r="1" opacity=".45"/><circle cx="700" cy="600" r="1.4" opacity=".35"/>
+    <circle cx="540" cy="640" r="1" opacity=".4"/><circle cx="760" cy="520" r="1.2" opacity=".25"/>
+    <circle cx="480" cy="500" r="1" opacity=".25"/><circle cx="650" cy="560" r="1.1" opacity=".35"/>
+  </g>
+
+  <!-- vignettatura e grana -->
+  <rect width="1600" height="1000" fill="url(#cielo)" opacity=".0"/>
+  <rect width="1600" height="1000" filter="url(#grana)"/>
+</svg>

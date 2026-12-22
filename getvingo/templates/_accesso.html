@@ -1,19 +1,20 @@
-{# Cornice delle pagine senza accesso (login, recupero password, scelta della password) #}
-{# 14/12/2026, rifacimento Liquid Glass fase 1: fondo con i verdi del marchio, scheda in vetro (stili in fondo a ios.css).
-   largo = moduli più lunghi (Richiedi una demo); demo = sotto la scheda "Non hai un account? Richiedi una demo" #}
+{# Cornice delle pagine senza accesso (login, recupero password, scelta della password, Richiedi una demo) #}
+{# 22/12/2026, richiesta di Enrico (riferimento: pagina con immagine a tutto schermo e scheda bianca a destra):
+   sfondo static/accesso-sfondo.svg (capannone, portone nella luce verde, veicolo al suo posto con la tratta),
+   logo in negativo sopra la scheda, scheda piena (niente vetro, design v2). Stili nel blocco 8 di ios.css.
+   largo = moduli più lunghi (Richiedi una demo); demo = in fondo alla scheda "Non hai un account? Richiedi una demo" #}
 {% macro cornice(largo=False, demo=False) %}
-<div class="accesso">
+<div class="accesso" style="--accesso-sfondo: url('{{ url_for('static', filename='accesso-sfondo.svg', v=versione_statici) }}')">
   <div class="accesso-colonna{{ ' largo' if largo }}">
-    <div class="marchio"><span class="logo-tema"><img class="logo-chiaro" src="{{ url_for('static', filename='logo.svg') }}" alt="Getvingo"><img class="logo-scuro" src="{{ url_for('static', filename='logo-negativo.svg') }}" alt="" aria-hidden="true"></span></div>
-    <p class="payoff">Ogni auto, sempre al suo posto.</p>
+    <div class="marchio"><img src="{{ url_for('static', filename='logo-negativo.svg') }}" alt="Getvingo"></div>
     <div class="scheda">
       {% for categoria, messaggio in get_flashed_messages(with_categories=true) %}
         <div class="avviso {{ categoria }}">{{ messaggio }}</div>
       {% endfor %}
       {{ caller() }}
+      {% if demo %}<p class="accesso-demo">Non hai un account? <a href="{{ url_for('auth.richiedi_demo') }}">Richiedi una demo</a></p>{% endif %}
     </div>
-    {% if demo %}<p class="accesso-demo">Non hai un account? <a href="{{ url_for('auth.richiedi_demo') }}">Richiedi una demo</a></p>{% endif %}
-    <p class="accesso-piede"><a href="{{ url_for('auth.privacy') }}">Informativa privacy</a></p>
+    <p class="accesso-piede"><span>Ogni auto, sempre al suo posto.</span><a href="{{ url_for('auth.privacy') }}">Informativa privacy</a></p>
   </div>
 </div>
 {% endmacro %}

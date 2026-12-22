@@ -1776,3 +1776,16 @@ document.addEventListener('click', function (e) {
   function fatto() { if (window.getvingoAvviso) window.getvingoAvviso('Copiato: ' + testo, 'ok'); }
   if (navigator.clipboard) navigator.clipboard.writeText(testo).then(fatto).catch(function () {});
 });
+
+/* Mostra la password (22/12/2026, pagina di accesso): l'occhio accanto al campo la mostra e la nasconde */
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-mostra-password]');
+  if (!b) return;
+  var campo = b.parentNode.querySelector('input');
+  if (!campo) return;
+  var mostra = campo.type === 'password';
+  campo.type = mostra ? 'text' : 'password';
+  b.setAttribute('aria-pressed', mostra ? 'true' : 'false');
+  b.setAttribute('aria-label', mostra ? 'Nascondi la password' : 'Mostra la password');
+  campo.focus();
+});

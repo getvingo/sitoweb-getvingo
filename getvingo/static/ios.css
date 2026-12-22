@@ -2016,39 +2016,59 @@ body:not(.con-barra) .bl-riduci { display: none !important; }
 
 
 /* =====================================================================================================
-   8. PAGINE DI ACCESSO IN LIQUID GLASS (14/12/2026, rifacimento fase 1): accesso, password dimenticata, scelta della
-   password, codice, Richiedi una demo. Fondo con i verdi del marchio sfumati, scheda in vetro spesso; i campi restano pieni.
+   8. PAGINE DI ACCESSO (22/12/2026, richiesta di Enrico; sostituisce il fondo sfumato e la scheda in vetro del 14/12):
+   immagine a tutto schermo (static/accesso-sfondo.svg: portone nella luce verde, veicolo al suo posto), logo in negativo
+   e scheda bianca piena (22 px) a destra da computer, al centro dal telefono. Vale per accesso, password dimenticata,
+   scelta della password, codice, Richiedi una demo. L'immagine è scura in tutti e due i temi: i testi fuori dalla scheda
+   sono chiari sempre.
    ===================================================================================================== */
-.accesso { position: relative; isolation: isolate; overflow: hidden; min-height: 100svh; padding: var(--sp-8) var(--sp-5);
-  background:
-    radial-gradient(55% 45% at 12% 8%, rgba(0, 214, 143, .26), transparent 70%),
-    radial-gradient(50% 50% at 92% 88%, rgba(0, 122, 78, .22), transparent 72%),
-    radial-gradient(38% 36% at 88% 6%, rgba(10, 132, 255, .09), transparent 70%),
-    var(--ios-sfondo) !important; }
-:where([data-tema="scuro"]) .accesso { background:
-    radial-gradient(55% 45% at 12% 8%, rgba(0, 214, 143, .2), transparent 70%),
-    radial-gradient(50% 50% at 92% 88%, rgba(0, 122, 78, .3), transparent 72%),
-    radial-gradient(38% 36% at 88% 6%, rgba(10, 132, 255, .12), transparent 70%),
-    #05080A !important; }
-.accesso-colonna { width: 100%; max-width: 400px; }
-.accesso-colonna.largo { max-width: 520px; }
-.accesso .marchio { display: flex; justify-content: center; margin-bottom: var(--sp-3); }
-.accesso .marchio img { height: 40px; }
-.accesso .payoff { margin: 0 0 var(--sp-6) !important; text-align: center; color: var(--ios-testo-2) !important; font-size: var(--ios-t-sotto); }
-.accesso .scheda { padding: var(--sp-8) var(--sp-6) var(--sp-6) !important; border: 0 !important; border-radius: 28px !important;
-  background: var(--lg-riflesso), var(--lg-spesso) !important;
-  -webkit-backdrop-filter: var(--lg-sfocatura); backdrop-filter: var(--lg-sfocatura);
-  box-shadow: var(--lg-filo), var(--lg-ombra) !important; }
-.accesso form > .btn.pieno { margin-top: var(--sp-2); }
-.accesso .titolo-accesso { margin: 0 0 var(--sp-2); font-size: var(--ios-t-2); }
+.accesso { position: relative; isolation: isolate; min-height: 100svh; display: grid; place-items: center;
+  padding: var(--sp-10) var(--sp-5); background: #030605 var(--accesso-sfondo) 34% center / cover no-repeat !important; }
+/* dal telefono il veicolo nella luce resta al centro, sotto la scheda */
+.accesso::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(180deg, rgba(3, 6, 5, .35), rgba(3, 6, 5, 0) 30%, rgba(3, 6, 5, 0) 70%, rgba(3, 6, 5, .45)); }
+@media (min-width: 960px) {
+  .accesso { place-items: center end; padding: var(--sp-12) clamp(48px, 8vw, 160px); background-position: 30% center !important; }
+  .accesso::before { background: linear-gradient(90deg, rgba(3, 6, 5, 0) 40%, rgba(3, 6, 5, .5)); }
+}
+.accesso-colonna { width: 100%; max-width: 440px; display: grid; gap: var(--sp-6); }
+.accesso-colonna.largo { max-width: 560px; }
+.accesso .marchio { display: flex; justify-content: center; margin: 0; }
+.accesso .marchio img { height: 36px; width: auto; }
+.accesso .scheda { margin: 0 !important; padding: var(--sp-10) var(--sp-8) var(--sp-8) !important; border: 0 !important;
+  border-radius: var(--ios-r-grande) !important; background: var(--ios-superficie-alta) !important;
+  -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 24px 64px rgba(0, 0, 0, .45), 0 0 0 .5px rgba(0, 0, 0, .2) !important; }
+.accesso form > .btn.pieno { width: 100%; min-height: 52px; margin-top: var(--sp-2); }
+.accesso .titolo-accesso { margin: 0 0 var(--sp-2); font-size: var(--ios-t-1); font-weight: 700; letter-spacing: -.01em; text-align: center; }
+.accesso .titolo-accesso + .tenue { margin: 0 0 var(--sp-8); text-align: center; color: var(--ios-testo-2); }
 .accesso .scheda > .tenue { margin: 0 0 var(--sp-6); }
+.accesso .campo-password > label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 500; color: var(--ios-testo-2); }
+.accesso .campo-password-riga { position: relative; }
+.accesso .campo-password-riga input { padding-right: 52px; }
+.accesso .mostra-password { position: absolute; top: 50%; right: var(--sp-1); transform: translateY(-50%); display: grid; place-items: center;
+  width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--ios-r-comando); background: none; color: var(--ios-testo-2); cursor: pointer; }
+.accesso .mostra-password:hover { color: var(--ios-testo); }
+.accesso .mostra-password:focus-visible { outline: none; box-shadow: var(--ios-anello); }
+.accesso .mostra-password .icona { width: 22px; height: 22px; }
+.accesso .mostra-password[aria-pressed="false"] .icona:last-child,
+.accesso .mostra-password[aria-pressed="true"] .icona:first-child { display: none; }
+.accesso-dimenticata { margin: calc(-1 * var(--sp-2)) 0 var(--sp-4); text-align: right; font-size: var(--ios-t-sotto); }
+.accesso-dimenticata a { display: inline-flex; align-items: center; min-height: 40px; font-weight: 500; color: var(--ios-tinta); }
 .accesso-demo { margin: var(--sp-6) 0 0; text-align: center; font-size: var(--ios-t-sotto); color: var(--ios-testo-2); }
 .accesso-demo a { font-weight: 600; color: var(--ios-tinta); }
-.accesso-piede { margin: var(--sp-4) 0 0; text-align: center; font-size: var(--ios-t-nota); }
-.accesso-piede a { color: var(--ios-testo-2); text-decoration: underline; text-underline-offset: 2px; }
+.accesso-piede { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-1) var(--sp-4); margin: 0; text-align: center;
+  font-size: var(--ios-t-nota); color: rgba(255, 255, 255, .78); }
+.accesso-piede a { color: rgba(255, 255, 255, .78); text-decoration: underline; text-underline-offset: 2px; }
+.accesso-piede a:hover { color: #fff; }
 .accesso .campi-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--sp-3); margin: 0 !important; padding: 0 !important; }
 .accesso .campi-2 > .campo { margin-bottom: var(--sp-4); }
-@media (max-width: 480px) { .accesso .campi-2 { grid-template-columns: 1fr; } .accesso .scheda { padding: var(--sp-6) var(--sp-5) var(--sp-5) !important; } }
+@media (max-width: 480px) {
+  .accesso { padding: var(--sp-8) var(--sp-5); }
+  .accesso .campi-2 { grid-template-columns: 1fr; }
+  .accesso .scheda { padding: var(--sp-8) var(--sp-5) var(--sp-6) !important; }
+  .accesso .titolo-accesso { font-size: var(--ios-t-2); }
+  .accesso .titolo-accesso + .tenue { margin-bottom: var(--sp-6); }
+}
 .accesso .facoltativo { display: inline; margin: 0 0 0 4px; font-weight: 400; color: var(--ios-testo-3); font-size: var(--ios-t-didascalia); }
 .accesso .consenso { display: flex; gap: var(--sp-3); align-items: flex-start; margin: 0 0 var(--sp-6); font-size: var(--ios-t-nota);
   line-height: 1.45; color: var(--ios-testo-2); }
@@ -2098,15 +2118,15 @@ body:not(.con-barra) .bl-riduci { display: none !important; }
 
 /* riduci trasparenza (impostazione del telefono o del computer) e html.no-vetro (modalità Esterno, fase 4): fondo pieno */
 @media (prefers-reduced-transparency: reduce) {
-  .testata, .nav-basso, .barra-laterale, .ios-toast, .cs-schede, .bl-riduci, .foglio-firma-testa, .accesso .scheda {
+  .testata, .nav-basso, .barra-laterale, .ios-toast, .cs-schede, .bl-riduci, .foglio-firma-testa {
     background: var(--lg-pieno) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
   dialog.foglio::backdrop, .foglio-nfc { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 }
-html.no-vetro :is(.testata, .nav-basso, .barra-laterale, .ios-toast, .cs-schede, .bl-riduci, .foglio-firma-testa, .accesso .scheda) {
+html.no-vetro :is(.testata, .nav-basso, .barra-laterale, .ios-toast, .cs-schede, .bl-riduci, .foglio-firma-testa) {
   background: var(--lg-pieno) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 /* browser senza sfocatura: quasi pieno, così il testo resta leggibile */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .testata, .nav-basso, .barra-laterale, .ios-toast, .cs-schede, .bl-riduci, .foglio-firma-testa, .accesso .scheda {
+  .testata, .nav-basso, .barra-laterale, .ios-toast, .cs-schede, .bl-riduci, .foglio-firma-testa {
     background: color-mix(in srgb, var(--lg-pieno) 96%, transparent) !important; }
 }
 /* contrasto aumentato: testi secondari più scuri, fili netti al posto dei riflessi */
