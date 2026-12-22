@@ -81,7 +81,7 @@ class TestInvitoLink(Base):
         self.c.post("/logout")
         pagina = self.c.get("/").get_data(as_text=True)
         self.assertIn("Accedi con link d'invito", pagina)
-        self.assertIn("Bentornato", pagina)
+        self.assertIn("Accedi con le tue credenziali.", pagina)
         self.assertNotIn("Ogni auto, sempre al suo posto.", pagina)
 
 
