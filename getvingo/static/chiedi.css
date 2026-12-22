@@ -1,0 +1,91 @@
+/* Chiedi a Getvingo (22/12/2026): barra della Home con risultati veloci e risposte dell'assistente.
+   Stessi token del design v2 (ios.css). Tema scuro solo con :where([data-tema="scuro"]). */
+.chiedi-gv { display: grid; gap: var(--sp-3); margin: 0 0 var(--sp-6); position: relative; }
+.chiedi-barra { display: flex; align-items: center; gap: var(--sp-2); min-height: 60px; padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
+  background: var(--ios-superficie-alta, #fff); border-radius: 18px;
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--ios-tinta) 35%, transparent), 0 8px 28px rgba(0, 61, 39, .10), 0 2px 6px rgba(0, 0, 0, .05);
+  transition: box-shadow .2s ease; }
+.chiedi-barra:focus-within { box-shadow: 0 0 0 2.5px var(--ios-tinta), 0 10px 32px rgba(0, 61, 39, .16), 0 2px 6px rgba(0, 0, 0, .05); }
+.chiedi-segno { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 12px;
+  background: linear-gradient(135deg, #00D68F, #007A4E); color: #fff; }
+.chiedi-segno .icona { width: 20px; height: 20px; }
+.chiedi-barra input { flex: 1; min-width: 0; min-height: 44px; border: 0 !important; background: none !important; box-shadow: none !important;
+  padding: 0 var(--sp-1) !important; font-size: 17px; color: var(--ios-testo); outline: none; }
+.chiedi-barra input::placeholder { color: var(--ios-testo-3, #8E8E93); }
+.chiedi-barra input::-webkit-search-cancel-button { display: none; }
+.chiedi-mic, .chiedi-vai { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: 12px; cursor: pointer;
+  background: var(--ios-riempimento, rgba(120, 120, 128, .12)); color: var(--ios-testo-2); }
+.chiedi-vai { background: var(--ios-tinta); color: #fff; }
+.chiedi-mic .icona, .chiedi-vai .icona { width: 20px; height: 20px; }
+.chiedi-mic:focus-visible, .chiedi-vai:focus-visible, .chiedi-esempi button:focus-visible { outline: none; box-shadow: var(--ios-anello); }
+
+.chiedi-esempi { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.chiedi-esempi[hidden] { display: none; }
+.chiedi-esempi button { min-height: 36px; padding: 0 var(--sp-3); border: 0; border-radius: 999px; cursor: pointer; font-size: 13px; font-weight: 500;
+  background: var(--ios-tinta-tenue, rgba(0, 122, 78, .10)); color: var(--ios-tinta); }
+.chiedi-esempi button:hover { background: color-mix(in srgb, var(--ios-tinta) 18%, transparent); }
+
+/* risultati veloci: tendina sotto la barra */
+.chiedi-veloci { position: absolute; z-index: 30; top: 68px; left: 0; right: 0; max-height: min(60vh, 520px); overflow-y: auto; padding: var(--sp-2);
+  background: var(--ios-superficie-alta, #fff); border-radius: 16px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .06), 0 18px 48px rgba(0, 0, 0, .16); }
+.chiedi-gruppo { padding: var(--sp-3) var(--sp-3) var(--sp-1); font-size: 12px; font-weight: 600; color: var(--ios-testo-2); }
+.chiedi-voce { display: flex; flex-direction: column; gap: 2px; width: 100%; min-height: 48px; padding: var(--sp-2) var(--sp-3); border: 0; border-radius: 12px;
+  background: none; text-align: left; color: var(--ios-testo); text-decoration: none; cursor: pointer; font: inherit; }
+.chiedi-voce:hover, .chiedi-voce.scelto { background: var(--ios-riempimento, rgba(120, 120, 128, .12)); text-decoration: none; }
+.chiedi-voce.scelto { box-shadow: inset 0 0 0 2px var(--ios-tinta); }
+.chiedi-voce b { font-weight: 600; }
+.chiedi-voce small { font-size: 13px; color: var(--ios-testo-2); }
+.chiedi-domanda b { color: var(--ios-tinta); }
+.chiedi-vin { margin-left: var(--sp-2); font: 500 13px/1 ui-monospace, "SF Mono", Menlo, monospace; color: var(--ios-testo-2); }
+.chiedi-niente { padding: var(--sp-4); color: var(--ios-testo-2); }
+
+/* conversazione */
+.chiedi-dialogo { display: grid; gap: var(--sp-3); padding: var(--sp-4); border-radius: 18px; background: var(--ios-superficie-alta, #fff);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .05), 0 8px 24px rgba(0, 0, 0, .06); }
+.chiedi-dialogo[hidden] { display: none; }
+.chiedi-messaggi { display: flex; flex-direction: column; gap: var(--sp-3); max-height: 60vh; overflow-y: auto; }
+.chiedi-m { max-width: min(760px, 92%); padding: var(--sp-3) var(--sp-4); border-radius: 16px; font-size: 15px; line-height: 1.45; }
+.chiedi-m p { margin: 0; }
+.chiedi-m p + p, .chiedi-m p + ul, .chiedi-m ul + p { margin-top: var(--sp-2); }
+.chiedi-m ul { margin: var(--sp-2) 0 0; padding-left: var(--sp-5); }
+.chiedi-m li + li { margin-top: var(--sp-1); }
+.chiedi-tu { align-self: flex-end; background: var(--ios-tinta); color: #fff; border-bottom-right-radius: 4px; }
+.chiedi-lui { align-self: flex-start; background: var(--ios-sfondo, #F2F2F7); color: var(--ios-testo); border-bottom-left-radius: 4px; }
+.chiedi-lui.errore { background: rgba(225, 29, 46, .08); color: #B4141F; }
+.chiedi-attesa { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--ios-testo-2); }
+.chiedi-attesa i { width: 6px; height: 6px; border-radius: 50%; background: var(--ios-tinta); animation: chiedi-punto 1s infinite ease-in-out; }
+.chiedi-attesa i:nth-child(2) { animation-delay: .15s; } .chiedi-attesa i:nth-child(3) { animation-delay: .3s; }
+.chiedi-attesa span { margin-left: var(--sp-2); }
+@keyframes chiedi-punto { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .chiedi-attesa i { animation: none; opacity: .7; } }
+.chiedi-carte { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
+.chiedi-carta { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 40px; padding: var(--sp-2) var(--sp-3); border-radius: 12px;
+  background: var(--ios-superficie-alta, #fff); color: var(--ios-testo); text-decoration: none; font-size: 14px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .08); }
+.chiedi-carta:hover { box-shadow: 0 0 0 1.5px var(--ios-tinta); text-decoration: none; }
+.chiedi-carta b { font-weight: 600; }
+.chiedi-carta .chiedi-vin { margin: 0; }
+.chiedi-carta-ddt span { color: var(--ios-testo-2); font-size: 13px; }
+.chiedi-portami { color: var(--ios-tinta); font-weight: 600; }
+.chiedi-piede { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); flex-wrap: wrap; font-size: 12px; }
+
+/* dal telefono: sotto "Tocca l'adesivo", più compatta */
+.chiedi-gv.compatta { margin: var(--sp-4) 0; }
+.chiedi-gv.compatta .chiedi-barra { min-height: 56px; border-radius: 16px; }
+.chiedi-gv.compatta .chiedi-veloci { top: 64px; }
+@media (max-width: 760px) {
+  .chiedi-barra input { font-size: 16px; }
+  .chiedi-esempi { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--sp-1)); padding: 0 var(--sp-1); }
+  .chiedi-esempi button { flex: none; min-height: 40px; }
+  .chiedi-m { max-width: 100%; }
+  .chiedi-piede .tenue { flex-basis: 100%; }
+}
+
+:where([data-tema="scuro"]) .chiedi-barra { background: #1C1C1E; box-shadow: 0 0 0 1.5px rgba(0, 214, 143, .35), 0 8px 28px rgba(0, 0, 0, .5); }
+:where([data-tema="scuro"]) .chiedi-barra:focus-within { box-shadow: 0 0 0 2.5px #00D68F, 0 10px 32px rgba(0, 0, 0, .55); }
+:where([data-tema="scuro"]) .chiedi-vai { color: #0B0F12; }
+:where([data-tema="scuro"]) .chiedi-veloci, :where([data-tema="scuro"]) .chiedi-dialogo { background: #1C1C1E; box-shadow: 0 0 0 1px rgba(255, 255, 255, .1), 0 18px 48px rgba(0, 0, 0, .6); }
+:where([data-tema="scuro"]) .chiedi-lui { background: #2C2C2E; }
+:where([data-tema="scuro"]) .chiedi-tu { color: #0B0F12; }
+:where([data-tema="scuro"]) .chiedi-carta { background: #1C1C1E; box-shadow: 0 0 0 1px rgba(255, 255, 255, .14); }
+:where([data-tema="scuro"]) .chiedi-lui.errore { background: rgba(255, 69, 58, .16); color: #FF6961; }

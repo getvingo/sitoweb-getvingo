@@ -106,7 +106,7 @@ window.GetvingoMappa = (function () {
   // 22/12/2026: segnaposto di un luogo con il numero dei veicoli e il nome accanto (sede in verde, partner in senape)
   function iconaLuogo(p) {
     var d = document.createElement('div');
-    d.className = 'marker-luogo' + (p.esterna ? ' partner' : '') + (p.n ? '' : ' vuoto');
+    d.className = 'marker-luogo' + (p.esterna ? ' partner' : '') + (p.n ? '' : ' senza-veicoli');
     var b = document.createElement('b'); b.textContent = p.n; d.appendChild(b);
     if (p.nome) { var s = document.createElement('span'); s.textContent = p.nome; d.appendChild(s); }
     return L.divIcon({ className: 'marker-luogo-ancora', html: d.outerHTML, iconSize: null, iconAnchor: [0, 0] });

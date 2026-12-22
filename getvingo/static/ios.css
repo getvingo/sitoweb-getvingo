@@ -2885,7 +2885,7 @@ ol.timeline small { font-size: var(--fs-12); color: var(--ios-testo-2); }
 .marker-luogo b { display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 var(--sp-2); border-radius: 999px;
   background: #007A4E; color: #fff; font-weight: 800; font-size: 14px; font-variant-numeric: tabular-nums; }
 .marker-luogo.partner b { background: #B7791F; }
-.marker-luogo.vuoto b { background: #8E8E93; }
+.marker-luogo.senza-veicoli b { background: #8E8E93; }  /* 22/12/2026: prima "vuoto" prendeva lo stile dei riquadri vuoti e il segnaposto diventava enorme */
 .marker-luogo span { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
 /* 22/12/2026 sera, richiesta dell'utente ("i testi nella mappa occupano troppo spazio"): solo il numero,
    il nome compare passandoci sopra (dal telefono si tocca: si apre il fumetto del luogo) */
@@ -2902,3 +2902,121 @@ ol.timeline small { font-size: var(--fs-12); color: var(--ios-testo-2); }
 /* puntini dei veicoli: bordo bianco netto e ombra, così si staccano anche dalla foto satellitare */
 .leaflet-interactive.punto-auto { filter: drop-shadow(0 1px 2px rgba(0,0,0,.45)); }
 .mappa-vettoriale .leaflet-tile-pane { image-rendering: auto; }
+
+/* =====================================================================================================
+   21. IDENTITÀ TRACCIAMENTO 22/12/2026 (richiesta di Enrico: "identità grafica molto definita, il portale è troppo
+   neutro e piatto, mantenendo lo stile impostato"; direzione scelta: Tracciamento, come la pagina di accesso).
+   Si aggiungono i segni del marchio senza cambiare struttura, menu né regole del design v2:
+   21.1 piazzale con tratta e pin in fondo alla barra laterale · 21.2 i due trattini verdi del logo dopo il titolo della pagina ·
+   21.3 punto verde (il punto della "i" del logo) davanti ai titoli delle sezioni · 21.4 voce attiva della barra con
+   il punto a impulso · 21.5 righe del veicolo col filo nel colore dello stato e numeri più presenti ·
+   21.6 stati vuoti con la tratta e il pin · 21.7 pulsante primario più vivo e anello del fuoco verde ·
+   21.8 pannello staccato dal fondo · 21.9 accessibilità (movimento, contrasto, Esterno).
+   Solo token (--ios-*, --sp-*, --fs-*, --st-*); i disegni sono maschere SVG colorate col verde del marchio
+   (--ios-tinta), così seguono da soli chiaro e scuro. Solo da dentro il portale (body.con-barra): l'accesso non cambia.
+   ===================================================================================================== */
+
+/* ---- 21.1 Il piazzale nella barra laterale: nello spazio libero in fondo alla barra un piccolo piazzale visto
+   dall'alto (posti, veicoli, corsia tratteggiata) con la tratta che porta al pin sul posto libero, come nella pagina
+   di accesso. Verde del marchio quasi invisibile, sfuma in alto e in basso (il profilo resta pulito). Decorazione:
+   ::before dietro le voci, niente clic; nascosto con la barra ridotta, con più contrasto e in Modalità Esterno.
+   (Nel contenuto niente trama: i pulsanti e i campi a riempimento tenue la lascerebbero vedere sotto.) */
+body.con-barra .barra-laterale::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: 340px;
+  pointer-events: none; background: var(--ios-tinta); opacity: .13;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 300' fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M30 40H230M30 40V104M70 40V104M110 40V104M150 40V104M190 40V104M230 40V104M30 260H230M30 196V260M70 196V260M110 196V260M150 196V260M190 196V260M230 196V260'/%3E%3Cpath d='M0 150H260' stroke-dasharray='12 12' stroke-opacity='.6'/%3E%3Cg fill='%23000' fill-opacity='.4' stroke='none'%3E%3Crect x='37' y='50' width='26' height='46' rx='7'/%3E%3Crect x='77' y='50' width='26' height='46' rx='7'/%3E%3Crect x='157' y='50' width='26' height='46' rx='7'/%3E%3Crect x='77' y='204' width='26' height='46' rx='7'/%3E%3Crect x='117' y='204' width='26' height='46' rx='7'/%3E%3Crect x='197' y='204' width='26' height='46' rx='7'/%3E%3C/g%3E%3Cpath d='M-4 176C40 176 70 174 96 168S130 150 130 118V104' stroke-width='3' stroke-linecap='round' stroke-dasharray='2 8'/%3E%3Ccircle cx='130' cy='70' r='20' stroke-opacity='.45'/%3E%3Cpath fill='%23000' stroke='none' fill-rule='evenodd' d='M130 92c-7-8-12-13-12-20a12 12 0 0 1 24 0c0 7-5 12-12 20zm0-15.5a4.5 4.5 0 1 0 0-9a4.5 4.5 0 1 0 0 9z'/%3E%3C/svg%3E"), linear-gradient(to top, transparent 0, transparent 64px, black 132px, black 50%, transparent 100%);
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 300' fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M30 40H230M30 40V104M70 40V104M110 40V104M150 40V104M190 40V104M230 40V104M30 260H230M30 196V260M70 196V260M110 196V260M150 196V260M190 196V260M230 196V260'/%3E%3Cpath d='M0 150H260' stroke-dasharray='12 12' stroke-opacity='.6'/%3E%3Cg fill='%23000' fill-opacity='.4' stroke='none'%3E%3Crect x='37' y='50' width='26' height='46' rx='7'/%3E%3Crect x='77' y='50' width='26' height='46' rx='7'/%3E%3Crect x='157' y='50' width='26' height='46' rx='7'/%3E%3Crect x='77' y='204' width='26' height='46' rx='7'/%3E%3Crect x='117' y='204' width='26' height='46' rx='7'/%3E%3Crect x='197' y='204' width='26' height='46' rx='7'/%3E%3C/g%3E%3Cpath d='M-4 176C40 176 70 174 96 168S130 150 130 118V104' stroke-width='3' stroke-linecap='round' stroke-dasharray='2 8'/%3E%3Ccircle cx='130' cy='70' r='20' stroke-opacity='.45'/%3E%3Cpath fill='%23000' stroke='none' fill-rule='evenodd' d='M130 92c-7-8-12-13-12-20a12 12 0 0 1 24 0c0 7-5 12-12 20zm0-15.5a4.5 4.5 0 1 0 0-9a4.5 4.5 0 1 0 0 9z'/%3E%3C/svg%3E"), linear-gradient(to top, transparent 0, transparent 64px, black 132px, black 50%, transparent 100%);
+  -webkit-mask-size: 260px 300px, 100% 100%; mask-size: 260px 300px, 100% 100%;
+  -webkit-mask-position: center 8px, 0 0; mask-position: center 8px, 0 0;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-composite: source-in; mask-composite: intersect; }
+:where([data-tema="scuro"]) body.con-barra .barra-laterale::before { opacity: .18; }
+/* il pin sul posto libero più acceso degli altri segni: è il punto d'arrivo della tratta */
+body.con-barra .barra-laterale::after { content: ""; position: absolute; z-index: -1; left: calc(50% - 22px); bottom: 238px; width: 44px; height: 46px;
+  pointer-events: none; background: var(--ios-tinta); opacity: .5;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='108 48 44 46'%3E%3Ccircle cx='130' cy='70' r='20' fill='none' stroke='%23000' stroke-width='1.5' stroke-opacity='.5'/%3E%3Cpath fill-rule='evenodd' d='M130 92c-7-8-12-13-12-20a12 12 0 0 1 24 0c0 7-5 12-12 20zm0-15.5a4.5 4.5 0 1 0 0-9a4.5 4.5 0 1 0 0 9z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='108 48 44 46'%3E%3Ccircle cx='130' cy='70' r='20' fill='none' stroke='%23000' stroke-width='1.5' stroke-opacity='.5'/%3E%3Cpath fill-rule='evenodd' d='M130 92c-7-8-12-13-12-20a12 12 0 0 1 24 0c0 7-5 12-12 20zm0-15.5a4.5 4.5 0 1 0 0-9a4.5 4.5 0 1 0 0 9z'/%3E%3C/svg%3E") center / contain no-repeat; }
+:where([data-tema="scuro"]) body.con-barra .barra-laterale::after { opacity: .42; }
+html.barra-ridotta body.con-barra .barra-laterale::after { display: none; }
+@media (max-height: 760px) { body.con-barra .barra-laterale::after { display: none; } }
+html.barra-ridotta body.con-barra .barra-laterale::before { display: none; }
+@media (max-height: 760px) { body.con-barra .barra-laterale::before { display: none; } }
+
+/* ---- 21.2 Titolo della pagina con i due trattini verdi del logo ("getvingo__"): sulla linea di base, subito dopo
+   l'ultima parola e prima del "?" (che app.js attacca all'ultima parola dentro .info-unito). Proporzioni del logo. */
+body.con-barra :is(.titolo-pagina, .y-testa, .y-tel-testa) h1:not(:has(.info-unito))::after,
+body.con-barra :is(.titolo-pagina, .y-testa, .y-tel-testa) h1 .info-unito::after {
+  content: ""; display: inline-block; flex: none; width: 28px; height: 3px; margin-left: var(--sp-1);
+  background: linear-gradient(90deg, var(--ios-tinta) 0 12px, transparent 12px 16px, var(--ios-tinta) 16px 28px); }
+body.con-barra :is(.titolo-pagina, .y-testa, .y-tel-testa) h1 .info-unito { display: inline-flex; align-items: baseline; }
+body.con-barra :is(.titolo-pagina, .y-testa, .y-tel-testa) h1 .info-unito::after { order: 1; }
+body.con-barra :is(.titolo-pagina, .y-testa, .y-tel-testa) h1 .info-unito .info-btn { order: 2; align-self: center; }
+
+/* ---- 21.3 Titoli delle sezioni con il punto verde e l'alone, come il punto della "i" del logo */
+body.con-barra :is(.y-box-testa, .op-blocco-testa, .cs-testa-sez) h2::before {
+  content: ""; display: inline-block; flex: none; width: 8px; height: 8px; margin: 0 var(--sp-3) 0 0; border-radius: 50%;
+  vertical-align: .14em; background: var(--ios-tinta); box-shadow: 0 0 0 3px var(--ios-tinta-tenue); }
+/* la riga sotto il titolo parte dove parte il testo del titolo (punto 8 px + spazio 12 px) */
+body.con-barra .y-box-testa > div > h2 ~ :is(span, small, p) { padding-left: var(--sp-5); }
+
+/* ---- 21.4 Voce attiva della barra: oltre all'icona verde, il punto a impulso del logo in fondo alla voce (pulsa due
+   volte all'apertura della pagina, poi resta fermo). Con un contatore nella voce basta il contatore. */
+.bl-menu a.attivo:not(:has(.bl-conta))::after { content: ""; flex: none; width: 6px; height: 6px; margin-left: auto; margin-right: var(--sp-1);
+  border-radius: 50%; background: var(--ios-tinta); box-shadow: 0 0 0 3px var(--ios-tinta-tenue);
+  animation: id-impulso 1.6s var(--ios-curva) .3s 2 both; }
+html.barra-ridotta .bl-menu a.attivo::after { display: none; }
+@keyframes id-impulso {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ios-tinta) 45%, transparent); }
+  70% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--ios-tinta) 0%, transparent); }
+  100% { box-shadow: 0 0 0 3px var(--ios-tinta-tenue); } }
+
+/* ---- 21.5 Veicoli in stock accanto alla mappa: ogni carta compatta ha il filo a sinistra nel colore del suo stato
+   (come le carte del calendario e le righe delle lavorazioni). Numeri delle carte più presenti, cifre allineate. */
+@media (min-width: 1100px) {
+  body.con-barra .stock-layout .stock-elenco .riga-stock { box-shadow: inset 3px 0 0 var(--fase, var(--st-sede)), 0 0 0 1px var(--bordo); }
+  body.con-barra .stock-layout .stock-elenco .riga-stock:hover { box-shadow: inset 3px 0 0 var(--fase, var(--st-sede)), 0 0 0 1px var(--bordo-forte); }
+  body.con-barra .stock-layout .stock-elenco .riga-stock.scelta { box-shadow: inset 3px 0 0 var(--fase, var(--st-sede)), 0 0 0 1.5px var(--ios-tinta), 0 0 0 5px var(--ios-tinta-tenue); }
+}
+body.con-barra .y-num-n { font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+
+/* ---- 21.6 Stati vuoti: al posto dell'icona grigia nel cerchio, la tratta tratteggiata che arriva al pin
+   (il veicolo "al suo posto"); verde del marchio, chiaro e scuro. Solo per gli stati vuoti veri (quelli con l'icona),
+   anche "Questa pagina si usa dal computer" del telefono. */
+body.con-barra :is(.vuoto, .ios-vuoto, .pagina-computer):has(> .icona)::before { content: ""; display: block; flex: none; width: 96px; height: 48px;
+  margin: 0 auto var(--sp-3); pointer-events: none; background: var(--ios-tinta);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 48'%3E%3Cpath d='M12 40C30 40 32 25 50 28S64 38 68 38' fill='none' stroke='%23000' stroke-opacity='.55' stroke-width='2.5' stroke-linecap='round' stroke-dasharray='4 6'/%3E%3Ccircle cx='8' cy='40' r='4'/%3E%3Cellipse cx='78' cy='39' rx='9' ry='3' fill-opacity='.25'/%3E%3Cpath fill-rule='evenodd' d='M78 34c-6-7-10-11-10-17a10 10 0 0 1 20 0c0 6-4 10-10 17zm0-13a4 4 0 1 0 0-8a4 4 0 1 0 0 8z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 48'%3E%3Cpath d='M12 40C30 40 32 25 50 28S64 38 68 38' fill='none' stroke='%23000' stroke-opacity='.55' stroke-width='2.5' stroke-linecap='round' stroke-dasharray='4 6'/%3E%3Ccircle cx='8' cy='40' r='4'/%3E%3Cellipse cx='78' cy='39' rx='9' ry='3' fill-opacity='.25'/%3E%3Cpath fill-rule='evenodd' d='M78 34c-6-7-10-11-10-17a10 10 0 0 1 20 0c0 6-4 10-10 17zm0-13a4 4 0 1 0 0-8a4 4 0 1 0 0 8z'/%3E%3C/svg%3E") center / contain no-repeat; }
+body.con-barra :is(.vuoto, .ios-vuoto, .pagina-computer) > .icona:first-child { display: none !important; }
+body.con-barra .pagina-computer:has(> .icona)::before { margin-bottom: 0; }
+
+/* ---- 21.7 Pulsante primario: verde più vivo con un leggero riflesso in alto e un'ombra verde morbida;
+   anello del fuoco da tastiera verde e staccato (bianco/nero del fondo in mezzo) */
+body.con-barra .btn.primario:not(:disabled, .disattivo, [aria-disabled="true"]) {
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--ios-tinta) 84%, var(--ios-superficie)) 0%, var(--ios-tinta) 62%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ios-superficie) 22%, transparent), 0 1px 2px color-mix(in srgb, var(--ios-tinta) 30%, transparent),
+    0 6px 16px -8px color-mix(in srgb, var(--ios-tinta) 70%, transparent); }
+body.con-barra .btn.primario:not(:disabled, .disattivo, [aria-disabled="true"]):hover {
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--ios-tinta-hover) 84%, var(--ios-superficie)) 0%, var(--ios-tinta-hover) 62%); }
+:where([data-tema="scuro"]) body.con-barra .btn.primario:not(:disabled, .disattivo, [aria-disabled="true"]) {
+  background-image: linear-gradient(180deg, var(--ios-tinta-hover) 0%, var(--ios-tinta) 62%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ios-testo) 30%, transparent), 0 6px 20px -10px var(--ios-tinta); }
+:where([data-tema="scuro"]) body.con-barra .btn.primario:not(:disabled, .disattivo, [aria-disabled="true"]):hover {
+  background-image: linear-gradient(180deg, var(--ios-tinta-hover) 0%, var(--ios-tinta-hover) 100%); }
+body.con-barra :is(.btn, button, a, summary):focus-visible { outline: 2px solid var(--ios-tinta); outline-offset: 2px; }
+
+/* ---- 21.8 Da computer il pannello bianco si stacca dal fondo con un'ombra a strati lieve (le carte dentro restano
+   a filo, come vuole il design v2). Nel tema scuro basta il filo. */
+@media (min-width: 1024px) {
+  body.con-barra main.pannello-app { box-shadow: 0 0 0 1px var(--bordo), 0 1px 2px color-mix(in srgb, var(--ios-testo) 4%, transparent),
+    0 12px 40px -16px color-mix(in srgb, var(--ios-testo) 16%, transparent); }
+  :where([data-tema="scuro"]) body.con-barra main.pannello-app { box-shadow: 0 0 0 1px var(--bordo); }
+}
+
+/* ---- 21.9 Accessibilità: niente impulso con "riduci movimento"; con "più contrasto" e in Modalità Esterno niente
+   trama (al sole conta solo leggere) e riflesso del pulsante tolto */
+@media (prefers-reduced-motion: reduce) { .bl-menu a.attivo::after { animation: none !important; } }
+@media (prefers-contrast: more) {
+  body.con-barra .barra-laterale::before, body.con-barra .barra-laterale::after { display: none; }
+  body.con-barra .btn.primario:not(:disabled, .disattivo, [aria-disabled="true"]) { background-image: none; }
+}
+html.esterno body.con-barra .barra-laterale::before, html.esterno body.con-barra .barra-laterale::after { display: none; }
+html.esterno body.con-barra .btn.primario:not(:disabled, .disattivo, [aria-disabled="true"]) { background-image: none; }
+html.esterno .bl-menu a.attivo::after { animation: none; }

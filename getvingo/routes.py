@@ -3404,9 +3404,16 @@ def api_vin_foto():
 def assistente_chat():
     dati = request.get_json(silent=True) or {}
     try:
-        risposta, ids = ia.chat(dati.get("messaggi") or [], g.utente)
+        risposta, ids, ddt_ids = ia.chat(dati.get("messaggi") or [], g.utente)
     except ia.ErroreIA as e:
         return jsonify(errore=str(e)), 503
+    ddt = []
+    for did in ddt_ids:
+        d = db.session.get(Ddt, did)
+        if d and d.movimento:
+            m = d.movimento
+            ddt.append({"numero": d.sigla, "tratta": f"{m.da_sede.nome if m.da_sede else '—'} → {m.sede_arrivo_effettiva.nome}",
+                        "veicolo": m.veicolo.descrizione, "url": url_for("main.ddt_dettaglio", ddt_id=d.id)})
     veicoli = []
     for vid in ids:
         v = db.session.get(Veicolo, vid)
@@ -3415,7 +3422,7 @@ def assistente_chat():
                             "url": url_for("main.veicolo", veicolo_id=v.id),
                             "mappa": (f"https://www.google.com/maps/dir/?api=1&destination={v.lat},{v.lon}"
                                       "&travelmode=walking") if v.lat is not None and v.stato != "consegnato" else None})
-    return jsonify(risposta=risposta, veicoli=veicoli)
+    return jsonify(risposta=risposta, veicoli=veicoli, ddt=ddt)
 
 
 # ---------------------------------------------------------------- danni

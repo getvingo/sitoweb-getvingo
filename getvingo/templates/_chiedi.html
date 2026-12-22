@@ -1,0 +1,33 @@
+{# 22/12/2026, richiesta di Enrico: "inserisci nuovamente il pulsante cerca nella home in cui fare domande su qualsiasi cosa
+   inerente alle informazioni caricate nel portale, è uno degli elementi che fanno risparmiare più tempo".
+   Una barra sola: mentre si scrive i risultati veloci (/api/trova: veicoli, DDT, adesivi); con Invio risponde
+   l'assistente (/api/assistente/chat, strumenti in domande.py) con le carte dei veicoli e dei DDT citati.
+   Script in static/chiedi.js, stili in static/chiedi.css. Senza ANTHROPIC_API_KEY resta la ricerca veloce. #}
+{% from "_macro.html" import i %}
+{% macro chiedi(compatta=False) %}
+{% set ia = ia_disponibile() %}
+<section class="chiedi-gv{{ ' compatta' if compatta }}" data-chiedi data-ia="{{ '1' if ia else '' }}" data-cerca="{{ url_for('main.cerca') }}">
+  <form class="chiedi-barra" role="search" autocomplete="off">
+    <span class="chiedi-segno" aria-hidden="true">{{ i('brilla') }}</span>
+    <label class="nascosto" for="chiedi-{{ 'tel' if compatta else 'pc' }}">{{ 'Chiedi a Getvingo' if ia else 'Cerca' }}</label>
+    <input id="chiedi-{{ 'tel' if compatta else 'pc' }}" type="search" enterkeyhint="search" data-chiedi-testo
+           placeholder="{{ 'Chiedi a Getvingo: dov\'è la Tiguan, cosa è fermo in carrozzeria…' if ia else 'Cerca veicoli, telaio, targa, DDT, adesivi' }}"
+           aria-autocomplete="list" aria-expanded="false" spellcheck="false">
+    <button type="button" class="chiedi-mic" data-chiedi-mic aria-label="Detta la domanda" hidden>{{ i('mic') }}</button>
+    <button type="submit" class="chiedi-vai" aria-label="{{ 'Chiedi' if ia else 'Cerca' }}">{{ i('freccia') }}</button>
+  </form>
+  <div class="chiedi-veloci" data-chiedi-veloci role="listbox" hidden></div>
+  {% if ia %}
+  <div class="chiedi-esempi" data-chiedi-esempi>
+    {% for e in ["Cosa è in ritardo dai partner?", "Consegne di questa settimana", "Quanti veicoli sono entrati questo mese?", "Danni ancora da verificare"] %}
+    <button type="button" data-chiedi-esempio>{{ e }}</button>
+    {% endfor %}
+  </div>
+  <div class="chiedi-dialogo" data-chiedi-dialogo hidden aria-live="polite">
+    <div class="chiedi-messaggi" data-chiedi-messaggi></div>
+    <div class="chiedi-piede"><span class="tenue">Risposte dai dati del portale · controlla sempre i numeri importanti</span>
+      <button type="button" class="btn piccolo" data-chiedi-nuova>{{ i('x', 's') }} Nuova domanda</button></div>
+  </div>
+  {% endif %}
+</section>
+{% endmacro %}

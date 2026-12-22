@@ -15,7 +15,7 @@ from .models import Movimento, Sede, Veicolo, Vettore, adesso, db
 MODELLO = "claude-opus-5-5"
 # su un rifiuto dei filtri di sicurezza l'API riprova da sola su un modello adatto
 BETA_FALLBACK = "server-side-fallback-2026-07-01"
-MAX_GIRI_STRUMENTI = 6
+MAX_GIRI_STRUMENTI = 8
 
 _client = None
 
@@ -129,111 +129,36 @@ def compila_ddt(testo, veicolo, utente):
 
 # ---------------------------------------------------------------- chat sui mezzi
 
-def _riassunto_veicolo(v, utente):
-    k, stato = v.stato_per(utente)
-    voce = {"id": v.id, "descrizione": v.descrizione, "tipologia": Veicolo.TIPOLOGIE[v.tipologia],
-            "vin": v.vin, "targa": v.targa or None, "stato": stato,
-            "dove": v.sede.nome if v.sede and v.stato != "in_viaggio" else None}
-    ultimo = v.arrivo_qui
-    if ultimo and ultimo.giorni_lavorazione is not None:
-        voce["giorni_lavorazione"] = ultimo.giorni_lavorazione
-    if v.lat is not None and v.stato != "consegnato":
-        voce["gps"] = {"lat": round(v.lat, 6), "lon": round(v.lon, 6),
-                       "aggiornata": v.posizione_at.strftime("%d/%m/%Y %H:%M") if v.posizione_at else None}
-    return voce
-
-
-def _cerca_veicoli(utente, testo="", tipologia="", stato="", includi_consegnati=False):
-    q = Veicolo.query
-    if not includi_consegnati:
-        q = q.filter(Veicolo.stato != "consegnato")
-    risultati = []
-    parole = [p.lower() for p in (testo or "").split() if p]
-    for v in q.order_by(Veicolo.id).all():
-        campo = f"{v.marca} {v.modello} {v.colore} {v.vin} {v.targa or ''} {v.sede.nome if v.sede else ''}".lower()
-        if parole and not all(p in campo or vin_mod.normalizza(p).lower() in v.vin.lower() for p in parole):
-            continue
-        if tipologia and v.tipologia != tipologia:
-            continue
-        if stato and v.fase != stato:
-            continue
-        risultati.append(_riassunto_veicolo(v, utente))
-    return {"trovati": len(risultati), "veicoli": risultati[:30]}
-
-
-def _dettaglio_veicolo(utente, veicolo_id):
-    v = db.session.get(Veicolo, veicolo_id)
-    if v is None:
-        return {"errore": "Veicolo non trovato"}
-    voce = _riassunto_veicolo(v, utente)
-    movimenti = sorted((m for m in v.movimenti if m.ddt and not m.ddt.annullato_at),
-                       key=lambda m: m.ddt.emesso_at)
-    voce["ddt"] = [{"numero": m.ddt.sigla, "data": m.ddt.emesso_at.strftime("%d/%m/%Y"),
-                    "da": m.da_sede.nome if m.da_sede else None, "a": m.sede_arrivo_effettiva.nome,
-                    "stato": Movimento.STATI[m.stato], "conducente": m.conducente,
-                    "lavorazione": m.lavorazione, "note": m.lavorazione_note} for m in movimenti]
-    voce["lavorazioni_fatte"] = [
-        {"lavorazione": m.lavorazione, "presso": m.sede_arrivo_effettiva.nome,
-         "completata": m.lavorazione_completata_at.strftime("%d/%m/%Y"), "giorni": m.giorni_lavorazione}
-        for m in movimenti if m.lavorazione_completata_at]
-    return voce
-
-
-def _riepilogo_generale(utente):
-    attivi = Veicolo.query.filter(Veicolo.stato != "consegnato").all()
-    per_stato = {}
-    for v in attivi:
-        nome = Veicolo.FASI[v.fase]
-        per_stato[nome] = per_stato.get(nome, 0) + 1
-    ferme = [_riassunto_veicolo(v, utente) for v in attivi
-             if v.fase == "lavorazione" and v.arrivo_qui and (v.arrivo_qui.giorni_lavorazione or 0) >= 7]
-    return {"oggi": adesso().strftime("%d/%m/%Y"), "veicoli_per_stato": per_stato,
-            "in_lavorazione_da_7_giorni_o_piu": ferme}
-
-
-STRUMENTI = [
-    {"name": "cerca_veicoli", "strict": True,
-     "description": "Cerca veicoli per testo libero (marca, modello, colore, parte del VIN, luogo), "
-                    "tipologia e stato. Restituisce stato, luogo, posizione GPS e giorni di lavorazione.",
-     "input_schema": {"type": "object", "properties": {
-         "testo": {"type": "string", "description": "Parole da cercare; stringa vuota per tutti"},
-         "tipologia": {"type": "string", "enum": ["", "vettura", "commerciale"]},
-         "stato": {"type": "string", "enum": [""] + list(Veicolo.FASI)},
-         "includi_consegnati": {"type": "boolean"}},
-         "required": ["testo", "tipologia", "stato", "includi_consegnati"], "additionalProperties": False}},
-    {"name": "dettaglio_veicolo", "strict": True,
-     "description": "Storico completo di un veicolo: tutti i DDT, le lavorazioni fatte, posizione GPS.",
-     "input_schema": {"type": "object", "properties": {"veicolo_id": {"type": "integer"}},
-                      "required": ["veicolo_id"], "additionalProperties": False}},
-    {"name": "riepilogo_generale", "strict": True,
-     "description": "Quanti veicoli ci sono in ogni stato e quali sono fermi dai partner da 7 giorni o più.",
-     "input_schema": {"type": "object", "properties": {}, "required": [], "additionalProperties": False}},
-]
-
-
-def _esegui(nome, argomenti, utente):
-    if nome == "cerca_veicoli":
-        return _cerca_veicoli(utente, **argomenti)
-    if nome == "dettaglio_veicolo":
-        return _dettaglio_veicolo(utente, argomenti["veicolo_id"])
-    if nome == "riepilogo_generale":
-        return _riepilogo_generale(utente)
-    return {"errore": f"strumento sconosciuto {nome}"}
+# 22/12/2026: gli strumenti della chat sono in domande.py (tutto il portale, non solo i veicoli)
 
 
 SISTEMA_CHAT = (
-    "Sei l'assistente di Getvingo, il portale con cui una concessionaria gestisce le proprie auto: "
-    "spostamenti con DDT, lavorazioni presso i partner, preparazione alla consegna e posizione "
-    "GPS nei piazzali. Rispondi in italiano, in modo breve e diretto: spesso la risposta viene letta ad "
-    "alta voce a chi è in piazzale, quindi niente tabelle né markdown, frasi semplici. Usa sempre gli "
-    "strumenti per i dati, non inventare. Per dire dove si trova un'auto indica il luogo e quando è stata "
-    "aggiornata la posizione; il pulsante per raggiungerla compare da solo sotto la risposta. "
-    "Le ultime 8 cifre del VIN bastano per identificare un'auto a voce."
+    "Sei «Chiedi a Getvingo», l'assistente del portale con cui la concessionaria {dealer} gestisce i suoi veicoli "
+    "con il telaio (VIN): ingresso in stock, spostamenti con DDT, lavorazioni presso i partner (carrozzerie, "
+    "officine, allestitori), preparazione alla consegna, consegne, danni e posizione nei piazzali. "
+    "Oggi è {oggi}. Ti scrive {persona} ({ruolo}).\n"
+    "Come rispondere:\n"
+    "- Prima la risposta, in una frase: il numero, il luogo, il sì o il no. Poi, solo se serve, i dettagli in "
+    "righe brevi che iniziano con «• ». Niente tabelle, niente grassetti né altro markdown, niente saluti.\n"
+    "- Usa sempre gli strumenti per i dati e non inventare nulla. Se non trovi niente, dillo e suggerisci come "
+    "cercare (per esempio le ultime cifre del telaio).\n"
+    "- Per le date relative (oggi, ieri, questa settimana, il mese scorso) calcola tu le date AAAA-MM-GG.\n"
+    "- Per le domande «quanti» usa i conteggi degli strumenti, non contare a mano gli elenchi tagliati.\n"
+    "- Un veicolo si nomina con marca e modello più le ultime 8 cifre del telaio (es. «Golf …RW104381»); "
+    "sotto la risposta compaiono da sole le carte cliccabili dei veicoli e dei DDT che citi: non scrivere link.\n"
+    "- Per dire dove si trova un veicolo indica il luogo; se è in viaggio, verso dove e con quale DDT.\n"
+    "- Se la domanda è su come si fa una cosa nel portale, spiegalo in 2-3 passi con i nomi delle voci di menu: "
+    "Home, Veicoli in stock, Lavorazioni, Preparazioni, DDT, Danni, Consegne, Statistiche, Gestione (solo "
+    "amministratore). Un veicolo si sposta toccando l'adesivo NFC o con «Inquadra il veicolo», poi «Dove la porti?».\n"
+    "- Non parlare di prezzi di Getvingo, di altri dealer o di dati che non sono negli strumenti."
 )
 
 
 def chat(storia, utente):
-    """storia: [{"ruolo": "utente"|"assistente", "testo": str}]. Restituisce (risposta, id_veicoli)."""
+    """storia: [{"ruolo": "utente"|"assistente", "testo": str}]. Restituisce (risposta, id_veicoli, id_ddt)."""
+    from flask import g
+    from . import domande
+    from .models import Organizzazione
     messaggi = [{"role": "user" if m.get("ruolo") == "utente" else "assistant",
                  "content": str(m.get("testo", ""))[:4000]}
                 for m in storia[-20:] if str(m.get("testo", "")).strip()]
@@ -241,26 +166,44 @@ def chat(storia, utente):
         raise ErroreIA("Scrivi o di' una domanda.")
     while messaggi[0]["role"] != "user":
         messaggi.pop(0)
-    veicoli_citati = []
+    org = db.session.get(Organizzazione, getattr(g, "org_id", None)) if getattr(g, "org_id", None) else None
+    giorni = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"]
+    ora = adesso()
+    sistema = SISTEMA_CHAT.format(dealer=org.nome if org else "", persona=utente.nome,
+                                  ruolo=getattr(utente, "ruolo", ""),
+                                  oggi=f"{giorni[ora.weekday()]} {ora:%Y-%m-%d}, ore {ora:%H:%M}")
+    veicoli_citati, ddt_citati = [], []
     for _ in range(MAX_GIRI_STRUMENTI):
-        risposta = _chiama(max_tokens=4000, system=SISTEMA_CHAT, tools=STRUMENTI,
+        risposta = _chiama(max_tokens=4000, system=sistema, tools=domande.STRUMENTI,
                            output_config={"effort": "low"}, messages=messaggi)
         if risposta.stop_reason != "tool_use":
             testo = _testo(risposta) or "Non ho trovato una risposta."
-            return testo, _veicoli_nella_risposta(testo, veicoli_citati)
+            return testo, _veicoli_nella_risposta(testo, veicoli_citati), _ddt_nella_risposta(testo, ddt_citati)
         messaggi.append({"role": "assistant", "content": risposta.content})
         risultati = []
         for blocco in risposta.content:
             if blocco.type != "tool_use":
                 continue
-            esito = _esegui(blocco.name, blocco.input, utente)
-            for v in esito.get("veicoli", []) + ([esito] if "vin" in esito else []):
-                if v.get("id") and v["id"] not in veicoli_citati:
-                    veicoli_citati.append(v["id"])
+            esito = domande.esegui(blocco.name, blocco.input, utente)
+            v_ids, d_ids = domande.citati(esito)
+            veicoli_citati += [x for x in v_ids if x not in veicoli_citati]
+            ddt_citati += [x for x in d_ids if x not in ddt_citati]
             risultati.append({"type": "tool_result", "tool_use_id": blocco.id,
-                              "content": json.dumps(esito, ensure_ascii=False)})
+                              "content": json.dumps(esito, ensure_ascii=False, default=str)})
         messaggi.append({"role": "user", "content": risultati})
-    return "La domanda richiede troppe ricerche: prova a essere più specifico.", []
+    return "La domanda richiede troppe ricerche: prova a essere più specifico.", [], []
+
+
+def _ddt_nella_risposta(testo, ids):
+    """Carte dei DDT: solo quelli il cui numero compare nella risposta."""
+    from .models import Ddt
+    t = testo.lower()
+    out = []
+    for did in ids:
+        d = db.session.get(Ddt, did)
+        if d and str(d.numero) in t and (d.sigla.lower() in t or f"ddt {d.numero}" in t or f"n. {d.numero}" in t):
+            out.append(d.id)
+    return out[:6]
 
 
 def _veicoli_nella_risposta(testo, ids):
