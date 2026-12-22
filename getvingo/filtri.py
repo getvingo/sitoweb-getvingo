@@ -197,6 +197,8 @@ def init_app(app):
     app.jinja_env.globals["versione_statici"] = str(max(
         int(os.path.getmtime(os.path.join(cartella, f))) for f in os.listdir(cartella)
         if f.endswith((".css", ".js"))))
+    from .accessi import REGOLE_PASSWORD
+    app.jinja_env.globals["REGOLE_PASSWORD"] = REGOLE_PASSWORD  # 22/12/2026: regole delle password (_macro.regole_password)
     from .servizi import destinatario_conferma_ovunque, stima_viaggio
     app.jinja_env.globals["stima_viaggio"] = stima_viaggio
     app.jinja_env.globals["destinatario_conferma_ovunque"] = destinatario_conferma_ovunque

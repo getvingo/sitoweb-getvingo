@@ -28,6 +28,63 @@ def password_provvisoria():
     return secrets.token_urlsafe(24)
 
 
+
+# 22/12/2026, richiesta di Enrico: password più sicure per gli account. Valgono ogni volta che si sceglie una password
+# (link d'invito, invito personale, recupero, Cambia password, Gestione); le password già scelte continuano a valere.
+PASSWORD_MIN = 10
+REGOLE_PASSWORD = (
+    ("lunga", f"Almeno {PASSWORD_MIN} caratteri"),
+    ("maiuscola", "Una lettera maiuscola"),
+    ("minuscola", "Una lettera minuscola"),
+    ("numero", "Un numero"),
+    ("speciale", "Un carattere speciale, es. ! ? @ # % -"),
+)
+
+
+def regole_mancanti(password, email="", nome=""):
+    """Chiavi delle regole non rispettate (vuoto = password valida); "personale" se contiene nome o email."""
+    import re
+    p = password or ""
+    manca = []
+    if len(p) < PASSWORD_MIN:
+        manca.append("lunga")
+    if not re.search(r"[A-ZÀ-Ý]", p):
+        manca.append("maiuscola")
+    if not re.search(r"[a-zß-ÿ]", p):
+        manca.append("minuscola")
+    if not re.search(r"\d", p):
+        manca.append("numero")
+    if not re.search(r"[^A-Za-zÀ-ÿ0-9\s]", p):
+        manca.append("speciale")
+    basso = p.lower()
+    pezzi = [(email or "").split("@")[0].lower()] + [x.lower() for x in (nome or "").split()]
+    if any(len(x) >= 3 and x in basso for x in pezzi):
+        manca.append("personale")
+    return manca
+
+
+def controlla_password(password, conferma=None, email="", nome=""):
+    """Testo dell'errore da mostrare, oppure None se la password va bene."""
+    manca = regole_mancanti(password, email, nome)
+    if "personale" in manca and len(manca) == 1:
+        return "La password non deve contenere il tuo nome o la tua email."
+    if manca:
+        testi = dict(REGOLE_PASSWORD)
+        return "La password non è abbastanza sicura. Serve: " + "; ".join(
+            testi[k].lower() if i else testi[k] for i, k in enumerate(x for x in manca if x in testi)) + "."
+    if conferma is not None and password != conferma:
+        return "Le due password non coincidono."
+    return None
+
+
+def password_generata():
+    """Password sicura leggibile a voce (niente 0/O, 1/l/I) che rispetta le regole: per "Genera una password"."""
+    mai, mi, num, spe = "ABCDEFGHJKLMNPQRSTUVWXYZ", "abcdefghjkmnpqrstuvwxyz", "23456789", "!?#%+@"
+    scelti = [secrets.choice(mai), secrets.choice(mi), secrets.choice(num), secrets.choice(spe)]
+    scelti += [secrets.choice(mai + mi + num) for _ in range(8)]
+    secrets.SystemRandom().shuffle(scelti)
+    return "".join(scelti)
+
 def crea_link(utente, scopo):
     token = _firmatario().dumps({"u": utente.id, "h": _impronta(utente), "s": scopo})
     percorso = url_for("auth.imposta_password", token=token)

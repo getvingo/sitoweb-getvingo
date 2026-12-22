@@ -1041,7 +1041,7 @@ class TestGruppiAziende(Base):
     def test_utenti_del_fornitore_condividono_dati_e_firma(self):
         carr = self._id(Sede, nome="Carrozzeria B")
         self.c.post(f"/admin/aziende/fornitore/{carr}", data={"azione": "utente", "nome": "Sara", "email": "sara@t.it",
-                                                               "password": "segreta1"})
+                                                               "password": "Xsegreta1!"})
         with self.app.app_context():
             sara = Utente.query.filter_by(email="sara@t.it").one()
             self.assertEqual((sara.ruolo, sara.sede_id), ("fornitore", carr))
@@ -1050,7 +1050,7 @@ class TestGruppiAziende(Base):
         vid = self.abbina()
         self.parti(vid, "Carrozzeria B")
         self.c.post("/logout")
-        self.c.post("/login", data={"email": "sara@t.it", "password": "segreta1"})
+        self.c.post("/login", data={"email": "sara@t.it", "password": "Xsegreta1!"})
         self.arrivo(self.ddt())
         with self.app.app_context():
             self.assertEqual(self.mov(self.ddt()).firma_destinatario, FIRMA)
@@ -1247,7 +1247,7 @@ class TestPiuClienti(Base):
     def setUp(self):
         super().setUp()
         with self.app.app_context():
-            org2 = servizi.crea_organizzazione("Altra Auto S.p.A.", "admin@altra.it", "password2")
+            org2 = servizi.crea_organizzazione("Altra Auto S.p.A.", "admin@altra.it", "Xpassword2!")
             db.session.add_all([Sede(nome="Sede Altra", tipo="propria"), Sede(nome="Carrozzeria Altra", tipo="carrozzeria"),
                                 Vettore(nome="Vettore Altra", firma=FIRMA), Tag(codice="ZZZZ9999")])
             db.session.commit()
@@ -1262,7 +1262,7 @@ class TestPiuClienti(Base):
         vid = self.abbina()
         self.parti(vid, "Carrozzeria B")
         self.c.post("/logout")
-        self.c.post("/login", data={"email": "admin@altra.it", "password": "password2"})
+        self.c.post("/login", data={"email": "admin@altra.it", "password": "Xpassword2!"})
         # l'altra concessionaria non vede auto, DDT, sedi né adesivi della prima
         self.assertEqual(self.c.get(f"/veicolo/{vid}").status_code, 404)
         self.assertEqual(self.c.get(f"/ddt/{self.ddt()}").status_code, 404)
@@ -1293,7 +1293,7 @@ class TestPiuClienti(Base):
     def test_email_unica_su_tutto_il_portale(self):
         with self.app.app_context():
             with self.assertRaises(servizi.Vietato):
-                servizi.crea_organizzazione("Terza", "admin@t.it", "password3")
+                servizi.crea_organizzazione("Terza", "admin@t.it", "Xpassword3!")
 
 
 class TestSicurezza(Base):
@@ -1306,10 +1306,10 @@ class TestSicurezza(Base):
 
     def test_cambio_password(self):
         r = self.c.post("/password", data={"attuale": "pw", "nuova": "corta", "conferma": "corta"})
-        self.assertIn("almeno 8", r.get_data(as_text=True))
-        self.c.post("/password", data={"attuale": "pw", "nuova": "nuovapass1", "conferma": "nuovapass1"})
+        self.assertIn("non è abbastanza sicura", r.get_data(as_text=True))
+        self.c.post("/password", data={"attuale": "pw", "nuova": "Xnuovapass1!", "conferma": "Xnuovapass1!"})
         self.c.post("/logout")
-        self.c.post("/login", data={"email": "admin@t.it", "password": "nuovapass1"})
+        self.c.post("/login", data={"email": "admin@t.it", "password": "Xnuovapass1!"})
         self.assertEqual(self.c.get("/").status_code, 200)
 
     def test_privacy_pubblica_e_intestazioni(self):
@@ -2149,7 +2149,7 @@ class TestAccessi(Base):
         self.assertEqual(len(self.posta), n)
         self.assertEqual(self.c.get(link).status_code, 200)
         self.assertEqual(self.c.post(link, data={"nuova": "corta", "conferma": "corta"}).status_code, 200)
-        r = self.c.post(link, data={"nuova": "nuovapass1", "conferma": "nuovapass1"})
+        r = self.c.post(link, data={"nuova": "Xnuovapass1!", "conferma": "Xnuovapass1!"})
         self.assertEqual(r.status_code, 302)
         self.assertEqual(self.c.get("/").status_code, 200)  # è dentro
         self.assertEqual(self.posta[-1]["oggetto"], "Getvingo: la tua password è stata cambiata")
@@ -2160,7 +2160,7 @@ class TestAccessi(Base):
         self.c.post("/logout")
         self.c.post("/login", data={"email": "autista@t.it", "password": "pw"})
         self.assertEqual(self.c.get("/ddt").status_code, 302)
-        self.c.post("/login", data={"email": "autista@t.it", "password": "nuovapass1"})
+        self.c.post("/login", data={"email": "autista@t.it", "password": "Xnuovapass1!"})
         self.assertEqual(self.c.get("/").status_code, 200)
 
     def test_link_scaduto_e_falso(self):
@@ -2208,7 +2208,7 @@ class TestAccessi(Base):
         self.c.post("/logout")
         self.assertIn("Benvenuto, Luca Bianchi", self.c.get(link).get_data(as_text=True))
         n = len(self.posta)
-        self.c.post(link, data={"nuova": "lucapass1", "conferma": "lucapass1"})
+        self.c.post(link, data={"nuova": "Xchiave-L1!", "conferma": "Xchiave-L1!"})
         self.assertEqual(len(self.posta), n)  # al primo accesso niente avviso di "password cambiata"
         self.assertEqual(self.c.get("/").status_code, 200)
         with self.app.app_context():
@@ -2234,7 +2234,7 @@ class TestAccessi(Base):
         altro = self.app.test_client()
         altro.post("/login", data={"email": "admin@t.it", "password": "pw"})
         self.assertEqual(altro.get("/piattaforma/").status_code, 200)  # il gestore atterra sulla console
-        self.c.post("/password", data={"attuale": "pw", "nuova": "nuovapw12", "conferma": "nuovapw12"})
+        self.c.post("/password", data={"attuale": "pw", "nuova": "Xnuovapw12!", "conferma": "Xnuovapw12!"})
         self.assertEqual(self.c.get("/").status_code, 200)   # chi l'ha cambiata resta dentro
         self.assertIn("/login", altro.get("/piattaforma/").headers.get("Location", ""))  # l'altro dispositivo è fuori
 
@@ -2267,7 +2267,7 @@ class TestAccessi(Base):
         # l'amministratore nuovo entra dal link e non vede nulla dell'altra concessionaria
         link = self._link("mara@rossi.it")
         mara = self.app.test_client()
-        mara.post(link, data={"nuova": "marapass1", "conferma": "marapass1"})
+        mara.post(link, data={"nuova": "Xchiave-M1!", "conferma": "Xchiave-M1!"})
         self.assertEqual(mara.get("/").status_code, 200)
         self.assertNotIn("Golf", mara.get("/stock").get_data(as_text=True))
         self.assertEqual(mara.get(f"/veicolo/{self._id(Veicolo, vin=VIN)}").status_code, 404)
@@ -2275,13 +2275,13 @@ class TestAccessi(Base):
         # sospesa: fuori subito, non rientra e i link non valgono
         self.c.post(f"/piattaforma/{org_id}/stato")
         self.assertEqual(mara.get("/ddt").status_code, 302)
-        r = mara.post("/login", data={"email": "mara@rossi.it", "password": "marapass1"})
+        r = mara.post("/login", data={"email": "mara@rossi.it", "password": "Xchiave-M1!"})
         self.assertIn("sospeso", r.get_data(as_text=True))
         self.c.post("/password-dimenticata", data={"email": "mara@rossi.it"})
         self.assertEqual(len([m for m in self.posta if m["a"] == "mara@rossi.it"]), 1)  # solo l'invito iniziale
         # riattivata: rientra
         self.c.post(f"/piattaforma/{org_id}/stato")
-        mara.post("/login", data={"email": "mara@rossi.it", "password": "marapass1"})
+        mara.post("/login", data={"email": "mara@rossi.it", "password": "Xchiave-M1!"})
         self.assertEqual(mara.get("/").status_code, 200)
 
     def test_il_gestore_non_sospende_la_propria(self):
@@ -2305,7 +2305,7 @@ class TestUtenzaMaster(Base):
         self.app.config.update(POSTA_ATTIVA=False, GESTORI="admin@t.it", BASE_URL="https://getvingo.com")
         self.c.post("/piattaforma/1/entra")  # il gestore apre la vista della sua concessionaria
         with self.app.app_context():
-            org2 = servizi.crea_organizzazione("Altra Auto S.r.l.", "admin@altra.it", "password2")
+            org2 = servizi.crea_organizzazione("Altra Auto S.r.l.", "admin@altra.it", "Xpassword2!")
             db.session.add_all([Sede(nome="Sede Altra", tipo="propria"), Tag(codice="ZZZZ9999")])
             db.session.add(Veicolo(vin="ZFA31200000123456", marca="Fiat", modello="Panda", condizione="nuovo",
                                    sede=Sede.query.filter_by(nome="Sede Altra").first(), stato="in_sede"))
@@ -2378,7 +2378,7 @@ class TestUtenzaMaster(Base):
         testo = self.c.get("/").get_data(as_text=True)
         self.assertIn("accesso sospeso", testo)
         cliente = self.app.test_client()
-        cliente.post("/login", data={"email": "admin@altra.it", "password": "password2"})
+        cliente.post("/login", data={"email": "admin@altra.it", "password": "Xpassword2!"})
         self.assertEqual(cliente.get("/ddt").status_code, 302)  # il cliente resta fuori
 
     def test_supporto_non_conta_tra_gli_utenti_del_cliente(self):
@@ -2389,7 +2389,7 @@ class TestUtenzaMaster(Base):
 
     def _cliente(self):
         c = self.app.test_client()
-        c.post("/login", data={"email": "admin@altra.it", "password": "password2"})
+        c.post("/login", data={"email": "admin@altra.it", "password": "Xpassword2!"})
         return c
 
     def test_senza_consenso_non_si_entra(self):
@@ -2539,11 +2539,11 @@ class TestConfigurazioneConcessionaria(Base):
     """Vettore della concessionaria, adesivi progressivi con sigla, comune dei luoghi, venditore."""
     def test_nuova_concessionaria_ha_vettore_e_sigla(self):
         with self.app.app_context():
-            org = servizi.crea_organizzazione("Rossi Auto S.r.l.", "a@rossi.it", "password9")
+            org = servizi.crea_organizzazione("Rossi Auto S.r.l.", "a@rossi.it", "Xpassword9!")
             self.assertEqual(org.sigla, "RAUTO")
             v = Vettore.query.filter_by(org_id=org.id, proprio=True).one()
             self.assertEqual(v.nome, "Rossi Auto S.r.l.")
-            org2 = servizi.crea_organizzazione("Rossi Auto S.p.A.", "b@rossi.it", "password9")
+            org2 = servizi.crea_organizzazione("Rossi Auto S.p.A.", "b@rossi.it", "Xpassword9!")
             self.assertNotEqual(org2.sigla, "RAUTO")  # unica su tutto il portale
             self.assertEqual(servizi.genera_sigla("Concessionaria Demo S.r.l."), "CDEMO")
 
@@ -2602,7 +2602,7 @@ class TestConfigurazioneConcessionaria(Base):
 
     def test_sigla_non_valida_o_gia_usata(self):
         with self.app.app_context():
-            servizi.crea_organizzazione("Altra S.r.l.", "x@altra.it", "password9")
+            servizi.crea_organizzazione("Altra S.r.l.", "x@altra.it", "Xpassword9!")
             altra = Organizzazione.query.filter_by(nome="Altra S.r.l.").one().sigla
         for sbagliata in ("A1", "TROPPOLUNGA", altra):
             self.c.post("/admin/azienda", data={"ragione_sociale": "Test S.r.l.", "sigla": sbagliata, **INDIRIZZO, **FISCALI})
@@ -2642,7 +2642,7 @@ class TestConfigurazioneConcessionaria(Base):
     def test_venditore(self):
         self.c.post("/admin/aziende/concessionaria", data={"azione": "utente", "nome": "Giulia Vendite",
                                                           "email": "giulia@t.it", "ruolo": "venditore",
-                                                          "password": "vendite12"})
+                                                          "password": "Xchiave-V12!"})
         with self.app.app_context():
             u = Utente.query.filter_by(email="giulia@t.it").one()
             self.assertEqual(u.ruolo, "venditore")
@@ -2654,7 +2654,7 @@ class TestConfigurazioneConcessionaria(Base):
             self.assertFalse(u.puo("modificare_auto") or u.puo("fornitori") or u.puo("predisporre"))
         vid = self.abbina()
         self.c.post("/logout")
-        self.c.post("/login", data={"email": "giulia@t.it", "password": "vendite12"})
+        self.c.post("/login", data={"email": "giulia@t.it", "password": "Xchiave-V12!"})
         for pagina in ("/", "/stock", "/ddt", "/consegne", f"/veicolo/{vid}"):
             self.assertEqual(self.c.get(pagina).status_code, 200, pagina)
         self.assertEqual(self.c.get("/admin/").status_code, 403)
@@ -2836,7 +2836,7 @@ class TestNovitaAdmin(Base):
 
     def test_elimina_utente(self):
         self.c.post("/admin/aziende/concessionaria", data={"azione": "utente", "nome": "Da Togliere",
-                                                          "email": "togli@t.it", "ruolo": "consegne", "password": "password1"})
+                                                          "email": "togli@t.it", "ruolo": "consegne", "password": "Xpassword1!"})
         uid = self._id(Utente, email="togli@t.it")
         self.c.post(f"/admin/utenti/{uid}", data={"azione": "elimina"})
         with self.app.app_context():
@@ -2854,7 +2854,7 @@ class TestNovitaAdmin(Base):
             self.assertNotEqual(u.email, "autista@t.it")
         self.assertNotIn("autista@t.it", self.c.get("/admin/aziende/concessionaria").get_data(as_text=True))
         self.c.post("/admin/aziende/concessionaria", data={"azione": "utente", "nome": "Nuovo", "email": "autista@t.it",
-                                                          "ruolo": "consegne", "password": "password1"})
+                                                          "ruolo": "consegne", "password": "Xpassword1!"})
         with self.app.app_context():
             self.assertEqual(Utente.query.filter_by(email="autista@t.it").count(), 1)
         # non si elimina sé stessi
@@ -2865,7 +2865,7 @@ class TestNovitaAdmin(Base):
     def test_elimina_fornitore(self):
         nuovo = self._sede("Officina Vuota", "officina")
         self.c.post(f"/admin/aziende/fornitore/{nuovo}", data={"azione": "utente", "nome": "Gino", "email": "gino@t.it",
-                                                              "password": "password1"})
+                                                              "password": "Xpassword1!"})
         self.c.post(f"/admin/aziende/fornitore/{nuovo}", data={"azione": "elimina_fornitore"})
         with self.app.app_context():
             self.assertIsNone(db.session.get(Sede, nuovo))
@@ -2902,7 +2902,7 @@ class TestNovitaAdmin(Base):
         t = self.c.post(f"/admin/utenti/{aid}", data={"azione": "genera_password"}).get_data(as_text=True)
         import re
         pw = re.search(r'id="pw-generata"[^>]*value="([^"]+)"', t).group(1)
-        self.assertEqual(len(pw), 10)
+        self.assertEqual(len(pw), 12)  # 22/12/2026: password generate con le regole di sicurezza
         altro = self.app.test_client()
         altro.post("/login", data={"email": "autista@t.it", "password": pw})
         self.assertEqual(altro.get("/ddt").status_code, 200)
@@ -2973,12 +2973,12 @@ class TestNovita1011(TestLavorazioniStimaESolleciti):
         for nome in ("Backoffice", "Venditore", "Consegne", "Preparatore", "Responsabile commerciale"):
             self.assertIn(nome, scheda)
         self.c.post("/admin/aziende/concessionaria", data={"azione": "utente", "nome": "Elena", "email": "elena@t.it",
-                                                          "ruolo": "resp_commerciale", "password": "password1"})
+                                                          "ruolo": "resp_commerciale", "password": "Xpassword1!"})
         with self.app.app_context():
             self.assertEqual(Utente.query.filter_by(email="elena@t.it").one().ruolo, "resp_commerciale")
         # tutte le mansioni vedono tutto, Gestione resta all'amministratore
         self.c.post("/logout")
-        self.c.post("/login", data={"email": "elena@t.it", "password": "password1"})
+        self.c.post("/login", data={"email": "elena@t.it", "password": "Xpassword1!"})
         for pagina in ("/", "/stock", "/lavorazioni", "/preparazione", "/ddt", "/danni"):
             self.assertEqual(self.c.get(pagina).status_code, 200, pagina)
         self.assertEqual(self.c.get("/admin/").status_code, 403)
@@ -4494,7 +4494,7 @@ class TestTrasferimentoDealer(TestPiuClienti):
         self.assertIn("passato a Altra Auto", self.c.post("/t/ABCD2345", data=POS).get_data(as_text=True))
         # l'altro dealer ha l'auto con i dati e l'adesivo con la sua sigla; il link vecchio e il numero di serie portano lì
         self.c.post("/logout")
-        self.c.post("/login", data={"email": "admin@altra.it", "password": "password2"})
+        self.c.post("/login", data={"email": "admin@altra.it", "password": "Xpassword2!"})
         with self.app.app_context():
             g.org_id = self.org2
             nuova = Veicolo.query.filter_by(vin=VIN).one()
@@ -4784,9 +4784,9 @@ class TestUtenzeEOrari(Base):
         vid = self.abbina()
         self.c.post("/admin/aziende/concessionaria", data={"azione": "utente", "nome": "Giulia Vendite",
                                                           "email": "giulia@t.it", "ruolo": "venditore",
-                                                          "password": "vendite12"})
+                                                          "password": "Xchiave-V12!"})
         self.c.post("/logout")
-        self.c.post("/login", data={"email": "giulia@t.it", "password": "vendite12"})
+        self.c.post("/login", data={"email": "giulia@t.it", "password": "Xchiave-V12!"})
         self.assertEqual(self.c.get(f"/veicolo/{vid}").status_code, 200)              # vede
         self.assertEqual(self.c.get(f"/veicolo/{vid}/modifica").status_code, 403)     # non cambia i dati
         self.assertEqual(self.c.get("/ddt/multiplo").status_code, 403)
@@ -4895,7 +4895,7 @@ class TestFunzioniPerConcessionaria(Base):
         self.app.config.update(POSTA_ATTIVA=False, GESTORI="admin@t.it")
         self.c.post("/piattaforma/1/entra")  # il gestore apre la vista della sua concessionaria
         with self.app.app_context():
-            org2 = servizi.crea_organizzazione("Altra Auto S.r.l.", "admin@altra.it", "password2")
+            org2 = servizi.crea_organizzazione("Altra Auto S.r.l.", "admin@altra.it", "Xpassword2!")
             db.session.commit()
             self.org2 = org2.id
 
@@ -4952,7 +4952,7 @@ class TestConsoleGetvingo(Base):
         self.app.config.update(POSTA_ATTIVA=False, GESTORI="console@getvingo.com,admin@t.it")
         with self.app.app_context():
             from getvingo import console
-            org2 = servizi.crea_organizzazione("Altra Auto S.r.l.", "admin@altra.it", "password2")
+            org2 = servizi.crea_organizzazione("Altra Auto S.r.l.", "admin@altra.it", "Xpassword2!")
             self.org2 = org2.id
             piatt = console.piattaforma_org()
             g.org_id = piatt.id
@@ -4965,7 +4965,7 @@ class TestConsoleGetvingo(Base):
     def entra(self, chi):
         email = "console@getvingo.com" if chi == "console" else (chi if "@" in chi else f"{chi}@t.it")
         self.c.post("/logout")
-        self.c.post("/login", data={"email": email, "password": "password2" if chi == "admin@altra.it" else "pw"})
+        self.c.post("/login", data={"email": email, "password": "Xpassword2!" if chi == "admin@altra.it" else "pw"})
         if chi == "admin":
             self.c.post("/piattaforma/1/entra")  # gestore con una concessionaria: apre la sua vista
 
@@ -5024,7 +5024,7 @@ class TestConsoleGetvingo(Base):
         self.assertIn("Piazzalista", self.c.get("/admin/aziende/concessionaria").get_data(as_text=True))
         # backoffice ha già 1 account: il secondo non si crea
         self.c.post("/admin/aziende/concessionaria", data={"azione": "utente", "nome": "Nuovo", "email": "nuovo@t.it",
-                                                          "ruolo": "backoffice", "password": "password9"})
+                                                          "ruolo": "backoffice", "password": "Xpassword9!"})
         with self.app.app_context():
             self.assertIsNone(Utente.query.filter_by(email="nuovo@t.it").first())
         # danni spenti solo per il backoffice
@@ -5108,7 +5108,7 @@ class TestConsoleVendite(TestConsoleGetvingo):
         # il dealer non può creare un account di una mansione non compresa
         self.entra("admin")
         self.c.post("/admin/aziende/concessionaria", data={"azione": "utente", "nome": "Uff", "email": "uff2@t.it",
-                                                          "ruolo": "backoffice", "password": "password9"})
+                                                          "ruolo": "backoffice", "password": "Xpassword9!"})
         with self.app.app_context():
             self.assertIsNone(Utente.query.filter_by(email="uff2@t.it").first())
 
@@ -5199,7 +5199,7 @@ class TestPacchettiEDealerGetvingo(TestConsoleGetvingo):
 
     def test_file_e_dealer_getvingo(self):
         with self.app.app_context():
-            org = servizi.crea_organizzazione("Dealer Getvingo", "prove@getvingo.com", "password9")
+            org = servizi.crea_organizzazione("Dealer Getvingo", "prove@getvingo.com", "Xpassword9!")
             oid = org.id
             db.session.commit()
         carte = lambda: self.c.get("/piattaforma/clienti?fase=tutti").get_data(as_text=True).split('class="cs-carte"')[1]  # noqa: E731
@@ -5426,7 +5426,7 @@ class TestConsoleRichieste3Dicembre(TestConsoleGetvingo):
             from getvingo import console
             demo = console.demo_getvingo()
             demo_id, prima = demo.id, Veicolo.query.filter_by(org_id=demo.id).execution_options(tutte_le_organizzazioni=True).count()
-            temp = servizi.crea_organizzazione("Demo Rossi Auto", "demo@rossi.it", "password9")
+            temp = servizi.crea_organizzazione("Demo Rossi Auto", "demo@rossi.it", "Xpassword9!")
             temp.prova, temp.demo_scade = True, adesso().date() + timedelta(days=5)
             temp_id = temp.id
             db.session.commit()
@@ -5969,7 +5969,7 @@ class TestConsole8Dicembre(TestConsoleGetvingo):
 
     def test_sottomenu_di_demo_analisi_proposte_impostazioni(self):
         with self.app.app_context():
-            servizi.crea_organizzazione("Dealer Getvingo", "prove@getvingo.com", "password9")
+            servizi.crea_organizzazione("Dealer Getvingo", "prove@getvingo.com", "Xpassword9!")
             db.session.commit()
         demo = self.c.get("/piattaforma/prova").get_data(as_text=True)
         self.assertIn("Demo per i clienti", demo)

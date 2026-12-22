@@ -19,7 +19,7 @@ class TestInvitoLink(Base):
 
     def _registra(self, codice, **altro):
         dati = {"nome": "Marco", "cognome": "Bianchi", "email": "marco.bianchi@esempio.it",
-                "nuova": "frase-segreta-1", "conferma": "frase-segreta-1", **altro}
+                "nuova": "Frase-segreta-1", "conferma": "Frase-segreta-1", **altro}
         return self.c.post(f"/invito/{codice}", data=dati)
 
     def test_flusso_completo(self):
@@ -41,7 +41,7 @@ class TestInvitoLink(Base):
         self.c.post("/logout")
         self.assertEqual(self.c.get(f"/invito/{codice}").status_code, 410)
         # poi entra con le sue credenziali
-        r = self.c.post("/login", data={"email": "marco.bianchi@esempio.it", "password": "frase-segreta-1"})
+        r = self.c.post("/login", data={"email": "marco.bianchi@esempio.it", "password": "Frase-segreta-1"})
         self.assertEqual(r.status_code, 302)
 
     def test_controlli(self):
@@ -52,7 +52,7 @@ class TestInvitoLink(Base):
         self.c.post("/logout")
         self.assertIn("già un account", self._registra(codice, email=admin_email).get_data(as_text=True))
         self.assertIn("non coincidono", self._registra(codice, conferma="altra-cosa-2").get_data(as_text=True))
-        self.assertIn("almeno 8", self._registra(codice, nuova="corta", conferma="corta").get_data(as_text=True))
+        self.assertIn("non è abbastanza sicura", self._registra(codice, nuova="corta", conferma="corta").get_data(as_text=True))
         self.assertEqual(self.c.get("/invito/" + "x" * 30).status_code, 410)
         r = self.c.post("/invito", data={"link": "ciao"})
         self.assertIn("invito=1", r.headers["Location"])
@@ -101,8 +101,36 @@ class TestInvitoLinkPartner(Base):
         self.assertIn("da usare", self.c.get(f"/admin/aziende/fornitore/{sid}").get_data(as_text=True))
         self.c.post("/logout")
         r = self.c.post(f"/invito/{codice}", data={"nome": "Luca", "cognome": "Verdi", "email": "luca@carrozzeria.it",
-                                                   "nuova": "frase-segreta-1", "conferma": "frase-segreta-1"})
+                                                   "nuova": "Frase-segreta-1", "conferma": "Frase-segreta-1"})
         self.assertEqual(r.status_code, 302)
         with self.app.app_context():
             u = Utente.query.execution_options(tutte_le_organizzazioni=True).filter_by(email="luca@carrozzeria.it").one()
             self.assertEqual((u.ruolo, u.sede_id), ("fornitore", sid))
+
+
+class TestRegolePassword(Base):
+    def test_regole(self):
+        from getvingo.accessi import controlla_password, password_generata, regole_mancanti
+        self.assertEqual(regole_mancanti("Corta1!"), ["lunga"])
+        self.assertEqual(regole_mancanti("tuttominuscolo1!"), ["maiuscola"])
+        self.assertEqual(regole_mancanti("TUTTOMAIUSCOLO1!"), ["minuscola"])
+        self.assertEqual(regole_mancanti("SenzaNumeri!!"), ["numero"])
+        self.assertEqual(regole_mancanti("SenzaSpeciale12"), ["speciale"])
+        self.assertEqual(regole_mancanti("Mario-Treviso1", email="mario@x.it"), ["personale"])
+        self.assertIsNone(controlla_password("Buona-Chiave-26", "Buona-Chiave-26", "luca@x.it", "Luca Bianchi"))
+        self.assertIn("non coincidono", controlla_password("Buona-Chiave-26", "Altra-Chiave-26"))
+        for _ in range(50):
+            self.assertEqual(regole_mancanti(password_generata()), [])
+
+    def test_invito_rifiuta_password_debole(self):
+        r = self.c.post("/admin/aziende/concessionaria", data={"azione": "invito_link", "ruolo": "venditore"})
+        with self.app.app_context():
+            codice = InvitoLink.query.execution_options(tutte_le_organizzazioni=True).order_by(InvitoLink.id.desc()).first().codice
+        self.c.post("/logout")
+        dati = {"nome": "Anna", "cognome": "Neri", "email": "anna.neri@esempio.it"}
+        r = self.c.post(f"/invito/{codice}", data={**dati, "nuova": "annaneri2026!", "conferma": "annaneri2026!"})
+        self.assertIn("non è abbastanza sicura", r.get_data(as_text=True))
+        r = self.c.post(f"/invito/{codice}", data={**dati, "nuova": "Anna-Neri-2026", "conferma": "Anna-Neri-2026"})
+        self.assertIn("nome o la tua email", r.get_data(as_text=True))
+        r = self.c.post(f"/invito/{codice}", data={**dati, "nuova": "Piazzale-Verde-26", "conferma": "Piazzale-Verde-26"})
+        self.assertEqual(r.status_code, 302)

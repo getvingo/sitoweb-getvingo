@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macro.html" import i, campi_nome, firma_pad, campo_timbro, indietro, campi_indirizzo, campi_fiscali %}
+{% from "_macro.html" import i, campi_nome, firma_pad, campo_timbro, indietro, campi_indirizzo, campi_fiscali, regole_password %}
 {% block contenuto %}
 <div class="titolo-pagina"><div>{{ indietro(url_for('admin.aziende'), 'Utenti e partner') }}<h1>{{ nome }}</h1></div></div>
 
@@ -38,7 +38,7 @@
     <legend>{{ 'Tipologia e accesso' if ruoli|length > 1 else 'Accesso' }}</legend>
     <div class="campi-2">
       {% if ruoli|length > 1 %}<label class="campo"><span>Ruolo</span><select name="ruolo">{% for k, n in ruoli.items() %}<option value="{{ k }}" {{ 'selected' if k == 'backoffice' }}>{{ n }}</option>{% endfor %}</select></label>{% endif %}
-      <label class="campo"><span>Password <span class="tenue">(facoltativa)</span></span><input type="password" name="password" minlength="8" autocomplete="new-password"><small>Consigliato: lasciala vuota. Riceve un invito e sceglie la sua.</small></label>
+      <label class="campo"><span>Password <span class="tenue">(facoltativa)</span></span><input type="password" name="password" minlength="10" autocomplete="new-password" data-password-sicura><small>Consigliato: lasciala vuota. Riceve un invito e sceglie la sua.</small>{{ regole_password() }}</label>
     </div>
   </fieldset>
   <div class="modulo-piede"><button class="btn primario">{{ i('utente', 's') }} Aggiungi e invita</button></div>

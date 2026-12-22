@@ -249,10 +249,8 @@ def cambia_password():
         nuova = request.form.get("nuova", "")
         if not g.utente.verifica_password(request.form.get("attuale", "")):
             flash("La password attuale non è corretta.", "errore")
-        elif len(nuova) < 8:
-            flash("La nuova password deve avere almeno 8 caratteri.", "errore")
-        elif nuova != request.form.get("conferma"):
-            flash("Le due password nuove non coincidono.", "errore")
+        elif accessi.controlla_password(nuova, request.form.get("conferma"), g.utente.email, g.utente.nome):
+            flash(accessi.controlla_password(nuova, request.form.get("conferma"), g.utente.email, g.utente.nome), "errore")
         else:
             g.utente.imposta_password(nuova)
             g.utente.invito_in_attesa = False
@@ -353,10 +351,9 @@ def imposta_password(token):
         return render_template("imposta_password.html", errore=scopo), 410
     if request.method == "POST":
         nuova = request.form.get("nuova", "")
-        if len(nuova) < 8:
-            flash("La password deve avere almeno 8 caratteri.", "errore")
-        elif nuova != request.form.get("conferma"):
-            flash("Le due password non coincidono.", "errore")
+        problema = accessi.controlla_password(nuova, request.form.get("conferma"), u.email, u.nome)
+        if problema:
+            flash(problema, "errore")
         else:
             primo = u.invito_in_attesa
             u.imposta_password(nuova)
@@ -408,10 +405,10 @@ def invito(codice):
             problema = "L'email non sembra giusta: controllala."
         elif Utente.query.execution_options(tutte_le_organizzazioni=True).filter_by(email=email).first():
             problema = "Questa email ha già un account Getvingo: accedi con quella, o usa un'altra email."
-        elif len(nuova) < 8:
-            problema = "La password deve avere almeno 8 caratteri."
-        elif nuova != request.form.get("conferma"):
-            problema = "Le due password non coincidono."
+        elif accessi.controlla_password(nuova, request.form.get("conferma"), email,
+                                        f"{dati['nome']} {dati['cognome']}"):
+            problema = accessi.controlla_password(nuova, request.form.get("conferma"), email,
+                                                  f"{dati['nome']} {dati['cognome']}")
         else:
             g.org_id = org.id  # i controlli sui posti guardano gli account di questa azienda
             if funzioni.base_di(inv.ruolo, org) is None:

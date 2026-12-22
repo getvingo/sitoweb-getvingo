@@ -645,3 +645,12 @@
   {% if email %}<div class="trk-contatto">{{ i('email', 's') }}<a href="mailto:{{ email }}">{{ email }}</a><button type="button" class="trk-copia" data-copia="{{ email }}" aria-label="Copia l'email">{{ i('copia', 's') }}</button></div>{% endif %}
 </div>
 {% endmacro %}
+
+{# 22/12/2026, richiesta di Enrico: regole delle password nuove (accessi.REGOLE_PASSWORD), sotto il campo; si spuntano
+   mentre si scrive (app.js, input[data-password-sicura] nello stesso modulo). Il server ricontrolla sempre. #}
+{% macro regole_password() %}
+<ul class="regole-password" aria-live="polite">
+  {% for chiave, testo in REGOLE_PASSWORD %}<li data-regola="{{ chiave }}"><svg class="icona s" aria-hidden="true"><use href="#i-check"/></svg>{{ testo }}</li>{% endfor %}
+  <li data-regola="personale" class="ok"><svg class="icona s" aria-hidden="true"><use href="#i-check"/></svg>Senza il tuo nome o la tua email</li>
+</ul>
+{% endmacro %}

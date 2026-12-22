@@ -146,7 +146,7 @@ class TestSceltePerDealer(BasePagine):
 
     def test_un_altro_dealer_non_cambia(self):
         with self.app.app_context():
-            org2 = servizi.crea_organizzazione("Altra Auto S.r.l.", "admin@altra.it", "password2").id
+            org2 = servizi.crea_organizzazione("Altra Auto S.r.l.", "admin@altra.it", "Xpassword2!").id
             db.session.commit()
         self.nascondi("preparatore", "danni")
         self.ingresso("preparatore", "stock")
@@ -159,11 +159,11 @@ class TestSceltePerDealer(BasePagine):
         with self.app.app_context():
             g.org_id = org2
             u = Utente(org_id=org2, nome="Prep2", email="prep2@altra.it", ruolo="preparatore")
-            u.imposta_password("password2")
+            u.imposta_password("Xpassword2!")
             db.session.add(u)
             db.session.commit()
         self.c.post("/logout")
-        self.c.post("/login", data={"email": "prep2@altra.it", "password": "password2"})
+        self.c.post("/login", data={"email": "prep2@altra.it", "password": "Xpassword2!"})
         self.c.set_cookie(COOKIE, "pc")
         r = self.c.get("/")
         self.assertEqual(r.status_code, 302)
@@ -384,7 +384,7 @@ class TestConsolePagine(Base):
         self.app.config.update(POSTA_ATTIVA=False, GESTORI="console@getvingo.com,admin@t.it")
         with self.app.app_context():
             from getvingo import console
-            self.org2 = servizi.crea_organizzazione("Altra Auto S.r.l.", "admin@altra.it", "password2").id
+            self.org2 = servizi.crea_organizzazione("Altra Auto S.r.l.", "admin@altra.it", "Xpassword2!").id
             piatt = console.piattaforma_org()
             g.org_id = piatt.id
             u = Utente(org_id=piatt.id, nome="Getvingo", email="console@getvingo.com", ruolo="admin")

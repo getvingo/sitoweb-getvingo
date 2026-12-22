@@ -1789,3 +1789,29 @@ document.addEventListener('click', function (e) {
   b.setAttribute('aria-label', mostra ? 'Nascondi la password' : 'Mostra la password');
   campo.focus();
 });
+
+/* Regole delle password nuove (22/12/2026): la lista sotto il campo (_macro.regole_password) si spunta mentre si scrive.
+   Stesse regole di accessi.regole_mancanti; il server ricontrolla sempre. */
+(function () {
+  function prova(campo) {
+    var modulo = campo.form, lista = modulo && modulo.querySelector('.regole-password');
+    if (!lista) return;
+    var p = campo.value || '', basso = p.toLowerCase(), pezzi = [];
+    var email = modulo.querySelector('input[name="email"]'), nomi = modulo.querySelectorAll('input[name="nome"], input[name="cognome"]');
+    if (email && email.value) pezzi.push(email.value.split('@')[0].toLowerCase());
+    nomi.forEach(function (n) { (n.value || '').toLowerCase().split(/\s+/).forEach(function (x) { pezzi.push(x); }); });
+    var esito = {
+      lunga: p.length >= 10, maiuscola: /[A-ZÀ-Ý]/.test(p), minuscola: /[a-zß-ÿ]/.test(p), numero: /\d/.test(p),
+      speciale: /[^A-Za-zÀ-ÿ0-9\s]/.test(p),
+      personale: !pezzi.some(function (x) { return x.length >= 3 && basso.indexOf(x) !== -1; })
+    };
+    lista.classList.toggle('iniziata', p.length > 0);
+    lista.querySelectorAll('[data-regola]').forEach(function (li) { li.classList.toggle('ok', !!esito[li.dataset.regola]); });
+  }
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (!t.form) return;
+    var campo = t.matches && t.matches('[data-password-sicura]') ? t : t.form.querySelector('[data-password-sicura]');
+    if (campo) prova(campo);
+  });
+})();

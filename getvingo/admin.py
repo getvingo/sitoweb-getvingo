@@ -508,8 +508,9 @@ def _crea_utente(ruolo, sede_id=None):
     if not (_testo("nome") and email):
         flash("Nome ed email sono obbligatori.", "errore")
         return None
-    if password and len(password) < 8:
-        flash("La password deve avere almeno 8 caratteri (oppure lasciala vuota e mandiamo l'invito).", "errore")
+    problema = accessi.controlla_password(password, email=email, nome=_nome_intero()) if password else None
+    if problema:
+        flash(problema + " Oppure lasciala vuota e mandiamo l'invito.", "errore")
         return None
     if Utente.query.filter_by(email=email).execution_options(tutte_le_organizzazioni=True).first():
         flash("Email già registrata.", "errore")
@@ -690,9 +691,7 @@ def utente(utente_id):
         if u.id == g.utente.id or not u.attivo:
             flash("Per il tuo account usa Cambia password; un account disattivato va prima riattivato.", "errore")
             return redirect(url_for("admin.utente", utente_id=u.id))
-        # leggibile a voce: niente 0/O, 1/l/I
-        alfabeto = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-        nuova = "".join(secrets.choice(alfabeto) for _ in range(10))
+        nuova = accessi.password_generata()  # leggibile a voce e con le regole di sicurezza (22/12/2026)
         u.imposta_password(nuova)
         u.invito_in_attesa = False
         db.session.commit()  # gli altri dispositivi di quell'account si scollegano (impronta cambiata)
@@ -738,8 +737,10 @@ def utente(utente_id):
         elif Utente.query.filter(Utente.email == email, Utente.id != u.id) \
                 .execution_options(tutte_le_organizzazioni=True).first():
             flash("Email già usata da un altro utente.", "errore")
-        elif request.form.get("password") and len(request.form["password"]) < 8:
-            flash("La password deve avere almeno 8 caratteri.", "errore")
+        elif request.form.get("password") and accessi.controlla_password(request.form["password"], email=email,
+                                                                         nome=_testo("nome") + " " + _testo("cognome")):
+            flash(accessi.controlla_password(request.form["password"], email=email,
+                                             nome=_testo("nome") + " " + _testo("cognome")), "errore")
         else:
             u.email = email
             u.imposta_nome(_testo("nome"), request.form.get("cognome"))

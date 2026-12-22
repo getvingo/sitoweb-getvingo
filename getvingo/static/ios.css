@@ -2023,12 +2023,12 @@ body:not(.con-barra) .bl-riduci { display: none !important; }
    sono chiari sempre.
    ===================================================================================================== */
 .accesso { position: relative; isolation: isolate; min-height: 100svh; display: grid; place-items: center;
-  padding: var(--sp-10) var(--sp-5); background: #030605 var(--accesso-sfondo) 34% center / cover no-repeat !important; }
+  padding: var(--sp-10) var(--sp-5); background: #030605 var(--accesso-sfondo) 26% center / cover no-repeat !important; }
 /* dal telefono il veicolo nella luce resta al centro, sotto la scheda */
 .accesso::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: linear-gradient(180deg, rgba(3, 6, 5, .35), rgba(3, 6, 5, 0) 30%, rgba(3, 6, 5, 0) 70%, rgba(3, 6, 5, .45)); }
 @media (min-width: 960px) {
-  .accesso { place-items: center end; padding: var(--sp-12) clamp(48px, 8vw, 160px); background-position: 30% center !important; }
+  .accesso { place-items: center end; padding: var(--sp-12) clamp(48px, 17vw, 380px); background-position: 30% center !important; }
   .accesso::before { background: linear-gradient(90deg, rgba(3, 6, 5, 0) 40%, rgba(3, 6, 5, .5)); }
 }
 .accesso-colonna { width: 100%; max-width: 440px; display: grid; gap: var(--sp-6); }
@@ -2036,7 +2036,7 @@ body:not(.con-barra) .bl-riduci { display: none !important; }
 .accesso .marchio { display: flex; justify-content: center; margin: 0; }
 .accesso .marchio img { height: 36px; width: auto; }
 .accesso .scheda { width: 100%; max-width: none; margin: 0 !important; padding: var(--sp-10) var(--sp-8) !important;
-  border: 1.5px solid #00D68F !important;
+  border: 2.5px solid #00D68F !important;
   border-radius: var(--ios-r-grande) !important; background: var(--ios-superficie-alta) !important;
   -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 0 0 4px rgba(0, 214, 143, .14), 0 24px 64px rgba(0, 0, 0, .45) !important; }
 .accesso form > .btn.pieno { width: 100%; min-height: 52px; margin-top: 0; }
@@ -2086,6 +2086,16 @@ body:not(.con-barra) .bl-riduci { display: none !important; }
 .accesso-invito[open] > summary.btn { background: var(--ios-tinta-tenue) !important; }
 .accesso-invito > form { margin-top: var(--sp-4); }
 .accesso-invito .btn.pieno { width: 100%; min-height: 52px; }
+/* 22/12/2026: regole delle password nuove, si spuntano mentre si scrive (app.js) */
+.regole-password { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--sp-1) var(--sp-4);
+  margin: var(--sp-2) 0 var(--sp-4); padding: 0; list-style: none; font-size: var(--ios-t-nota); font-weight: 400; color: var(--ios-testo-2); }
+.regole-password li { display: flex; align-items: center; gap: 6px; }
+.regole-password .icona { width: 14px; height: 14px; flex: none; color: var(--ios-testo-3); opacity: .5; }
+.regole-password li.ok { color: var(--ios-testo); }
+.regole-password li.ok .icona { color: var(--ios-tinta); opacity: 1; }
+.regole-password:not(.iniziata) li.ok { color: var(--ios-testo-2); }
+.regole-password:not(.iniziata) li.ok .icona { color: var(--ios-testo-3); opacity: .5; }
+.campo > .regole-password { margin-bottom: 0; }
 .inviti-link { margin-top: var(--sp-3); }
 .invito-azienda { display: flex; align-items: center; gap: var(--sp-3); margin: 0 0 var(--sp-6); padding: var(--sp-3) var(--sp-4);
   border-radius: var(--ios-r-comando); background: var(--ios-superficie-2); }

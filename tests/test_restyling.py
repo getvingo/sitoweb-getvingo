@@ -133,7 +133,7 @@ class TestConsoleFase2(Base):
             from flask import g
             from getvingo import console, servizi
             from getvingo.models import Utente, db
-            servizi.crea_organizzazione("Altra Auto S.r.l.", "admin@altra.it", "password2")
+            servizi.crea_organizzazione("Altra Auto S.r.l.", "admin@altra.it", "Xpassword2!")
             piatt = console.piattaforma_org()
             g.org_id = piatt.id
             u = Utente(org_id=piatt.id, nome="Getvingo", email="console@getvingo.com", ruolo="admin")
@@ -227,7 +227,7 @@ class TestSicurezzaFase8(_PiuClienti):
         mio = self.c.get("/api/trova?q=golf").get_json()
         self.assertTrue(mio["auto"])
         self.c.post("/logout")
-        self.c.post("/login", data={"email": "admin@altra.it", "password": "password2"})
+        self.c.post("/login", data={"email": "admin@altra.it", "password": "Xpassword2!"})
         for q in ("golf", VIN[-6:], "abcd23", "1/"):
             r = self.c.get("/api/trova?q=" + q).get_json()
             self.assertEqual((r["auto"], r["ddt"], r["adesivi"]), ([], [], []), q)

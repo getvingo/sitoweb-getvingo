@@ -45,9 +45,9 @@ class TestConsoleUtenze(TestConsoleGetvingo):
         with self.app.app_context():
             migrazioni.numera_dealer()
             db.session.commit()
-            demo = servizi.crea_organizzazione("Demo X", "demo@x.it", "password9")
+            demo = servizi.crea_organizzazione("Demo X", "demo@x.it", "Xpassword9!")
             demo.demo_getvingo = True
-            terza = servizi.crea_organizzazione("Terza Auto", "admin@terza.it", "password9")
+            terza = servizi.crea_organizzazione("Terza Auto", "admin@terza.it", "Xpassword9!")
             migrazioni.numera_dealer()
             db.session.commit()
             orgs = Organizzazione.query.execution_options(tutte_le_organizzazioni=True).all()

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macro.html" import i, indietro, campi_nome %}
+{% from "_macro.html" import i, indietro, campi_nome, regole_password %}
 {% block contenuto %}
 <div class="titolo-pagina"><div>{{ indietro(torna) }}<h1>{{ u.nome }}</h1></div></div>
 {# 12/12/2026 notte, richiesta dell'utente: stesso stile del foglio "Nuovo account" (gruppi, due colonne, piede a destra) #}
@@ -22,7 +22,7 @@
       {% else %}
       <div class="campo"><span>Ruolo</span><p class="cs-valore">{{ nome_ruolo(u.tipo) }}</p></div>
       {% endif %}
-      <label class="campo"><span>Nuova password <span class="tenue">(lascia vuoto per non cambiarla)</span></span><input type="password" name="password" minlength="8" autocomplete="new-password"><small>Meglio mandare il link qui sotto: la sceglie lui e tu non la conosci.</small></label>
+      <label class="campo"><span>Nuova password <span class="tenue">(lascia vuoto per non cambiarla)</span></span><input type="password" name="password" minlength="10" autocomplete="new-password" data-password-sicura><small>Meglio mandare il link qui sotto: la sceglie lui e tu non la conosci.</small>{{ regole_password() }}</label>
     </div>
     {% if u.id != g.utente.id %}
     <label class="spunta"><input type="checkbox" name="attivo" value="1" {{ 'checked' if u.attivo }}><span><b>Account attivo</b>: togli la spunta per bloccare l'accesso senza perdere lo storico.</span></label>

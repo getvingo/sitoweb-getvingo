@@ -221,12 +221,12 @@ class TestDealerSeparati(_ConDemo):
             v = Veicolo.query.first()
             cls.vid, cls.modello = v.id, v.modello
             cls.ddt_id = Ddt.query.first().id
-            cls.org2 = servizi.crea_organizzazione("Altra Auto S.r.l.", "admin@altra.it", "password2").id
+            cls.org2 = servizi.crea_organizzazione("Altra Auto S.r.l.", "admin@altra.it", "Xpassword2!").id
             db.session.commit()
 
     def test_l_altro_dealer_non_vede_niente(self):
         c = self.app.test_client()
-        c.post("/login", data={"email": "admin@altra.it", "password": "password2"})
+        c.post("/login", data={"email": "admin@altra.it", "password": "Xpassword2!"})
         c.set_cookie(COOKIE, "pc")
         self.assertEqual(c.get(f"/veicolo/{self.vid}").status_code, 404)
         self.assertEqual(c.get(f"/ddt/{self.ddt_id}").status_code, 404)
