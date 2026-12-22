@@ -27,7 +27,7 @@
 {% block corpo %}
 {% from "_accesso.html" import cornice %}
 {% from "_macro.html" import i %}
-{% call cornice(demo=True) %}
+{% call cornice() %}
       <h1 class="titolo-accesso">Accedi a Getvingo</h1>
       <p class="tenue">Inserisci le credenziali per accedere.</p>
       <form method="post" action="{{ url_for('auth.login', next=request.args.get('next')) if request.args.get('next') else url_for('auth.login') }}">
@@ -44,8 +44,9 @@
         <button class="btn primario pieno">Accedi</button>
       </form>
       {# 22/12/2026: primo accesso con il link d'invito dell'amministratore #}
+      <p class="accesso-oppure"><span>oppure</span></p>
       <details class="accesso-invito"{{ ' open' if request.args.get('invito') }}>
-        <summary>Hai un link d'invito?</summary>
+        <summary class="btn">{{ i('invia', 's') }} Ho un link d'invito</summary>
         <form method="post" action="{{ url_for('auth.invito_incolla') }}">
           <input type="hidden" name="csrf" value="{{ csrf_token() }}">
           <label class="campo"><span>Incolla qui il link che ti ha mandato l'amministratore</span><input name="link" required autocomplete="off" spellcheck="false" placeholder="https://getvingo.com/invito/…"></label>

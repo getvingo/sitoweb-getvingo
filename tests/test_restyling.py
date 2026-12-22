@@ -9,13 +9,14 @@ DEMO = {"concessionaria": "Autosalone Rossi", "nome": "Mario Rossi", "email": "m
 
 
 class TestAccesso(Base):
-    def test_accesso_con_link_alla_demo(self):
+    def test_accesso_senza_link_alla_demo(self):
+        # 22/12/2026, richiesta di Enrico: tolto "Non hai un account? Richiedi una demo" dall'accesso (la pagina resta)
         self.c.post("/logout")
         for url in ("/", "/login"):
             pagina = self.c.get(url).get_data(as_text=True)
-            self.assertIn("Richiedi una demo", pagina)
-            self.assertIn('href="/richiedi-demo"', pagina)
+            self.assertNotIn('href="/richiedi-demo"', pagina)
             self.assertIn("Password dimenticata?", pagina)
+            self.assertIn("Ho un link d'invito", pagina)
 
     def test_torna_all_accesso_porta_alla_pagina_principale(self):
         self.c.post("/logout")

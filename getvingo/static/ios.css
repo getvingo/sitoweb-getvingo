@@ -2035,10 +2035,11 @@ body:not(.con-barra) .bl-riduci { display: none !important; }
 .accesso-colonna.largo { max-width: 560px; }
 .accesso .marchio { display: flex; justify-content: center; margin: 0; }
 .accesso .marchio img { height: 36px; width: auto; }
-.accesso .scheda { margin: 0 !important; padding: var(--sp-10) var(--sp-8) var(--sp-8) !important; border: 0 !important;
+.accesso .scheda { width: 100%; max-width: none; margin: 0 !important; padding: var(--sp-10) var(--sp-8) !important;
+  border: 1.5px solid #00D68F !important;
   border-radius: var(--ios-r-grande) !important; background: var(--ios-superficie-alta) !important;
-  -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 24px 64px rgba(0, 0, 0, .45), 0 0 0 .5px rgba(0, 0, 0, .2) !important; }
-.accesso form > .btn.pieno { width: 100%; min-height: 52px; margin-top: var(--sp-2); }
+  -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 0 0 4px rgba(0, 214, 143, .14), 0 24px 64px rgba(0, 0, 0, .45) !important; }
+.accesso form > .btn.pieno { width: 100%; min-height: 52px; margin-top: 0; }
 .accesso .titolo-accesso { margin: 0 0 var(--sp-2); font-size: var(--ios-t-1); font-weight: 700; letter-spacing: -.01em; text-align: center; }
 .accesso .titolo-accesso + .tenue { margin: 0 0 var(--sp-8); text-align: center; color: var(--ios-testo-2); }
 .accesso .scheda > .tenue { margin: 0 0 var(--sp-6); }
@@ -2052,11 +2053,11 @@ body:not(.con-barra) .bl-riduci { display: none !important; }
 .accesso .mostra-password .icona { width: 22px; height: 22px; }
 .accesso .mostra-password[aria-pressed="false"] .icona:last-child,
 .accesso .mostra-password[aria-pressed="true"] .icona:first-child { display: none; }
-.accesso-dimenticata { margin: calc(-1 * var(--sp-2)) 0 var(--sp-4); text-align: right; font-size: var(--ios-t-sotto); }
+.accesso-dimenticata { margin: calc(-1 * var(--sp-2)) 0 var(--sp-4); display: flex; justify-content: flex-end; font-size: var(--ios-t-sotto); }
 .accesso-dimenticata a { display: inline-flex; align-items: center; min-height: 40px; font-weight: 500; color: var(--ios-tinta); }
 .accesso-demo { margin: var(--sp-6) 0 0; text-align: center; font-size: var(--ios-t-sotto); color: var(--ios-testo-2); }
 .accesso-demo a { font-weight: 600; color: var(--ios-tinta); }
-.accesso-piede { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-1) var(--sp-4); margin: 0; text-align: center;
+.accesso-piede { display: flex; flex-wrap: wrap; justify-content: center; width: 100%; gap: var(--sp-1) var(--sp-4); margin: 0; text-align: center;
   font-size: var(--ios-t-nota); color: rgba(255, 255, 255, .78); }
 .accesso-piede a { color: rgba(255, 255, 255, .78); text-decoration: underline; text-underline-offset: 2px; }
 .accesso-piede a:hover { color: #fff; }
@@ -2065,7 +2066,7 @@ body:not(.con-barra) .bl-riduci { display: none !important; }
 @media (max-width: 480px) {
   .accesso { padding: var(--sp-8) var(--sp-5); }
   .accesso .campi-2 { grid-template-columns: 1fr; }
-  .accesso .scheda { padding: var(--sp-8) var(--sp-5) var(--sp-6) !important; }
+  .accesso .scheda { padding: var(--sp-8) var(--sp-5) !important; }
   .accesso .titolo-accesso { font-size: var(--ios-t-2); }
   .accesso .titolo-accesso + .tenue { margin-bottom: var(--sp-6); }
 }
@@ -2075,12 +2076,16 @@ body:not(.con-barra) .bl-riduci { display: none !important; }
 .accesso .consenso input { width: 22px; height: 22px; min-height: 0; flex: none; margin: 0; accent-color: var(--ios-tinta); }
 /* 22/12/2026: link d'invito. Nell'accesso "Hai un link d'invito?" ripiegato sotto il pulsante; nella pagina dell'invito
    il riquadro con l'azienda e il ruolo già scelti dall'amministratore. */
-.accesso-invito { margin: var(--sp-4) 0 0; border-top: 1px solid var(--ios-separatore); padding-top: var(--sp-2); }
-.accesso-invito > summary { display: flex; align-items: center; justify-content: center; min-height: 40px; cursor: pointer; list-style: none;
-  font-size: var(--ios-t-sotto); font-weight: 600; color: var(--ios-tinta); }
-.accesso-invito > summary::-webkit-details-marker { display: none; }
-.accesso-invito > form { margin-top: var(--sp-2); }
-.accesso-invito .btn.pieno { width: 100%; }
+.accesso-oppure { display: flex; align-items: center; gap: var(--sp-3); margin: var(--sp-6) 0; font-size: var(--ios-t-nota); color: var(--ios-testo-2); }
+.accesso-oppure::before, .accesso-oppure::after { content: ""; flex: 1; height: 1px; background: var(--ios-separatore); }
+.accesso-invito { margin: 0; }
+.accesso-invito > summary.btn { display: flex; align-items: center; justify-content: center; gap: var(--sp-2); width: 100%; min-height: 52px;
+  list-style: none; cursor: pointer; background: var(--ios-riempimento) !important; color: var(--ios-testo) !important; border: 0 !important; }
+.accesso-invito > summary.btn::-webkit-details-marker { display: none; }
+.accesso-invito > summary .icona { color: var(--ios-tinta); }
+.accesso-invito[open] > summary.btn { background: var(--ios-tinta-tenue) !important; }
+.accesso-invito > form { margin-top: var(--sp-4); }
+.accesso-invito .btn.pieno { width: 100%; min-height: 52px; }
 .inviti-link { margin-top: var(--sp-3); }
 .invito-azienda { display: flex; align-items: center; gap: var(--sp-3); margin: 0 0 var(--sp-6); padding: var(--sp-3) var(--sp-4);
   border-radius: var(--ios-r-comando); background: var(--ios-superficie-2); }
