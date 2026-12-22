@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i %}
+{% from "_accesso.html" import cornice %}
+{% block titolo %}Crea il tuo account · Getvingo{% endblock %}
+{% block corpo %}
+{# 22/12/2026, richiesta di Enrico: primo accesso con il link d'invito dell'amministratore (auth.invito). Ruolo e azienda
+   sono già scelti; qui nome, cognome, email e password. Poi si entra sempre con email e password. #}
+{% call cornice() %}
+  {% if errore %}
+    <h1 class="titolo-accesso">Invito non valido</h1>
+    <div class="avviso errore">{{ errore }}</div>
+    <p class="link-accesso"><a class="btn torna-indietro" href="{{ url_for('main.home') }}">{{ i('indietro', 's') }} Torna all'accesso</a></p>
+  {% else %}
+    <h1 class="titolo-accesso">Crea il tuo account</h1>
+    <p class="tenue">Completa i tuoi dati e scegli la password.</p>
+    <div class="invito-azienda">
+      <span class="invito-azienda-sigla" aria-hidden="true">{{ org.nome|iniziali }}</span>
+      <div><b>{{ inv.sede.nome if inv.sede else org.nome }}</b>
+        <span>{{ nome_ruolo(inv.ruolo, org) }}{% if inv.sede %} per {{ org.nome }}{% endif %}</span></div>
+    </div>
+    <form method="post" data-una-volta>
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <div class="campi-2">
+        <label class="campo"><span>Nome</span><input name="nome" value="{{ dati.nome }}" required maxlength="60" autocomplete="given-name" autofocus></label>
+        <label class="campo"><span>Cognome</span><input name="cognome" value="{{ dati.cognome }}" required maxlength="80" autocomplete="family-name"></label>
+      </div>
+      <label class="campo"><span>Email</span><input type="email" name="email" value="{{ dati.email }}" required maxlength="200" autocomplete="username"><small>La userai per accedere.</small></label>
+      <div class="campo campo-password">
+        <label for="password-nuova">Password</label>
+        <div class="campo-password-riga">
+          <input id="password-nuova" type="password" name="nuova" required minlength="8" autocomplete="new-password">
+          <button type="button" class="mostra-password" data-mostra-password aria-label="Mostra la password" aria-pressed="false">{{ i('occhio') }}{{ i('occhio-no') }}</button>
+        </div>
+        <small>Almeno 8 caratteri. Meglio una frase che ricordi facilmente.</small>
+      </div>
+      <label class="campo"><span>Ripeti la password</span><input type="password" name="conferma" required minlength="8" autocomplete="new-password"></label>
+      <button class="btn primario pieno">Crea l'account ed entra</button>
+    </form>
+    <p class="accesso-demo">Hai già un account? <a href="{{ url_for('main.home') }}">Accedi</a></p>
+  {% endif %}
+{% endcall %}
+{% endblock %}

@@ -2073,6 +2073,21 @@ body:not(.con-barra) .bl-riduci { display: none !important; }
 .accesso .consenso { display: flex; gap: var(--sp-3); align-items: flex-start; margin: 0 0 var(--sp-6); font-size: var(--ios-t-nota);
   line-height: 1.45; color: var(--ios-testo-2); }
 .accesso .consenso input { width: 22px; height: 22px; min-height: 0; flex: none; margin: 0; accent-color: var(--ios-tinta); }
+/* 22/12/2026: link d'invito. Nell'accesso "Hai un link d'invito?" ripiegato sotto il pulsante; nella pagina dell'invito
+   il riquadro con l'azienda e il ruolo già scelti dall'amministratore. */
+.accesso-invito { margin: var(--sp-4) 0 0; border-top: 1px solid var(--ios-separatore); padding-top: var(--sp-2); }
+.accesso-invito > summary { display: flex; align-items: center; justify-content: center; min-height: 40px; cursor: pointer; list-style: none;
+  font-size: var(--ios-t-sotto); font-weight: 600; color: var(--ios-tinta); }
+.accesso-invito > summary::-webkit-details-marker { display: none; }
+.accesso-invito > form { margin-top: var(--sp-2); }
+.accesso-invito .btn.pieno { width: 100%; }
+.inviti-link { margin-top: var(--sp-3); }
+.invito-azienda { display: flex; align-items: center; gap: var(--sp-3); margin: 0 0 var(--sp-6); padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--ios-r-comando); background: var(--ios-superficie-2); }
+.invito-azienda-sigla { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: var(--ios-r-s);
+  background: var(--ios-tinta-tenue); color: var(--ios-tinta); font-weight: 700; font-size: var(--ios-t-nota); }
+.invito-azienda b { display: block; font-size: var(--ios-t-callout); }
+.invito-azienda span:not(.invito-azienda-sigla) { display: block; font-size: var(--ios-t-nota); color: var(--ios-testo-2); }
 .campo-trappola { position: absolute !important; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 .accesso-fatto { text-align: center; }
 .accesso-spunta { display: inline-grid; place-items: center; width: 56px; height: 56px; margin-bottom: var(--sp-4); border-radius: 50%;

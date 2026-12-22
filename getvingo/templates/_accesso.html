@@ -1,6 +1,6 @@
 {# Cornice delle pagine senza accesso (login, recupero password, scelta della password, Richiedi una demo) #}
 {# 22/12/2026, richiesta di Enrico (riferimento: pagina con immagine a tutto schermo e scheda bianca a destra):
-   sfondo static/accesso-sfondo.svg (capannone, portone nella luce verde, veicolo al suo posto con la tratta),
+   sfondo static/accesso-sfondo.svg (dal 22/12 sera: mappa scura con il tragitto e il veicolo localizzato),
    logo in negativo sopra la scheda, scheda piena (niente vetro, design v2). Stili nel blocco 8 di ios.css.
    largo = moduli più lunghi (Richiedi una demo); demo = in fondo alla scheda "Non hai un account? Richiedi una demo" #}
 {% macro cornice(largo=False, demo=False) %}
@@ -14,7 +14,7 @@
       {{ caller() }}
       {% if demo %}<p class="accesso-demo">Non hai un account? <a href="{{ url_for('auth.richiedi_demo') }}">Richiedi una demo</a></p>{% endif %}
     </div>
-    <p class="accesso-piede"><span>Ogni auto, sempre al suo posto.</span><a href="{{ url_for('auth.privacy') }}">Informativa privacy</a></p>
+    <p class="accesso-piede"><a href="{{ url_for('auth.privacy') }}">Informativa privacy</a></p>
   </div>
 </div>
 {% endmacro %}

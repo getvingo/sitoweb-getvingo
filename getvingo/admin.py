@@ -12,7 +12,7 @@ from . import vin as vin_mod
 from .auth import ruolo_richiesto
 from datetime import datetime, timedelta
 
-from .models import AccessoSupporto, RichiestaAccesso, Azienda, CatalogoAuto, GiornoChiuso, Sede, Tag, Utente, Veicolo, Vettore, adesso, db
+from .models import AccessoSupporto, RichiestaAccesso, Azienda, CatalogoAuto, GiornoChiuso, InvitoLink, Sede, Tag, Utente, Veicolo, Vettore, adesso, db
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 
@@ -536,6 +536,35 @@ def _crea_utente(ruolo, sede_id=None):
     return _esito_link(u, "invito")
 
 
+def _inviti_link(sede_id=None):
+    """22/12/2026: link d'invito ancora validi del gruppo (concessionaria se sede_id è None, altrimenti quel partner)."""
+    q = InvitoLink.query.filter(InvitoLink.usato_at.is_(None), InvitoLink.annullato_at.is_(None),
+                                InvitoLink.scade_at > adesso())
+    q = q.filter(InvitoLink.sede_id == sede_id) if sede_id else q.filter(InvitoLink.sede_id.is_(None))
+    return q.order_by(InvitoLink.creato_at.desc()).all()
+
+
+def _azione_invito_link(ruolo, sede_id=None):
+    """Crea o annulla un link d'invito dal gruppo. Ritorna la pagina col link appena creato, oppure None."""
+    org = g.utente.organizzazione
+    if request.form.get("azione") == "annulla_link":
+        inv = InvitoLink.query.filter_by(id=request.form.get("invito_id", type=int), sede_id=sede_id).first()
+        if inv and inv.valido:
+            inv.annullato_at = adesso()
+            db.session.commit()
+            flash("Link d'invito annullato: non si può più usare.", "ok")
+        return None
+    pieno = funzioni.controlla_posti(org, ruolo)
+    if pieno:
+        flash(pieno, "errore")
+        return None
+    inv = accessi.crea_invito_link(org, ruolo, sede_id, _testo("nota"), g.utente.nome)
+    db.session.commit()
+    torna = url_for("admin.gruppo_fornitore", sede_id=sede_id) if sede_id else url_for("admin.gruppo_concessionaria")
+    return render_template("admin/invito_link.html", inv=inv, link=accessi.link_invito(inv), torna=torna,
+                           giorni=accessi.GIORNI_INVITO_LINK)
+
+
 def _esito_link(u, scopo):
     """Manda il link (invito o nuova password) e mostra cosa è successo, con il link da copiare
     se l'email non è partita o non è configurata."""
@@ -574,6 +603,11 @@ def gruppo_concessionaria():
             esito = _crea_utente(ruolo)
             if esito is not None:
                 return esito
+        elif request.form.get("azione") in ("invito_link", "annulla_link"):
+            ruolo = request.form.get("ruolo") if request.form.get("ruolo") in _ruoli_interni() else "backoffice"
+            esito = _azione_invito_link(ruolo)
+            if esito is not None:
+                return esito
         else:
             a.ragione_sociale, a.indirizzo, a.piva = _testo("ragione_sociale"), _testo("indirizzo"), _testo("piva")
             firma = servizi.firma_valida(request.form.get("firma"))
@@ -588,7 +622,7 @@ def gruppo_concessionaria():
         return redirect(url_for("admin.gruppo_concessionaria"))
     utenti = sorted((u for u in Utente.query.all() if u.interno and not u.eliminato), key=lambda u: (u.supporto, u.nome))
     return render_template("admin/gruppo.html", tipo="concessionaria", nome=a.ragione_sociale or "Concessionaria",
-                           dati=a, utenti=utenti, ruoli=_ruoli_interni())
+                           dati=a, utenti=utenti, ruoli=_ruoli_interni(), inviti=_inviti_link())
 
 
 @bp.route("/aziende/fornitore/<int:sede_id>", methods=["GET", "POST"])
@@ -614,6 +648,10 @@ def gruppo_fornitore(sede_id):
             esito = _crea_utente("fornitore", sede.id)
             if esito is not None:
                 return esito
+        elif request.form.get("azione") in ("invito_link", "annulla_link"):
+            esito = _azione_invito_link("fornitore", sede.id)
+            if esito is not None:
+                return esito
         else:
             try:
                 sede.nome = _testo("ragione_sociale") or sede.nome
@@ -634,7 +672,7 @@ def gruppo_fornitore(sede_id):
         return redirect(url_for("admin.gruppo_fornitore", sede_id=sede.id))
     return render_template("admin/gruppo.html", tipo="fornitore", nome=sede.nome, dati=sede,
                            utenti=sorted((u for u in sede.utenti if not u.eliminato), key=lambda u: u.nome),
-                           ruoli={"fornitore": funzioni.nome_ruolo("fornitore")})
+                           ruoli={"fornitore": funzioni.nome_ruolo("fornitore")}, inviti=_inviti_link(sede.id))
 
 
 @bp.route("/utenti/<int:utente_id>", methods=["GET", "POST"])

@@ -45,6 +45,35 @@
 </form>
 </details>
 
+{# 22/12/2026, richiesta di Enrico: link d'invito con il ruolo già scelto. Chi lo riceve scrive i suoi dati e sceglie la password #}
+<details class="ripiega" style="margin-top:var(--sp-3)"{{ ' open' if inviti }}><summary>+ Crea un link d'invito{{ ' · ' ~ inviti|length ~ ' da usare' if inviti }}</summary>
+<form method="post" class="scheda modulo" data-una-volta>
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="invito_link">
+  <p class="tenue" style="margin-top:0">Scegli il ruolo e manda il link alla persona: lo apre o lo incolla nella pagina di accesso, scrive nome, cognome ed email, sceglie la password ed entra in {{ nome }}. Vale una volta sola per 7 giorni.</p>
+  <div class="campi-2">
+    {% if ruoli|length > 1 %}<label class="campo"><span>Ruolo</span><select name="ruolo">{% for k, n in ruoli.items() %}<option value="{{ k }}" {{ 'selected' if k == 'backoffice' }}>{{ n }}</option>{% endfor %}</select></label>
+    {% else %}<p class="campo-fisso"><span>Ruolo</span><b>{{ ruoli.values()|first }}</b></p>{% endif %}
+    <label class="campo"><span>Per chi è <span class="tenue">(facoltativo)</span></span><input name="nota" maxlength="120" placeholder="Es. Marco, nuovo in officina"><small>Solo per te, per ricordare a chi l'hai mandato.</small></label>
+  </div>
+  <div class="modulo-piede"><button class="btn primario">{{ i('invia', 's') }} Crea il link</button></div>
+</form>
+{% if inviti %}
+<div class="lista inviti-link">
+  {% for inv in inviti %}
+  <div class="voce">
+    <span class="avatar">{{ i('invia', 's') }}</span>
+    <div class="corpo"><h3>{{ inv.nota or nome_ruolo(inv.ruolo) }}</h3>
+      <div class="tenue piccolo">{{ nome_ruolo(inv.ruolo) }} · creato {{ inv.creato_at|da_quanto }}{{ ' da ' ~ inv.creato_da if inv.creato_da }} · scade il {{ inv.scade_at.strftime('%d/%m/%Y') }}</div></div>
+    <form method="post" onsubmit="return confirm('Annullare questo link d\'invito?')">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="annulla_link"><input type="hidden" name="invito_id" value="{{ inv.id }}">
+      <button class="btn piccolo">Annulla</button>
+    </form>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+</details>
+
 {% if tipo == 'concessionaria' %}
 <a class="voce" href="{{ url_for('admin.azienda') }}" style="margin-top:var(--sp-4)">{{ i('doc') }}<div class="corpo"><h3>Dati e firma della concessionaria</h3><div class="tenue piccolo">Ragione sociale, P. IVA e firma del mittente sui DDT: in Gestione → Dati aziendali</div></div>{{ i('freccia', 's') }}</a>
 {% else %}

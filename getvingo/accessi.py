@@ -93,3 +93,54 @@ def nuovo_utente_invitato(nome, email, ruolo, sede_id=None):
     u.imposta_password(password_provvisoria())
     db.session.add(u)
     return u
+
+
+# ---------------------------------------------------------------- link d'invito con il ruolo (22/12/2026)
+# Diverso dall'invito personale qui sopra: l'account non esiste ancora. L'amministratore sceglie il ruolo (e il partner),
+# chi riceve il link scrive i suoi dati e sceglie la password. Il codice è casuale e salvato (InvitoLink).
+GIORNI_INVITO_LINK = 7
+
+
+def crea_invito_link(org, ruolo, sede_id=None, nota="", creato_da=""):
+    from datetime import timedelta
+    from .models import InvitoLink, adesso
+    inv = InvitoLink(org_id=org.id, codice=secrets.token_urlsafe(24), ruolo=ruolo, sede_id=sede_id,
+                     nota=(nota or "").strip()[:120], creato_da=creato_da or "",
+                     scade_at=adesso() + timedelta(days=GIORNI_INVITO_LINK))
+    db.session.add(inv)
+    return inv
+
+
+def link_invito(inv):
+    percorso = url_for("auth.invito", codice=inv.codice)
+    base = (current_app.config.get("BASE_URL") or "").rstrip("/")
+    return base + percorso if base else url_for("auth.invito", codice=inv.codice, _external=True)
+
+
+def codice_da_testo(testo):
+    """Il codice dell'invito da quello che si incolla: il link intero (anche con spazi o testo attorno) o il solo codice."""
+    import re
+    testo = (testo or "").strip()
+    trovato = re.search(r"/invito/([A-Za-z0-9_-]{20,64})", testo)
+    if trovato:
+        return trovato.group(1)
+    return testo if re.fullmatch(r"[A-Za-z0-9_-]{20,64}", testo) else ""
+
+
+def leggi_invito(codice):
+    """(invito, None) se si può usare; altrimenti (None, motivo da mostrare)."""
+    from .models import InvitoLink
+    inv = InvitoLink.query.execution_options(tutte_le_organizzazioni=True).filter_by(codice=codice or "").first()
+    if inv is None:
+        return None, "Il link d'invito non è valido: controlla di averlo copiato tutto."
+    if inv.usato_at:
+        return None, "Questo link d'invito è già stato usato. Se l'account è tuo, accedi con email e password."
+    if inv.annullato_at:
+        return None, "Questo link d'invito è stato annullato: chiedine uno nuovo all'amministratore della tua azienda."
+    if not inv.valido:
+        return None, "Il link d'invito è scaduto: chiedine uno nuovo all'amministratore della tua azienda."
+    if not inv.organizzazione.attiva:
+        return None, "L'accesso della tua azienda a Getvingo è sospeso: contatta Getvingo."
+    if inv.sede_id and (inv.sede is None or getattr(inv.sede, "eliminata", False)):
+        return None, "Il partner di questo invito non c'è più: chiedi un nuovo link all'amministratore."
+    return inv, None

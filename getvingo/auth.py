@@ -371,6 +371,71 @@ def imposta_password(token):
     return render_template("imposta_password.html", u=u, scopo=scopo)
 
 
+
+@bp.route("/invito", methods=["POST"])
+def invito_incolla():
+    """22/12/2026: nella pagina di accesso "Hai un link d'invito?": si incolla il link (o il solo codice) e si va avanti."""
+    codice = accessi.codice_da_testo(request.form.get("link"))
+    if not codice:
+        flash("Incolla il link d'invito intero che ti ha mandato l'amministratore.", "errore")
+        return redirect(url_for("auth.login", invito=1))
+    return redirect(url_for("auth.invito", codice=codice))
+
+
+@bp.route("/invito/<codice>", methods=["GET", "POST"])
+def invito(codice):
+    """22/12/2026, richiesta di Enrico: primo accesso con il link d'invito dell'amministratore. Il ruolo e l'azienda
+    li ha già scelti lui; qui si scrivono nome, cognome ed email, si sceglie la password e si entra. Poi si accede
+    sempre con quelle credenziali. Limite: 8 tentativi ogni 15 minuti per indirizzo."""
+    from . import funzioni
+    inv, errore = accessi.leggi_invito(codice)
+    if inv is None:
+        return render_template("invito.html", errore=errore), 410
+    org = inv.organizzazione
+    dati = {k: (request.form.get(k) or "").strip() for k in ("nome", "cognome", "email")}
+    if request.method == "POST":
+        chiave_ip = "invito-ip:" + (request.remote_addr or "")
+        if _bloccato(chiave_ip):
+            flash("Troppi tentativi: riprova tra 15 minuti.", "errore")
+            return render_template("invito.html", inv=inv, org=org, dati=dati), 429
+        _fallito(chiave_ip)
+        email = dati["email"].lower()
+        nuova = request.form.get("nuova", "")
+        problema = None
+        if not (dati["nome"] and dati["cognome"] and email):
+            problema = "Scrivi nome, cognome ed email."
+        elif "@" not in email or "." not in email.rsplit("@", 1)[-1] or len(email) > 200:
+            problema = "L'email non sembra giusta: controllala."
+        elif Utente.query.execution_options(tutte_le_organizzazioni=True).filter_by(email=email).first():
+            problema = "Questa email ha già un account Getvingo: accedi con quella, o usa un'altra email."
+        elif len(nuova) < 8:
+            problema = "La password deve avere almeno 8 caratteri."
+        elif nuova != request.form.get("conferma"):
+            problema = "Le due password non coincidono."
+        else:
+            g.org_id = org.id  # i controlli sui posti guardano gli account di questa azienda
+            if funzioni.base_di(inv.ruolo, org) is None:
+                problema = "Il ruolo di questo invito non esiste più: chiedi un nuovo link all'amministratore."
+            else:
+                problema = funzioni.controlla_posti(org, inv.ruolo)
+            g.org_id = None
+        if problema:
+            flash(problema, "errore")
+            return render_template("invito.html", inv=inv, org=org, dati=dati)
+        u = Utente(org_id=org.id, email=email, ruolo=funzioni.base_di(inv.ruolo, org), sede_id=inv.sede_id)
+        u.imposta_nome(dati["nome"], dati["cognome"])
+        funzioni.applica_tipologia(u, inv.ruolo, org)
+        u.imposta_password(nuova)
+        db.session.add(u)
+        db.session.flush()
+        inv.usato_at, inv.utente_id = adesso(), u.id
+        db.session.commit()
+        _falliti.pop(chiave_ip, None)
+        _entra(u)
+        flash(f"Benvenuto in Getvingo, {u.nome_proprio or u.nome}. Da ora entri con la tua email e questa password.", "ok")
+        return redirect(url_for("main.home"))
+    return render_template("invito.html", inv=inv, org=org, dati=dati)
+
 @bp.route("/robots.txt")
 def robots():
     sito = current_app.config["SITO_URL"]

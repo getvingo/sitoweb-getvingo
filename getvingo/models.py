@@ -1457,6 +1457,32 @@ class AzioneGestore(db.Model):
     cliente = db.relationship("Organizzazione")
 
 
+
+class InvitoLink(PerOrganizzazione, db.Model):
+    """22/12/2026, richiesta di Enrico: link d'invito creato dall'amministratore con il ruolo già scelto (e il partner,
+    per i Partner lavorazioni). Chi lo riceve lo apre o lo incolla nella pagina di accesso, scrive nome, cognome ed
+    email, sceglie la password ed entra: l'account nasce dentro l'azienda dell'invito, mai in un'altra. Vale una volta
+    sola e scade dopo accessi.GIORNI_INVITO_LINK giorni; l'amministratore può annullarlo prima."""
+    __tablename__ = "invito_link"
+    id = db.Column(db.Integer, primary_key=True)
+    codice = db.Column(db.String(64), unique=True, nullable=False, index=True)
+    ruolo = db.Column(db.String(20), nullable=False)      # tipologia (chiave di funzioni: base o "t1"…)
+    sede_id = db.Column(db.Integer, db.ForeignKey("sede.id"))  # solo Partner lavorazioni: il partner per cui lavora
+    nota = db.Column(db.String(120), default="")          # per chi è, scritto dall'amministratore (facoltativo)
+    creato_da = db.Column(db.String(200), default="")
+    creato_at = db.Column(db.DateTime, nullable=False, default=adesso)
+    scade_at = db.Column(db.DateTime, nullable=False)
+    usato_at = db.Column(db.DateTime)
+    utente_id = db.Column(db.Integer)                     # l'account nato dall'invito
+    annullato_at = db.Column(db.DateTime)
+
+    sede = db.relationship("Sede")
+    organizzazione = db.relationship("Organizzazione")
+
+    @property
+    def valido(self):
+        return self.usato_at is None and self.annullato_at is None and self.scade_at > adesso()
+
 def assistenza_aperta(org):
     """Il gestore può entrare: consenso fisso del cliente oppure una richiesta approvata e non scaduta."""
     if org.assistenza_consentita or org.demo_valida or org.di_test:  # 03/12/2026: senza consenso solo demo e test

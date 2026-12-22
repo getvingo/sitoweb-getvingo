@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i, indietro %}
+{% block titolo %}Link d'invito · Getvingo{% endblock %}
+{% block contenuto %}
+{# 22/12/2026, richiesta di Enrico: il link appena creato, da copiare o mandare su WhatsApp #}
+{{ indietro(torna) }}
+<div class="titolo-pagina"><div><div class="sopratitolo">{{ nome_ruolo(inv.ruolo) }}{{ ' · ' ~ inv.sede.nome if inv.sede }}</div>
+  <h1>Link d'invito{{ ' per ' ~ inv.nota if inv.nota }}</h1></div></div>
+
+<div class="scheda link-invito">
+  <span class="etichetta">Link d'invito · {{ nome_ruolo(inv.ruolo) }}</span>
+  <input id="link-invito" class="input-link" value="{{ link }}" readonly aria-label="Link d'invito">
+  <div class="azioni-link">
+    <button type="button" class="btn" data-copia-campo="#link-invito">{{ i('copia', 's') }} Copia il link</button>
+    <a class="btn" href="https://wa.me/?text={{ ('Ciao, ecco il link per creare il tuo account Getvingo: ' ~ link)|urlencode }}" target="_blank" rel="noopener">{{ i('chat', 's') }} Manda su WhatsApp</a>
+  </div>
+  <p class="tenue piccolo" style="margin-bottom:0">Chi lo apre (o lo incolla in "Hai un link d'invito?" nella pagina di accesso) scrive nome, cognome ed email, sceglie la password ed entra come {{ nome_ruolo(inv.ruolo) }}. Vale {{ giorni }} giorni e una volta sola: mandalo solo alla persona giusta. Se serve, lo annulli da Utenti e partner.</p>
+</div>
+<a class="btn primario pieno" href="{{ torna }}">{{ i('check') }} Fatto</a>
+{% endblock %}
+{% block script %}
+<script>
+  document.querySelectorAll('[data-copia-campo]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var campo = document.querySelector(b.dataset.copiaCampo);
+      var fatto = function () { b.lastChild.textContent = ' Copiato'; };
+      if (navigator.clipboard) navigator.clipboard.writeText(campo.value).then(fatto, function () { campo.select(); });
+      else { campo.select(); document.execCommand('copy'); fatto(); }
+    });
+  });
+</script>
+{% endblock %}
