@@ -5,6 +5,8 @@
    largo = moduli più lunghi (Richiedi una demo); demo = in fondo alla scheda "Non hai un account? Richiedi una demo" #}
 {% macro cornice(largo=False, demo=False) %}
 <div class="accesso" style="--accesso-sfondo: url('{{ url_for('static', filename='accesso-sfondo.svg', v=versione_statici) }}')">
+  {# 22/12/2026 sera: da computer il logo grande a sinistra, sopra la grafica #}
+  <div class="accesso-marchio-grande" aria-hidden="true"><img src="{{ url_for('static', filename='logo-negativo.svg') }}" alt=""></div>
   <div class="accesso-colonna{{ ' largo' if largo }}">
     <div class="marchio"><img src="{{ url_for('static', filename='logo-negativo.svg') }}" alt="Getvingo"></div>
     <div class="scheda">

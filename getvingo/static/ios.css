@@ -2028,9 +2028,16 @@ body:not(.con-barra) .bl-riduci { display: none !important; }
 .accesso::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: linear-gradient(180deg, rgba(3, 6, 5, .35), rgba(3, 6, 5, 0) 30%, rgba(3, 6, 5, 0) 70%, rgba(3, 6, 5, .45)); }
 @media (min-width: 960px) {
-  .accesso { place-items: center end; padding: var(--sp-12) clamp(48px, 17vw, 380px); background-position: 30% center !important; }
+  /* 22/12/2026 sera: logo grande a sinistra sopra la grafica, scheda a metà strada fra le due posizioni di prima */
+  .accesso { grid-template-columns: minmax(0, 1fr) auto; place-items: center; gap: var(--sp-12);
+    padding: var(--sp-12) clamp(48px, 12.5vw, 270px) var(--sp-12) clamp(48px, 7vw, 140px); background-position: center !important; }
+  .accesso-colonna { justify-self: end; }
+  .accesso-marchio-grande { display: block !important; justify-self: start; align-self: start; padding-top: var(--sp-4); }
+  .accesso-marchio-grande img { display: block; width: clamp(280px, 30vw, 520px); height: auto; filter: drop-shadow(0 8px 32px rgba(0, 0, 0, .55)); }
+  .accesso .accesso-colonna > .marchio { display: none; }
   .accesso::before { background: linear-gradient(90deg, rgba(3, 6, 5, 0) 40%, rgba(3, 6, 5, .5)); }
 }
+.accesso-marchio-grande { display: none; }
 .accesso-colonna { width: 100%; max-width: 440px; display: grid; gap: var(--sp-6); }
 .accesso-colonna.largo { max-width: 560px; }
 .accesso .marchio { display: flex; justify-content: center; margin: 0; }
@@ -2040,6 +2047,7 @@ body:not(.con-barra) .bl-riduci { display: none !important; }
   border-radius: var(--ios-r-grande) !important; background: var(--ios-superficie-alta) !important;
   -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 0 0 4px rgba(0, 214, 143, .14), 0 24px 64px rgba(0, 0, 0, .45) !important; }
 .accesso form > .btn.pieno { width: 100%; min-height: 52px; margin-top: 0; }
+.accesso .titolo-accesso:last-child, .accesso .titolo-accesso:has(+ form) { margin-bottom: var(--sp-8); }
 .accesso .titolo-accesso { margin: 0 0 var(--sp-2); font-size: var(--ios-t-1); font-weight: 700; letter-spacing: -.01em; text-align: center; }
 .accesso .titolo-accesso + .tenue { margin: 0 0 var(--sp-8); text-align: center; color: var(--ios-testo-2); }
 .accesso .scheda > .tenue { margin: 0 0 var(--sp-6); }

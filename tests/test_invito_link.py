@@ -80,8 +80,8 @@ class TestInvitoLink(Base):
     def test_accesso_mostra_il_campo(self):
         self.c.post("/logout")
         pagina = self.c.get("/").get_data(as_text=True)
-        self.assertIn("Ho un link d'invito", pagina)
-        self.assertIn("Inserisci le credenziali per accedere.", pagina)
+        self.assertIn("Accedi con link d'invito", pagina)
+        self.assertIn("Bentornato", pagina)
         self.assertNotIn("Ogni auto, sempre al suo posto.", pagina)
 
 

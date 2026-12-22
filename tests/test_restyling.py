@@ -16,7 +16,7 @@ class TestAccesso(Base):
             pagina = self.c.get(url).get_data(as_text=True)
             self.assertNotIn('href="/richiedi-demo"', pagina)
             self.assertIn("Password dimenticata?", pagina)
-            self.assertIn("Ho un link d'invito", pagina)
+            self.assertIn("Accedi con link d'invito", pagina)
 
     def test_torna_all_accesso_porta_alla_pagina_principale(self):
         self.c.post("/logout")
