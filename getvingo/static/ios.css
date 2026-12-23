@@ -3031,8 +3031,9 @@ html.esterno .bl-menu a.attivo::after { animation: none; }
 }
 /* tolta la grafica del piazzale in fondo alla barra (21.1) */
 body.con-barra .barra-laterale::before, body.con-barra .barra-laterale::after { content: none !important; display: none !important; }
-/* Movimentazioni e preparazioni: le due viste sotto il titolo, sullo stesso bordo del contenuto */
-.y-box > .y-viste { margin: 0 var(--sp-5) var(--sp-4); width: max-content; max-width: calc(100% - 2 * var(--sp-5)); }
-.y-punto-barra { width: 120px; margin-bottom: var(--sp-1); }
-.y-stato.y-ritardo { background: color-mix(in srgb, var(--ios-arancio) 16%, transparent); color: var(--arancio-testo, #A8560A); }
-:where([data-tema="scuro"]) .y-stato.y-ritardo { background: rgba(255, 159, 10, .18); color: #FFB340; }
+/* Veicoli da ritirare oggi: barra come le altre due (finiti prima = magenta pieno, finiti oggi = magenta tenue,
+   finiscono oggi = senape della lavorazione) */
+.y-barra .rit-prima, .y-legenda i.rit-prima { background: var(--st-ritiro); }
+.y-barra .rit-oggi, .y-legenda i.rit-oggi { background: color-mix(in srgb, var(--st-ritiro) 45%, var(--ios-superficie)); }
+.y-barra .rit-fin, .y-legenda i.rit-fin { background: var(--st-lavoro); }
+.y-testa-dx { display: flex; align-items: center; gap: var(--sp-3); }

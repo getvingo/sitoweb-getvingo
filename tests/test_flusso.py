@@ -3478,16 +3478,17 @@ class TestQui(Base):
 
 
 class TestDaFareSoloLeMie(Base):
-    """15/11/2026: "Solo le mie" di base per tutti (admin compreso), a sinistra di "Tutte"."""
+    """"Solo le mie" a sinistra di "Tutte". 23/12/2026: un solo filtro per tutta la Home (?mie=), di base per mansione."""
     def test_vista_iniziale_per_mansione(self):
-        # 22/11/2026, Home B1: amministratore e resp. commerciale partono da "Tutte", le altre mansioni da "Solo le mie"
-        home = self.c.get("/").get_data(as_text=True)  # admin
+        # amministratore e preparatore partono da "Tutte", le altre mansioni da "Solo le mie"
+        home = self.c.get("/?panoramica=1").get_data(as_text=True)  # admin
         # 14/12/2026, rifacimento fase 8 (axe): i link del segmentato usano aria-current, non aria-pressed
-        self.assertIn('amie=0" aria-current="true">Tutte', home)
+        self.assertIn('mie=0" aria-current="true">Tutte', home)
         self.assertLess(home.index(">Solo le mie<"), home.index(">Tutte<"))
+        self.assertEqual(home.count('aria-label="Quali attività"'), 1)
         self.entra("autista")
-        self.assertIn('amie=1" aria-current="true">Solo le mie', self.c.get("/").get_data(as_text=True))
-        self.assertIn('amie=0" aria-current="true">Tutte', self.c.get("/?amie=0").get_data(as_text=True))
+        self.assertIn('mie=1" aria-current="true">Solo le mie', self.c.get("/?panoramica=1").get_data(as_text=True))
+        self.assertIn('mie=0" aria-current="true">Tutte', self.c.get("/?panoramica=1&mie=0").get_data(as_text=True))
 
 
 class TestControlliDellaSera(Base):

@@ -298,9 +298,10 @@ def _eventi_calendario(dal, al, tipi=("preparazione", "lavorazione")):
     oggi, ora = adesso().date(), adesso()
     out = []
 
-    def aggiungi(giorno, at, tipo, stato, v, cosa, orario, url):
+    def aggiungi(giorno, at, tipo, stato, v, cosa, orario, url, m=None):
         if dal <= giorno <= al:
-            out.append({"data": giorno, "at": at, "tipo": tipo, "stato": stato, "v": v, "cosa": cosa, "ora": orario, "url": url})
+            out.append({"data": giorno, "at": at, "tipo": tipo, "stato": stato, "v": v, "cosa": cosa, "ora": orario, "url": url,
+                        "m": m})
 
     if "preparazione" in tipi and funzioni.del_dealer("preparazione"):
         for p in Preparazione.query.filter(Preparazione.pronta_entro_at.isnot(None)):
@@ -338,6 +339,18 @@ def _eventi_calendario(dal, al, tipi=("preparazione", "lavorazione")):
                      (v.cliente_nome or "cliente da indicare") + (f" · {v.consegna_sede.nome}" if v.consegna_sede else "")
                      + ("" if v.da_consegnare else " · non ancora pronta"),
                      q.strftime("%H:%M"), url_for("main.veicolo", veicolo_id=v.id) + "#consegna")
+    if "ritiro" in tipi:  # 23/12/2026: ritiri programmati (DDT predisposti), uno per DDT anche se multiplo
+        visti = set()
+        for m in (Movimento.query.join(Ddt, Movimento.ddt_id == Ddt.id)
+                  .filter(Ddt.annullato_at.is_(None), Movimento.stato == "predisposto", Movimento.ritiro_entro_at.isnot(None))):
+            if m.ddt_id in visti:
+                continue
+            visti.add(m.ddt_id)
+            q = m.ritiro_entro_at
+            aggiungi(q.date(), q, "ritiro", "ritardo" if m.oltre_orario else "previsto", m.veicolo,
+                     f"{m.da_sede.nome if m.da_sede else '—'} → {m.a_sede.nome if m.a_sede else '—'}"
+                     + (f" · {m.assegnato_a.nome}" if m.assegnato_a else " · da assegnare"),
+                     q.strftime("%H:%M"), url_for("main.ddt_dettaglio", ddt_id=m.ddt_id), m=m)
     ordine = {"ritardo": 0, "anticipo": 1, "previsto": 2}
     out.sort(key=lambda e: (e["data"], ordine[e["stato"]], e["tipo"] != "preparazione", e["at"]))
     return out
@@ -547,8 +560,8 @@ def _da_fare_home(gruppi, attivi, per_veicolo=False, ids=None):
     if per_veicolo:
         return voci
     tutte = list(voci.values())
-    # di base "Solo le mie" per tutti, admin compreso (15/11/2026); "Tutte" con ?mie=0
-    mie = request.args.get("mie") != "0"
+    # 23/12/2026: lo stesso "Solo le mie · Tutte" di tutta la Home (_solo_mie_home)
+    mie = _solo_mie_home()
     elenco = [x for x in tutte if x["mia"]] if mie else tutte
     fasce = [(k, titolo, icona, [x for x in elenco if x["fascia"] == k]) for k, titolo, icona in FASCE_DA_FARE]
     return fasce, {"tutte": len(tutte), "mie": sum(1 for x in tutte if x["mia"]), "mostrate": len(elenco)}, mie
@@ -712,6 +725,37 @@ def sollecito_pagina(mov_id):
     return render_template("sollecito.html", m=mov, v=v, solleciti=solleciti, aperto=mov.sollecito_aperto)
 
 
+def _solo_mie_home():
+    """23/12/2026: un solo "Solo le mie · Tutte" per la Home da computer (?mie=1 / ?mie=0). Di base per mansione,
+    come era l'agenda dal 22/11/2026: amministratore e preparatore partono da "Tutte", le altre da "Solo le mie"."""
+    from . import dashboard
+    arg = request.args.get("mie")
+    return arg == "1" if arg in ("0", "1") else g.utente.ruolo not in dashboard.RUOLI_TUTTO
+
+
+def _evento_mio(e):
+    """Calendario della Home con "Solo le mie" (23/12/2026): stesse regole di Da fare. Per persona: veicolo che vendo,
+    ritiro assegnato a me, lavorazione portata o predisposta da me, passo di preparazione fatto da me; per mansione:
+    Preparatore → preparazioni, Consegne → ritiri e consegne, Backoffice e Resp. commerciale → lavorazioni e consegne."""
+    from . import dashboard
+    io, ruolo, v, tipo = g.utente.id, g.utente.ruolo, e["v"], e["tipo"]
+    if v.venditore_id == io:
+        return True
+    per_mansione = {"preparatore": ("preparazione",), "consegne": ("ritiro", "consegna"),
+                    "backoffice": ("lavorazione", "consegna"), "resp_commerciale": ("lavorazione", "consegna")}
+    if tipo in per_mansione.get(ruolo, ()):
+        return True
+    if tipo == "ritiro" and e.get("m") is not None:
+        return dashboard._mio_movimento(e["m"], io)
+    if tipo == "lavorazione":
+        m = v.arrivo_qui
+        return bool(m) and dashboard._mio_movimento(m, io)
+    if tipo == "preparazione":
+        p = v.preparazione_attiva
+        return bool(p) and any(f.utente_id == io for f in p.fasi)
+    return False
+
+
 @bp.route("/")
 @login_richiesto
 def home():
@@ -730,12 +774,11 @@ def home():
     # 13/12/2026 sera, richiesta dell'utente: scelta una sede (o un piazzale) TUTTA la Home mostra solo i suoi dati
     ids = dashboard.sedi_filtro(sede_id)
     attivi = dashboard.attive(ids)
-    periodo = request.args.get("periodo") if request.args.get("periodo") in ("oggi", "domani", "7") else "oggi"
-    # agenda: "amie" (Solo le mie / Tutte); "mie" resta al Da fare per urgenza in cima, come nella Home di prima
-    mie_arg = request.args.get("amie")
-    solo_mie = (mie_arg == "1") if mie_arg in ("0", "1") else g.utente.ruolo not in dashboard.RUOLI_TUTTO
-    finestre = {"oggi": (oggi, oggi), "domani": (oggi + timedelta(days=1),) * 2, "7": (oggi, oggi + timedelta(days=6))}
-    agende = {k: dashboard.agenda(*d, sede_id=ids, solo_mie=solo_mie) for k, d in finestre.items()}
+    # 23/12/2026, richiesta di Enrico ("informazioni doppie e troppe scelte"): un solo "Solo le mie · Tutte" per tutta
+    # la Home (Da fare, movimentazioni di oggi, calendario; ?mie=0 / ?mie=1, di base per mansione: _solo_mie_home).
+    # Le movimentazioni sono solo quelle di oggi: i giorni dopo stanno nel calendario della settimana.
+    solo_mie = _solo_mie_home()
+    agenda_oggi = [x for x in dashboard.agenda(oggi, oggi, sede_id=ids, solo_mie=solo_mie) if x["tipo"] != "preparazione"]
     try:
         cal_dal = date.fromisoformat(request.args.get("dal", ""))
     except ValueError:
@@ -743,10 +786,12 @@ def home():
         # sabato e domenica scorrendo di lato
         cal_dal = oggi - timedelta(days=oggi.weekday()) if oggi.weekday() < 5 else oggi + timedelta(days=7 - oggi.weekday())
     cal_giorni = [cal_dal + timedelta(days=k) for k in range(7)]
-    tipi_cal = ("preparazione", "lavorazione") + (("consegna",) if g.utente.puo("fissare_consegne") else ())
-    # 24/11/2026 (controllo doppioni): i ritardi stanno solo in "Da fare", come dal telefono
+    tipi_cal = ("preparazione", "lavorazione", "ritiro") + (("consegna",) if g.utente.puo("fissare_consegne") else ())
+    # 24/11/2026 (controllo doppioni): i ritardi stanno solo in "Da fare", come dal telefono.
+    # 23/12/2026: i ritiri di oggi sono già in "Movimentazioni di oggi": nel calendario solo dai giorni dopo
     eventi = [e for e in _eventi_calendario(cal_giorni[0], cal_giorni[-1], tipi_cal) if e["stato"] != "ritardo"
-              and dashboard.della_sede(e["v"], ids)]
+              and dashboard.della_sede(e["v"], ids) and not (e["tipo"] == "ritiro" and e["data"] <= oggi)
+              and (not solo_mie or _evento_mio(e))]
     calendario = [(d, [e for e in eventi if e["data"] == d]) for d in cal_giorni]
     # 23/11/2026, richiesta dell'utente: dal telefono il calendario di lavorazioni e preparazioni per chi ne ha
     # diritto, e per Consegne (e chi fissa le consegne) anche le consegne fissate. Da oggi ai 6 giorni dopo.
@@ -768,16 +813,12 @@ def home():
     # 14/12/2026, richiesta dell'utente: dal telefono niente dashboard, nemmeno per l'amministratore (prima, dal
     # 04/12/2026, poteva scegliere "Per te" o "Dashboard"): solo la home essenziale, la dashboard resta da computer
     return render_template(
-        "home.html", da_fare=da_fare, totale_da_fare=totale_da_fare, solo_mie_fare=mie_fare,
+        "home.html", da_fare=da_fare, totale_da_fare=totale_da_fare,
         REPARTI_DA_FARE=REPARTI_DA_FARE, danni=danni, pronte_oggi=pronte_oggi,
         ora=adesso(), data_lunga=dashboard.data_lunga(oggi), sede_id=sede_id,
         sedi=Sede.query.filter_by(attiva=True, tipo="propria").filter(Sede.sede_legale.isnot(True)).order_by(Sede.nome).all(),
-        giornata=dashboard.giornata(ids), in_corso=dashboard.in_corso(ids, solo_mie),
-        vista_ag="corso" if request.args.get("vista") == "corso" else "mov", marche=marche, n_marche=n_marche, n_attivi=len(attivi),
-        periodo=periodo, solo_mie=solo_mie,
-        # 23/12/2026, richiesta di Enrico: le preparazioni passano nella vista "in corso", qui solo le movimentazioni
-        agenda=[x for x in agende[periodo] if x["tipo"] != "preparazione"],
-        conta_agenda={k: sum(1 for x in v if x["tipo"] != "preparazione") for k, v in agende.items()},
+        giornata=dashboard.giornata(ids), marche=marche, n_marche=n_marche, n_attivi=len(attivi),
+        solo_mie=solo_mie, agenda=agenda_oggi,
         calendario=calendario, cal_dal=cal_dal, giorni_brevi=dashboard.GIORNI_BREVI, mesi=dashboard.MESI,
         piazzali=dashboard.piazzali(attivi, ids), registro=dashboard.registro_oggi(ids=ids), fornitori=dashboard.fornitori_30(ids),
         compiti=dashboard.compiti_telefono(), timedelta=timedelta, calendario_tel=calendario_tel, tipi_tel=tipi_tel)

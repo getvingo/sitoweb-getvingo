@@ -278,45 +278,6 @@ def giornata(sede_id=None):
                        "finite_oggi": finite_oggi, "finiscono_oggi": finiscono_oggi, "ritardo": ritardo}}
 
 
-def in_corso(sede_id=None, solo_mie=False):
-    """23/12/2026, richiesta di Enrico: seconda vista di "Movimentazioni e preparazioni" in Home. Tutto ciò che è
-    ancora in corso adesso, senza periodo: preparazioni in sede non finite e lavorazioni dai partner non finite,
-    dalla fine prevista più vicina. stato: "ritardo" · "corso" · "dafare" (preparazione non ancora iniziata)."""
-    ora, io = adesso(), g.utente.id
-    ids = _ids(sede_id)
-    voci = []
-    if funzioni.del_dealer("preparazione"):
-        for p in Preparazione.query.filter(Preparazione.completata_at.is_(None)).all():
-            v = p.veicolo
-            if v.fase != "preparazione" or not della_sede(v, ids):
-                continue
-            if solo_mie and v.venditore_id != io and not any(f.utente_id == io for f in p.fasi):
-                continue
-            fatte = len(p.fasi)
-            stato = "ritardo" if p.pronta_entro_at and p.pronta_entro_at < ora else ("corso" if fatte else "dafare")
-            ultimo = p.fasi_fatte[-1].utente.nome if p.fasi and p.fasi_fatte[-1].utente else "—"
-            voci.append({"fine": p.pronta_entro_at, "attivita": "Preparazione in sede", "passo": p.prossima_fase or "Pronta",
-                         "pct": p.avanzamento, "v": v, "dove": v.sede.nome if v.sede else "—", "chi": ultimo,
-                         "stato": stato, "tipo": "preparazione",
-                         "url": url_for("main.veicolo", veicolo_id=v.id) + "#preparazione"})
-    for sede, elenco in servizi.presso_fornitori():
-        for v, m in elenco:
-            if not (m and m.con_lavorazione) or m.lavorazione_completata_at or not della_sede(v, ids):
-                continue
-            if solo_mie and not _mio_movimento(m, io):
-                continue
-            fine = m.lavorazione_prevista_at
-            pct = None
-            if fine and m.arrivo_at and fine > m.arrivo_at:
-                pct = max(0, min(100, round(100 * (ora - m.arrivo_at) / (fine - m.arrivo_at))))
-            voci.append({"fine": fine, "attivita": m.lavorazione, "passo": "dal partner", "pct": pct, "v": v,
-                         "dove": sede.nome, "chi": sede.nome, "stato": "ritardo" if m.giorni_ritardo else "corso",
-                         "ritardo": m.giorni_ritardo, "tipo": "lavorazione",
-                         "url": url_for("main.veicolo", veicolo_id=v.id)})
-    voci.sort(key=lambda x: (x["fine"] is None, x["fine"] or ora))
-    return voci
-
-
 # ---------------------------------------------------------------- stock
 
 def gruppo(v):
