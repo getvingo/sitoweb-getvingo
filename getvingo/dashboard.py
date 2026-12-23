@@ -2,7 +2,7 @@
 Tutti i numeri della Home da computer, della barra laterale e del telefono del personale, presi dal database.
 Regola: ogni numero dice cosa conta e su quale periodo; niente analisi per singola persona (il registro
 "Chi ha fatto cosa" è un elenco di azioni, senza tempi, medie o confronti)."""
-from collections import Counter, OrderedDict
+from collections import Counter
 from datetime import datetime, time, timedelta
 
 from flask import g, url_for
@@ -255,24 +255,66 @@ def giornata(sede_id=None):
         c = Counter(x["stato"] for x in lista)
         return {"totale": len(lista), "fatto": c["fatto"], "corso": c["corso"], "dafare": c["dafare"]}
 
-    # lavorazioni che finiscono nei prossimi 3 giorni (dal fornitore, lavoro non ancora finito)
-    per_giorno, ritardo = OrderedDict(), 0
-    giorni = [oggi + timedelta(days=k) for k in range(1, 4)]
-    for d in giorni:
-        per_giorno[d] = 0
+    # 23/12/2026, richiesta di Enrico: "Veicoli da ritirare oggi" = lavori finiti dai partner (oggi o nei giorni
+    # scorsi) e veicoli non ancora ritirati, più le lavorazioni che finiscono oggi. Le lavorazioni in ritardo restano
+    # in Da fare: qui solo il numero, accanto.
+    ids = _ids(sede_id)
+    finite_prima = finite_oggi = finiscono_oggi = ritardo = 0
     for _, elenco in servizi.presso_fornitori():
         for v, m in elenco:
-            if not (m and m.con_lavorazione) or m.lavorazione_completata_at or not m.lavorazione_prevista_at:
+            if not (m and m.con_lavorazione) or not della_sede(v, ids):
                 continue
-            if not della_sede(v, _ids(sede_id)):
-                continue
-            if m.giorni_ritardo:
+            if m.lavorazione_completata_at:
+                if m.lavorazione_completata_at.date() < oggi:
+                    finite_prima += 1
+                else:
+                    finite_oggi += 1
+            elif m.giorni_ritardo:
                 ritardo += 1
-            elif m.lavorazione_prevista_at.date() in per_giorno:
-                per_giorno[m.lavorazione_prevista_at.date()] += 1
+            elif m.lavorazione_prevista_at and m.lavorazione_prevista_at.date() == oggi:
+                finiscono_oggi += 1
     return {"mov": conta(mov), "prep": conta(prep),
-            "lav": {"totale": sum(per_giorno.values()), "ritardo": ritardo,
-                    "giorni": [(GIORNI[d.weekday()], n) for d, n in per_giorno.items()]}}
+            "ritiro": {"totale": finite_prima + finite_oggi + finiscono_oggi, "finite_prima": finite_prima,
+                       "finite_oggi": finite_oggi, "finiscono_oggi": finiscono_oggi, "ritardo": ritardo}}
+
+
+def in_corso(sede_id=None, solo_mie=False):
+    """23/12/2026, richiesta di Enrico: seconda vista di "Movimentazioni e preparazioni" in Home. Tutto ciò che è
+    ancora in corso adesso, senza periodo: preparazioni in sede non finite e lavorazioni dai partner non finite,
+    dalla fine prevista più vicina. stato: "ritardo" · "corso" · "dafare" (preparazione non ancora iniziata)."""
+    ora, io = adesso(), g.utente.id
+    ids = _ids(sede_id)
+    voci = []
+    if funzioni.del_dealer("preparazione"):
+        for p in Preparazione.query.filter(Preparazione.completata_at.is_(None)).all():
+            v = p.veicolo
+            if v.fase != "preparazione" or not della_sede(v, ids):
+                continue
+            if solo_mie and v.venditore_id != io and not any(f.utente_id == io for f in p.fasi):
+                continue
+            fatte = len(p.fasi)
+            stato = "ritardo" if p.pronta_entro_at and p.pronta_entro_at < ora else ("corso" if fatte else "dafare")
+            ultimo = p.fasi_fatte[-1].utente.nome if p.fasi and p.fasi_fatte[-1].utente else "—"
+            voci.append({"fine": p.pronta_entro_at, "attivita": "Preparazione in sede", "passo": p.prossima_fase or "Pronta",
+                         "pct": p.avanzamento, "v": v, "dove": v.sede.nome if v.sede else "—", "chi": ultimo,
+                         "stato": stato, "tipo": "preparazione",
+                         "url": url_for("main.veicolo", veicolo_id=v.id) + "#preparazione"})
+    for sede, elenco in servizi.presso_fornitori():
+        for v, m in elenco:
+            if not (m and m.con_lavorazione) or m.lavorazione_completata_at or not della_sede(v, ids):
+                continue
+            if solo_mie and not _mio_movimento(m, io):
+                continue
+            fine = m.lavorazione_prevista_at
+            pct = None
+            if fine and m.arrivo_at and fine > m.arrivo_at:
+                pct = max(0, min(100, round(100 * (ora - m.arrivo_at) / (fine - m.arrivo_at))))
+            voci.append({"fine": fine, "attivita": m.lavorazione, "passo": "dal partner", "pct": pct, "v": v,
+                         "dove": sede.nome, "chi": sede.nome, "stato": "ritardo" if m.giorni_ritardo else "corso",
+                         "ritardo": m.giorni_ritardo, "tipo": "lavorazione",
+                         "url": url_for("main.veicolo", veicolo_id=v.id)})
+    voci.sort(key=lambda x: (x["fine"] is None, x["fine"] or ora))
+    return voci
 
 
 # ---------------------------------------------------------------- stock

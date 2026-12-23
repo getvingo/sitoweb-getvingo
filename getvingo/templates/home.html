@@ -67,7 +67,22 @@
   </header>
   {{ chiedi() }}
 
-  {# 22/11/2026 notte (scelta dell'utente): in cima urgenze e calendario di oggi, con lo stesso disegno del resto #}
+  {# 23/12/2026, richiesta di Enrico: nuovo ordine della Home. 1 · la giornata in una riga (movimentazioni, preparazioni,
+     veicoli da ritirare oggi), sotto i danni da verificare · 2 · Da fare · 3 · Movimentazioni e preparazioni in due
+     viste · 4 · Calendario della settimana, Stock e piazzali, Chi ha fatto cosa #}
+  <div class="y-tre">
+    <div class="y-num"><span class="y-num-t">Movimentazioni di oggi</span>
+      <span class="y-num-n">{{ giornata.mov.totale }} <small>tra trasporti, spostamenti, arrivi e consegne</small></span>{{ barra3(giornata.mov) }}</div>
+    {% if funzione('preparazione') %}<div class="y-num"><span class="y-num-t">Preparazioni di oggi</span>
+      <span class="y-num-n">{{ giornata.prep.totale }} <small>preparazioni da finire oggi</small></span>{{ barra3(giornata.prep) }}</div>{% endif %}
+    {% set r = giornata.ritiro %}
+    <div class="y-num"><span class="y-num-t">Veicoli da ritirare oggi</span>
+      <span class="y-num-n">{{ r.totale }} <small>{{ 'veicolo' if r.totale == 1 else 'veicoli' }} dai partner</small></span>
+      <div class="y-legenda"><span><b>{{ r.finite_prima }}</b> finiti nei giorni scorsi</span><span><b>{{ r.finite_oggi }}</b> finiti oggi</span><span><b>{{ r.finiscono_oggi }}</b> finiscono oggi</span>
+        {% if r.ritardo %}<span class="y-att">{{ r.ritardo }} in ritardo</span>{% endif %}</div>
+      <p class="spiega">Lavori finiti dai partner con il veicolo ancora da loro, più le lavorazioni che finiscono oggi. Le lavorazioni in ritardo sono in Da fare.</p></div>
+  </div>
+
   {% if danni %}{% set bloccanti = danni|selectattr('veicolo.fase', 'in', ['preparazione', 'pronta'])|list %}{% set primo = bloccanti[0] if bloccanti else danni[0] %}
   <a class="y-allerta" href="{{ url_for('main.danni') }}">{{ i('attenzione') }}
     <span><b>{{ danni|length }} {{ 'danno da verificare' if danni|length == 1 else 'danni da verificare' }}{% if bloccanti %} · {{ 'blocca' if bloccanti|length == 1 else 'bloccano' }} {{ bloccanti|length }} {{ 'consegna' if bloccanti|length == 1 else 'consegne' }}{% endif %}</b>
@@ -103,6 +118,68 @@
     </section>
   </div>
 
+  {# 3 · Movimentazioni e preparazioni: due viste (23/12/2026, richiesta di Enrico). "Movimentazioni" = l'agenda dei
+     viaggi del periodo; "in corso" = preparazioni in sede e lavorazioni dai partner non ancora finite, senza periodo #}
+  {% set nome_corso = 'Preparazioni e lavorazioni in corso' if funzione('preparazione') else 'Lavorazioni in corso' %}
+  <section class="y-box" id="movimentazioni">
+    <div class="y-box-testa"><div><h2>{{ 'Movimentazioni e preparazioni' if funzione('preparazione') else 'Movimentazioni e lavorazioni' }}</h2><span>Chi fa cosa, dove e a che punto è{{ ' · solo le tue' if solo_mie }}</span></div>
+      <div class="y-filtri">
+        {% if vista_ag == 'mov' %}
+        <div class="y-segmenti" role="group" aria-label="Periodo">
+          {% for k, nome in (('oggi', 'Oggi'), ('domani', 'Domani'), ('7', 'Prossimi 7 giorni')) %}
+          <a href="{{ url_for('main.home', mie=request.args.get('mie'), periodo=k, sede=sede_id, amie='1' if solo_mie else '0', _anchor='movimentazioni') }}" aria-current="{{ 'true' if periodo == k else 'false' }}">{{ nome }} · {{ conta_agenda[k] }}</a>{% endfor %}
+        </div>
+        {% endif %}
+        <div class="y-segmenti" role="group" aria-label="Quali attività">
+          <a href="{{ url_for('main.home', mie=request.args.get('mie'), periodo=periodo, sede=sede_id, amie='1', vista=vista_ag if vista_ag == 'corso' else none, _anchor='movimentazioni') }}" aria-current="{{ 'true' if solo_mie else 'false' }}">Solo le mie</a>
+          <a href="{{ url_for('main.home', mie=request.args.get('mie'), periodo=periodo, sede=sede_id, amie='0', vista=vista_ag if vista_ag == 'corso' else none, _anchor='movimentazioni') }}" aria-current="{{ 'false' if solo_mie else 'true' }}">Tutte</a>
+        </div>
+      </div></div>
+    <nav class="y-segmenti y-viste" aria-label="Vista">
+      <a href="{{ url_for('main.home', mie=request.args.get('mie'), periodo=periodo, sede=sede_id, amie='1' if solo_mie else '0', _anchor='movimentazioni') }}" aria-current="{{ 'true' if vista_ag == 'mov' else 'false' }}">Movimentazioni · {{ conta_agenda[periodo] }}</a>
+      <a href="{{ url_for('main.home', mie=request.args.get('mie'), periodo=periodo, sede=sede_id, amie='1' if solo_mie else '0', vista='corso', _anchor='movimentazioni') }}" aria-current="{{ 'true' if vista_ag == 'corso' else 'false' }}">{{ nome_corso }} · {{ in_corso|length }}</a>
+    </nav>
+    {% if vista_ag == 'mov' %}
+    <div class="y-scorre"><table class="y-tab y-elenco">
+      <thead><tr><th>Ora</th><th>Attività</th><th>Veicolo</th><th>Da → a</th><th>Chi</th><th>Stato</th></tr></thead>
+      <tbody>
+      {% for x in agenda %}
+      {# 14/12/2026, rifacimento fase 3: in vista le prime 8, le altre con "Mostra tutte" (la Home era lunga 3.600 px) #}
+      <tr data-href="{{ x.url }}" tabindex="0"{% if loop.index > 8 %} data-oltre hidden{% endif %}>
+        <td><span class="y-ora">{% if x.at.date() != ora.date() or periodo == '7' %}{{ giorni_brevi[x.at.weekday()] }} {{ x.at.day }} · {% endif %}{{ x.at.strftime('%H:%M') }}</span><small>{{ x.quando }}</small></td>
+        <td><b>{{ x.attivita }}</b>{% if x.ddt %}<small class="y-mono">DDT {{ x.ddt }}</small>{% endif %}{% if x.nota %}<small class="y-att">{{ x.nota|capitalize }}</small>{% endif %}</td>
+        <td>{{ auto_in_riga(x.v, x.altre) }}</td>
+        <td>{% if x.a and x.a != x.da %}{{ x.da or '—' }} <span class="tenue">→</span> {{ x.a }}{% else %}{{ x.da or x.a or '—' }}{% endif %}</td>
+        <td>{{ x.chi }}</td>
+        <td>{{ stato_att(x.stato) }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="y-vuoto">Nessuna movimentazione {{ {'oggi': 'oggi', 'domani': 'domani', '7': 'nei prossimi 7 giorni'}[periodo] }}{{ ' per te' if solo_mie }}.</td></tr>
+      {% endfor %}
+      </tbody></table></div>
+    {% if agenda|length > 8 %}<button type="button" class="btn piccolo y-mostra-tutte" data-mostra-oltre>Mostra tutte · {{ agenda|length }}</button>{% endif %}
+    {% else %}
+    <div class="y-scorre"><table class="y-tab y-elenco">
+      <thead><tr><th>Fine prevista</th><th>Attività</th><th>Veicolo</th><th>Dove</th><th>A che punto</th><th>Stato</th></tr></thead>
+      <tbody>
+      {% for x in in_corso %}
+      <tr data-href="{{ x.url }}" tabindex="0"{% if loop.index > 8 %} data-oltre hidden{% endif %}>
+        <td>{% if x.fine %}<span class="y-ora">{% if x.fine.date() != ora.date() %}{{ giorni_brevi[x.fine.weekday()] }} {{ x.fine.day }} · {% endif %}{{ x.fine.strftime('%H:%M') }}</span><small>{{ 'pronta entro' if x.tipo == 'preparazione' else 'fine lavori' }}</small>{% else %}<span class="tenue">—</span>{% endif %}</td>
+        <td><b>{{ x.attivita }}</b></td>
+        <td>{{ auto_in_riga(x.v) }}</td>
+        <td>{{ x.dove }}</td>
+        <td>{% if x.pct is not none %}<div class="y-riempi y-punto-barra"><span class="{{ 'att' if x.stato == 'ritardo' }}" style="width:{{ x.pct }}%"></span></div>{% endif %}
+          <small>{% if x.tipo == 'preparazione' %}ora: {{ x.passo|lower }}{{ ' · ultimo passo di ' ~ x.chi if x.chi != '—' }}{% else %}{% if x.stato == 'ritardo' %}tempo previsto superato{% elif x.pct is not none %}{{ x.pct }}% del tempo previsto{% else %}fine non stimata{% endif %}{% endif %}</small></td>
+        <td>{% if x.stato == 'ritardo' %}<span class="y-stato y-ritardo"><i aria-hidden="true"></i>In ritardo{{ ' · ' ~ x.ritardo ~ ' gg' if x.ritardo }}</span>{% else %}{{ stato_att(x.stato) }}{% endif %}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="y-vuoto">Niente in corso{{ ' per te' if solo_mie }}.</td></tr>
+      {% endfor %}
+      </tbody></table></div>
+    {% if in_corso|length > 8 %}<button type="button" class="btn piccolo y-mostra-tutte" data-mostra-oltre>Mostra tutte · {{ in_corso|length }}</button>{% endif %}
+    {% endif %}
+  </section>
+
   {# 5.4 Calendario · prossimi 7 giorni (12/12/2026: solo con la funzione "calendario") #}
   {% if funzione('calendario') %}
   {% set primo, ultimo = calendario[0][0], calendario[-1][0] %}
@@ -128,52 +205,6 @@
     </div>
   </section>
   {% endif %}
-
-  {# sotto: i dati della dashboard #}
-  {# 5.1 La giornata in tre numeri #}
-  <div class="y-tre">
-    <div class="y-num"><span class="y-num-t">Movimentazioni di oggi</span>
-      <span class="y-num-n">{{ giornata.mov.totale }} <small>tra trasporti, spostamenti, arrivi e consegne</small></span>{{ barra3(giornata.mov) }}</div>
-    {% if funzione('preparazione') %}<div class="y-num"><span class="y-num-t">Preparazioni di oggi</span>
-      <span class="y-num-n">{{ giornata.prep.totale }} <small>preparazioni da finire oggi</small></span>{{ barra3(giornata.prep) }}</div>{% endif %}
-    <div class="y-num"><span class="y-num-t">Lavorazioni che finiscono nei prossimi 3 giorni</span>
-      <span class="y-num-n">{{ giornata.lav.totale }} <small>{{ 'veicolo' if giornata.lav.totale == 1 else 'veicoli' }} da ritirare dai partner</small></span>
-      <div class="y-legenda">{% for g_, n in giornata.lav.giorni %}<span><b>{{ n }}</b> {{ g_ }}</span>{% endfor %}
-        {% if giornata.lav.ritardo %}<span class="y-att">{{ giornata.lav.ritardo }} già in ritardo</span>{% endif %}</div></div>
-  </div>
-
-  {# 5.3 Movimentazioni e preparazioni (agenda) #}
-  <section class="y-box">
-    <div class="y-box-testa"><div><h2>{{ 'Movimentazioni e preparazioni' if funzione('preparazione') else 'Movimentazioni' }}</h2><span>Chi fa cosa, dove e a che punto è{{ ' · solo le tue' if solo_mie }}</span></div>
-      <div class="y-filtri">
-        <div class="y-segmenti" role="group" aria-label="Periodo">
-          {% for k, nome in (('oggi', 'Oggi'), ('domani', 'Domani'), ('7', 'Prossimi 7 giorni')) %}
-          <a href="{{ url_for('main.home', mie=request.args.get('mie'), periodo=k, sede=sede_id, amie='1' if solo_mie else '0') }}" aria-current="{{ 'true' if periodo == k else 'false' }}">{{ nome }} · {{ conta_agenda[k] }}</a>{% endfor %}
-        </div>
-        <div class="y-segmenti" role="group" aria-label="Quali attività">
-          <a href="{{ url_for('main.home', mie=request.args.get('mie'), periodo=periodo, sede=sede_id, amie='1') }}" aria-current="{{ 'true' if solo_mie else 'false' }}">Solo le mie</a>
-          <a href="{{ url_for('main.home', mie=request.args.get('mie'), periodo=periodo, sede=sede_id, amie='0') }}" aria-current="{{ 'false' if solo_mie else 'true' }}">Tutte</a>
-        </div>
-      </div></div>
-    <div class="y-scorre"><table class="y-tab y-elenco">
-      <thead><tr><th>Ora</th><th>Attività</th><th>Veicolo</th><th>Da → a</th><th>Chi</th><th>Stato</th></tr></thead>
-      <tbody>
-      {% for x in agenda %}
-      {# 14/12/2026, rifacimento fase 3: in vista le prime 8, le altre con "Mostra tutte" (la Home era lunga 3.600 px) #}
-      <tr data-href="{{ x.url }}" tabindex="0"{% if loop.index > 8 %} data-oltre hidden{% endif %}>
-        <td><span class="y-ora">{% if x.at.date() != ora.date() or periodo == '7' %}{{ giorni_brevi[x.at.weekday()] }} {{ x.at.day }} · {% endif %}{{ x.at.strftime('%H:%M') }}</span><small>{{ x.quando }}</small></td>
-        <td><b>{{ x.attivita }}</b>{% if x.ddt %}<small class="y-mono">DDT {{ x.ddt }}</small>{% endif %}{% if x.nota %}<small class="y-att">{{ x.nota|capitalize }}</small>{% endif %}</td>
-        <td>{{ auto_in_riga(x.v, x.altre) }}</td>
-        <td>{% if x.a and x.a != x.da %}{{ x.da or '—' }} <span class="tenue">→</span> {{ x.a }}{% else %}{{ x.da or x.a or '—' }}{% endif %}</td>
-        <td>{{ x.chi }}</td>
-        <td>{{ stato_att(x.stato) }}</td>
-      </tr>
-      {% else %}
-      <tr><td colspan="6" class="y-vuoto">Nessuna movimentazione{{ ' o preparazione' if funzione('preparazione') }} {{ {'oggi': 'oggi', 'domani': 'domani', '7': 'nei prossimi 7 giorni'}[periodo] }}{{ ' per te' if solo_mie }}.</td></tr>
-      {% endfor %}
-      </tbody></table></div>
-    {% if agenda|length > 8 %}<button type="button" class="btn piccolo y-mostra-tutte" data-mostra-oltre>Mostra tutte · {{ agenda|length }}</button>{% endif %}
-  </section>
 
   {# 5.5 Stock e piazzali + Chi ha fatto cosa #}
   <div class="y-due">

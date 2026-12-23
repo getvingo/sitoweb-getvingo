@@ -11,7 +11,7 @@
     <span class="chiedi-segno" aria-hidden="true">{{ i('brilla') }}</span>
     <label class="nascosto" for="chiedi-{{ 'tel' if compatta else 'pc' }}">{{ 'Chiedi a Getvingo' if ia else 'Cerca' }}</label>
     <input id="chiedi-{{ 'tel' if compatta else 'pc' }}" type="search" enterkeyhint="search" data-chiedi-testo
-           placeholder="{{ 'Chiedi a Getvingo: dov\'è la Tiguan, cosa è fermo in carrozzeria…' if ia else 'Cerca veicoli, telaio, targa, DDT, adesivi' }}"
+           placeholder="{{ 'Chiedi a Getvingo: dov\'è la Tiguan, cosa è fermo in carrozzeria…' if ia else 'Cerca veicoli, telaio, targa, DDT' }}"
            aria-autocomplete="list" aria-expanded="false" spellcheck="false">
     <button type="button" class="chiedi-mic" data-chiedi-mic aria-label="Detta la domanda" hidden>{{ i('mic') }}</button>
     <button type="submit" class="chiedi-vai" aria-label="{{ 'Chiedi' if ia else 'Cerca' }}">{{ i('freccia') }}</button>

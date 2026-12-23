@@ -772,8 +772,12 @@ def home():
         REPARTI_DA_FARE=REPARTI_DA_FARE, danni=danni, pronte_oggi=pronte_oggi,
         ora=adesso(), data_lunga=dashboard.data_lunga(oggi), sede_id=sede_id,
         sedi=Sede.query.filter_by(attiva=True, tipo="propria").filter(Sede.sede_legale.isnot(True)).order_by(Sede.nome).all(),
-        giornata=dashboard.giornata(ids), marche=marche, n_marche=n_marche, n_attivi=len(attivi),
-        periodo=periodo, agenda=agende[periodo], conta_agenda={k: len(v) for k, v in agende.items()}, solo_mie=solo_mie,
+        giornata=dashboard.giornata(ids), in_corso=dashboard.in_corso(ids, solo_mie),
+        vista_ag="corso" if request.args.get("vista") == "corso" else "mov", marche=marche, n_marche=n_marche, n_attivi=len(attivi),
+        periodo=periodo, solo_mie=solo_mie,
+        # 23/12/2026, richiesta di Enrico: le preparazioni passano nella vista "in corso", qui solo le movimentazioni
+        agenda=[x for x in agende[periodo] if x["tipo"] != "preparazione"],
+        conta_agenda={k: sum(1 for x in v if x["tipo"] != "preparazione") for k, v in agende.items()},
         calendario=calendario, cal_dal=cal_dal, giorni_brevi=dashboard.GIORNI_BREVI, mesi=dashboard.MESI,
         piazzali=dashboard.piazzali(attivi, ids), registro=dashboard.registro_oggi(ids=ids), fornitori=dashboard.fornitori_30(ids),
         compiti=dashboard.compiti_telefono(), timedelta=timedelta, calendario_tel=calendario_tel, tipi_tel=tipi_tel)
