@@ -3038,19 +3038,8 @@ body.con-barra .barra-laterale::before, body.con-barra .barra-laterale::after { 
 .y-barra .rit-fin, .y-legenda i.rit-fin { background: var(--st-lavoro); }
 .y-testa-dx { display: flex; align-items: center; gap: var(--sp-3); }
 
-/* ---- 22.1 BETA 23/12/2026: "Chiedi a Getvingo" in fondo alla barra, sopra il profilo (solo pacchetto Max).
-   Pulsante a pillola tinta tenue; con la barra ridotta solo l'icona. Il pannello si apre a destra a tutta altezza. */
-.bl-chiedi { display: none; }
+/* ---- 22.1 BETA 23/12/2026: pannello "Chiedi a Getvingo" a destra a tutta altezza (si apre dal Cerca in cima, 22.3) */
 @media (min-width: 1024px) {
-  body.con-barra .bl-chiedi { display: flex; align-items: center; gap: var(--sp-2); order: 1; margin-top: auto; min-height: 44px;
-    padding: 0 var(--sp-3); border: 0; border-radius: var(--ios-r-pillola); cursor: pointer; font: inherit; font-weight: 600;
-    background: var(--ios-tinta-tenue); color: var(--ios-tinta-testo-tenue, var(--ios-tinta)); }
-  body.con-barra .bl-chiedi:hover { background: color-mix(in srgb, var(--ios-tinta) 22%, var(--ios-superficie)); }
-  body.con-barra .bl-chiedi .icona { width: 20px; height: 20px; flex: none; }
-  body.con-barra .barra-laterale:has(.bl-chiedi) .bl-utente { margin-top: 0 !important; }
-  body.con-barra .barra-laterale:has(.bl-chiedi) .bl-riquadro { margin-top: 0; order: 0; }
-  html.barra-ridotta body.con-barra .bl-chiedi { justify-content: center; padding: 0; width: 44px; align-self: center; }
-  html.barra-ridotta body.con-barra .bl-chiedi span { display: none; }
   dialog.foglio.foglio-chiedi { margin: 0 0 0 auto; width: min(560px, 92vw); height: 100dvh; max-height: 100dvh;
     border-radius: var(--ios-r-grande) 0 0 var(--ios-r-grande) !important; padding: var(--sp-6); overflow: auto; }
   dialog.foglio.foglio-chiedi[open] { display: grid; align-content: start; gap: var(--sp-4); }
@@ -3069,3 +3058,11 @@ body.con-barra .barra-laterale::before, body.con-barra .barra-laterale::after { 
 /* barra in alto dentro una demo: scelta dell'utenza */
 .barra-gestore .barra-come { min-height: 32px; padding: 0 var(--sp-3); border-radius: var(--ios-r-comando); font: inherit; font-size: 13px;
   border: 1px solid var(--bordo); background: var(--ios-superficie); color: var(--ios-testo); max-width: 260px; }
+/* ---- 22.3 BETA 23/12/2026: Cerca in cima alla barra = Chiedi a Getvingo (⌘G); pulsanti delle azioni sotto le risposte */
+@media (min-width: 1024px) {
+  body.con-barra .bl-cerca.bl-chiedi-alto { background: var(--ios-tinta-tenue) !important; color: var(--ios-tinta) !important; font-weight: 600; box-shadow: none !important; }
+  body.con-barra .bl-cerca.bl-chiedi-alto .icona { color: var(--ios-tinta); }
+}
+.foglio-chiedi .foglio-testa h2 { flex: 1; }
+.chiedi-carta.chiedi-azione { background: var(--ios-tinta); color: var(--ios-tinta-testo, #fff); box-shadow: none; }
+.chiedi-carta.chiedi-azione span { color: inherit; opacity: .85; }

@@ -285,25 +285,26 @@ class TestDemoGetvingoBeta(TestConsoleFase2):
         self.c.post("/piattaforma/prova/come", data={"quale": "beta", "ruolo": "admin"})
         home = self.c.get("/?panoramica=1").get_data(as_text=True)
         self.assertNotIn('id="chiedi-pc"', home.split('id="foglio-chiedi"')[0])
-        self.assertIn('class="bl-chiedi', home)
-        self.assertIn("Telaio, targa, DDT o una pagina", home)
+        self.assertIn('bl-chiedi-alto', home)
+        self.assertIn("Chiedi a Getvingo</span><kbd data-tasto-g>", home)  # il Cerca in cima è l'assistente, ⌘G
+        self.assertNotIn("data-apri-palette aria-keyshortcuts", home)
         self.c.post("/piattaforma/torna")
         # Beta con Start: niente assistente
         self.c.post("/piattaforma/prova/dealer/pacchetto", data={"quale": "beta", "piano_id": self.piani["Start"]})
         self.c.post("/piattaforma/prova/come", data={"quale": "beta", "ruolo": "admin"})
-        self.assertNotIn('class="bl-chiedi', self.c.get("/?panoramica=1").get_data(as_text=True))
+        self.assertNotIn('bl-chiedi-alto', self.c.get("/?panoramica=1").get_data(as_text=True))
         self.c.post("/piattaforma/torna")
         # Beta con Max: di nuovo
         self.c.post("/piattaforma/prova/dealer/pacchetto", data={"quale": "beta", "piano_id": self.piani["Max"]})
         self.c.post("/piattaforma/prova/come", data={"quale": "beta", "ruolo": "admin"})
-        self.assertIn('class="bl-chiedi', self.c.get("/?panoramica=1").get_data(as_text=True))
+        self.assertIn('bl-chiedi-alto', self.c.get("/?panoramica=1").get_data(as_text=True))
         self.c.post("/piattaforma/torna")
         # Versione attuale (anche Max): come oggi
         self.c.post("/piattaforma/prova/dealer/pacchetto", data={"piano_id": self.piani["Max"]})
         self.c.post("/piattaforma/prova/come", data={"quale": "dealer", "ruolo": "admin"})
         home = self.c.get("/?panoramica=1").get_data(as_text=True)
         self.assertIn('id="chiedi-pc"', home)
-        self.assertNotIn('class="bl-chiedi', home)
+        self.assertNotIn('bl-chiedi-alto', home)
 
 
 class TestSicurezzaFase8(_PiuClienti):

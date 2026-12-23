@@ -5,6 +5,40 @@
   'use strict';
   function el(tag, cls, testo) { var e = document.createElement(tag); if (cls) e.className = cls; if (testo != null) e.textContent = testo; return e; }
   function csrf() { return window.DOVIN_CSRF || ''; }
+  function pagine() {
+    var visti = {}, out = [];
+    document.querySelectorAll('.barra-laterale .bl-menu a[href], .barra-laterale .bl-tendina a[href]').forEach(function (a) {
+      var t = (a.textContent || '').replace(/\s+/g, ' ').replace(/\d+$/, '').trim(), u = a.getAttribute('href');
+      if (a.hasAttribute('data-fuori-palette') && window.matchMedia('(min-width: 1024px)').matches) return;
+      if (!t || !u || u === '#' || visti[u]) return;
+      visti[u] = 1; out.push({ titolo: t, url: u });
+    });
+    return out;
+  }
+
+  // BETA 23/12/2026: pannello "Chiedi a Getvingo" del Cerca in cima alla barra. ⌘G / Ctrl+G da ogni pagina (anche
+  // ⌘K e "/", che prima aprivano la ricerca); si apre col cursore già nel campo.
+  var foglio = document.getElementById('foglio-chiedi');
+  if (foglio && foglio.showModal) {
+    var mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+    document.querySelectorAll('[data-tasto-g]').forEach(function (k) { k.textContent = mac ? '⌘G' : 'Ctrl G'; });
+    var tasto = foglio.querySelector('.foglio-chiedi-tasto'); if (tasto && !mac) tasto.textContent = 'Ctrl+G da ogni pagina';
+    var apriFoglio = function () {
+      if (!foglio.open) foglio.showModal();
+      setTimeout(function () { var c = foglio.querySelector('[data-chiedi-testo]'); if (c) c.focus(); }, 30);
+    };
+    document.querySelectorAll('[data-apri-dialogo="foglio-chiedi"]').forEach(function (b) { b.addEventListener('click', function () { setTimeout(apriFoglio, 0); }); });
+    document.addEventListener('keydown', function (e) {
+      var k = (e.key || '').toLowerCase();
+      var scrive = e.target && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && (k === 'g' || k === 'k')) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (foglio.open) foglio.close(); else apriFoglio();
+      } else if (k === '/' && !scrive && !document.querySelector('dialog[open]')) {
+        e.preventDefault(); e.stopImmediatePropagation(); apriFoglio();
+      }
+    }, true);
+  }
 
   document.querySelectorAll('[data-chiedi]').forEach(function (box) {
     var ia = box.dataset.ia === '1';
@@ -26,6 +60,14 @@
         chiedi.append(el('b', null, 'Chiedi a Getvingo: «' + q + '»'), el('small', null, 'Invio · risponde con i dati del portale'));
         chiedi.addEventListener('click', function () { domanda(q); });
         veloci.appendChild(chiedi); link.push(chiedi);
+      }
+      // BETA 23/12/2026: anche le pagine della barra laterale (al posto della ricerca ⌘K)
+      if (box.hasAttribute('data-pagine')) {
+        var ql = q.toLowerCase(), pag = pagine().filter(function (p) { return p.titolo.toLowerCase().indexOf(ql) !== -1; }).slice(0, 4);
+        if (pag.length) {
+          veloci.appendChild(el('div', 'chiedi-gruppo', 'Pagine'));
+          pag.forEach(function (p) { var a = el('a', 'chiedi-voce'); a.href = p.url; a.setAttribute('role', 'option'); a.append(el('b', null, p.titolo), el('small', null, 'Pagina')); veloci.appendChild(a); link.push(a); });
+        }
       }
       [['auto', 'Veicoli'], ['ddt', 'DDT'], ['adesivi', 'Adesivi']].forEach(function (gr) {
         var voci = dati[gr[0]] || [];
@@ -71,6 +113,13 @@
     }
     function carte(dati) {
       var c = el('div', 'chiedi-carte');
+      // BETA 23/12/2026: azioni preparate dall'assistente, si confermano nella pagina che si apre
+      (dati.azioni || []).forEach(function (z) {
+        var a = el('a', 'chiedi-carta chiedi-azione'); a.href = z.url;
+        a.append(el('b', null, z.titolo));
+        if (z.sotto) a.appendChild(el('span', null, z.sotto));
+        c.appendChild(a);
+      });
       (dati.veicoli || []).forEach(function (v) {
         var a = el('a', 'chiedi-carta'); a.href = v.url;
         a.append(el('b', null, v.descrizione), el('span', 'chiedi-vin', '…' + v.vin));

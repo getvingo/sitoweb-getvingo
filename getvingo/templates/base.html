@@ -133,7 +133,13 @@
   <button type="button" class="bl-chiudi" data-chiudi-barra aria-label="Chiudi il menu">{{ i('x') }}</button>
   </div>
   {# 14/12/2026, rifacimento fase 2: ricerca ⌘K in ogni pagina #}
+  {% if chiedi_in_barra() %}
+  {# 23/12/2026, BETA (richiesta di Enrico): il Cerca in cima alla barra è l'assistente, per chiedere qualsiasi cosa o
+     farsi preparare un'azione; ⌘G (Ctrl+G) da ogni pagina, ⌘K e "/" aprono lo stesso pannello #}
+  <button type="button" class="bl-cerca bl-chiedi-alto bl-solo-pc" data-apri-dialogo="foglio-chiedi" aria-keyshortcuts="Meta+G Control+G">{{ i('brilla', 's') }}<span>Chiedi a Getvingo</span><kbd data-tasto-g>⌘G</kbd></button>
+  {% else %}
   <button type="button" class="bl-cerca bl-solo-pc" data-apri-palette aria-keyshortcuts="Meta+K Control+K">{{ i('cerca', 's') }}<span>Cerca</span><kbd data-tasto-cmd>⌘K</kbd></button>
+  {% endif %}
   <nav class="bl-menu">
     {% if console %}
     {# 08/12/2026, richiesta dell'utente: la console segue il ciclo del dealer (Proposte, Onboarding, In prova, Attivi e
@@ -219,8 +225,7 @@
   {{ riquadro_barra('Prova', resta_b ~ (' giorno' if resta_b == 1 else ' giorni'), (100 * (tot_b - resta_b) / tot_b)|round|int, 'La prova finisce il ' ~ org_b.prova_fino.strftime('%d/%m/%Y') ~ '.') }}
   {% endif %}
   {% endif %}
-  {# 23/12/2026, BETA (richiesta di Enrico): l'assistente sempre a disposizione in fondo alla barra, solo pacchetto Max #}
-  {% if chiedi_in_barra() %}<button type="button" class="bl-chiedi bl-solo-pc" data-apri-dialogo="foglio-chiedi">{{ i('brilla') }}<span>Chiedi a Getvingo</span></button>{% endif %}
+  {# 23/12/2026, BETA: "Chiedi a Getvingo" prima stava qui in fondo alla barra; ora è il Cerca in cima (richiesta di Enrico) #}
   {# 14/12/2026, richiesta dell'utente: Riduci la barra appena sopra il profilo, a destra dentro la barra #}
   <button type="button" class="bl-riduci" data-riduci-barra aria-label="Riduci la barra">{{ i('barra') }}</button>
   <details class="bl-utente">
@@ -415,7 +420,7 @@
 {% if g.utente %}{% include "_palette.html" %}{% if not g.utente.supporto %}{% include "_benvenuto.html" %}{% endif %}{% endif %}
 {% if chiedi_in_barra() %}
 <dialog class="foglio foglio-chiedi" id="foglio-chiedi" aria-label="Chiedi a Getvingo">
-  <div class="foglio-testa"><h2>Chiedi a Getvingo</h2><button type="button" class="btn-icona" data-chiudi-foglio aria-label="Chiudi">{{ i('x') }}</button></div>
+  <div class="foglio-testa"><h2>Chiedi a Getvingo</h2><span class="tenue foglio-chiedi-tasto">⌘G da ogni pagina</span><button type="button" class="btn-icona" data-chiudi-foglio aria-label="Chiudi">{{ i('x') }}</button></div>
   {% if not ia_disponibile() %}<p class="tenue">L'assistente risponde quando sul server è attiva la sua chiave: per ora qui c'è solo la ricerca veloce.</p>{% endif %}
   {{ chiedi_gv() }}
 </dialog>

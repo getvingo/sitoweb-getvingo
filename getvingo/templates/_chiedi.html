@@ -7,12 +7,12 @@
 {% macro chiedi(compatta=False) %}
 {# 23/12/2026, BETA: l'assistente solo col pacchetto Max (chiedi_in_barra); fuori dalla Beta come prima #}
 {% set ia = ia_disponibile() and (not beta() or chiedi_in_barra()) %}
-<section class="chiedi-gv{{ ' compatta' if compatta }}" data-chiedi data-ia="{{ '1' if ia else '' }}" data-cerca="{{ url_for('main.cerca') }}">
+<section class="chiedi-gv{{ ' compatta' if compatta }}" data-chiedi{{ ' data-pagine' if beta() }} data-ia="{{ '1' if ia else '' }}" data-cerca="{{ url_for('main.cerca') }}">
   <form class="chiedi-barra" role="search" autocomplete="off">
     <span class="chiedi-segno" aria-hidden="true">{{ i('brilla') }}</span>
     <label class="nascosto" for="chiedi-{{ 'tel' if compatta else 'pc' }}">{{ 'Chiedi a Getvingo' if ia else 'Cerca' }}</label>
     <input id="chiedi-{{ 'tel' if compatta else 'pc' }}" type="search" enterkeyhint="search" data-chiedi-testo
-           placeholder="{{ 'Chiedi a Getvingo: dov\'è la Tiguan, cosa è fermo in carrozzeria…' if ia else 'Cerca veicoli, telaio, targa, DDT' }}"
+           placeholder="{{ ('Chiedi o fai qualcosa: dov\'è la Tiguan, sposta la Golf in carrozzeria…' if beta() else 'Chiedi a Getvingo: dov\'è la Tiguan, cosa è fermo in carrozzeria…') if ia else 'Cerca veicoli, telaio, targa, DDT' }}"
            aria-autocomplete="list" aria-expanded="false" spellcheck="false">
     <button type="button" class="chiedi-mic" data-chiedi-mic aria-label="Detta la domanda" hidden>{{ i('mic') }}</button>
     <button type="submit" class="chiedi-vai" aria-label="{{ 'Chiedi' if ia else 'Cerca' }}">{{ i('freccia') }}</button>
@@ -20,7 +20,8 @@
   <div class="chiedi-veloci" data-chiedi-veloci role="listbox" hidden></div>
   {% if ia %}
   <div class="chiedi-esempi" data-chiedi-esempi>
-    {% for e in ["Cosa è in ritardo dai partner?", "Consegne di questa settimana", "Quanti veicoli sono entrati questo mese?", "Danni ancora da verificare"] %}
+    {% set esempi = ["Cosa è in ritardo dai partner?", "Sposta la Golf in carrozzeria", "Predisponi il ritiro della Tiguan", "Danni ancora da verificare"] if beta() else ["Cosa è in ritardo dai partner?", "Consegne di questa settimana", "Quanti veicoli sono entrati questo mese?", "Danni ancora da verificare"] %}
+    {% for e in esempi %}
     <button type="button" data-chiedi-esempio>{{ e }}</button>
     {% endfor %}
   </div>

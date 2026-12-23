@@ -3448,8 +3448,14 @@ def api_vin_foto():
 @solo_interni
 def assistente_chat():
     dati = request.get_json(silent=True) or {}
+    # BETA 23/12/2026: nella Beta l'assistente c'è solo col pacchetto Max (o tutto acceso) e prepara anche le azioni
+    from . import console
+    org = g.utente.organizzazione
+    beta = console.e_beta(org)
+    if beta and (org.piano or "").lower() not in ("",) and not (org.piano or "").lower().startswith("max"):
+        return jsonify(errore="Chiedi a Getvingo è compreso nel pacchetto Max."), 403
     try:
-        risposta, ids, ddt_ids = ia.chat(dati.get("messaggi") or [], g.utente)
+        risposta, ids, ddt_ids, azioni = ia.chat(dati.get("messaggi") or [], g.utente, azioni=beta)
     except ia.ErroreIA as e:
         return jsonify(errore=str(e)), 503
     ddt = []
@@ -3467,7 +3473,7 @@ def assistente_chat():
                             "url": url_for("main.veicolo", veicolo_id=v.id),
                             "mappa": (f"https://www.google.com/maps/dir/?api=1&destination={v.lat},{v.lon}"
                                       "&travelmode=walking") if v.lat is not None and v.stato != "consegnato" else None})
-    return jsonify(risposta=risposta, veicoli=veicoli, ddt=ddt)
+    return jsonify(risposta=risposta, veicoli=veicoli, ddt=ddt, azioni=azioni)
 
 
 # ---------------------------------------------------------------- danni

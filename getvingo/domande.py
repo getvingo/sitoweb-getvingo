@@ -400,7 +400,118 @@ STRUMENTI = [
                {"dal": _DATA, "al": _DATA}),
 ]
 
-FUNZIONI = {"cerca_veicoli": cerca_veicoli, "dettaglio_veicolo": dettaglio_veicolo, "cerca_ddt": cerca_ddt,
+# ---------------------------------------------------------------- azioni (BETA 23/12/2026)
+# Richiesta di Enrico: "Chiedi a Getvingo" per svolgere qualsiasi attività. L'assistente NON scrive niente da solo:
+# prepara la pagina giusta già sul veicolo (pulsante sotto la risposta) e la persona conferma lì, con le stesse regole,
+# firme e posizione di sempre (un DDT non può partire senza firma né GPS). Solo nella Beta (ia.chat(azioni=True)).
+AZIONI = {
+    "sposta": "Sposta il veicolo con un DDT (Dove la porti?)",
+    "predisponi_ritiro": "Predisponi un ritiro (DDT da ritirare, assegnato a una persona)",
+    "segnala_danno": "Segnala un danno",
+    "consegna": "Fissa o fai la consegna al cliente",
+    "preparazione": "Preparazione alla consegna (passi, scadenza)",
+    "modifica_dati": "Modifica i dati del veicolo",
+    "trova": "Trova il veicolo nel piazzale (freccia e distanza)",
+    "regolarizza": "Regolarizza uno spostamento senza DDT",
+    "stampa_adesivo": "Stampa l'adesivo con QR del veicolo",
+    "scheda": "Apri la scheda del veicolo",
+    "nuovo_veicolo": "Metti in stock un veicolo nuovo (serve il telaio)",
+    "ddt_multiplo": "DDT multiplo (più veicoli insieme)",
+    "pagina": "Apri una pagina del portale",
+}
+PAGINE = {"home": ("main.home", "Home"), "stock": ("main.piazzale", "Veicoli in stock"),
+          "lavorazioni": ("main.lavorazioni", "Lavorazioni"), "preparazioni": ("main.preparazione", "Preparazioni"),
+          "ddt": ("main.archivio_ddt", "DDT"), "danni": ("main.danni", "Danni"), "consegne": ("main.consegne", "Consegne"),
+          "statistiche": ("main.analisi", "Statistiche"), "gestione": ("admin.indice", "Gestione"),
+          "profilo": ("main.profilo", "Il mio profilo")}
+
+
+def prepara_azione(utente, azione="", veicolo_id=0, telaio="", pagina=""):
+    from flask import url_for
+    from . import funzioni, servizi
+    if azione not in AZIONI:
+        return {"errore": "azione sconosciuta"}
+    def pronta(titolo, url, sotto=""):
+        return {"azione_pronta": {"titolo": titolo, "url": url, "sotto": sotto}}
+    if azione == "pagina":
+        ep, nome = PAGINE.get(pagina, (None, None))
+        if ep is None:
+            return {"errore": "pagina sconosciuta", "pagine": list(PAGINE)}
+        if pagina == "gestione" and utente.ruolo != "admin":
+            return {"errore": "Gestione è solo per l'amministratore"}
+        try:
+            return pronta(f"Apri {nome}", url_for(ep))
+        except Exception:  # noqa: BLE001 — pagina spenta per questo dealer
+            return {"errore": f"{nome} non è disponibile"}
+    if azione == "ddt_multiplo":
+        if not funzioni.accesa("ddt_multiplo"):
+            return {"errore": "il DDT multiplo non è nel pacchetto"}
+        return pronta("Fai un DDT multiplo", url_for("main.ddt_multiplo"))
+    if azione == "nuovo_veicolo":
+        t = vin_mod.normalizza(telaio)
+        return pronta("Metti in stock un veicolo nuovo", url_for("main.nuova_auto", vin=t or None),
+                      f"telaio {t}" if t else "inquadra o scrivi il telaio")
+    v = db.session.get(Veicolo, veicolo_id) if veicolo_id else None
+    if v is None and telaio:
+        t = vin_mod.normalizza(telaio)
+        v = Veicolo.query.filter(Veicolo.vin.ilike(f"%{t}")).order_by(Veicolo.creato_at.desc()).first()
+    if v is None or not servizi.puo_vedere_veicolo(v, utente):
+        return {"errore": "Veicolo non trovato: cercalo prima con cerca_veicoli"}
+    nome = f"{v.descrizione} …{v.vin[-8:]}"
+    scheda = url_for("main.veicolo", veicolo_id=v.id)
+    if azione == "scheda":
+        return pronta(f"Apri {nome}", scheda)
+    if v.stato == "consegnato":
+        return {"errore": "il veicolo è già consegnato"}
+    if azione == "sposta":
+        if v.fuori_posto:
+            return {"errore": "spostato senza DDT: prima va regolarizzato", "azione_possibile": "regolarizza"}
+        if not (servizi.puo_emettere(v, utente) or servizi.puo_emettere_ultimo_ddt(v, utente)):
+            return {"errore": "da qui non si può far partire questo veicolo (in viaggio, in preparazione o non sei del luogo da cui parte)"}
+        return pronta(f"Sposta {nome}", url_for("main.sposta", veicolo_id=v.id), "scegli dove portarlo e firma")
+    if azione == "predisponi_ritiro":
+        if not utente.puo("predisporre"):
+            return {"errore": "la tua mansione non predispone i ritiri"}
+        return pronta(f"Predisponi il ritiro di {nome}", url_for("main.predisponi", veicolo_id=v.id))
+    if azione == "segnala_danno":
+        if not funzioni.accesa("danni"):
+            return {"errore": "i danni non sono nel pacchetto"}
+        return pronta(f"Segnala un danno su {nome}", url_for("main.nuovo_danno", veicolo_id=v.id))
+    if azione == "consegna":
+        if not funzioni.accesa("consegne"):
+            return {"errore": "le consegne non sono nel pacchetto"}
+        return pronta(f"Consegna di {nome}", scheda + "#consegna")
+    if azione == "preparazione":
+        if not funzioni.accesa("preparazione"):
+            return {"errore": "le preparazioni non sono nel pacchetto"}
+        return pronta(f"Preparazione di {nome}", scheda + "#preparazione")
+    if azione == "modifica_dati":
+        if not utente.puo("modificare_auto"):
+            return {"errore": "la tua mansione non modifica i dati dei veicoli"}
+        return pronta(f"Modifica i dati di {nome}", url_for("main.modifica_auto", veicolo_id=v.id))
+    if azione == "trova":
+        return pronta(f"Trova {nome}", url_for("main.trova", veicolo_id=v.id), "freccia e distanza dal telefono")
+    if azione == "regolarizza":
+        if not v.fuori_posto:
+            return {"errore": "il veicolo non risulta spostato senza DDT"}
+        return pronta(f"Regolarizza lo spostamento di {nome}", url_for("main.regolarizza", veicolo_id=v.id))
+    if azione == "stampa_adesivo":
+        return pronta(f"Stampa l'adesivo di {nome}", url_for("main.stampa_adesivi", veicolo=v.id), "PDF A4")
+    return {"errore": "azione non disponibile"}
+
+
+STRUMENTI_AZIONI = STRUMENTI + [
+    _strumento("prepara_azione",
+               "Prepara un'azione nel portale: sotto la risposta compare un pulsante che apre la pagina giusta, già sul "
+               "veicolo; la persona conferma lì (firme e posizione come sempre). Non fa niente da solo. Azioni: "
+               + "; ".join(f"{k} = {d}" for k, d in AZIONI.items())
+               + ". Per le azioni su un veicolo passa veicolo_id (da cerca_veicoli) o il telaio; per 'pagina' scegli "
+               "pagina tra " + ", ".join(PAGINE) + " (altrimenti stringa vuota).",
+               {"azione": {"type": "string", "enum": list(AZIONI)}, "veicolo_id": _I, "telaio": _S, "pagina": _S}),
+]
+
+
+FUNZIONI = {"prepara_azione": prepara_azione, "cerca_veicoli": cerca_veicoli, "dettaglio_veicolo": dettaglio_veicolo, "cerca_ddt": cerca_ddt,
             "lavorazioni": lavorazioni, "preparazioni_e_consegne": preparazioni_e_consegne, "danni": danni,
             "luoghi": luoghi, "attivita_recenti": attivita_recenti, "numeri_del_periodo": numeri_del_periodo}
 

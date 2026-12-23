@@ -154,8 +154,18 @@ SISTEMA_CHAT = (
 )
 
 
-def chat(storia, utente):
-    """storia: [{"ruolo": "utente"|"assistente", "testo": str}]. Restituisce (risposta, id_veicoli, id_ddt)."""
+SISTEMA_AZIONI = (
+    "\n- Puoi anche far fare le cose: quando la persona chiede di fare qualcosa (spostare un veicolo, predisporre un "
+    "ritiro, segnalare un danno, fissare una consegna, mettere in stock, aprire una pagina…) trova il veicolo e usa "
+    "prepara_azione. Sotto la risposta compare il pulsante: di' in una frase cosa succede toccandolo. Non dire mai che "
+    "l'hai fatta tu: la conferma la dà la persona, con firme e posizione come sempre. Se l'azione non si può fare, "
+    "spiega perché e cosa fare prima."
+)
+
+
+def chat(storia, utente, azioni=False):
+    """storia: [{"ruolo": "utente"|"assistente", "testo": str}]. Restituisce (risposta, id_veicoli, id_ddt, azioni).
+    azioni: BETA 23/12/2026, anche lo strumento prepara_azione (pulsanti sotto la risposta)."""
     from flask import g
     from . import domande
     from .models import Organizzazione
@@ -172,26 +182,33 @@ def chat(storia, utente):
     sistema = SISTEMA_CHAT.format(dealer=org.nome if org else "", persona=utente.nome,
                                   ruolo=getattr(utente, "ruolo", ""),
                                   oggi=f"{giorni[ora.weekday()]} {ora:%Y-%m-%d}, ore {ora:%H:%M}")
-    veicoli_citati, ddt_citati = [], []
+    if azioni:
+        sistema += SISTEMA_AZIONI
+    veicoli_citati, ddt_citati, pronte = [], [], []
     for _ in range(MAX_GIRI_STRUMENTI):
-        risposta = _chiama(max_tokens=4000, system=sistema, tools=domande.STRUMENTI,
+        risposta = _chiama(max_tokens=4000, system=sistema, tools=domande.STRUMENTI_AZIONI if azioni else domande.STRUMENTI,
                            output_config={"effort": "low"}, messages=messaggi)
         if risposta.stop_reason != "tool_use":
             testo = _testo(risposta) or "Non ho trovato una risposta."
-            return testo, _veicoli_nella_risposta(testo, veicoli_citati), _ddt_nella_risposta(testo, ddt_citati)
+            return testo, _veicoli_nella_risposta(testo, veicoli_citati), _ddt_nella_risposta(testo, ddt_citati), pronte[:4]
         messaggi.append({"role": "assistant", "content": risposta.content})
         risultati = []
         for blocco in risposta.content:
             if blocco.type != "tool_use":
                 continue
-            esito = domande.esegui(blocco.name, blocco.input, utente)
+            if blocco.name == "prepara_azione" and not azioni:
+                esito = {"errore": "strumento non disponibile"}
+            else:
+                esito = domande.esegui(blocco.name, blocco.input, utente)
+            if isinstance(esito, dict) and esito.get("azione_pronta") and esito["azione_pronta"] not in pronte:
+                pronte.append(esito["azione_pronta"])
             v_ids, d_ids = domande.citati(esito)
             veicoli_citati += [x for x in v_ids if x not in veicoli_citati]
             ddt_citati += [x for x in d_ids if x not in ddt_citati]
             risultati.append({"type": "tool_result", "tool_use_id": blocco.id,
                               "content": json.dumps(esito, ensure_ascii=False, default=str)})
         messaggi.append({"role": "user", "content": risultati})
-    return "La domanda richiede troppe ricerche: prova a essere più specifico.", [], []
+    return "La domanda richiede troppe ricerche: prova a essere più specifico.", [], [], []
 
 
 def _ddt_nella_risposta(testo, ids):

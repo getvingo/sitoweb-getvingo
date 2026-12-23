@@ -838,6 +838,42 @@ class TestAssistenteIA(Base):
         self.assertIn("Sede A", r.json["risposta"])
         self.assertEqual(r.json["veicoli"][0]["url"], f"/veicolo/{vid}")
 
+    def _segna_beta(self, piano=None):
+        from getvingo.models import Organizzazione
+        with self.app.app_context():
+            o = db.session.get(Organizzazione, 1)
+            o.demo_getvingo, o.prova, o.piano = True, True, piano
+            db.session.commit()
+
+    def test_chat_prepara_azioni_solo_in_beta(self):
+        """BETA 23/12/2026: l'assistente prepara l'azione (pulsante), non la fa; fuori dalla Beta lo strumento non c'è."""
+        vid = self.abbina()
+        azione = {"azione": "sposta", "veicolo_id": vid, "telaio": "", "pagina": ""}
+        domanda = {"messaggi": [{"ruolo": "utente", "testo": "sposta la golf"}]}
+        cliente = self.finto(_risposta(_Blocco(type="tool_use", id="t1", name="prepara_azione", input=azione), stop="tool_use"),
+                             _risposta(_Blocco(type="text", text="Tocca il pulsante per scegliere dove portarla.")))
+        r = self.c.post("/api/assistente/chat", json=domanda).json
+        self.assertEqual(r["azioni"], [])  # fuori dalla Beta
+        self.assertNotIn("prepara_azione", [t["name"] for t in cliente.richieste[0]["tools"]])
+        self._segna_beta()
+        cliente = self.finto(_risposta(_Blocco(type="tool_use", id="t1", name="prepara_azione", input=azione), stop="tool_use"),
+                             _risposta(_Blocco(type="text", text="Tocca il pulsante per scegliere dove portarla.")))
+        r = self.c.post("/api/assistente/chat", json=domanda).json
+        self.assertEqual(r["azioni"][0]["url"], f"/veicolo/{vid}/sposta")
+        self.assertIn("prepara_azione", [t["name"] for t in cliente.richieste[0]["tools"]])
+        # una pagina, e un'azione che la mansione non può fare
+        from getvingo import domande
+        from getvingo.models import Utente
+        with self.app.test_request_context():
+            from flask import g
+            g.org_id = 1
+            admin = Utente.query.filter_by(ruolo="admin").first()
+            self.assertEqual(domande.prepara_azione(admin, "pagina", 0, "", "danni")["azione_pronta"]["url"], "/danni")
+            self.assertIn("errore", domande.prepara_azione(admin, "sposta", 999999, "", ""))
+        # nella Beta con Start niente assistente
+        self._segna_beta("Start")
+        self.assertEqual(self.c.post("/api/assistente/chat", json=domanda).status_code, 403)
+
     def test_chat_rifiuto(self):
         self.finto(_risposta(stop="refusal"))
         r = self.c.post("/api/assistente/chat", json={"messaggi": [{"ruolo": "utente", "testo": "ciao"}]})
