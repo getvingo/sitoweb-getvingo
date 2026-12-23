@@ -5,7 +5,8 @@
    Script in static/chiedi.js, stili in static/chiedi.css. Senza ANTHROPIC_API_KEY resta la ricerca veloce. #}
 {% from "_macro.html" import i %}
 {% macro chiedi(compatta=False) %}
-{% set ia = ia_disponibile() %}
+{# 23/12/2026, BETA: l'assistente solo col pacchetto Max (chiedi_in_barra); fuori dalla Beta come prima #}
+{% set ia = ia_disponibile() and (not beta() or chiedi_in_barra()) %}
 <section class="chiedi-gv{{ ' compatta' if compatta }}" data-chiedi data-ia="{{ '1' if ia else '' }}" data-cerca="{{ url_for('main.cerca') }}">
   <form class="chiedi-barra" role="search" autocomplete="off">
     <span class="chiedi-segno" aria-hidden="true">{{ i('brilla') }}</span>

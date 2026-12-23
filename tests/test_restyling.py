@@ -146,7 +146,7 @@ class TestConsoleFase2(Base):
     def test_barra_della_console_corta_con_nuovo(self):
         pagina = self.c.get("/piattaforma/").get_data(as_text=True)
         barra = pagina[pagina.index('class="bl-menu"'):pagina.index('</nav>', pagina.index('class="bl-menu"'))]
-        for voce in ("Panoramica", "Nuovi clienti", "Dealer", "Ricavi", "Analisi", "Demo", "Impostazioni"):
+        for voce in ("Panoramica", "Nuovi clienti", "Dealer", "Ricavi", "Analisi", "Demo Getvingo", "Demo per i clienti", "Impostazioni"):
             self.assertIn("<span>" + voce + "</span>", barra)
         for vecchia in ("<span>In prova</span>", "<span>Sospesi</span>", "<span>Pacchetti e prezzi</span>", "<span>Nuovo ruolo</span>"):
             self.assertNotIn(vecchia, barra)
@@ -184,7 +184,7 @@ class TestConsoleFase2(Base):
             dealer_id = dealer.id
             self.assertNotIn(dealer_id, [o.id for o in console.concessionarie_test()])
         pagina = self.c.get("/piattaforma/prova?scheda=dealer").get_data(as_text=True)
-        self.assertIn("Come un dealer Start", pagina)
+        self.assertIn(">Start</button>", pagina)  # 23/12/2026: segmentato del pacchetto con i soli nomi
         self.assertIn("Apri la versione attuale", pagina)
         self.c.post("/piattaforma/prova/dealer/pacchetto", data={"piano_id": start})
         with self.app.app_context():
@@ -213,6 +213,97 @@ class TestConsoleFase2(Base):
 
 
 from tests.test_flusso import TestPiuClienti as _PiuClienti, VIN  # noqa: E402
+
+
+class TestDemoGetvingoBeta(TestConsoleFase2):
+    """23/12/2026, richiesta di Enrico: demo per i clienti divise da quelle di Getvingo; Versione attuale e Beta con una
+    utenza di prova per mansione e i pacchetti; le tre funzioni nuove della ricerca solo nella Beta."""
+    test_due_demo_prove_e_come_i_dealer = test_fasi_come_segmentato_in_dealer = test_ricerca_della_console = None
+
+    def _prepara(self):
+        from getvingo import console, vendite
+        from getvingo.models import Piano, db
+        with self.app.app_context():
+            vendite.crea_pacchetti()
+            db.session.commit()
+            self.piani = {p.nome: p.id for p in Piano.query}
+        self.c.post("/piattaforma/prova/nuova")
+        self.c.post("/piattaforma/prova/dealer/nuova", data={"piano_id": self.piani["Pro"]})
+        with self.app.app_context():
+            return console.demo_getvingo().id, console.demo_dealer().id
+
+    def test_menu_separati(self):
+        barra = self.c.get("/piattaforma/prova").get_data(as_text=True)
+        self.assertIn("<span>Demo Getvingo</span>", barra)
+        self.assertIn("<span>Demo per i clienti</span>", barra)
+        self.assertNotIn("Onboarding clienti", barra)
+        self.assertNotIn("cs-sottomenu", self.c.get("/piattaforma/vendite/demo").get_data(as_text=True))
+
+    def test_vedi_come_ogni_mansione_nelle_due_demo(self):
+        beta_id, attuale_id = self._prepara()
+        for quale, scheda in (("beta", ""), ("dealer", "?scheda=dealer")):
+            pagina = self.c.get("/piattaforma/prova" + scheda).get_data(as_text=True)
+            self.assertIn("Vedi come", pagina)
+            # con Pro la versione attuale non ha il Responsabile commerciale (solo Max)
+            for ruolo in ("admin", "backoffice", "consegne", "fornitore") + (("resp_commerciale",) if quale == "beta" else ()):
+                r = self.c.post("/piattaforma/prova/come", data={"quale": quale, "ruolo": ruolo})
+                self.assertEqual(r.status_code, 302, (quale, ruolo))
+                home = self.c.get("/", follow_redirects=True).get_data(as_text=True)
+                self.assertIn("vedi come", home, (quale, ruolo))
+                self.assertIn("Torna alla console Getvingo", home)
+                self.assertIn(("Beta" if quale == "beta" else "Versione attuale") + " · <b>", home)
+                self.assertEqual(self.c.post("/piattaforma/torna").status_code, 302)
+        # da dentro si passa a un'altra utenza senza tornare alla console
+        self.c.post("/piattaforma/prova/come", data={"quale": "beta", "ruolo": "consegne"})
+        self.c.post("/piattaforma/prova/come", data={"ruolo": "preparatore"})
+        with self.app.app_context():
+            from getvingo.models import Utente
+            u = Utente.query.filter(Utente.email == f"vedi-preparatore-{beta_id}@prova.getvingo.invalid") \
+                .execution_options(tutte_le_organizzazioni=True).one()
+            self.assertEqual(u.org_id, beta_id)
+        r = self.c.post("/piattaforma/torna")
+        self.assertIn("/piattaforma/prova", r.headers["Location"])
+        # la versione attuale con Start non ha il preparatore
+        self.c.post("/piattaforma/prova/dealer/pacchetto", data={"piano_id": self.piani["Start"]})
+        r = self.c.post("/piattaforma/prova/come", data={"quale": "dealer", "ruolo": "preparatore"}, follow_redirects=True)
+        self.assertIn("non è compresa nel pacchetto", r.get_data(as_text=True))
+        # un dealer vero non si apre con un'utenza di prova
+        with self.app.app_context():
+            from getvingo.models import Organizzazione, db
+            o = Organizzazione.query.filter_by(nome="Altra Auto S.r.l.").one()
+            o.assistenza_consentita = True
+            db.session.commit()
+            altra = o.id
+        self.c.post(f"/piattaforma/{altra}/entra")
+        self.assertIn("Supporto Getvingo", self.c.get("/stock").get_data(as_text=True))
+        self.assertEqual(self.c.post("/piattaforma/prova/come", data={"ruolo": "backoffice"}).status_code, 404)
+
+    def test_funzioni_nuove_solo_nella_beta(self):
+        beta_id, attuale_id = self._prepara()
+        # Beta, tutto acceso: niente barra nella Home, Chiedi a Getvingo in fondo alla barra
+        self.c.post("/piattaforma/prova/dealer/pacchetto", data={"quale": "beta", "piano_id": "tutto"})
+        self.c.post("/piattaforma/prova/come", data={"quale": "beta", "ruolo": "admin"})
+        home = self.c.get("/?panoramica=1").get_data(as_text=True)
+        self.assertNotIn('id="chiedi-pc"', home.split('id="foglio-chiedi"')[0])
+        self.assertIn('class="bl-chiedi', home)
+        self.assertIn("Telaio, targa, DDT o una pagina", home)
+        self.c.post("/piattaforma/torna")
+        # Beta con Start: niente assistente
+        self.c.post("/piattaforma/prova/dealer/pacchetto", data={"quale": "beta", "piano_id": self.piani["Start"]})
+        self.c.post("/piattaforma/prova/come", data={"quale": "beta", "ruolo": "admin"})
+        self.assertNotIn('class="bl-chiedi', self.c.get("/?panoramica=1").get_data(as_text=True))
+        self.c.post("/piattaforma/torna")
+        # Beta con Max: di nuovo
+        self.c.post("/piattaforma/prova/dealer/pacchetto", data={"quale": "beta", "piano_id": self.piani["Max"]})
+        self.c.post("/piattaforma/prova/come", data={"quale": "beta", "ruolo": "admin"})
+        self.assertIn('class="bl-chiedi', self.c.get("/?panoramica=1").get_data(as_text=True))
+        self.c.post("/piattaforma/torna")
+        # Versione attuale (anche Max): come oggi
+        self.c.post("/piattaforma/prova/dealer/pacchetto", data={"piano_id": self.piani["Max"]})
+        self.c.post("/piattaforma/prova/come", data={"quale": "dealer", "ruolo": "admin"})
+        home = self.c.get("/?panoramica=1").get_data(as_text=True)
+        self.assertIn('id="chiedi-pc"', home)
+        self.assertNotIn('class="bl-chiedi', home)
 
 
 class TestSicurezzaFase8(_PiuClienti):

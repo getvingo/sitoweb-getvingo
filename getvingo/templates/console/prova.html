@@ -1,41 +1,60 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i %}
 {% from "console/_macro.html" import testa, sottomenu %}
-{% block titolo %}{{ {'test': 'Dealer di test', 'dealer': 'Demo versione attuale'}.get(scheda, 'Demo Getvingo') }} · Console Getvingo{% endblock %}
+{% block titolo %}{{ {'test': 'Dealer di test', 'dealer': 'Versione attuale'}.get(scheda, 'Beta') }} · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
-{# 03/12/2026 sera, richiesta dell'utente: una sola demo, per provare nuove funzioni e visualizzazioni senza entrare in un
-   cliente vero. Le demo per i possibili clienti stanno in Acquisizione → Demo per i clienti. #}
-{% if scheda == 'test' %}
-{{ testa('Demo', 'Dealer di test', 'Dealer usati per i test interni (es. il dealer Getvingo): non sono clienti e non fanno statistica. Si entra senza chiedere il consenso.') }}
-{{ sottomenu('demo', 'test') }}
-{% elif scheda == 'dealer' %}
-{# 15/12/2026, richiesta dell'utente: due demo che girano insieme. Qui lo stato attuale come lo vede un dealer, col suo
-   pacchetto e senza strumenti per i test; nella Demo Getvingo si provano le funzioni nuove. #}
-{{ testa('Demo', 'Demo versione attuale', 'Il portale com\'è oggi, come lo vede un dealer col pacchetto scelto: stesse funzioni, firme obbligatorie, niente strumenti per i test. Le prove delle funzioni nuove si fanno nella Demo Getvingo. Non entra in incassi, canoni e analisi.') }}
-{{ sottomenu('demo', 'dealer') }}
-{% if dealer %}
+{# 23/12/2026, richiesta di Enrico: Versione attuale e Beta hanno lo stesso pannello: pacchetto (Start · Pro · Max; la Beta
+   anche Tutto acceso), "Vedi come" con un'utenza di prova per ogni mansione, ripristino dei veicoli di prova in ogni stato #}
+{% macro pannello(org, quale, utenze) %}
 <section class="scheda cs-demo">
   <div class="cs-demo-testa">
-    <span class="ios-avatar">{{ dealer.nome|iniziali }}</span>
-    <span class="ios-testo"><b>{{ dealer.nome }}</b><small>{{ n.get(dealer.id, {}).get('auto', 0) }} veicoli · pacchetto {{ dealer.piano or 'non scelto' }} · non fa statistica</small></span>
-    <form method="post" action="{{ url_for('piattaforma.entra', org_id=dealer.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      <button class="btn primario">{{ i('freccia', 's') }} Apri la demo</button></form>
+    <span class="ios-avatar">{{ org.nome|iniziali }}</span>
+    <span class="ios-testo"><b>{{ org.nome }}</b><small>{{ n.get(org.id, {}).get('auto', 0) }} veicoli · {% if org.piano %}pacchetto {{ org.piano }}{% elif quale == 'beta' %}tutto acceso{% else %}pacchetto non scelto{% endif %} · non fa statistica</small></span>
+    <form method="post" action="{{ url_for('piattaforma.entra', org_id=org.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button class="btn primario">{{ i('freccia', 's') }} Apri come Supporto</button></form>
   </div>
   <div class="cs-demo-azioni">
     {% if piani %}
     <form method="post" action="{{ url_for('piattaforma.prova_dealer_pacchetto') }}" class="ios-segmenti" data-no-deseleziona aria-label="Pacchetto della demo">
-      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      {% for p in piani %}<button name="piano_id" value="{{ p.id }}" {{ 'aria-pressed=true' if p.nome == dealer.piano else 'aria-pressed=false' }}>Come un dealer {{ p.nome }}</button>{% endfor %}
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="quale" value="{{ quale }}">
+      {% if quale == 'beta' %}<button name="piano_id" value="tutto" aria-pressed="{{ 'true' if not org.piano else 'false' }}">Tutto acceso</button>{% endif %}
+      {% for p in piani %}<button name="piano_id" value="{{ p.id }}" aria-pressed="{{ 'true' if p.nome == org.piano else 'false' }}">{{ p.nome }}</button>{% endfor %}
     </form>
     {% endif %}
+    {% if quale == 'beta' %}<a class="btn" href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='funzioni') }}">{{ i('gestione', 's') }} Accendi o spegni funzioni</a>{% endif %}
     <form method="post" action="{{ url_for('piattaforma.prova_ripristina') }}" data-una-volta
-          onsubmit="return confirm('Riportare la demo come appena creata? Veicoli, DDT e adesivi della demo si cancellano (resta una copia di sicurezza) e si ricaricano i veicoli di prova. Il pacchetto resta.')">
-      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="quale" value="dealer">
+          onsubmit="return confirm('Riportare la demo come appena creata? Veicoli, DDT e adesivi della demo si cancellano (resta una copia di sicurezza) e si ricaricano i veicoli di prova in ogni stato. Il pacchetto resta.')">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">{% if quale == 'dealer' %}<input type="hidden" name="quale" value="dealer">{% endif %}
       <button class="btn">{{ i('freccia-su', 's') }} Ripristina la demo</button></form>
   </div>
-  <p class="ios-nota spiega">Scegli il pacchetto per vedere cosa vede un dealer Start, Pro o Max: funzioni, ruoli e limiti cambiano subito, come per un cliente.</p>
+  <p class="ios-nota spiega">Il pacchetto cambia subito funzioni, mansioni e limiti, come per un dealer vero. Ripristina toglie quello che hai fatto nelle prove e ricarica una trentina di veicoli in ogni stato, con DDT, lavorazioni, preparazioni, danni e consegne.</p>
 </section>
+<section class="scheda" id="vedi-come-{{ quale }}">
+  <div class="y-box-testa"><div><h2>Vedi come</h2><span class="dato">un'utenza di prova per ogni mansione · dentro la demo passi dall'una all'altra dalla barra in alto</span></div></div>
+  <div class="cs-utenze-demo">
+    {% for r, nome, compresa, creata in utenze %}
+    <form method="post" action="{{ url_for('piattaforma.prova_come') }}" class="cs-utenza-demo{{ ' spenta' if not compresa }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="quale" value="{{ quale }}"><input type="hidden" name="ruolo" value="{{ r }}">
+      <span class="ios-testo"><b>{{ nome }}</b><small>{% if not compresa %}non compresa nel pacchetto {{ org.piano }}{% elif creata %}utenza di prova pronta{% else %}utenza di prova creata al primo ingresso{% endif %}</small></span>
+      <button class="btn piccolo{{ ' primario' if compresa }}"{{ ' disabled' if not compresa }}>{{ i('freccia', 's') }} Entra</button>
+    </form>
+    {% endfor %}
+  </div>
+</section>
+{% endmacro %}
+{# 03/12/2026 sera, richiesta dell'utente: una sola demo, per provare nuove funzioni e visualizzazioni senza entrare in un
+   cliente vero. Le demo per i possibili clienti stanno in Acquisizione → Demo per i clienti. #}
+{% if scheda == 'test' %}
+{{ testa('Demo Getvingo', 'Dealer di test', 'Dealer usati per i test interni (es. il dealer Getvingo): non sono clienti e non fanno statistica. Si entra senza chiedere il consenso.') }}
+{{ sottomenu('demo', 'test') }}
+{% elif scheda == 'dealer' %}
+{# 15/12/2026, richiesta dell'utente: due demo che girano insieme. Qui lo stato attuale come lo vede un dealer, col suo
+   pacchetto e senza strumenti per i test; nella Demo Getvingo si provano le funzioni nuove. #}
+{{ testa('Demo Getvingo', 'Versione attuale', 'Il portale com\'è pubblicato oggi per tutti i dealer, col pacchetto scelto: stesse funzioni, firme obbligatorie, niente strumenti per i test. Le funzioni nuove si provano nella Beta. Non entra in incassi, canoni e analisi.') }}
+{{ sottomenu('demo', 'dealer') }}
+{% if dealer %}
+{{ pannello(dealer, 'dealer', utenze_dealer) }}
 {% else %}
 <section class="scheda">
   <div class="ios-vuoto">{{ i('auto') }}<b>La demo come i dealer non c'è ancora</b><span>Nasce con una trentina di veicoli in ogni stato e il pacchetto che scegli, come un dealer vero.</span></div>
@@ -47,25 +66,18 @@
 </section>
 {% endif %}
 {% else %}
-{{ testa('Demo', 'Demo Getvingo', 'Il dealer di prova di Getvingo per provare nuove funzioni e visualizzazioni, con tutto acceso e gli strumenti per i test. Per vedere il portale com\'è oggi per un dealer usa Versione attuale. Non entra in incassi, canoni e analisi.') }}
+{{ testa('Demo Getvingo', 'Beta · funzioni nuove', 'Il dealer di prova dove si accendono le funzioni nuove prima di pubblicarle per tutti: si provano qui, poi si decide. Firme facoltative e strumenti per i test. Non entra in incassi, canoni e analisi.') }}
 {{ sottomenu('demo', 'getvingo') }}
 
 {% if demo %}
-<section class="scheda cs-demo">
-  <div class="cs-demo-testa">
-    <span class="ios-avatar">{{ demo.nome|iniziali }}</span>
-    <span class="ios-testo"><b>{{ demo.nome }}</b><small>{{ n.get(demo.id, {}).get('auto', 0) }} veicoli · non fa statistica · si apre senza chiedere il consenso</small></span>
-    <form method="post" action="{{ url_for('piattaforma.entra', org_id=demo.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      <button class="btn primario">{{ i('freccia', 's') }} Apri la demo</button></form>
-  </div>
-  <div class="cs-demo-azioni">
-    <a class="btn" href="{{ url_for('piattaforma.cliente', org_id=demo.id, scheda='funzioni') }}">{{ i('gestione', 's') }} Accendi o spegni funzioni</a>
-    <form method="post" action="{{ url_for('piattaforma.prova_ripristina') }}" data-una-volta
-          onsubmit="return confirm('Riportare la demo come appena creata? Veicoli, DDT e adesivi della demo si cancellano (resta una copia di sicurezza) e si ricaricano i veicoli di prova.')">
-      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      <button class="btn">{{ i('freccia-su', 's') }} Ripristina la demo</button></form>
-  </div>
-  <p class="ios-nota spiega">Ripristina: toglie quello che hai fatto nelle prove e ricarica una trentina di veicoli in ogni stato, con DDT, lavorazioni, preparazioni, danni e consegne.</p>
+{{ pannello(demo, 'beta', utenze_beta) }}
+<section class="scheda">
+  <div class="y-box-testa"><div><h2>Da provare nella Beta</h2><span class="dato">funzioni che oggi vedi solo qui</span></div></div>
+  <ul class="cs-beta-elenco">
+    <li><b>Cerca in cima alla barra</b> per tutti: telaio, targa, DDT e pagine.</li>
+    <li><b>Niente barra di ricerca nella Home</b>: era un doppione di Cerca.</li>
+    <li><b>Chiedi a Getvingo</b> in fondo alla barra, solo con il pacchetto Max (o Tutto acceso): domande sui dati del portale da ogni pagina.</li>
+  </ul>
 </section>
 {# 18/12/2026, richiesta dell'utente: provare la Demo Getvingo sia vuota sia con i veicoli di prova #}
 <section class="scheda" id="veicoli-prova">
@@ -117,6 +129,6 @@
 <div class="ios-vuoto">{{ i('auto') }}<b>Nessun dealer di test</b><span>Un dealer con "getvingo" nel nome finisce qui da solo; uno vero non si segna di prova.</span></div>
 {% endif %}
 {% else %}
-<p class="ios-nota spiega">Per far vedere Getvingo a un possibile cliente con nome, sedi e marchi suoi: dalla trattativa, passo 2 Demo con i suoi dati (elenco in <a href="{{ url_for('piattaforma.demo_clienti') }}">Demo per i clienti</a>).</p>
+<p class="ios-nota spiega">Le demo per i possibili clienti, con nome, sedi e marchi loro, sono a parte: voce Demo per i clienti nella barra.</p>
 {% endif %}
 {% endblock %}

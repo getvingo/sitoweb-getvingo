@@ -26,7 +26,7 @@
 <dialog class="palette" id="palette" aria-label="Cerca in Getvingo"
         data-api="{{ url_for('piattaforma.api_cerca') if console_attiva else (url_for('main.api_trova') if g.utente.interno else '') }}">
   <div class="palette-campo">{{ i('cerca') }}<input id="palette-q" type="search" autocomplete="off" spellcheck="false"
-    placeholder="{{ 'Cerca dealer, proposte, pagine o azioni…' if console_attiva else ('Cerca veicoli, DDT, adesivi, pagine o azioni…' if g.utente.interno else 'Cerca una pagina…') }}"
+    placeholder="{{ 'Cerca dealer, proposte, pagine o azioni…' if console_attiva else ((('Telaio, targa, DDT o una pagina…' if beta() else 'Cerca veicoli, DDT, adesivi, pagine o azioni…')) if g.utente.interno else 'Cerca una pagina…') }}"
     aria-label="Cerca" aria-controls="palette-ris" role="combobox" aria-expanded="true"><kbd>esc</kbd></div>
   <div class="palette-risultati" id="palette-ris" role="listbox"></div>
   <p class="palette-piede"><span><kbd>↑</kbd><kbd>↓</kbd> scegli</span><span><kbd>Invio</kbd> apri</span><span><kbd>?</kbd> scorciatoie</span></p>

@@ -5248,11 +5248,12 @@ class TestConsoleNotte3Dicembre(TestConsoleGetvingo):
         self.assertNotIn("Trattative aperte", pan)
         # 14/12/2026 (rifacimento fase 2, menu approvato): voci senza titoli di gruppo, Demo e Impostazioni in fondo
         barra = pan.split('class="bl-menu"')[1].split("</nav>")[0]
-        for voce in ("Nuovi clienti", "Dealer", "Ricavi", "Analisi", "Demo", "Impostazioni"):
+        for voce in ("Nuovi clienti", "Dealer", "Ricavi", "Analisi", "Demo Getvingo", "Demo per i clienti", "Impostazioni"):
             self.assertIn(f"<span>{voce}</span>", barra)
         self.assertNotIn('<span class="bl-titolo">Clienti</span>', pan)
         # 16/12/2026: "Analisi per proposta" c'è come azione del "+ Nuovo", non come voce della barra
-        for tolta in ("Mappa della rete", "<span>Analisi per proposta</span>", "Demo per i clienti", "<span>Sicurezza</span>"):
+        # 23/12/2026, richiesta di Enrico: "Demo per i clienti" torna voce della barra, divisa da Demo Getvingo
+        for tolta in ("Mappa della rete", "<span>Analisi per proposta</span>", "<span>Sicurezza</span>"):
             self.assertNotIn(tolta, barra)
         self.assertIn("/piattaforma/mappa", self.c.get("/piattaforma/analisi").get_data(as_text=True))
         self.assertNotIn("Partner ·", self.c.get("/piattaforma/mappa").get_data(as_text=True))
@@ -5936,7 +5937,7 @@ class TestConsole8Dicembre(TestConsoleGetvingo):
                          .split('class="cs-carte"')[1])
         # 14/12/2026 (rifacimento fase 2, menu approvato): una voce Dealer col numero, le fasi nel segmentato in cima
         barra = onb.split('class="bl-menu"')[1].split("</nav>")[0]
-        for voce in ("Nuovi clienti", "Dealer", "Ricavi", "Demo", "Impostazioni"):
+        for voce in ("Nuovi clienti", "Dealer", "Ricavi", "Demo Getvingo", "Demo per i clienti", "Impostazioni"):
             self.assertIn(f"<span>{voce}</span>", barra)
         self.assertIn('class="bl-conta"', barra)
         self.assertIn("aria-current=page", barra.split("<span>Nuovi clienti</span>")[0].rsplit("<a ", 1)[1])

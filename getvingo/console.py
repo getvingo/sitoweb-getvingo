@@ -257,6 +257,12 @@ def demo_getvingo():
     return org
 
 
+def e_beta(org):
+    """23/12/2026: la Beta = la demo Getvingo per le prove (demo_getvingo, non la versione attuale, non una demo di
+    un cliente). Le funzioni nuove si accendono solo qui (globale beta() nei modelli)."""
+    return bool(org is not None and org.demo_getvingo and not org.demo_scade and org.id != id_demo_dealer())
+
+
 def sposta_dealer_getvingo():
     """03/12/2026, richiesta dell'utente: il dealer Getvingo (la concessionaria con Getvingo nel nome) non è un cliente: va in Prova e demo come concessionaria di test, fuori da clienti,
     incassi e analisi. Una volta sola per concessionaria: se poi la si riporta tra i clienti, resta lì."""

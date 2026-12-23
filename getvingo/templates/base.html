@@ -1,4 +1,5 @@
 {% from "_macro.html" import i, riquadro_barra %}
+{% from "_chiedi.html" import chiedi as chiedi_gv with context %}
 <!doctype html>
 <html lang="it">
 <head>{% if false %}{% block classe_pagina %}{% endblock %}{% endif %}
@@ -28,6 +29,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v=versione_statici) }}">
   {# 02/12/2026: design system in stile iOS (token e componenti), vince su style.css #}
   <link rel="stylesheet" href="{{ url_for('static', filename='ios.css', v=versione_statici) }}">
+  {% if chiedi_in_barra() %}<link rel="stylesheet" href="{{ url_for('static', filename='chiedi.css', v=versione_statici) }}">{% endif %}
   {% block head %}{% endblock %}
 </head>
 {% set classe_corpo = self.classe_pagina() | trim %}
@@ -150,10 +152,10 @@
     {% for v in voci %}
     <a href="{{ v.url }}" class="{{ 'attivo' if v.attiva }} {{ 'bl-solo-pc' if v.pc }}" {{ 'aria-current=page' if v.attiva }}>{{ i(v.icona) }}<span>{{ v.nome }}</span>{% if v.conta %}<span class="bl-conta{{ ' rosso' if v.rischio }}" title="{{ v.conta }}{{ (' · ' ~ v.rischio ~ ' a rischio') if v.rischio }}">{{ v.conta }}{% if v.rischio %} · {{ v.rischio }}{% endif %}</span>{% endif %}</a>
     {% endfor %}
-    {% if voci|selectattr('nome', 'equalto', 'Demo')|list and puo_console('demo') %}
+    {% if voci|selectattr('nome', 'equalto', 'Demo Getvingo')|list and puo_console('demo') %}
     {% for o in concessionarie_prova() %}
     <form method="post" action="{{ url_for('piattaforma.entra', org_id=o.id) }}" class="bl-form"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      <button class="bl-voce-btn" title="Apri {{ o.nome }} come la vede un dealer">{{ i('freccia') }}<span>{{ 'Apri la versione attuale' if o.id == id_demo_dealer() else 'Apri la Demo Getvingo' }}</span></button></form>
+      <button class="bl-voce-btn" title="Apri {{ o.nome }} come la vede un dealer">{{ i('freccia') }}<span>{{ 'Apri la versione attuale' if o.id == id_demo_dealer() else 'Apri la Beta' }}</span></button></form>
     {% endfor %}
     {% endif %}
     {% endfor %}
@@ -217,6 +219,8 @@
   {{ riquadro_barra('Prova', resta_b ~ (' giorno' if resta_b == 1 else ' giorni'), (100 * (tot_b - resta_b) / tot_b)|round|int, 'La prova finisce il ' ~ org_b.prova_fino.strftime('%d/%m/%Y') ~ '.') }}
   {% endif %}
   {% endif %}
+  {# 23/12/2026, BETA (richiesta di Enrico): l'assistente sempre a disposizione in fondo alla barra, solo pacchetto Max #}
+  {% if chiedi_in_barra() %}<button type="button" class="bl-chiedi bl-solo-pc" data-apri-dialogo="foglio-chiedi">{{ i('brilla') }}<span>Chiedi a Getvingo</span></button>{% endif %}
   {# 14/12/2026, richiesta dell'utente: Riduci la barra appena sopra il profilo, a destra dentro la barra #}
   <button type="button" class="bl-riduci" data-riduci-barra aria-label="Riduci la barra">{{ i('barra') }}</button>
   <details class="bl-utente">
@@ -302,9 +306,21 @@
 {% if gestore_dentro() %}
 <form method="post" action="{{ url_for('piattaforma.torna') }}" class="barra-gestore barra-torna">
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  {% set utenze_qui = utenze_demo_qui() %}
+  {% if utenze_qui %}
+  {# 23/12/2026, richiesta di Enrico: dentro una demo di Getvingo si vede il portale come ogni mansione e si passa
+     da un'utenza di prova all'altra senza tornare alla console #}
+  <span>{{ i('chiave', 's') }} {{ 'Beta' if beta() else 'Versione attuale' }} · <b>{{ g.utente.organizzazione.nome }}</b>{% if g.utente.organizzazione.piano %} · pacchetto {{ g.utente.organizzazione.piano }}{% elif beta() %} · tutto acceso{% endif %} · vedi come</span>
+  <select aria-label="Vedi come" class="barra-come" onchange="if (this.value) { var f = document.getElementById('form-prova-come'); f.ruolo.value = this.value; f.submit(); }">
+    <option value="">{{ 'Supporto Getvingo (amministratore)' if g.utente.supporto else g.utente.nome }}</option>
+    {% for r, nome, compresa, _ in utenze_qui if compresa %}{% if not (g.utente.ruolo == r and not g.utente.supporto) %}<option value="{{ r }}">{{ nome }}</option>{% endif %}{% endfor %}
+  </select>
+  {% else %}
   <span>{{ i('chiave', 's') }} Sei dentro <b>{{ g.utente.organizzazione.nome }}</b> come Supporto Getvingo{% if not g.utente.organizzazione.attiva %} · <b>accesso sospeso</b>{% endif %}</span>
+  {% endif %}
   <button class="btn piccolo">{{ i('indietro', 's') }} Torna alla console Getvingo</button>
 </form>
+{% if utenze_qui %}<form method="post" action="{{ url_for('piattaforma.prova_come') }}" id="form-prova-come" hidden><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="ruolo"></form>{% endif %}
 {% endif %}
 {% if vista_concessionaria() %}
 <div class="barra-gestore barra-vista">
@@ -397,6 +413,14 @@
 {% endif %}
 {% endif %}
 {% if g.utente %}{% include "_palette.html" %}{% if not g.utente.supporto %}{% include "_benvenuto.html" %}{% endif %}{% endif %}
+{% if chiedi_in_barra() %}
+<dialog class="foglio foglio-chiedi" id="foglio-chiedi" aria-label="Chiedi a Getvingo">
+  <div class="foglio-testa"><h2>Chiedi a Getvingo</h2><button type="button" class="btn-icona" data-chiudi-foglio aria-label="Chiudi">{{ i('x') }}</button></div>
+  {% if not ia_disponibile() %}<p class="tenue">L'assistente risponde quando sul server è attiva la sua chiave: per ora qui c'è solo la ricerca veloce.</p>{% endif %}
+  {{ chiedi_gv() }}
+</dialog>
+<script src="{{ url_for('static', filename='chiedi.js', v=versione_statici) }}"></script>
+{% endif %}
 <script>window.GETVINGO_GMAPS = {{ config.GOOGLE_MAPS_KEY|tojson }};</script>
 <script>window.DOVIN_CSRF ="{{ csrf_token() if g.utente else '' }}";</script>
 <script src="{{ url_for('static', filename='voce.js', v=versione_statici) }}"></script>

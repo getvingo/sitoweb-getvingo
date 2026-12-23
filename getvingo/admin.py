@@ -1076,17 +1076,17 @@ def importa():
     return render_template("admin/import.html")
 
 
-@bp.route("/vedi-come/<ruolo>", methods=["POST"])
-@ruolo_richiesto("admin")
-def vedi_come(ruolo):
-    """Vedi il portale come una mansione (22/11/2026): entra con un utente di prova di quella mansione (creato la
-    prima volta, "(prova)", senza password nota); la barra in alto riporta all'amministratore."""
+def email_di_prova(ruolo, org_id):
+    return f"vedi-{ruolo}-{org_id}@prova.getvingo.invalid"
+
+
+def utente_di_prova(ruolo):
+    """L'utenza di prova di una mansione nella concessionaria attiva (g.org_id): una sola per mansione, creata la
+    prima volta, "(prova)", senza password nota. La usano "Vedi il portale come…" di Gestione e, dal 23/12/2026,
+    le due demo di Getvingo dalla console (piattaforma.prova_come), anche per l'amministratore."""
     import secrets
-    from flask import session
     from .models import Sede
-    if ruolo not in Utente.RUOLI or ruolo == "admin":
-        abort(404)
-    email = f"vedi-{ruolo}-{g.org_id}@prova.getvingo.invalid"
+    email = email_di_prova(ruolo, g.org_id)
     u = Utente.query.filter_by(email=email).first()
     if u is None:
         sede = None
@@ -1099,7 +1099,22 @@ def vedi_come(ruolo):
         u = Utente(nome=f"{Utente.RUOLI[ruolo]} (prova)", email=email, ruolo=ruolo, sede=sede)
         u.imposta_password(secrets.token_urlsafe(32))
         db.session.add(u)
-        db.session.commit()
+        db.session.flush()
+    elif not u.attivo:
+        u.attivo = True
+    return u
+
+
+@bp.route("/vedi-come/<ruolo>", methods=["POST"])
+@ruolo_richiesto("admin")
+def vedi_come(ruolo):
+    """Vedi il portale come una mansione (22/11/2026): entra con un utente di prova di quella mansione (creato la
+    prima volta, "(prova)", senza password nota); la barra in alto riporta all'amministratore."""
+    from flask import session
+    if ruolo not in Utente.RUOLI or ruolo == "admin":
+        abort(404)
+    u = utente_di_prova(ruolo)
+    db.session.commit()
     admin = g.utente
     session.clear()
     session.permanent = True

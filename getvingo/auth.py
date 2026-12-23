@@ -56,6 +56,12 @@ def _entra(u):
     db.session.commit()
 
 
+def utenza_di_prova_in_demo(u):
+    """23/12/2026: utenza di prova di una mansione dentro una demo di Getvingo (versione attuale o Beta)."""
+    return bool(u is not None and u.email.endswith("@prova.getvingo.invalid") and u.organizzazione is not None
+                and u.organizzazione.demo_getvingo and not u.organizzazione.demo_scade)
+
+
 def init_app(app):
     @app.before_request
     def carica_utente():
@@ -77,8 +83,9 @@ def init_app(app):
         if session.get("gestore_uid"):
             # il gestore è entrato in una concessionaria come "Supporto Getvingo": vale finché resta gestore
             orig = Utente.query.filter_by(id=session["gestore_uid"], attivo=True).first()
+            # 23/12/2026: nelle demo di Getvingo anche con l'utenza di prova di una mansione (console → Demo)
             if orig is None or not gestore(orig) or session.get("gestore_ph") != orig.password_hash[-16:] \
-                    or g.utente is None or not g.utente.supporto:
+                    or g.utente is None or not (g.utente.supporto or utenza_di_prova_in_demo(g.utente)):
                 session.clear()
                 g.utente = None
             elif not assistenza_aperta(g.utente.organizzazione):

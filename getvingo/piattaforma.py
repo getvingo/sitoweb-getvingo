@@ -185,6 +185,31 @@ def init_app(app):
     app.jinja_env.globals["mansione_console"] = lambda: console.MANSIONI_CONSOLE.get(console.mansione(g.get("utente")) or "", ("", "", ()))[0]
     app.jinja_env.globals["concessionarie_prova"] = concessionarie_prova
 
+    def beta():
+        """23/12/2026, richiesta di Enrico: le funzioni nuove si provano solo nella Beta (la demo Getvingo per le prove,
+        console → Demo Getvingo → Beta). Nei modelli: {% if beta() %}…nuovo…{% else %}…come oggi…{% endif %}."""
+        u = g.get("utente")
+        return bool(u is not None and console.e_beta(u.organizzazione))
+
+    def utenze_demo_qui():
+        """Per la barra in alto quando il gestore è dentro una demo di Getvingo: le utenze tra cui passare."""
+        u = g.get("utente")
+        if g.get("gestore_originale") is None or u is None or not u.organizzazione.demo_getvingo or u.organizzazione.demo_scade:
+            return []
+        return utenze_demo(u.organizzazione)
+
+    def chiedi_in_barra():
+        """BETA 23/12/2026: "Chiedi a Getvingo" in fondo alla barra, per il personale, col pacchetto Max (o Tutto acceso)."""
+        u = g.get("utente")
+        if not beta() or not u.interno or console_attiva():
+            return False
+        piano = (u.organizzazione.piano or "").lower()
+        return not piano or piano.startswith("max")
+
+    app.jinja_env.globals["beta"] = beta
+    app.jinja_env.globals["chiedi_in_barra"] = chiedi_in_barra
+    app.jinja_env.globals["utenze_demo_qui"] = utenze_demo_qui
+
     def avvisi_cliente():
         """Per il portale delle concessionarie: comunicazioni di Getvingo, richieste di accesso, limiti superati."""
         u = g.get("utente")
@@ -247,7 +272,7 @@ SEZIONE_DI = {
     "clienti": "dealer", "cliente": "dealer", "nuova": "dealer",
     "comunicazioni": "comunicazioni", "incassi": "incassi", "piani": "pacchetti", "piano": "pacchetti", "piano_nuovo": "pacchetti",
     "analisi": "analisi", "mappa": "analisi",
-    "prova_demo": "demo", "demo_clienti": "demo",
+    "prova_demo": "demo", "demo_clienti": "demo_clienti",
     "profilo": "impostazioni", "sicurezza": "impostazioni", "team": "impostazioni", "glossario": "impostazioni",
     "tipologie": "impostazioni", "sistema": "impostazioni", "registro": "impostazioni",
 }
@@ -288,9 +313,10 @@ SOTTOMENU = {
                 ("mappa", "Mappa della rete", "mappa", {})],
     # 15/12/2026, richiesta dell'utente: tre demo, versione attuale · demo di prova · onboarding dei clienti
     # 18/12/2026 sera: tolte le nuove idee e la proposta Nuovo aspetto; la Demo Getvingo resta come demo di prova
+    # 23/12/2026, richiesta di Enrico: demo per i clienti divise per sempre da quelle di Getvingo (voce a parte nella
+    # barra); qui solo le demo di Getvingo: la versione pubblicata per tutti e la Beta delle funzioni nuove
     "demo": [("dealer", "Versione attuale", "prova_demo", {"scheda": "dealer"}),
-             ("getvingo", "Demo Getvingo", "prova_demo", {}),
-             ("clienti", "Onboarding clienti", "demo_clienti", {}),
+             ("getvingo", "Beta · funzioni nuove", "prova_demo", {}),
              ("test", "Dealer di test", "prova_demo", {"scheda": "test"})],
     "impostazioni": [("profilo", "Il mio profilo", "profilo", {}), ("sicurezza", "Sicurezza", "sicurezza", {}),
                      ("team", "Team Getvingo", "team", {}), ("tipologie", "Ruoli e permessi", "tipologie", {}),
@@ -304,8 +330,7 @@ def sottomenu_voci(sezione):
     u = g.get("utente")
     conta = console.conta_fasi() if sezione == "dealer" else {}
     if sezione == "demo":
-        attive = len(console.demo_temporanee()[0]) if console.puo(u, "acquisizione") else 0
-        conta = {"clienti": attive or None, "test": len(console.concessionarie_test()) or None}
+        conta = {"test": len(console.concessionarie_test()) or None}
     out = []
     for chiave, nome, ep, par in SOTTOMENU.get(sezione, []):
         if not console.puo_pagina(u, "piattaforma." + ep)[0]:
@@ -389,9 +414,11 @@ def menu_console():
         voci.append(voce("Mappa della rete", "mappa", "pin", sezione == "analisi"))
     gruppi = [(None, voci)]
     fondo = []
-    if puo("demo") or puo("acquisizione"):
-        prima = "prova_demo" if puo("demo") else "demo_clienti"
-        fondo.append(voce("Demo", prima, "auto", sezione == "demo"))
+    if puo("demo"):
+        fondo.append(voce("Demo Getvingo", "prova_demo", "auto", sezione == "demo"))
+    if puo("acquisizione"):
+        fondo.append(voce("Demo per i clienti", "demo_clienti", "utente", sezione == "demo_clienti",
+                          numero=len(console.demo_temporanee()[0])))
     fondo.append(voce("Impostazioni", "profilo", "gestione", sezione == "impostazioni"))
     gruppi.append(("", fondo))
     return [(t, v) for t, v in gruppi if v]
@@ -1973,16 +2000,19 @@ def entra(org_id):
     return redirect(url_for("main.home"))
 
 
-def _entra_come_supporto(org):
-    gestore_id, gestore_ph, gestore_email = g.utente.id, g.utente.password_hash[-16:], g.utente.email
-    supporto = _utente_supporto(org)
+def _entra_come_supporto(org, utente=None, gestore_u=None):
+    """utente: 23/12/2026, nelle demo di Getvingo anche l'utenza di prova di una mansione (prova_come);
+    gestore_u: il gestore vero quando si cambia utenza da dentro la demo."""
+    gestore_u = gestore_u or g.utente
+    gestore_id, gestore_ph, gestore_email = gestore_u.id, gestore_u.password_hash[-16:], gestore_u.email
+    supporto = utente or _utente_supporto(org)
     supporto.ultimo_accesso_at = adesso()
     db.session.add(AccessoSupporto(org_id=org.id, gestore=gestore_email))
-    console.registra("Ingresso per assistenza", org.id)
+    console.registra("Ingresso per assistenza" if utente is None else f"Ingresso nella demo come {supporto.nome}", org.id)
     db.session.commit()
-    _avvisa_amministratori(org, gestore_email)
-    current_app.logger.warning("Gestore %s entra in %s (id %s) come Supporto Getvingo",
-                               g.utente.email, org.nome, org.id)
+    if utente is None:
+        _avvisa_amministratori(org, gestore_email)
+    current_app.logger.warning("Gestore %s entra in %s (id %s) come %s", gestore_email, org.nome, org.id, supporto.nome)
     session.clear()
     session.permanent = True
     session.update(uid=supporto.id, gestore_uid=gestore_id, gestore_ph=gestore_ph)
@@ -2001,8 +2031,9 @@ def torna():
     if cliente_id:
         org = db.session.get(Organizzazione, cliente_id)
         if org is not None and org.prova:  # torna da dove si era partiti: demo, demo di un cliente o test
-            return redirect(url_for("piattaforma.prova_demo" if org.demo_getvingo else
-                                    ("piattaforma.demo_clienti" if org.demo_scade else "piattaforma.prova_demo")))
+            if org.demo_getvingo and not org.demo_scade:  # 23/12/2026: alla scheda della sua demo
+                return redirect(url_for("piattaforma.prova_demo", scheda="dealer" if org.id == console.id_demo_dealer() else None))
+            return redirect(url_for("piattaforma.demo_clienti" if org.demo_scade else "piattaforma.prova_demo", scheda=None if org.demo_scade else "test"))
         return redirect(url_for("piattaforma.cliente", org_id=cliente_id, scheda="assistenza"))
     return redirect(url_for("piattaforma.indice"))
 
@@ -2030,7 +2061,8 @@ def prova_demo():
     db.session.commit()
     return render_template("console/prova.html", demo=demo, n=console.numeri(), test=console.concessionarie_test(),
                            con_prova=_ha_veicoli_di_prova(demo) if demo else False,
-                           scheda=scheda, dealer=dealer, piani=Piano.query.order_by(Piano.canone_cent, Piano.id).all())
+                           scheda=scheda, dealer=dealer, piani=Piano.query.order_by(Piano.canone_cent, Piano.id).all(),
+                           utenze_beta=utenze_demo(demo) if demo else [], utenze_dealer=utenze_demo(dealer) if dealer else [])
 
 
 def _demo_scelta():
@@ -2094,16 +2126,84 @@ def prova_dealer_nuova():
 @bp.route("/prova/dealer/pacchetto", methods=["POST"])
 @solo_gestore
 def prova_dealer_pacchetto():
-    """Cambia il pacchetto della demo come i dealer, per vedere cosa vede un dealer Start, Pro o Max."""
-    org = console.demo_dealer()
-    piano = db.session.get(Piano, request.form.get("piano_id", type=int) or 0)
-    if org is None or piano is None:
+    """Cambia il pacchetto di una delle due demo, per vedere cosa vede un dealer Start, Pro o Max.
+    23/12/2026, richiesta di Enrico: anche nella Beta (quale=beta), che tiene firme facoltative e strumenti per i test
+    e ha in più "Tutto acceso" (piano_id=tutto: ogni funzione e ogni mansione, nessun limite)."""
+    beta = request.form.get("quale") == "beta"
+    org = console.demo_getvingo() if beta else console.demo_dealer()
+    if org is None:
         abort(404)
-    _pacchetto_demo_dealer(org, piano)
-    console.registra(f"Demo come i dealer: pacchetto {piano.nome}", org.id)
+    nome = "Beta" if beta else "Versione attuale"
+    if beta and request.form.get("piano_id") == "tutto":
+        org.piano = None
+        org.limite_auto = org.limite_utenti = org.limite_adesivi = None
+        funzioni.imposta(org, {k: True for k in funzioni.CHIAVI}, "Beta: tutto acceso")
+        funzioni.imposta_ruoli_attivi(org, None, "Beta: tutto acceso")
+        console.registra("Beta: tutto acceso", org.id)
+        db.session.commit()
+        flash("Beta con tutto acceso: ogni funzione e ogni mansione, senza limiti.", "ok")
+        return redirect(url_for("piattaforma.prova_demo"))
+    piano = db.session.get(Piano, request.form.get("piano_id", type=int) or 0)
+    if piano is None:
+        abort(404)
+    if beta:
+        _applica_piano(org, piano)
+        funzioni.imposta(org, {"strumenti_test": True}, "Beta")
+    else:
+        _pacchetto_demo_dealer(org, piano)
+    console.registra(f"{nome}: pacchetto {piano.nome}", org.id)
     db.session.commit()
-    flash(f"La demo come i dealer ora ha il pacchetto {piano.nome}: vede quello che vede un dealer {piano.nome}.", "ok")
-    return redirect(url_for("piattaforma.prova_demo", scheda="dealer"))
+    flash(f"{nome} ora ha il pacchetto {piano.nome}: vede quello che vede un dealer {piano.nome}.", "ok")
+    return redirect(url_for("piattaforma.prova_demo", scheda=None if beta else "dealer"))
+
+
+# 23/12/2026, richiesta di Enrico: in tutte e due le demo di Getvingo una vista per ogni tipologia di utenza, ciascuna
+# con la sua utenza di prova (admin.utente_di_prova: "vedi-<ruolo>-<demo>@prova.getvingo.invalid")
+RUOLI_DEMO = ("admin", "backoffice", "venditore", "consegne", "preparatore", "resp_commerciale", "fornitore")
+
+
+def utenze_demo(org):
+    """[(ruolo, nome, compresa nel pacchetto, utenza già creata)] per la pagina Demo."""
+    from .admin import email_di_prova
+    attivi = funzioni.ruoli_attivi(org)
+    esistenti = {u.email for u in Utente.query.filter(Utente.org_id == org.id, Utente.email.like("vedi-%"))
+                 .execution_options(tutte_le_organizzazioni=True)}
+    return [(r, funzioni.nome_ruolo(r, org), attivi is None or r in attivi,
+             email_di_prova(r, org.id) in esistenti) for r in RUOLI_DEMO]
+
+
+@bp.route("/prova/come", methods=["POST"])
+def prova_come():
+    """Entra in una demo di Getvingo con l'utenza di prova di una mansione. Dalla console (gestore, quale=dealer|beta)
+    o da dentro la demo (barra in alto, si cambia utenza senza tornare alla console)."""
+    from .admin import utente_di_prova
+    if g.get("utente") is None:
+        abort(404)
+    dentro = g.get("gestore_originale")
+    gestore_u = dentro or (g.utente if gestore(g.utente) else None)
+    if gestore_u is None:
+        abort(404)
+    if dentro is not None:
+        org = g.utente.organizzazione
+    else:
+        if not console.puo_pagina(g.utente, "piattaforma.prova_demo", "POST")[0]:
+            abort(403)
+        org = console.demo_dealer() if request.form.get("quale") == "dealer" else console.demo_getvingo()
+    ruolo = request.form.get("ruolo")
+    if org is None or not org.demo_getvingo or org.demo_scade or ruolo not in RUOLI_DEMO:
+        abort(404)
+    attivi = funzioni.ruoli_attivi(org)
+    torna = url_for("piattaforma.prova_demo", scheda="dealer" if org.id == console.id_demo_dealer() else None)
+    if attivi is not None and ruolo not in attivi:
+        flash(f"La mansione non è compresa nel pacchetto {org.piano or ''} della demo.", "errore")
+        return redirect(request.referrer or torna)
+    mia = g.org_id
+    g.org_id = org.id
+    u = utente_di_prova(ruolo)
+    g.org_id = mia
+    _entra_come_supporto(org, utente=u, gestore_u=gestore_u)
+    flash(f"Sei dentro {org.nome} come {u.nome}: vedi quello che vede questa mansione.", "ok")
+    return redirect(url_for("main.home"))
 
 
 @bp.route("/prova/ripristina", methods=["POST"])

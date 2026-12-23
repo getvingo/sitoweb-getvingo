@@ -3037,3 +3037,35 @@ body.con-barra .barra-laterale::before, body.con-barra .barra-laterale::after { 
 .y-barra .rit-oggi, .y-legenda i.rit-oggi { background: color-mix(in srgb, var(--st-ritiro) 45%, var(--ios-superficie)); }
 .y-barra .rit-fin, .y-legenda i.rit-fin { background: var(--st-lavoro); }
 .y-testa-dx { display: flex; align-items: center; gap: var(--sp-3); }
+
+/* ---- 22.1 BETA 23/12/2026: "Chiedi a Getvingo" in fondo alla barra, sopra il profilo (solo pacchetto Max).
+   Pulsante a pillola tinta tenue; con la barra ridotta solo l'icona. Il pannello si apre a destra a tutta altezza. */
+.bl-chiedi { display: none; }
+@media (min-width: 1024px) {
+  body.con-barra .bl-chiedi { display: flex; align-items: center; gap: var(--sp-2); order: 1; margin-top: auto; min-height: 44px;
+    padding: 0 var(--sp-3); border: 0; border-radius: var(--ios-r-pillola); cursor: pointer; font: inherit; font-weight: 600;
+    background: var(--ios-tinta-tenue); color: var(--ios-tinta-testo-tenue, var(--ios-tinta)); }
+  body.con-barra .bl-chiedi:hover { background: color-mix(in srgb, var(--ios-tinta) 22%, var(--ios-superficie)); }
+  body.con-barra .bl-chiedi .icona { width: 20px; height: 20px; flex: none; }
+  body.con-barra .barra-laterale:has(.bl-chiedi) .bl-utente { margin-top: 0 !important; }
+  body.con-barra .barra-laterale:has(.bl-chiedi) .bl-riquadro { margin-top: 0; order: 0; }
+  html.barra-ridotta body.con-barra .bl-chiedi { justify-content: center; padding: 0; width: 44px; align-self: center; }
+  html.barra-ridotta body.con-barra .bl-chiedi span { display: none; }
+  dialog.foglio.foglio-chiedi { margin: 0 0 0 auto; width: min(560px, 92vw); height: 100dvh; max-height: 100dvh;
+    border-radius: var(--ios-r-grande) 0 0 var(--ios-r-grande) !important; padding: var(--sp-6); overflow: auto; }
+  dialog.foglio.foglio-chiedi[open] { display: grid; align-content: start; gap: var(--sp-4); }
+}
+.foglio-chiedi .foglio-testa { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.foglio-chiedi .foglio-testa h2 { margin: 0; }
+.foglio-chiedi > p { margin: 0; }
+
+/* ---- 22.2 Console → Demo Getvingo: "Vedi come" con un'utenza di prova per ogni mansione */
+.cs-utenze-demo { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--sp-3); padding: 0 var(--sp-5) var(--sp-5); }
+.cs-utenza-demo { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--ios-r-comando); background: var(--ios-riempimento-3); }
+.cs-utenza-demo .ios-testo { flex: 1; min-width: 0; }
+.cs-utenza-demo.spenta { opacity: .6; }
+.cs-beta-elenco { margin: 0; padding: 0 var(--sp-5) var(--sp-5) calc(var(--sp-5) + var(--sp-4)); display: grid; gap: var(--sp-2); }
+/* barra in alto dentro una demo: scelta dell'utenza */
+.barra-gestore .barra-come { min-height: 32px; padding: 0 var(--sp-3); border-radius: var(--ios-r-comando); font: inherit; font-size: 13px;
+  border: 1px solid var(--bordo); background: var(--ios-superficie); color: var(--ios-testo); max-width: 260px; }
