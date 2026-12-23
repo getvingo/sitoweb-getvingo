@@ -3539,7 +3539,7 @@ class TestControlliDellaSera(Base):
             db.session.commit()
         pagina = self.c.get("/").get_data(as_text=True)
         self.assertIn("Arrivo in ritardo", pagina)  # 22/11/2026: nell'agenda, sotto l'attività
-        self.assertIn("Movimentazioni e preparazioni", pagina)
+        self.assertIn("Movimentazioni di oggi", pagina)
 
     def test_viaggio_dal_fornitore_senza_stima(self):
         """Rientro da un fornitore senza posizione sulla mappa: l'arrivo non si stima, ma dopo 3 ore è da verificare."""

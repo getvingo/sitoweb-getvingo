@@ -11,7 +11,7 @@
   <div class="azioni-titolo">
   {% if funzione('file') and g.utente.puo('statistiche') %}<a class="btn piccolo" href="{{ url_for('main.esporta', cosa='veicoli') }}" title="Tutti i veicoli in stock in un file che si apre con Excel">{{ i('scarica', 's') }} Scarica in Excel</a>{% endif %}
   {# 21/12/2026: veicoli fatturati da Excel direttamente in stock #}
-  {% if g.utente.puo('modificare_auto') %}<a class="btn piccolo" href="{{ url_for('main.carica_fatturate') }}" title="Carica gli Excel dei veicoli fatturati: nuovi, usati e importati">{{ i('carica', 's') }} Carica</a>{% endif %}
+  {% if g.utente.puo('modificare_auto') %}<a class="btn piccolo" href="{{ url_for('main.carica_fatturate') }}" title="Carica gli Excel del gestionale: nuovi, usati e importati">{{ i('carica', 's') }} Carica</a>{% endif %}
   {% if not g.utente.venditore %}<a class="btn piccolo" href="{{ url_for('main.stampa_adesivi') }}" target="_blank" rel="noopener" title="Gli adesivi di tutti i veicoli in stock, 10 per foglio A4">{{ i('qr', 's') }} Stampa adesivi</a>
   <a class="btn piccolo primario" href="{{ url_for('main.nuova_auto') }}">+ Nuovo veicolo</a>{% endif %}</div></div>
 
@@ -40,6 +40,25 @@
 {# 14/12/2026, rifacimento fase 7: viste salvate (ricerca + filtri) ricordate su questo dispositivo #}
 <nav class="viste-salvate" data-viste="getvingo-viste-stock" aria-label="Viste salvate" hidden></nav>
 
+{# 23/12/2026, richiesta dell'utente: caricati dal gestionale, non ancora visti da nessuno. Entrano in stock alla prima
+   posizione (Inquadra, tocco, QR); quelli in arrivo dal costruttore prendono la sede dove vengono trovati #}
+{% if da_localizzare %}
+<details class="scheda da-localizzare" id="da-localizzare">
+  <summary>{{ i('pin', 's') }} <b>Da localizzare</b> <span class="numero-gruppo">· {{ n_attesa }}</span>
+    <span class="spiega">Veicoli caricati dal gestionale che nessuno ha ancora trovato: inquadra il telaio o il QR dell'adesivo per dare la prima posizione. Da quel momento sono in stock e contano nei veicoli in stock.</span></summary>
+  {% for gr in da_localizzare %}
+  <h3 class="da-loc-titolo">{{ i('camion' if gr.chiave == 'arrivo' else 'piazzale', 's') }} {{ gr.titolo }} <span class="numero-gruppo">· {{ gr.voci|length }}</span></h3>
+  <ul class="y-elenco da-loc-elenco">
+    {% for v in gr.voci %}
+    <li><a href="{{ url_for('main.veicolo', veicolo_id=v.id) }}">{{ marchio(v) }}
+      <span><b>{{ v.descrizione }}</b>
+        <small class="etichette-auto">{{ badge_condizione(v) }}{% if v.targa %}<span class="targa-chip">{{ v.targa }}</span>{% endif %}<span class="vin">…{{ v.vin[-8:] }}</span>{% if v.sede %} · {{ v.sede.nome }}{% endif %}{% if v.tag %} · {{ v.tag.codice }}{% endif %}</small></span></a></li>
+    {% endfor %}
+  </ul>
+  {% endfor %}
+  {% if not g.utente.venditore %}<p><a class="btn piccolo" href="{{ url_for('main.stampa_adesivi', veicolo=da_localizzare|map(attribute='voci')|sum(start=[])|map(attribute='id')|list) }}" target="_blank" rel="noopener">{{ i('qr', 's') }} Stampa gli adesivi ({{ n_attesa }})</a></p>{% endif %}
+</details>
+{% endif %}
 {% if piazzali %}
 <nav class="pillole-sedi" id="scegli-piazzale" aria-label="Scegli la sede">
   <a href="#" data-sede="" class="attivo" title="Tutte le sedi">{{ i('piazzale') }} <span class="nome" data-corto="Tutte">Tutte le sedi</span> <span class="n">{{ totale }}</span></a>

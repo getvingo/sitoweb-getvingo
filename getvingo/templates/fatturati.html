@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i, csrf_input, indietro, badge_condizione %}
-{% block titolo %}Carica i veicoli fatturati · Getvingo{% endblock %}
+{% block titolo %}Carica i veicoli dal gestionale · Getvingo{% endblock %}
 {# 21/12/2026, richiesta dell'utente: Excel dei veicoli fatturati in un periodo -> Veicoli in stock (fatturate.py) #}
 {# 22/12/2026: due file (nuovi · usati e importati), la sede di ogni veicolo dal file, niente periodo #}
 {% macro riga(v) %}
@@ -9,16 +9,18 @@
   <div class="fatt-auto">
     {% if v.dati %}
       <b>{% if v.id %}<a href="{{ url_for('main.veicolo', veicolo_id=v.id) }}">{{ v.dati.marca }} {{ v.dati.modello }}</a>{% else %}{{ v.dati.marca or '—' }} {{ v.dati.modello }}{% endif %}</b>
-      <span class="tenue">{{ [v.dati.versione, v.dati.anno, v.dati.alimentazione, v.dati.colore]|select|join(' · ') }}{% if v.dati.km is not none and v.dati.km != '' %} · {{ '{:,}'.format(v.dati.km).replace(',', '.') }} km{% endif %}{% if v.dati.targa %} · {{ v.dati.targa }}{% endif %}</span>
+      <span class="tenue">{{ [v.dati.versione, v.dati.alimentazione, v.dati.colore]|select|join(' · ') }}{% if v.dati.km is not none and v.dati.km != '' %} · {{ '{:,}'.format(v.dati.km).replace(',', '.') }} km{% endif %}{% if v.dati.targa %} · {{ v.dati.targa }}{% endif %}{% if v.dati.immatricolata_il %} · immatricolato il {{ v.dati.immatricolata_il[8:10] }}/{{ v.dati.immatricolata_il[5:7] }}/{{ v.dati.immatricolata_il[:4] }}{% endif %}</span>
     {% endif %}
-    <span class="vin-riga">{{ v.vin|vin if v.vin else '—' }}{% if v.fattura %} · fattura {{ v.fattura }}{% endif %}{% if v.data %} del {{ v.data[8:10] }}/{{ v.data[5:7] }}/{{ v.data[:4] }}{% endif %}{% if v.sede %} · {{ i('pin', 's') }} {{ v.sede }}{% endif %}</span>
+    <span class="vin-riga">{{ v.vin|vin if v.vin else '—' }}{% if v.sede %} · {{ i('pin', 's') }} {{ v.sede }}{% elif v.esito == 'scegli' %} · {{ i('pin', 's') }} {{ '«' ~ v.ubicazione ~ '» da scegliere' if v.ubicazione else 'ubicazione da scegliere' }}{% endif %}</span>
   </div>
   <div class="fatt-esito">
     {% if v.esito == 'salta' %}<span class="badge annullato">Non entra</span><small>{{ v.motivo }}</small>
+    {% elif v.esito == 'gia' %}<span class="badge">Già in Getvingo</span><small>resta com'è</small>
     {% else %}
       {% if v.dati %}{{ badge_condizione(v.dati) }}{% endif %}
-      {% if v.esito == 'aggiorna' %}<span class="badge">Già in stock</span><small>si completano solo i dati vuoti</small>
-      {% else %}<span class="badge ok">{{ 'Entrato' if fatto else 'Entra' }} in stock</span>{% endif %}
+      {% if v.attesa == 'arrivo' %}<span class="badge in_viaggio">{{ 'Importato' if fatto else 'Entra' }} · in arrivo dal costruttore</span>
+      {% elif v.esito == 'scegli' %}<span class="badge predisposto">Scegli la sede</span>
+      {% else %}<span class="badge pronta">{{ 'Importato' if fatto else 'Entra' }} · da localizzare</span>{% endif %}
       {% if v.mancano %}<small class="fatt-manca">Da completare: {{ v.mancano|join(', ') }}</small>{% endif %}
     {% endif %}
   </div>
@@ -26,8 +28,8 @@
 
 {% block contenuto %}
 {{ indietro(url_for('main.piazzale'), 'Veicoli in stock') }}
-<div class="titolo-pagina"><div><h1>Carica i veicoli fatturati</h1>
-  <p class="descrizione-pagina">Carica gli Excel dei veicoli fatturati, uno dei nuovi e uno degli usati e importati: entrano in stock nella sede scritta nel file, con marca, modello, versione, anno, alimentazione, colore, tipo, km e targa già compilati. Quello che il file non dice si prende dal telaio, mai inventato. Ogni veicolo prende subito il suo codice adesivo: gli adesivi si stampano alla fine.</p></div></div>
+<div class="titolo-pagina"><div><h1>Carica i veicoli dal gestionale</h1>
+  <p class="descrizione-pagina">Carica gli Excel del gestionale, uno dei nuovi e uno degli usati e importati. Prima vedi l'anteprima, poi importi. I veicoli nuovi per Getvingo prendono marca, modello, allestimento, telaio, targa, colore, ubicazione, tipo, alimentazione, km e data di immatricolazione, il codice adesivo digitale, l'impronta e il codice antifalsificazione da stampare. Restano in "Da localizzare" finché qualcuno non li trova la prima volta: da lì sono in stock. I telai già in Getvingo restano come sono, i ritiri per rottamazione non entrano.</p></div></div>
 
 {% if voci is not defined %}
 <form method="post" enctype="multipart/form-data" class="scheda modulo" data-una-volta>
@@ -40,41 +42,79 @@
       <label class="campo"><span>Usati e importati</span>
         <input type="file" name="file_usati" accept=".xlsx,.xlsm,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"></label>
     </div>
-    <p class="spiega">Carica uno o tutti e due i file (Excel .xlsx o .xls, oppure CSV), una riga per veicolo con l'intestazione delle colonne. Serve il telaio (VIN o Telaio); la sede si legge dalla colonna Sede (nome della sede o del piazzale, o il comune){% if sedi|length == 1 %}, con una sola sede non serve{% endif %}. Nel file degli usati le righe con Importato nella colonna Nuovo/Usato o Provenienza entrano come importate. Le altre colonne sono facoltative: Marca, Modello, Versione o Allestimento, Colore, Anno, Alimentazione o Carburante, Tipo, Km, Targa, Data e Numero fattura.</p>
+    <p class="spiega">Carica uno o tutti e due i file (Excel .xlsx o .xls, oppure CSV), una riga per veicolo con l'intestazione delle colonne. Colonne lette: Telaio, Targa, Marca, Modello, Descrizione Veicolo, Colore, Descr. Ubicazione, Status (in stock o viaggiante), Tipo Ritiro, Tipo Veicolo, Alimentazione, Km, Data Immatr. Viaggiante, o senza ubicazione nel file dei nuovi, vuol dire in arrivo dal costruttore. Un'ubicazione che Getvingo non riconosce la scegli nell'anteprima. I veicoli in Getvingo che il file non ha più compaiono a parte, per indicare la data di consegna.</p>
   </fieldset>
   <div class="modulo-piede"><a class="btn" href="{{ url_for('main.piazzale') }}">Annulla</a><button class="btn primario">Vedi l'anteprima</button></div>
 </form>
 
 {% else %}
-{% set entrano = (conta.entra or 0) + (conta.completa or 0) %}
+{% set entrano = (conta.entra or 0) + (conta.scegli or 0) %}
 <section class="scheda fatt-sintesi">
-  {% set date = voci|map(attribute='data')|select|sort|list %}
-  {% set luoghi = voci|map(attribute='sede')|select|unique|list %}
-  <p>{% if fatto %}<b>Fatto.</b> {% else %}<b>{{ nomi.values()|join(' · ') }}</b> · {% endif %}{% if date %}fatturati dal {{ date[0][8:10] }}/{{ date[0][5:7] }}/{{ date[0][:4] }} al {{ date[-1][8:10] }}/{{ date[-1][5:7] }}/{{ date[-1][:4] }}{% else %}senza data della fattura{% endif %}{% if luoghi %} · {{ luoghi|join(', ') }}{% endif %}</p>
+  <p>{% if fatto %}<b>Fatto.</b>{% else %}<b>{{ nomi.values()|join(' · ') }}</b> · anteprima: non è ancora stato importato niente.{% endif %}</p>
   <ul class="fatt-numeri">
-    <li><b>{{ entrano }}</b> {{ 'entrato' if fatto and entrano == 1 else 'entrati' if fatto else 'entra' if entrano == 1 else 'entrano' }} in stock</li>
-    {% if conta.aggiorna %}<li><b>{{ conta.aggiorna }}</b> già in stock</li>{% endif %}
+    <li><b>{{ entrano }}</b> {{ ('importato' if entrano == 1 else 'importati') if fatto else ('nuovo' if entrano == 1 else 'nuovi') }}</li>
+    {% set in_arrivo = voci|selectattr('attesa', 'equalto', 'arrivo')|rejectattr('esito', 'equalto', 'salta')|list %}
+    {% if in_arrivo %}<li><b>{{ in_arrivo|length }}</b> in arrivo dal costruttore</li>{% endif %}
+    {% if conta.gia %}<li><b>{{ conta.gia }}</b> già in Getvingo</li>{% endif %}
     {% if conta.salta %}<li><b>{{ conta.salta }}</b> non {{ 'entra' if conta.salta == 1 else 'entrano' }}</li>{% endif %}
-    {% set da_completare = voci|selectattr('mancano')|rejectattr('esito', 'equalto', 'salta')|list %}
-    {% if da_completare %}<li class="fatt-manca"><b>{{ da_completare|length }}</b> da completare dopo</li>{% endif %}
+    {% if non_nel_file %}<li class="fatt-manca"><b>{{ non_nel_file|length }}</b> non più nel file</li>{% endif %}
+    {% if consegnati %}<li><b>{{ consegnati|length }}</b> segnati consegnati</li>{% endif %}
   </ul>
-  {% if colonne is defined %}<p class="spiega">{% for t, col in colonne.items() %}{{ tipi[t] }}, colonne riconosciute: {{ col|join(', ') }}.{% if 'sede' not in col and sedi|length > 1 %} Manca la colonna Sede.{% endif %} {% endfor %}</p>{% endif %}
+  {% if colonne is defined %}<p class="spiega">{% for t, col in colonne.items() %}{{ tipi[t] }}, colonne riconosciute: {{ col|join(', ') }}. {% endfor %}</p>{% endif %}
 </section>
+
+{% if codice %}<form method="post" data-una-volta id="fatt-conferma">
+  {{ csrf_input() }}<input type="hidden" name="azione" value="conferma"><input type="hidden" name="codice" value="{{ codice }}">
+{% endif %}
+
+{# 23/12/2026: ubicazioni che Getvingo non riconosce, una scelta per ognuna #}
+{% if scegliere and codice %}
+<section class="scheda modulo">
+  <fieldset class="gruppo-campi">
+    <legend>{{ i('pin', 's') }} Scegli la sede</legend>
+    <p class="spiega">Queste ubicazioni del file non corrispondono a una sede o a un piazzale di Getvingo. Le righe senza sede scelta non entrano.</p>
+    <div class="campi-2">
+    {% for chiave, testo, n in scegliere %}
+      <label class="campo"><span>{{ '«' ~ testo ~ '»' if testo else 'Senza ubicazione' }} · {{ n }} {{ 'veicolo' if n == 1 else 'veicoli' }}</span>
+        <select name="ubic__{{ chiave }}"><option value="">Scegli…</option>{% for sd in sedi %}<option value="{{ sd.id }}">{{ sd.nome }}{{ ' · ' ~ sd.comune if sd.comune }}</option>{% endfor %}</select></label>
+    {% endfor %}
+    </div>
+  </fieldset>
+</section>
+{% endif %}
 
 <ul class="fatt-elenco scheda">
   {% for v in voci %}{{ riga(v) }}{% endfor %}
 </ul>
 
+{# 23/12/2026, richiesta dell'utente: veicoli in Getvingo che il gestionale non ha più: si indica la data di consegna #}
+{% if non_nel_file and codice %}
+<section class="scheda modulo">
+  <fieldset class="gruppo-campi">
+    <legend>{{ i('attenzione', 's') }} In Getvingo ma non più nel file · {{ non_nel_file|length }}</legend>
+    <p class="spiega">Il gestionale non ha più questi veicoli: se sono stati consegnati, indica la data di consegna e all'importazione escono dallo stock. Senza data restano come sono.</p>
+    <ul class="fatt-elenco">
+    {% for v in non_nel_file %}
+      <li class="fatt-riga">
+        <span class="fatt-n tenue">{{ v.condizione|capitalize }}</span>
+        <div class="fatt-auto"><b><a href="{{ url_for('main.veicolo', veicolo_id=v.id) }}">{{ v.descrizione }}</a></b>
+          <span class="vin-riga">…{{ v.vin[-8:] }}{% if v.targa %} · {{ v.targa }}{% endif %}{% if v.sede %} · {{ i('pin', 's') }} {{ v.sede.nome }}{% endif %}</span></div>
+        <div class="fatt-esito"><label class="campo"><span>Consegnato il</span><input type="date" name="consegna_{{ v.id }}" max="{{ adesso().date().isoformat() }}"></label></div>
+      </li>
+    {% endfor %}
+    </ul>
+  </fieldset>
+</section>
+{% endif %}
+
 {% if fatto %}
-  {% set nuovi = voci|selectattr('id')|map(attribute='id')|list %}
+  {% set nuovi = voci|selectattr('nuovo')|map(attribute='id')|list %}
   <div class="modulo-piede"><a class="btn" href="{{ url_for('main.carica_fatturate') }}">Carica altri file</a>
     {% if nuovi %}<a class="btn" href="{{ url_for('main.stampa_adesivi', veicolo=nuovi) }}" target="_blank" rel="noopener">{{ i('qr', 's') }} Stampa gli adesivi ({{ nuovi|length }})</a>{% endif %}
-    <a class="btn primario" href="{{ url_for('main.piazzale') }}">Vai a Veicoli in stock</a></div>
+    <a class="btn primario" href="{{ url_for('main.piazzale') }}#da-localizzare">Vai a Veicoli in stock</a></div>
 {% elif codice %}
-<form method="post" data-una-volta>
-  {{ csrf_input() }}<input type="hidden" name="azione" value="conferma"><input type="hidden" name="codice" value="{{ codice }}">
-  <div class="modulo-piede"><a class="btn" href="{{ url_for('main.carica_fatturate') }}">Cambia i file</a>
-    <button class="btn primario">{{ i('check') }} Metti in stock {{ entrano }} {{ 'veicolo' if entrano == 1 else 'veicoli' }}</button></div>
+  <div class="modulo-piede"><a class="btn" href="{{ url_for('main.carica_fatturate') }}">Annulla</a>
+    <button class="btn primario">{{ i('check') }} Importa</button></div>
 </form>
 {% else %}
   <div class="modulo-piede"><a class="btn primario" href="{{ url_for('main.carica_fatturate') }}">Carica altri file</a></div>

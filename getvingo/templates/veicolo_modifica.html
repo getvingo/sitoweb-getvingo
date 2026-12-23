@@ -28,6 +28,9 @@
     {# 23/11/2026: km obbligatori per usate e importate #}
     <label class="campo" data-km-modifica {{ 'hidden' if form.get('condizione') not in ('usato', 'importato') }}><span>Km</span>
       <input name="km" value="{{ form.get('km', '') }}" inputmode="numeric" maxlength="9" autocomplete="off" placeholder="Es. 45.300"></label>
+    {# 23/12/2026: data di immatricolazione, facoltativa (le nuove di solito non l'hanno) #}
+    <label class="campo"><span>Data di immatricolazione</span>
+      <input type="date" name="immatricolata_il" value="{{ form.get('immatricolata_il', '') }}" max="{{ adesso().date().isoformat() }}"></label>
     <span class="etichetta-campo">Tipo di veicolo</span>
     <div class="scelta-tipo" role="radiogroup" aria-label="Tipologia">
       <label><input type="radio" name="tipologia" value="vettura" {{ 'checked' if form.get('tipologia', 'vettura') == 'vettura' }}> Vettura</label>

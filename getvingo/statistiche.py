@@ -53,7 +53,7 @@ def calcola(periodo="90", dal=None, al=None):
     }
 
     # ---- stock (adesso)
-    attive = Veicolo.query.filter(Veicolo.stato != "consegnato").all()
+    attive = Veicolo.query.filter(Veicolo.in_stock).all()
     from .models import Veicolo as V
     fasi = Counter(v.fase for v in attive)
     eta = Counter()

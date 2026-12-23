@@ -31,8 +31,9 @@ COLONNE = {
     "vin": ("vin", "telaio", "numerotelaio", "ntelaio", "nrtelaio", "codicetelaio", "chassis", "vincode", "matricola"),
     "marca": ("marca", "brand", "marchio", "costruttore", "make", "casa"),
     "modello": ("modello", "model", "descrizionemodello", "desmodello"),
-    "versione": ("versione", "allestimento", "version", "variante", "trim", "descrizioneversione", "desversione",
-                 "descrizione", "descrizioneveicolo"),
+    # 23/12/2026, scelta dell'utente: l'allestimento è la "Descrizione Veicolo" del gestionale (la "Versione" è un codice)
+    "versione": ("descrizioneveicolo", "allestimento", "descrizioneversione", "desversione", "versione", "version",
+                 "variante", "trim", "descrizione"),
     "colore": ("colore", "coloreesterno", "colore esterno", "color", "colour", "tinta", "vernice"),
     "anno": ("anno", "annomodello", "modelyear", "my", "annodimodello"),
     "alimentazione": ("alimentazione", "carburante", "fuel", "combustibile"),
@@ -42,8 +43,13 @@ COLONNE = {
     "km": ("km", "chilometri", "chilometraggio", "kmpercorsi", "percorrenza"),
     "targa": ("targa", "plate", "numerotarga"),
     "data": ("datafattura", "datadocumento", "datadoc", "datafatt", "dataemissione", "data"),
-    "sede": ("sede", "ubicazione", "sedeubicazione", "deposito", "piazzale", "magazzino", "filiale", "luogo",
+    "sede": ("descrubicazione", "descrizioneubicazione", "sede", "ubicazione", "sedeubicazione", "deposito", "piazzale", "magazzino", "filiale", "luogo",
              "dove", "dovesitrova", "posizione", "location"),
+    # 23/12/2026: Status (in stock / viaggiante), Tipo Ritiro (rottamazione = non entra), Data Immatr.
+    "status": ("status", "statostock", "disponibilita"),
+    "ritiro": ("tiporitiro",),
+    "immatricolazione": ("dataimmatr", "dataimmatricolazione", "dataprimaimmatricolazione", "primaimmatricolazione",
+                         "immatricolazione", "dataimm"),
     "fattura": ("numerofattura", "nfattura", "nrfattura", "fattura", "numerodocumento", "ndocumento", "ndoc"),
 }
 OBBLIGATORI = (("marca", "marca"), ("modello", "modello"), ("versione", "versione"), ("anno", "anno"),
@@ -165,7 +171,7 @@ def tipologia_di(testo):
     t = _chiave(testo)
     if not t:
         return ""
-    if t.startswith("comm") or t in ("n1", "furgone", "veicolocommerciale", "vc", "lcv"):
+    if t.startswith("comm") or t.startswith("autocarr") or t in ("n1", "furgone", "veicolocommerciale", "vc", "lcv"):
         return "commerciale"
     if t in ("vettura", "auto", "autovettura", "m1", "vt"):
         return "vettura"
@@ -213,20 +219,38 @@ def sede_di(testo, sedi):
     return simili[0] if len(simili) == 1 else None
 
 
-def prepara(righe, sedi):
+def chiave_ubicazione(testo):
+    """La stessa ubicazione scritta in modi diversi vale una scelta sola nell'anteprima."""
+    return _chiave(testo) or "senza"
+
+
+def viaggiante(r):
+    """23/12/2026, scelte dell'utente: lo Status del gestionale dice se il veicolo è in stock o viaggiante; senza la
+    colonna Status, nel file dei nuovi un veicolo senza ubicazione è ancora in viaggio dal costruttore."""
+    stato = _chiave(r.get("status"))
+    if stato:
+        return "viagg" in stato or "transit" in stato or "inarrivo" in stato
+    return r.get("_file") == "nuovi" and not (r.get("sede") or "").strip()
+
+
+def prepara(righe, sedi, scelte=None):
     """Anteprima: per ogni riga cosa succederà. Non scrive niente nel database.
-    esito: "entra" (nuovo in stock), "completa" (già in Getvingo senza sede: entra in stock), "aggiorna" (già in stock:
-    si riempiono solo i dati vuoti), "salta" (con il motivo)."""
+    esito: "entra" (nuovo, va in Da localizzare), "scegli" (nuovo, ubicazione da scegliere), "gia" (già in Getvingo:
+    resta com'è, 23/12/2026 scelta dell'utente), "salta" (con il motivo).
+    scelte = {chiave_ubicazione: sede_id} decise nell'anteprima per le ubicazioni che Getvingo non riconosce."""
+    scelte = scelte or {}
+    per_id = {s.id: s for s in sedi}
     viste, uscita = set(), []
     with db.session.no_autoflush:
         for r in righe:
             vin = vin_mod.normalizza(r.get("vin"))
             voce = {"n": r["_n"], "file": r.get("_file", ""), "vin": vin, "fattura": r.get("fattura", ""),
-                    "mancano": [], "motivo": "", "sede": "", "sede_id": None}
+                    "mancano": [], "motivo": "", "sede": "", "sede_id": None, "attesa": "",
+                    "ubicazione": (r.get("sede") or "").strip(), "chiave_ubic": ""}
             giorno = data_di(r.get("data"))
             voce["data"] = giorno.isoformat() if giorno else ""
             uscita.append(voce)
-            if not vin and not any(v for k, v in r.items() if k not in ("_n", "vin")):
+            if not vin and not any(v for k, v in r.items() if k not in ("_n", "vin", "_file")):
                 voce["esito"], voce["motivo"] = "salta", "riga vuota"
                 continue
             if not vin_mod.valido(vin):
@@ -236,35 +260,72 @@ def prepara(righe, sedi):
                 voce["esito"], voce["motivo"] = "salta", "stesso telaio già in una riga sopra"
                 continue
             viste.add(vin)
-            esistente = Veicolo.query.filter_by(vin=vin).first()
-            if esistente is not None and esistente.stato == "consegnato":
-                voce["esito"], voce["motivo"] = "salta", "già consegnato al cliente"
+            if "rottam" in _chiave(r.get("ritiro")):  # 23/12/2026: ritirati per la rottamazione, non entrano
+                voce["esito"], voce["motivo"] = "salta", "ritiro per rottamazione"
                 continue
-            dati = _dati(r, esistente, condizione_del_file(r))
+            esistente = Veicolo.query.filter_by(vin=vin).first()
+            if esistente is not None:
+                voce["id"] = esistente.id
+                voce["dati"] = {k: getattr(esistente, k) for k in ("marca", "modello", "versione", "colore", "anno",
+                                                                    "alimentazione", "tipologia", "targa",
+                                                                    "condizione", "km")}
+                if esistente.stato == "consegnato":
+                    voce["esito"], voce["motivo"] = "salta", "già consegnato al cliente"
+                else:  # 23/12/2026: già caricato = resta valido quello che c'è, niente cambia
+                    voce["esito"] = "gia"
+                continue
+            dati = _dati(r, None, condizione_del_file(r))
+            imm = data_di(r.get("immatricolazione"))
+            dati["immatricolata_il"] = imm.isoformat() if imm else ""
             voce["dati"] = dati
-            if esistente is None:
-                voce["esito"] = "entra"
-            elif esistente.sede_id is None and esistente.tag is None:
-                voce["esito"] = "completa"
-            else:
-                voce["esito"] = "aggiorna"
             # 12/12/2026: marca e modello devono esistere (catalogo, auto già caricate o VIN)
-            errore = uniforma.controlla_marca_modello(dati["marca"], dati["modello"], vin,
-                                                      esistente.id if esistente else None)
-            if errore and voce["esito"] != "aggiorna":
+            errore = uniforma.controlla_marca_modello(dati["marca"], dati["modello"], vin, None)
+            if errore:
                 voce["esito"], voce["motivo"] = "salta", errore
                 continue
-            if voce["esito"] != "aggiorna":  # dove si trova: dal file (con una sola sede non serve scriverlo)
-                sede = sede_di(r.get("sede"), sedi) if r.get("sede") else (sedi[0] if len(sedi) == 1 else None)
-                if sede is None:
-                    nomi = ", ".join(s.nome for s in sedi)
-                    voce["esito"], voce["motivo"] = "salta", (
-                        f"sede «{r['sede']}» non trovata (le tue: {nomi})" if r.get("sede")
-                        else f"il file non dice la sede (colonna Sede: {nomi})")
-                    continue
-                voce["sede"], voce["sede_id"] = sede.nome, sede.id
             voce["mancano"] = mancanti(dati)
+            voce["esito"] = "entra"
+            if viaggiante(r):
+                voce["attesa"] = "arrivo"
+                continue
+            voce["attesa"] = "localizzare"
+            sede = (sede_di(voce["ubicazione"], sedi) if voce["ubicazione"]
+                    else (sedi[0] if len(sedi) == 1 else None))
+            voce["chiave_ubic"] = chiave_ubicazione(voce["ubicazione"])
+            if sede is None and str(scelte.get(voce["chiave_ubic"], "")).isdigit():
+                sede = per_id.get(int(scelte[voce["chiave_ubic"]]))
+            if sede is None:
+                voce["esito"] = "scegli"
+                continue
+            voce["sede"], voce["sede_id"] = sede.nome, sede.id
     return uscita
+
+
+def da_scegliere(voci):
+    """[(chiave, ubicazione scritta, righe)] delle ubicazioni che Getvingo non riconosce: una scelta per ognuna."""
+    gruppi = {}
+    for v in voci:
+        if v["esito"] == "scegli":
+            gruppi.setdefault(v["chiave_ubic"], [v["ubicazione"], 0])[1] += 1
+    return [(k, t, n) for k, (t, n) in gruppi.items()]
+
+
+def non_nel_file(righe):
+    """23/12/2026, richiesta dell'utente: i veicoli in stock in Getvingo che il file del gestionale non ha più (venduti
+    e consegnati?). Si guarda solo il tipo di file caricato: con il file dei nuovi i nuovi, con quello degli usati
+    gli usati e gli importati."""
+    caricati = {r.get("_file") for r in righe}
+    vins = {vin_mod.normalizza(r.get("vin")) for r in righe}
+    condizioni = set()
+    if "nuovi" in caricati:
+        condizioni.add("nuovo")
+    if "usati" in caricati:
+        condizioni |= {"usato", "importato"}
+    if not condizioni:
+        return []
+    fuori = (Veicolo.query.filter(Veicolo.stato != "consegnato", Veicolo.condizione.in_(sorted(condizioni)))
+             .order_by(Veicolo.marca, Veicolo.modello).all())
+    return [v for v in fuori if v.vin not in vins]
 
 
 def _dati(r, esistente, condizione_base):
@@ -341,35 +402,51 @@ def leggi_anteprima(codice):
 
 # --- salvataggio --------------------------------------------------------------------------------------------------
 
-def applica(righe, sedi, utente):
-    """Mette in stock le righe dell'anteprima, ricontrollate da capo (nel frattempo qualcuno può aver caricato
-    un'auto). Ritorna (voci, conteggi)."""
+def applica(righe, sedi, utente, scelte=None, consegne=None):
+    """Carica le righe dell'anteprima, ricontrollate da capo (nel frattempo qualcuno può aver caricato un veicolo).
+    I veicoli nuovi vanno in "Da localizzare" (o "In arrivo dal costruttore") con il codice adesivo digitale e
+    l'impronta; entrano in stock alla prima posizione (servizi.localizza).
+    consegne = {veicolo_id: date}: i veicoli che il file non ha più, segnati consegnati in quel giorno.
+    Ritorna (voci, conteggi, consegnati)."""
+    from datetime import datetime
     from . import adesivi_digitali, servizi
-    voci = prepara(righe, sedi)
-    conta = {"entra": 0, "completa": 0, "aggiorna": 0, "salta": 0}
+    voci = prepara(righe, sedi, scelte)
+    conta = {"entra": 0, "scegli": 0, "gia": 0, "salta": 0}
     for voce in voci:
+        if voce["esito"] == "scegli":
+            voce["esito"], voce["motivo"] = "salta", "sede non scelta"
         conta[voce["esito"]] += 1
-        if voce["esito"] == "salta":
+        if voce["esito"] != "entra":
             continue
-        d = voce["dati"]
-        v = Veicolo.query.filter_by(vin=voce["vin"]).first()
-        if v is None:
-            v = Veicolo(vin=voce["vin"])
-            db.session.add(v)
-        if voce["esito"] == "aggiorna":  # già in stock: solo i dati che mancano, niente cambia di posto
-            for k, val in d.items():
-                if val not in (None, "") and getattr(v, k) in (None, ""):
-                    setattr(v, k, val)
-            continue
+        d = dict(voce["dati"])
+        imm = d.pop("immatricolata_il", "")
+        v = Veicolo(vin=voce["vin"])
+        db.session.add(v)
         for k, val in d.items():
             setattr(v, k, val)
-        v.stato, v.consegnato_at, v.sede_id = "in_sede", None, voce["sede_id"]
-        v.creato_at = adesso()  # ingresso in stock = oggi (conta per la fee del mese, come gli altri ingressi)
+        v.immatricolata_il = date.fromisoformat(imm) if imm else None
+        v.stato, v.consegnato_at, v.sede_id, v.attesa = "in_sede", None, voce["sede_id"], voce["attesa"]
+        v.creato_at = adesso()  # diventa l'ingresso vero alla prima posizione (servizi.localizza)
         servizi.registra_evento(v, "fatturata", utente, None, None)
         adesivi_digitali.assegna(v, utente)  # 21/12/2026: NFC digitale, il codice adesivo subito
         voce["nuovo"] = True
+    consegnati = []
+    validi = {v.id: v for v in non_nel_file(righe)}
+    for vid, giorno in (consegne or {}).items():
+        v = validi.get(vid)
+        if v is None or giorno is None:
+            continue
+        tag_id = v.tag.id if v.tag else None
+        prep = v.preparazione_attiva
+        servizi._segna_consegnato(v)
+        v.consegnato_at = datetime.combine(giorno, datetime.min.time()).replace(hour=12)
+        v.attesa = ""
+        servizi.registra_evento(v, "consegna", utente, None, None)
+        servizi.registra_azione("consegna", utente, v, tag_id=tag_id, prep_chiusa=prep.id if prep else None,
+                                dal_gestionale=True)
+        consegnati.append(v)
     db.session.flush()
     for voce in voci:
         if voce.get("nuovo"):
             voce["id"] = Veicolo.query.filter_by(vin=voce["vin"]).first().id
-    return voci, conta
+    return voci, conta, consegnati

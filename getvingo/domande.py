@@ -91,7 +91,7 @@ def cerca_veicoli(utente, testo="", stato="", condizione="", tipologia="", luogo
     if consegnati_dal or consegnati_al or stato == "consegnato":
         includi_consegnati = True
     if not includi_consegnati:
-        q = q.filter(Veicolo.stato != "consegnato")
+        q = q.filter(Veicolo.in_stock)
     if (d := _data(entrati_dal)):
         q = q.filter(Veicolo.creato_at >= d)
     if (d := _data(entrati_al, True)):
@@ -242,10 +242,10 @@ def preparazioni_e_consegne(utente, quali="preparazioni_in_corso", dal="", al=""
                          "pronta_entro": _gg(p.pronta_entro_at),
                          "in_ritardo": bool(p.pronta_entro_at and p.pronta_entro_at < adesso())})
     elif quali == "pronte":
-        voci = [_veicolo_breve(v, utente) for v in Veicolo.query.filter(Veicolo.stato != "consegnato").all()
+        voci = [_veicolo_breve(v, utente) for v in Veicolo.query.filter(Veicolo.in_stock).all()
                 if v.fase == "pronta"]
     elif quali == "consegne_previste":
-        q = Veicolo.query.filter(Veicolo.stato != "consegnato", Veicolo.consegna_prevista_at.isnot(None))
+        q = Veicolo.query.filter(Veicolo.in_stock, Veicolo.consegna_prevista_at.isnot(None))
         if (d := _data(dal)):
             q = q.filter(Veicolo.consegna_prevista_at >= d)
         if (d := _data(al, True)):
@@ -326,7 +326,7 @@ def numeri_del_periodo(utente, dal="", al=""):
                                     Movimento.lavorazione_completata_at <= fine).all()
     prep = Preparazione.query.filter(Preparazione.completata_at >= inizio, Preparazione.completata_at <= fine).all()
     durate = [(p.completata_at - p.creata_at).total_seconds() / 86400 for p in prep if p.creata_at]
-    attivi = Veicolo.query.filter(Veicolo.stato != "consegnato").all()
+    attivi = Veicolo.query.filter(Veicolo.in_stock).all()
     per_stato = {}
     for v in attivi:
         per_stato[Veicolo.FASI[v.fase]] = per_stato.get(Veicolo.FASI[v.fase], 0) + 1

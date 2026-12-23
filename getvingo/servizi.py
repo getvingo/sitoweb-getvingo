@@ -124,6 +124,23 @@ def registra_evento(veicolo, tipo, utente, lat, lon, ddt=None, precisione=None):
                           precisione=round(precisione) if precisione is not None else None))
     if lat is not None:
         veicolo.lat, veicolo.lon, veicolo.posizione_at = lat, lon, adesso()
+        if veicolo.attesa:
+            localizza(veicolo)
+
+
+def localizza(veicolo):
+    """23/12/2026, richiesta dell'utente: un veicolo caricato dal file del gestionale entra davvero in stock alla prima
+    posizione rilevata (tocco, foto del telaio, QR). Da lì conta per la fee: l'ingresso in stock è adesso.
+    Quello in arrivo dal costruttore prende la sede più vicina entro il raggio d'arrivo; lontano da ogni sede resta
+    in arrivo (per esempio letto sulla bisarca)."""
+    if veicolo.attesa == "arrivo" or veicolo.sede_id is None:
+        vicine = [x for d, x in luoghi_vicini(veicolo) if x.tipo == "propria"]
+        if not vicine:
+            return False
+        veicolo.sede, veicolo.sede_id = vicine[0], vicine[0].id
+    veicolo.attesa = ""
+    veicolo.creato_at = adesso()
+    return True
 
 
 def account_del_luogo(sede, utente):

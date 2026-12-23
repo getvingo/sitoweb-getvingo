@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 
 from flask import g, has_app_context
 from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy import event, or_
+from sqlalchemy import and_, event, func, or_
 from sqlalchemy.orm import Session, declared_attr, with_loader_criteria
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -481,6 +481,7 @@ class Veicolo(PerOrganizzazione, db.Model):
     # 23/11/2026, richiesta dell'utente: anche "importato" (auto d'importazione); usate e importate hanno i km
     CONDIZIONI = {"nuovo": "Nuovo", "usato": "Usato", "importato": "Importato"}
     CON_KM = ("usato", "importato")
+    ATTESE = {"arrivo": "In arrivo dal costruttore", "localizzare": "Da localizzare"}
     KM_MASSIMI = 2_000_000
     # alimentazione (13/11/2026): come sul libretto (campo P.3), con le ibride distinte
     ALIMENTAZIONI = ("Benzina", "Diesel", "Ibrida benzina", "Ibrida diesel", "Ibrida plug-in", "Elettrica", "GPL", "Metano",
@@ -500,6 +501,12 @@ class Veicolo(PerOrganizzazione, db.Model):
     tipologia = db.Column(db.String(20), nullable=False, default="vettura")
     condizione = db.Column(db.String(10), default="")  # nuovo / usato / importato: scelto all'ingresso in stock
     km = db.Column(db.Integer)  # chilometri, obbligatori per usate e importate (23/11/2026)
+    immatricolata_il = db.Column(db.Date)  # 23/12/2026: data di immatricolazione (dal file del gestionale o a mano)
+    # 23/12/2026, richiesta dell'utente: veicolo caricato dal file del gestionale e non ancora visto da nessuno.
+    # "arrivo" = viaggiante, in arrivo dal costruttore; "localizzare" = in una sede secondo il gestionale.
+    # Finché non ha la prima posizione (tocco, foto del telaio, QR) sta in "Da localizzare", non in stock e non conta
+    # per la fee (servizi.localizza). Vuoto = veicolo normale.
+    attesa = db.Column(db.String(12), default="")
     stato = db.Column(db.String(20), nullable=False, default="in_sede")
     sede_id = db.Column(db.Integer, db.ForeignKey("sede.id"))
     # Ultima posizione nota (aggiornata a ogni tap e a ogni arrivo)
@@ -1255,6 +1262,10 @@ class Evento(PerOrganizzazione, db.Model):
                 "tocco": "toccando l'adesivo",
                 "fine_lavorazione": "alla fine della lavorazione",
                 "regolarizzazione": "con il DDT a posteriori"}.get(self.tipo, "a mano")
+
+
+# 23/12/2026: i veicoli davvero in stock (non consegnati e non più in attesa di essere localizzati)
+Veicolo.in_stock = and_(Veicolo.stato != "consegnato", func.coalesce(Veicolo.attesa, "") == "")
 
 
 @event.listens_for(Session, "before_flush")

@@ -173,7 +173,7 @@ def area(provincia):
 
 def profili_dealer():
     """{org_id: {"auto", "luoghi", "provincia", "area", "dim", "fascia_luoghi", "tipo", "pacchetto"}} dei clienti."""
-    auto = _per_org(Veicolo.org_id, Veicolo.stato != "consegnato")
+    auto = _per_org(Veicolo.org_id, Veicolo.in_stock)
     luoghi = _per_org(Sede.org_id, Sede.tipo == "propria", Sede.attiva.is_(True))
     province = {a.org_id: (a.provincia or "").upper() for a in _tutte(Azienda.query)}
     out = {}
@@ -325,7 +325,7 @@ def numeri(dal=None, al=None):
         "utenti": _per_org(Utente.org_id, *attivi),
         "utenti_30": _per_org(Utente.org_id, *attivi, Utente.ultimo_accesso_at >= d30, Utente.ultimo_accesso_at < al),
         "partner": _per_org(Utente.org_id, *attivi, Utente.ruolo == "fornitore"),
-        "auto": _per_org(Veicolo.org_id, Veicolo.stato != "consegnato"),
+        "auto": _per_org(Veicolo.org_id, Veicolo.in_stock),
         "auto_30": _per_org(Veicolo.org_id, Veicolo.creato_at >= d30, Veicolo.creato_at < al),
         "ddt": _per_org(Ddt.org_id),
         "ddt_30": _per_org(Ddt.org_id, Ddt.emesso_at >= d30, Ddt.emesso_at < al),
@@ -781,7 +781,8 @@ def stock_medio(dal, al, org_ids=None):
     if durata <= 0:
         return {}
     q = db.session.query(Veicolo.org_id, Veicolo.creato_at, Veicolo.consegnato_at, Veicolo.stato) \
-        .filter(Veicolo.creato_at < al, (Veicolo.consegnato_at.is_(None)) | (Veicolo.consegnato_at > dal))
+        .filter(Veicolo.creato_at < al, (Veicolo.consegnato_at.is_(None)) | (Veicolo.consegnato_at > dal),
+                func.coalesce(Veicolo.attesa, "") == "")  # 23/12/2026: da localizzare = non ancora in stock
     if org_ids:
         q = q.filter(Veicolo.org_id.in_(list(org_ids)))
     somma = defaultdict(float)
@@ -798,13 +799,14 @@ def stock_medio(dal, al, org_ids=None):
 def stock_oggi():
     """{org_id: veicoli in stock adesso}."""
     return dict(_tutte(db.session.query(Veicolo.org_id, func.count(Veicolo.id))
-                       .filter(Veicolo.stato != "consegnato").group_by(Veicolo.org_id)).all())
+                       .filter(Veicolo.in_stock).group_by(Veicolo.org_id)).all())
 
 
 def ingressi_periodo(dal, al, org_ids=None):
     """{org_id: veicoli entrati in stock nel periodo} (08/12/2026): nuove, usate acquistate, permute, arrivate da un
     altro dealer. Ogni ingresso è un adesivo da mettere: la base del fisso mensile."""
-    q = db.session.query(Veicolo.org_id, func.count(Veicolo.id)).filter(Veicolo.creato_at >= dal, Veicolo.creato_at < al)
+    q = db.session.query(Veicolo.org_id, func.count(Veicolo.id)).filter(Veicolo.creato_at >= dal, Veicolo.creato_at < al,
+                                                                    func.coalesce(Veicolo.attesa, "") == "")
     if org_ids:
         q = q.filter(Veicolo.org_id.in_(list(org_ids)))
     return dict(_tutte(q.group_by(Veicolo.org_id)).all())
@@ -881,7 +883,7 @@ def canone_mese(org):
     cache = g.get("_canoni_mese")
     if cache is None:
         stock = dict(_tutte(db.session.query(Veicolo.org_id, func.count(Veicolo.id))
-                            .filter(Veicolo.stato != "consegnato").group_by(Veicolo.org_id)).all())
+                            .filter(Veicolo.in_stock).group_by(Veicolo.org_id)).all())
         oggi = adesso()
         nfc = ingressi_periodo(oggi - timedelta(days=30), oggi + timedelta(seconds=1))
         cache = {"stock": stock, "nfc": nfc, "org": {}}
@@ -1067,7 +1069,7 @@ def rete(org):
 
     def calcola():
         sedi = Sede.query.filter(Sede.attiva.is_(True), Sede.eliminata.isnot(True)).all()
-        auto = dict(db.session.query(Veicolo.sede_id, func.count()).filter(Veicolo.stato != "consegnato")
+        auto = dict(db.session.query(Veicolo.sede_id, func.count()).filter(Veicolo.in_stock)
                     .group_by(Veicolo.sede_id).all())
         account = dict(db.session.query(Utente.sede_id, func.count()).filter(Utente.ruolo == "fornitore", Utente.attivo.is_(True),
                                                                             Utente.eliminato.isnot(True)).group_by(Utente.sede_id).all())
@@ -1110,7 +1112,7 @@ def mappa_generale(con_prova=False):
     con i veicoli dei loro piazzali. I partner restano nell'elenco sotto (condivisi da più dealer evidenziati)."""
     clienti_ok = {o.id: o for o in clienti(prova=con_prova)}
     sedi = _tutte(Sede.query.filter(Sede.attiva.is_(True), Sede.eliminata.isnot(True))).all()
-    auto = dict(_tutte(db.session.query(Veicolo.sede_id, func.count()).filter(Veicolo.stato != "consegnato")
+    auto = dict(_tutte(db.session.query(Veicolo.sede_id, func.count()).filter(Veicolo.in_stock)
                        .group_by(Veicolo.sede_id)).all())
     gruppi = defaultdict(list)
     proprie = defaultdict(list)
@@ -1224,7 +1226,7 @@ def stock_per_fee(elenco, oggi=None):
     dal = inizio_mese(oggi)
     prima = mese_prima(dal)
     adesso_n = dict(_tutte(db.session.query(Veicolo.org_id, func.count(Veicolo.id))
-                           .filter(Veicolo.stato != "consegnato").group_by(Veicolo.org_id)).all())
+                           .filter(Veicolo.in_stock).group_by(Veicolo.org_id)).all())
     corso = uso_periodo(dal, oggi + timedelta(seconds=1), ids)
     scorso = uso_periodo(prima, dal, ids)
     suggeriti = ingressi_suggeriti(elenco, oggi)
@@ -1248,7 +1250,7 @@ def stock_per_fee(elenco, oggi=None):
 def adesivi_in_stock():
     """{org_id: (veicoli in stock, di cui con l'adesivo)}."""
     q = db.session.query(Veicolo.org_id, func.count(Veicolo.id), func.count(Tag.id)) \
-        .outerjoin(Tag, Tag.veicolo_id == Veicolo.id).filter(Veicolo.stato != "consegnato").group_by(Veicolo.org_id)
+        .outerjoin(Tag, Tag.veicolo_id == Veicolo.id).filter(Veicolo.in_stock).group_by(Veicolo.org_id)
     return {org_id: (n, t) for org_id, n, t in _tutte(q).all()}
 
 

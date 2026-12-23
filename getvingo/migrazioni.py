@@ -90,6 +90,11 @@ def aggiungi_colonne():
             with db.engine.begin() as conn:
                 conn.exec_driver_sql(f"ALTER TABLE veicolo ADD COLUMN {nome} {tipo}")
             aggiunte.append("veicolo." + nome)
+    for nome, tipo in (("immatricolata_il", "DATE"), ("attesa", "VARCHAR(12) DEFAULT ''")):
+        if nome not in colonne_veicolo:  # 23/12/2026: data di immatricolazione e veicoli da localizzare
+            with db.engine.begin() as conn:
+                conn.exec_driver_sql(f"ALTER TABLE veicolo ADD COLUMN {nome} {tipo}")
+            aggiunte.append("veicolo." + nome)
     if "versione" not in colonne_veicolo:
         with db.engine.begin() as conn:  # versione (allestimento / motorizzazione)
             conn.exec_driver_sql("ALTER TABLE veicolo ADD COLUMN versione VARCHAR(120) DEFAULT ''")

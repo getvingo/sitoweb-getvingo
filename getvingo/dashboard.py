@@ -69,7 +69,7 @@ def _ids(sede_id):
 
 def attive(sede_id=None):
     ids = _ids(sede_id)
-    q = Veicolo.query.filter(Veicolo.stato != "consegnato")
+    q = Veicolo.query.filter(Veicolo.in_stock)
     return [v for v in q.all() if della_sede(v, ids)]
 
 
@@ -116,7 +116,7 @@ def stati_vetture():
 def _stati_venditore():
     """23/11/2026 sera, richiesta dell'utente: per il venditore le vetture per stato contano solo le sue."""
     io = g.utente.id
-    mie = Veicolo.query.filter(Veicolo.venditore_id == io, Veicolo.stato != "consegnato").all()
+    mie = Veicolo.query.filter(Veicolo.venditore_id == io, Veicolo.in_stock).all()
     fasi = [v.fase for v in mie]
     torna = url_for("main.home")
     righe = [{"chiave": k, "nome": n, "nota": nota, "n": fasi.count(f), "url": torna} for k, n, nota, f in _stati()]

@@ -80,29 +80,37 @@ class TestCaricaFatturati(Base):
         r = self.carica()
         self.assertEqual(r.status_code, 200)
         testo = r.get_data(as_text=True)
-        self.assertIn("sede «Magazzino Marte» non trovata", testo)
+        # 23/12/2026: l'ubicazione che Getvingo non riconosce si sceglie nell'anteprima
+        self.assertIn("«Magazzino Marte» · 1 veicolo", testo)
+        self.assertIn('name="ubic__magazzinomarte"', testo)
         self.assertIn("telaio non valido", testo)
         self.assertIn("Da completare: versione", testo)
         with self.app.app_context():
             self.assertEqual(Veicolo.query.count(), 0)  # l'anteprima non scrive niente
         codice = testo.split('name="codice" value="')[1].split('"')[0]
-        r = self.c.post("/stock/fatturati", data={"azione": "conferma", "codice": codice})
-        self.assertIn("2 veicoli messi in stock", r.get_data(as_text=True))
+        r = self.c.post("/stock/fatturati", data={"azione": "conferma", "codice": codice,
+                                                  "ubic__magazzinomarte": str(self.sede)})
+        self.assertIn("3 veicoli importati in Da localizzare", r.get_data(as_text=True))
         with self.app.app_context():
-            self.assertEqual(Veicolo.query.count(), 2)
+            self.assertEqual(Veicolo.query.count(), 3)
             golf = Veicolo.query.filter_by(vin="WVWZZZ1KZAW000123").one()
             self.assertEqual((golf.marca, golf.modello, golf.colore, golf.anno, golf.alimentazione, golf.condizione),
                              ("Volkswagen", "Golf", "Bianco", 2024, "Benzina", "nuovo"))
-            self.assertEqual((golf.sede_id, golf.stato), (self.sede, "in_sede"))
+            self.assertEqual((golf.sede_id, golf.stato, golf.attesa), (self.sede, "in_sede", "localizzare"))
             self.assertIsNotNone(golf.impronta)
             seconda = Veicolo.query.filter_by(vin="WVWZZZCDZRW104381").one()
             self.assertEqual((seconda.alimentazione, seconda.colore), ("Diesel", "Blu"))
-            self.assertEqual(Evento.query.filter_by(tipo="fatturata").count(), 2)
+            self.assertEqual(Veicolo.query.filter_by(vin="WVWZZZ1KZAW000999").one().sede_id, self.sede)
+            self.assertEqual(Evento.query.filter_by(tipo="fatturata").count(), 3)
         # l'anteprima vale una volta sola
         r = self.c.post("/stock/fatturati", data={"azione": "conferma", "codice": codice})
         self.assertIn("scaduta o è già stata usata", r.get_data(as_text=True))
         with self.app.app_context():
-            self.assertEqual(Veicolo.query.count(), 2)
+            self.assertEqual(Veicolo.query.count(), 3)
+        # 23/12/2026: non ancora in stock, a parte in "Da localizzare"
+        pagina = self.c.get("/stock").get_data(as_text=True)
+        self.assertIn('id="da-localizzare"', pagina)
+        self.assertNotIn('id="auto-', pagina)
 
     def test_ogni_veicolo_prende_il_codice_digitale(self):
         # 21/12/2026, NFC digitale: niente adesivo da abbinare dopo, il codice progressivo arriva subito
@@ -160,3 +168,105 @@ class TestFileXls(Base):
         html = b"<html><table><tr><th>VIN</th><th>Marca</th></tr><tr><td>ABC</td><td> Fiat </td></tr></table></html>"
         self.assertEqual(uniforma.righe_foglio("f.xls", html), [["VIN", "Marca"], ["ABC", "Fiat"]])
         self.assertEqual(uniforma.righe_foglio("f.xls", b"vin\tmarca\nABC\tFiat\n"), [["vin", "marca"], ["ABC", "Fiat"]])
+
+
+
+# 23/12/2026: l'export dello stock del gestionale (stesse intestazioni del file di Enrico)
+GESTIONALE = xlsx([
+    ["ID", "Targa", "Telaio", "Marca", "Modello", "Descrizione Veicolo", "Colore", "Status", "Descr. Ubicazione",
+     "Tipo Ritiro", "Tipo Veicolo", "Alimentazione", "Km", "Data Immatr.", "Versione", "Descrizione Versione"],
+    ["1", "", "WVWZZZ1KZAW000123", "Volkswagen", "Golf", "1.5 eTSI Life", "Bianco", "STOCK", "Sede A", "",
+     "Autovettura", "Benzina", "", "", "CD13", "Golf Life"],
+    ["2", "", "WVWZZZCDZRW104381", "Volkswagen", "Golf", "2.0 TDI Style", "Blu", "VIAGGIANTE", "", "",
+     "Autovettura", "Gasolio", "", "", "CD14", "Golf Style"],
+    ["3", "AB123CD", "WVWZZZAUZFW000111", "Volkswagen", "Golf", "1.6 TDI", "Grigio", "STOCK", "Sede A",
+     "Rottamazione", "Autovettura", "Gasolio", "150000", "10/03/2012", "", ""],
+])
+USATI_GESTIONALE = xlsx([
+    ["Targa", "Telaio", "Marca", "Modello", "Descrizione Veicolo", "Colore", "Status", "Descr. Ubicazione",
+     "Tipo Ritiro", "Tipo Veicolo", "Alimentazione", "Km", "Data Immatr."],
+    ["GH123AB", "WVWZZZAUZFW000222", "Volkswagen", "Golf", "1.0 TSI Style", "Nero", "STOCK", "Piazzale Luna", "Permuta",
+     "Autovettura", "Benzina", "45.300", "15/06/2021"],
+])
+
+
+class TestFileDelGestionale(Base):
+    def setUp(self):
+        super().setUp()
+        self.entra("ufficio")
+        self.sede = self._id(Sede, nome="Sede A")
+
+    def anteprima(self, nuovi=GESTIONALE, usati=None):
+        dati = {"azione": "anteprima", "file_nuovi": (io.BytesIO(nuovi), "stock.xls")}
+        if usati:
+            dati["file_usati"] = (io.BytesIO(usati), "usati.xls")
+        testo = self.c.post("/stock/fatturati", data=dati, content_type="multipart/form-data").get_data(as_text=True)
+        codice = testo.split('name="codice" value="')[1].split('"')[0] if 'name="codice"' in testo else ""
+        return testo, codice
+
+    def test_colonne_viaggiante_rottamazione_immatricolazione(self):
+        testo, codice = self.anteprima(usati=USATI_GESTIONALE)
+        self.assertIn("ritiro per rottamazione", testo)
+        self.assertIn("in arrivo dal costruttore", testo)
+        self.assertIn("«Piazzale Luna» · 1 veicolo", testo)
+        self.c.post("/stock/fatturati", data={"azione": "conferma", "codice": codice,
+                                              "ubic__piazzaleluna": str(self.sede)})
+        with self.app.app_context():
+            golf = Veicolo.query.filter_by(vin="WVWZZZ1KZAW000123").one()
+            self.assertEqual((golf.versione, golf.attesa, golf.sede_id), ("1.5 eTSI Life", "localizzare", self.sede))
+            arrivo = Veicolo.query.filter_by(vin="WVWZZZCDZRW104381").one()
+            self.assertEqual((arrivo.attesa, arrivo.sede_id, arrivo.alimentazione), ("arrivo", None, "Diesel"))
+            self.assertIsNone(Veicolo.query.filter_by(vin="WVWZZZAUZFW000111").first())  # rottamazione
+            usato = Veicolo.query.filter_by(vin="WVWZZZAUZFW000222").one()
+            self.assertEqual((usato.km, usato.targa, usato.immatricolata_il), (45300, "GH123AB", date(2021, 6, 15)))
+            self.assertIsNotNone(arrivo.tag)
+
+    def test_gia_in_getvingo_resta_com_e(self):
+        testo, codice = self.anteprima()
+        self.c.post("/stock/fatturati", data={"azione": "conferma", "codice": codice})
+        with self.app.app_context():
+            golf = Veicolo.query.filter_by(vin="WVWZZZ1KZAW000123").one()
+            golf.colore = "Bianco perla"
+            db.session.commit()
+        testo, codice = self.anteprima()
+        self.assertIn("Già in Getvingo", testo)
+        self.assertEqual(codice, "")  # niente da importare
+        with self.app.app_context():
+            self.assertEqual(Veicolo.query.filter_by(vin="WVWZZZ1KZAW000123").one().colore, "Bianco perla")
+
+    def test_non_piu_nel_file_si_segna_consegnato(self):
+        testo, codice = self.anteprima()
+        self.c.post("/stock/fatturati", data={"azione": "conferma", "codice": codice})
+        senza_golf = xlsx([["Telaio", "Marca", "Modello", "Status", "Descr. Ubicazione"],
+                           ["WVWZZZCDZRW104381", "Volkswagen", "Golf", "VIAGGIANTE", ""]])
+        testo, codice = self.anteprima(nuovi=senza_golf)
+        self.assertIn("In Getvingo ma non più nel file · 1", testo)
+        with self.app.app_context():
+            golf_id = Veicolo.query.filter_by(vin="WVWZZZ1KZAW000123").one().id
+        self.assertIn(f'name="consegna_{golf_id}"', testo)
+        self.c.post("/stock/fatturati", data={"azione": "conferma", "codice": codice,
+                                              f"consegna_{golf_id}": "2026-12-20"})
+        with self.app.app_context():
+            golf = db.session.get(Veicolo, golf_id)
+            self.assertEqual((golf.stato, golf.consegnato_at.date()), ("consegnato", date(2026, 12, 20)))
+
+    def test_prima_posizione_porta_in_stock(self):
+        from getvingo import console, servizi
+        from getvingo.models import Utente, adesso
+        testo, codice = self.anteprima()
+        self.c.post("/stock/fatturati", data={"azione": "conferma", "codice": codice})
+        with self.app.app_context():
+            from flask import g
+            sede = db.session.get(Sede, self.sede)
+            g.org_id = sede.org_id
+            golf = Veicolo.query.filter_by(vin="WVWZZZ1KZAW000123").one()
+            arrivo = Veicolo.query.filter_by(vin="WVWZZZCDZRW104381").one()
+            self.assertEqual(Veicolo.query.filter(Veicolo.in_stock).count(), 0)  # non contano per la fee
+            u = Utente.query.filter_by(email="ufficio@t.it").one()
+            servizi.registra_evento(golf, "tocco", u, sede.lat, sede.lon)
+            servizi.registra_evento(arrivo, "tocco", u, 0.0, 0.0)  # lontano da ogni sede: resta in arrivo
+            self.assertEqual((golf.attesa, arrivo.attesa), ("", "arrivo"))
+            servizi.registra_evento(arrivo, "tocco", u, sede.lat, sede.lon)  # arrivato: prende la sede
+            self.assertEqual((arrivo.attesa, arrivo.sede_id), ("", self.sede))
+            db.session.commit()
+            self.assertEqual(Veicolo.query.filter(Veicolo.in_stock).count(), 2)

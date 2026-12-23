@@ -211,7 +211,7 @@ def _torna_al_ddt(documento):
 
 def _da_consegnare():
     """Auto pronte, ferme o in viaggio con l'ultimo DDT: restano visibili fino alla consegna."""
-    attive = Veicolo.query.filter(Veicolo.stato != "consegnato").order_by(Veicolo.id).all()
+    attive = Veicolo.query.filter(Veicolo.in_stock).order_by(Veicolo.id).all()
     return [v for v in attive if v.da_consegnare]
 
 
@@ -233,7 +233,7 @@ def _scelta_slot(occupati, giorni_lavorativi=15, da=None):
 
 def _per_fase(*fasi):
     """Veicoli (non consegnati) nelle fasi indicate, calcolate sul momento."""
-    attivi = Veicolo.query.filter(Veicolo.stato != "consegnato").order_by(Veicolo.id).all()
+    attivi = Veicolo.query.filter(Veicolo.in_stock).order_by(Veicolo.id).all()
     return [v for v in attivi if v.fase in fasi]
 
 
@@ -332,7 +332,7 @@ def _eventi_calendario(dal, al, tipi=("preparazione", "lavorazione")):
                          f"{m.sede_arrivo_effettiva.nome} · finita in anticipo (prevista {m.lavorazione_prevista_at:%d/%m %H:%M})",
                          "finita", url_for("main.veicolo", veicolo_id=m.veicolo_id))
     if "consegna" in tipi:  # 23/11/2026: appuntamenti di consegna al cliente finale
-        for v in Veicolo.query.filter(Veicolo.consegna_prevista_at.isnot(None), Veicolo.stato != "consegnato"):
+        for v in Veicolo.query.filter(Veicolo.consegna_prevista_at.isnot(None), Veicolo.in_stock):
             q = v.consegna_prevista_at
             rit = q < ora
             aggiungi(max(q.date(), oggi) if rit else q.date(), q, "consegna", "ritardo" if rit else "previsto", v,
@@ -570,7 +570,7 @@ def _da_fare_home(gruppi, attivi, per_veicolo=False, ids=None):
 
 def _gruppi_home():
     """Le auto non consegnate divise per fase, come le usa "Da fare" della Home."""
-    tutte = Veicolo.query.filter(Veicolo.stato != "consegnato").all()
+    tutte = Veicolo.query.filter(Veicolo.in_stock).all()
     gruppi = {k: [] for k in ("in_viaggio", "da_ritirare", "lavorazione", "preparazione", "pronta", "stock")}
     for v in tutte:
         fase = v.fase
@@ -859,7 +859,7 @@ def esporta(cosa):
         nome = "veicoli-in-stock"
         righe.append(["Telaio", "Targa", "Marca", "Modello", "Versione", "Colore", "Nuovo/Usato", "Km", "Stato",
                       "Dove", "In stock dal"])
-        for v in Veicolo.query.filter(Veicolo.stato != "consegnato").order_by(Veicolo.marca, Veicolo.modello):
+        for v in Veicolo.query.filter(Veicolo.in_stock).order_by(Veicolo.marca, Veicolo.modello):
             if g.utente.vede_auto(v):
                 righe.append([v.vin, v.targa or "", v.marca, v.modello, v.versione or "", v.colore or "",
                               v.condizione or "", v.km or "", Veicolo.FASI.get(v.fase, v.fase),
@@ -1413,7 +1413,7 @@ def piazzale():
     if g.utente.venditore and request.args.get("vista") in ("mie", "libere"):
         # 23/11/2026: le sue vetture e quelle libere; 29/11/2026: senza "vista" anche lui vede tutto lo stock con la mappa
         return _pagina_venditore(request.args.get("vista"))
-    stock = Veicolo.query.filter(Veicolo.stato != "consegnato").order_by(Veicolo.marca, Veicolo.modello).all()
+    stock = Veicolo.query.filter(Veicolo.in_stock).order_by(Veicolo.marca, Veicolo.modello).all()
     f = {k: request.args.get(k, "").strip() for k in CHIAVI_FILTRO + ("q",)}
     # la sede si sceglie sulla mappa, senza ricaricare: qui non si filtra per sede
     risultati = _filtra_veicoli(stock, {k: v for k, v in f.items() if k != "sede"})
@@ -1442,7 +1442,14 @@ def piazzale():
     senza_posizione = Sede.query.filter(Sede.attiva.is_(True), Sede.tipo == "propria", Sede.lat.is_(None)).count()
     from . import dashboard  # 22/11/2026: lo stock per marca sta qui (tolto dalla Home)
     marche, n_marche = dashboard.stock_per_marca(stock, quante=12)
-    return render_template("piazzale.html", gruppi=gruppi, totale=len(risultati), f=f, marche=marche, n_marche=n_marche,
+    # 23/12/2026, richiesta dell'utente: i veicoli caricati dal gestionale e non ancora localizzati stanno a parte,
+    # finché qualcuno non li trova la prima volta (servizi.localizza): non sono ancora in stock né sulla mappa
+    attesa = (Veicolo.query.filter(Veicolo.stato != "consegnato", Veicolo.attesa.in_(tuple(Veicolo.ATTESE)))
+              .order_by(Veicolo.marca, Veicolo.modello).all())
+    da_localizzare = [{"chiave": k, "titolo": t, "voci": [v for v in attesa if v.attesa == k]}
+                      for k, t in Veicolo.ATTESE.items()]
+    da_localizzare = [x for x in da_localizzare if x["voci"]]
+    return render_template("piazzale.html", gruppi=gruppi, da_localizzare=da_localizzare, n_attesa=len(attesa), totale=len(risultati), f=f, marche=marche, n_marche=n_marche,
                            opzioni=_filtri_veicoli(stock, f), auto=auto, piazzali=piazzali,
                            senza_posizione=senza_posizione,
                            filtri_attivi=[k for k in CHIAVI_FILTRO if f[k]])
@@ -1573,7 +1580,7 @@ def cerca():
     tutti = [v for v in base.order_by(Veicolo.marca, Veicolo.modello, Veicolo.id).limit(500).all() if g.utente.vede_auto(v)]
     if request.args.get("parziale"):  # dal telefono, mentre si scrive: solo le auto trovate
         return render_template("_risultati_telefono.html", f=f, risultati=_filtra_veicoli(tutti, f))
-    stock = [v for v in Veicolo.query.filter(Veicolo.stato != "consegnato").all() if g.utente.vede_auto(v)]
+    stock = [v for v in Veicolo.query.filter(Veicolo.in_stock).all() if g.utente.vede_auto(v)]
     auto_mappa, luoghi_mappa = _dati_mappa(stock)
     return render_template("cerca.html", f=f, risultati=_filtra_veicoli(tutti, f), auto_mappa=auto_mappa,
                            luoghi_mappa=luoghi_mappa,
@@ -2344,14 +2351,26 @@ def carica_fatturate():
         if salvato is None:
             flash("L'anteprima è scaduta o è già stata usata: carica di nuovo i file.", "errore")
             return pagina()
-        voci, conta = fatturate.applica(salvato["righe"], sedi, g.utente)
+        # 23/12/2026: le sedi scelte per le ubicazioni non riconosciute e le date di consegna dei veicoli che il file
+        # non ha più, decise nell'anteprima
+        scelte = {k[6:]: v for k, v in request.form.items() if k.startswith("ubic__") and v}
+        consegne = {}
+        for k, val in request.form.items():
+            if k.startswith("consegna_") and k[9:].isdigit() and val:
+                try:
+                    giorno = date.fromisoformat(val)
+                except ValueError:
+                    continue
+                if giorno <= adesso().date():
+                    consegne[int(k[9:])] = giorno
+        voci, conta, consegnati = fatturate.applica(salvato["righe"], sedi, g.utente, scelte, consegne)
         db.session.commit()
         for marca in {v["dati"]["marca"] for v in voci if v.get("nuovo") and v["dati"].get("marca")}:
             marchi.assicura(marca)  # marca nuova: il logo si scarica da solo
-        n = conta["entra"] + conta["completa"]
-        flash(f"{n} {'veicolo messo' if n == 1 else 'veicoli messi'} in stock"
-              + (f", {conta['aggiorna']} già in stock completati" if conta["aggiorna"] else "") + ".", "ok")
-        return pagina(voci=voci, conta=conta, fatto=True)
+        n = conta["entra"]
+        flash(f"{n} {'veicolo importato' if n == 1 else 'veicoli importati'} in Da localizzare"
+              + (f", {len(consegnati)} segnati consegnati" if consegnati else "") + ".", "ok")
+        return pagina(voci=voci, conta=conta, fatto=True, consegnati=consegnati)
     righe, colonne, nomi = [], {}, {}
     for tipo in fatturate.FILE_TIPI:
         file = request.files.get("file_" + tipo)
@@ -2371,8 +2390,10 @@ def carica_fatturate():
         return pagina()
     voci = fatturate.prepara(righe, sedi)
     conta = Counter(v["esito"] for v in voci)
-    codice = fatturate.salva_anteprima({"righe": righe}) if conta["entra"] + conta["completa"] + conta["aggiorna"] else ""
-    return pagina(voci=voci, conta=conta, codice=codice, colonne=colonne, nomi=nomi)
+    mancano = fatturate.non_nel_file(righe)
+    codice = fatturate.salva_anteprima({"righe": righe}) if conta["entra"] + conta["scegli"] or mancano else ""
+    return pagina(voci=voci, conta=conta, codice=codice, colonne=colonne, nomi=nomi,
+                  scegliere=fatturate.da_scegliere(voci), non_nel_file=mancano)
 
 
 @bp.route("/veicolo/<int:veicolo_id>/modifica", methods=["GET", "POST"])
@@ -2400,6 +2421,7 @@ def modifica_auto(veicolo_id):
                 "lon": v.lon if v.lon is not None else "", "vin": v.vin, "condizione": v.condizione, "km": v.km if v.km is not None else "", "tipologia": v.tipologia, "targa": v.targa or "",
                 "marca": v.marca or "", "modello": v.modello or "", "versione": v.versione or "",
                 "colore": v.colore or "", "anno": v.anno or "", "alimentazione": v.alimentazione or "", "in_stock_dal": v.creato_at.date().isoformat() if v.creato_at else "",
+                "immatricolata_il": v.immatricolata_il.isoformat() if v.immatricolata_il else "",
                 "lavorazione": qui.lavorazione if qui and qui.senza_ddt else "",
                 "lavorazione_note": qui.lavorazione_note if qui and qui.senza_ddt else ""}
         return pagina(form)
@@ -2447,6 +2469,11 @@ def modifica_auto(veicolo_id):
             return pagina(f)
     v.vin, v.condizione, v.targa = vin, f["condizione"], _targa()
     v.km = _km() if v.condizione in Veicolo.CON_KM else None
+    try:  # 23/12/2026: data di immatricolazione, facoltativa
+        imm = date.fromisoformat(f.get("immatricolata_il", ""))
+        v.immatricolata_il = imm if imm <= adesso().date() else v.immatricolata_il
+    except ValueError:
+        v.immatricolata_il = None
     if f.get("tipologia") in Veicolo.TIPOLOGIE:
         v.tipologia = f["tipologia"]
     v.marca, v.modello = pulito["marca"], pulito["modello"]
@@ -2732,7 +2759,7 @@ def veicolo(veicolo_id):
     venditori = sorted((u for u in Utente.query.filter_by(attivo=True, supporto=False) if u.interno),
                        key=lambda u: (u.ruolo != "venditore", u.nome)) if g.utente.interno else []
     simili = Veicolo.query.filter(Veicolo.marca == v.marca, Veicolo.modello == v.modello,
-                                  Veicolo.id != v.id, Veicolo.stato != "consegnato").count()
+                                  Veicolo.id != v.id, Veicolo.in_stock).count()
     # 22/11/2026: DDT in uscita verso un dealer Getvingo -> nella scheda "Togli dallo stock e trasferisci"
     uscita_dealer = (servizi.ddt_uscita_dealer(v) if g.utente.ruolo == "admin" and not v.trasferita_a
                      else (None, None))
@@ -3734,11 +3761,11 @@ def consegne():
     fissate = [v for v in Veicolo.query.filter(Veicolo.consegna_prevista_at >= inizio, Veicolo.consegna_prevista_at < fine)
                .order_by(Veicolo.consegna_prevista_at) if g.utente.vede_auto(v) and (not g.utente.venditore or v.venditore_id == g.utente.id)]
     per_giorno = [(d, [v for v in fissate if v.consegna_prevista_at.date() == d]) for d in giorni]
-    candidati = [v for v in Veicolo.query.filter(Veicolo.stato != "consegnato", Veicolo.consegna_prevista_at.is_(None))
+    candidati = [v for v in Veicolo.query.filter(Veicolo.in_stock, Veicolo.consegna_prevista_at.is_(None))
                  if (v.da_consegnare or v.preparazione_attiva is not None)
                  and (not g.utente.venditore or v.venditore_id == g.utente.id)]
     candidati.sort(key=lambda v: (not v.da_consegnare, v.preparazione_attiva.pronta_entro_at if v.preparazione_attiva and v.preparazione_attiva.pronta_entro_at else adesso() + timedelta(days=999)))
-    prossime = [v for v in Veicolo.query.filter(Veicolo.stato != "consegnato", Veicolo.consegna_prevista_at >= adesso())
+    prossime = [v for v in Veicolo.query.filter(Veicolo.in_stock, Veicolo.consegna_prevista_at >= adesso())
                 .order_by(Veicolo.consegna_prevista_at).limit(30) if not g.utente.venditore or v.venditore_id == g.utente.id]
     sedi = [s for s in Sede.query.filter_by(tipo="propria", attiva=True).order_by(Sede.nome) if not s.sede_legale]
     return render_template("consegne.html", per_giorno=per_giorno, dal=dal, candidati=candidati, prossime=prossime,
@@ -3777,7 +3804,7 @@ def _pagina_venditore(vista):
     """Home e Vetture del venditore (23/11/2026): le sue vetture e quelle libere da vendere, con a che punto sono
     e quando saranno pronte; le consegne fissate per i suoi clienti. Niente DDT, piazzali, lavorazioni."""
     io = g.utente.id
-    attive = Veicolo.query.filter(Veicolo.stato != "consegnato").order_by(Veicolo.marca, Veicolo.modello).all()
+    attive = Veicolo.query.filter(Veicolo.in_stock).order_by(Veicolo.marca, Veicolo.modello).all()
     mie = [v for v in attive if v.venditore_id == io]
     libere = [v for v in attive if v.venditore_id is None]
     q = request.args.get("q", "").strip().lower()

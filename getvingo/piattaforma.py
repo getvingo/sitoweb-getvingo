@@ -237,7 +237,7 @@ def init_app(app):
             limiti = []
             if org.limite_auto:
                 from .models import Veicolo
-                n = Veicolo.query.filter(Veicolo.stato != "consegnato").count()
+                n = Veicolo.query.filter(Veicolo.in_stock).count()
                 if n > org.limite_auto:
                     limiti.append(f"{n} veicoli in stock su {org.limite_auto} previsti")
             if org.limite_utenti:
