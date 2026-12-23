@@ -63,20 +63,10 @@ def _chiave(testo):
 
 
 def _righe(nome, dati):
-    if (nome or "").lower().endswith(".xls") and dati[:2] != b"PK":
-        raise FileNonValido("Il file è nel vecchio formato .xls: da Excel salvalo come .xlsx (File → Salva con nome) e "
-                            "ricaricalo.")
-    if (nome or "").lower().endswith((".xlsx", ".xlsm")) or dati[:2] == b"PK":
-        try:
-            return uniforma._righe_xlsx(dati)
-        except Exception:  # noqa: BLE001 - file rovinato o non Excel
-            raise FileNonValido("Non riesco a leggere il file Excel: controlla che sia un .xlsx.")
-    testo = dati.decode("utf-8-sig", errors="replace")
-    if "\ufffd" in testo:
-        testo = dati.decode("cp1252", errors="replace")  # CSV salvato da Excel per Windows
-    prima = next((r for r in testo.splitlines() if r.strip()), "")
-    sep = max(";,\t", key=prima.count) if prima else ";"
-    return list(csv.reader(io.StringIO(testo), delimiter=sep))
+    try:
+        return uniforma.righe_foglio(nome, dati)
+    except Exception:  # noqa: BLE001 - file rovinato o non Excel
+        raise FileNonValido("Non riesco a leggere il file Excel: controlla che sia un .xlsx o un .xls non protetto da password.")
 
 
 def leggi(nome, dati):

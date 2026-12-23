@@ -7,3 +7,4 @@ boto3==1.42.97
 gunicorn==23.0.0
 psycopg[binary]==3.2.13
 tzdata==2025.2
+xlrd==2.0.2

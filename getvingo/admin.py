@@ -924,7 +924,7 @@ def catalogo():
             return redirect(url_for("admin.catalogo"))
         file = request.files.get("file")
         if not file or not file.filename:
-            flash("Scegli un file CSV o Excel (.xlsx).", "errore")
+            flash("Scegli un file CSV o Excel (.xlsx o .xls).", "errore")
             return redirect(url_for("admin.catalogo"))
         try:
             voci, scartate = uniforma.leggi_file_catalogo(file.filename, file.read())
@@ -1020,11 +1020,18 @@ def importa():
     if request.method == "POST":
         file = request.files.get("file")
         if not file or not file.filename:
-            flash("Seleziona un file CSV.", "errore")
+            flash("Seleziona un file CSV o Excel.", "errore")
             return redirect(url_for("admin.importa"))
-        testo = file.read().decode("utf-8-sig", errors="replace")
-        dialetto = csv.Sniffer().sniff(testo.splitlines()[0], delimiters=";,")
-        righe = csv.DictReader(io.StringIO(testo), dialect=dialetto)
+        try:  # 23/12/2026: anche Excel (.xlsx, .xls), non solo CSV
+            tabella = [r for r in uniforma.righe_foglio(file.filename, file.read()) if any((x or "").strip() for x in r)]
+        except Exception:  # noqa: BLE001
+            current_app.logger.exception("import: file non leggibile")
+            tabella = []
+        if not tabella:
+            flash("Non riesco a leggere il file: usa un CSV o un Excel (.xlsx, .xls) con le colonne vin, marca, modello.", "errore")
+            return redirect(url_for("admin.importa"))
+        testa = tabella[0]
+        righe = [dict(zip(testa, r)) for r in tabella[1:]]
         nuovi = aggiornati = 0
         scartati = []
         for n, riga in enumerate(righe, start=2):

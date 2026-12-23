@@ -150,3 +150,13 @@ class TestCaricaFatturati(Base):
 if __name__ == "__main__":
     import unittest
     unittest.main()
+
+
+class TestFileXls(Base):
+    """23/12/2026: i file .xls (Excel vecchio, o tabelle HTML e testo salvati come .xls dai gestionali) si leggono."""
+
+    def test_xls_html_e_testo(self):
+        from getvingo import uniforma
+        html = b"<html><table><tr><th>VIN</th><th>Marca</th></tr><tr><td>ABC</td><td> Fiat </td></tr></table></html>"
+        self.assertEqual(uniforma.righe_foglio("f.xls", html), [["VIN", "Marca"], ["ABC", "Fiat"]])
+        self.assertEqual(uniforma.righe_foglio("f.xls", b"vin\tmarca\nABC\tFiat\n"), [["vin", "marca"], ["ABC", "Fiat"]])

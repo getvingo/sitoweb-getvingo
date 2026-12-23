@@ -262,19 +262,92 @@ def _righe_xlsx(dati):
         return righe
 
 
+class _TabellaHtml:
+    """Righe della prima tabella di una pagina HTML: molti gestionali salvano così i loro "Excel" .xls."""
+    def __init__(self, testo):
+        from html.parser import HTMLParser
+        righe, stato = [], {"riga": None, "cella": None, "fatto": False}
+
+        class P(HTMLParser):
+            def handle_starttag(self, tag, attrs):
+                if stato["fatto"]:
+                    return
+                if tag == "tr":
+                    stato["riga"] = []
+                elif tag in ("td", "th") and stato["riga"] is not None:
+                    stato["cella"] = []
+
+            def handle_endtag(self, tag):
+                if stato["fatto"]:
+                    return
+                if tag in ("td", "th") and stato["cella"] is not None:
+                    stato["riga"].append(" ".join("".join(stato["cella"]).split()))
+                    stato["cella"] = None
+                elif tag == "tr" and stato["riga"] is not None:
+                    righe.append(stato["riga"])
+                    stato["riga"] = None
+                elif tag == "table" and righe:
+                    stato["fatto"] = True
+
+            def handle_data(self, data):
+                if stato["cella"] is not None:
+                    stato["cella"].append(data)
+
+        P().feed(testo)
+        self.righe = righe
+
+
+def _righe_xls(dati):
+    """Righe del primo foglio di un vecchio file Excel .xls (formato binario, con xlrd)."""
+    import xlrd
+    libro = xlrd.open_workbook(file_contents=dati)
+    foglio = libro.sheet_by_index(0)
+    righe = []
+    for r in range(foglio.nrows):
+        riga = []
+        for c in range(foglio.ncols):
+            cella = foglio.cell(r, c)
+            v = cella.value
+            if cella.ctype == xlrd.XL_CELL_NUMBER and float(v).is_integer():
+                v = int(v)
+            elif cella.ctype == xlrd.XL_CELL_DATE:
+                try:
+                    v = xlrd.xldate.xldate_as_datetime(v, libro.datemode).strftime("%d/%m/%Y")
+                except Exception:  # noqa: BLE001
+                    pass
+            riga.append("" if v is None else str(v))
+        righe.append(riga)
+    return righe
+
+
+def _testo(dati):
+    testo = dati.decode("utf-8-sig", errors="replace")
+    if "\ufffd" in testo:
+        testo = dati.decode("cp1252", errors="replace")  # salvato da Excel per Windows
+    return testo
+
+
+def righe_foglio(nome, dati):
+    """Righe di un file Excel (.xlsx, .xlsm, .xls), di una tabella HTML salvata come .xls o di un CSV (; , tab).
+    Il formato si riconosce dal contenuto, non dal nome: tanti gestionali danno .xls che sono HTML o testo.
+    23/12/2026: prima i .xls non si potevano caricare."""
+    if dati[:2] == b"PK":
+        return _righe_xlsx(dati)
+    if dati[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":  # vecchio Excel binario
+        return _righe_xls(dati)
+    testo = _testo(dati)
+    if re.search(r"<\s*table", testo[:20000], re.I):
+        return _TabellaHtml(testo).righe
+    prima = next((r for r in testo.splitlines() if r.strip()), "")
+    sep = max(";,\t", key=prima.count) if prima else ";"
+    return list(csv.reader(io.StringIO(testo), delimiter=sep))
+
+
 def leggi_file_catalogo(nome, dati):
-    """Voci (marca, modello, versione) da un file CSV (; , o tab) o Excel .xlsx.
+    """Voci (marca, modello, versione) da un file CSV (; , o tab) o Excel (.xlsx o .xls).
     Colonne riconosciute dall'intestazione (marca/brand, modello/model, versione/allestimento); senza intestazione
     valgono nell'ordine marca, modello, versione. Ritorna (voci, righe_scartate)."""
-    if (nome or "").lower().endswith(".xlsx") or dati[:2] == b"PK":
-        righe = _righe_xlsx(dati)
-    else:
-        testo = dati.decode("utf-8-sig", errors="replace")
-        if "\ufffd" in testo:
-            testo = dati.decode("cp1252", errors="replace")  # CSV salvato da Excel per Windows
-        prima = next((r for r in testo.splitlines() if r.strip()), "")
-        sep = max(";,\t", key=prima.count) if prima else ";"
-        righe = list(csv.reader(io.StringIO(testo), delimiter=sep))
+    righe = righe_foglio(nome, dati)
     righe = [[(x or "").strip() for x in r] for r in righe if any((x or "").strip() for x in r)]
     if not righe:
         return [], []

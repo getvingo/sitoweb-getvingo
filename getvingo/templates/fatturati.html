@@ -36,11 +36,11 @@
     <legend>I file</legend>
     <div class="campi-2">
       <label class="campo"><span>Veicoli nuovi</span>
-        <input type="file" name="file_nuovi" accept=".xlsx,.xlsm,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"></label>
+        <input type="file" name="file_nuovi" accept=".xlsx,.xlsm,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"></label>
       <label class="campo"><span>Usati e importati</span>
-        <input type="file" name="file_usati" accept=".xlsx,.xlsm,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"></label>
+        <input type="file" name="file_usati" accept=".xlsx,.xlsm,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"></label>
     </div>
-    <p class="spiega">Carica uno o tutti e due i file (Excel .xlsx o CSV), una riga per veicolo con l'intestazione delle colonne. Serve il telaio (VIN o Telaio); la sede si legge dalla colonna Sede (nome della sede o del piazzale, o il comune){% if sedi|length == 1 %}, con una sola sede non serve{% endif %}. Nel file degli usati le righe con Importato nella colonna Nuovo/Usato o Provenienza entrano come importate. Le altre colonne sono facoltative: Marca, Modello, Versione o Allestimento, Colore, Anno, Alimentazione o Carburante, Tipo, Km, Targa, Data e Numero fattura.</p>
+    <p class="spiega">Carica uno o tutti e due i file (Excel .xlsx o .xls, oppure CSV), una riga per veicolo con l'intestazione delle colonne. Serve il telaio (VIN o Telaio); la sede si legge dalla colonna Sede (nome della sede o del piazzale, o il comune){% if sedi|length == 1 %}, con una sola sede non serve{% endif %}. Nel file degli usati le righe con Importato nella colonna Nuovo/Usato o Provenienza entrano come importate. Le altre colonne sono facoltative: Marca, Modello, Versione o Allestimento, Colore, Anno, Alimentazione o Carburante, Tipo, Km, Targa, Data e Numero fattura.</p>
   </fieldset>
   <div class="modulo-piede"><a class="btn" href="{{ url_for('main.piazzale') }}">Annulla</a><button class="btn primario">Vedi l'anteprima</button></div>
 </form>
