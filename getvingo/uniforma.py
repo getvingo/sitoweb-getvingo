@@ -463,3 +463,97 @@ def controlla_marca_modello(marca, modello, vin=None, escluso_id=None):
         return (f"Il modello «{modello}» di {marca} non è nel catalogo né tra le auto già caricate: controlla come è "
                 "scritto. Se è giusto, l'amministratore lo aggiunge al catalogo con un tocco.")
     return None
+
+
+# --- marca e modello del gestionale (23/12/2026, richiesta dell'utente) -----------------------------------------------
+# Formula fissa: il testo del file si divide in parole; vale il nome noto più lungo (catalogo, elenco di base, veicoli
+# già caricati) che coincide con le prime parole (es. «GOLF 8 VARIANT» → Golf, «MERCEDES BENZ VANS» → Mercedes-Benz,
+# «T ROC» → T-Roc); se le prime parole non danno niente, con parole più avanti («NUOVA PANDA» → Panda) o con l'inizio
+# attaccato («GOLF8» → Golf). Quello che avanza del modello passa nell'allestimento.
+
+def _parole(testo):
+    return [p for p in re.split(r"[\s/,;()]+", testo or "") if chiave(p)]
+
+
+def _miglior_nome(testo, noti):
+    """(nome noto, parole che avanzano come scritte nel file) per il testo, oppure (None, None).
+    noti = {chiave: nome scritto bene}."""
+    parole = _parole(testo)
+    chiavi = [chiave(p) for p in parole]
+    if not parole:
+        return None, None
+    if "".join(chiavi) in noti:
+        return noti["".join(chiavi)], []
+    for inizio in range(len(parole)):
+        trovato = None
+        for fine in range(inizio + 1, len(parole) + 1):
+            k = "".join(chiavi[inizio:fine])
+            if k in noti:
+                trovato = (noti[k], fine)
+        if trovato:
+            return trovato[0], parole[trovato[1]:]  # «NUOVA» davanti non serve
+        if inizio == 0:  # attaccato: «GOLF8», «500XCROSS» (il nome noto più lungo)
+            attaccati = [k for k in noti if len(k) >= 3 and chiavi[0].startswith(k)]
+            if attaccati:
+                k = max(attaccati, key=len)
+                resto = chiavi[0][len(k):].upper()
+                return noti[k], ([resto] if resto else []) + parole[1:]
+    return None, None
+
+
+def marche_scritte():
+    """{chiave: marca scritta bene} di tutte le marche note (anche le forme brevi: VW, Mercedes, Alfa…)."""
+    c = catalogo()
+    noti = {chiave(k): v for k, v in MARCHE.items()}
+    noti.update({chiave(v): v for v in MARCHE.values()})
+    noti.update({chiave(m): m for m in MODELLI_BASE})
+    noti.update(c["marche"])
+    return noti
+
+
+def modelli_scritti(marca):
+    """{chiave: modello scritto bene} della marca: veicoli già caricati, elenco di base, catalogo (vince il catalogo)."""
+    from .models import Veicolo, db
+    km = chiave(marca)
+    noti = {}
+    with db.session.no_autoflush:
+        q = (db.session.query(Veicolo.marca, Veicolo.modello).filter(Veicolo.modello != "")
+             .execution_options(tutte_le_organizzazioni=True).distinct())
+        for ma, mo in q:
+            if chiave(ma) == km:
+                noti.setdefault(chiave(mo), mo)
+    for ma, elenco in MODELLI_BASE.items():
+        if chiave(ma) == km:
+            noti.update({chiave(x): x for x in elenco.split(", ")})
+    noti.update(catalogo()["modelli"].get(km, {}))
+    return noti
+
+
+def marca_base(testo):
+    nome, _ = _miglior_nome(testo, marche_scritte())
+    return nome
+
+
+def modello_base(marca, modello, descrizione=""):
+    """(modello noto, parole che avanzano) dal modello del file; se non basta, dalla descrizione del veicolo.
+    (None, None) se Getvingo non conosce il modello."""
+    noti = modelli_scritti(marca)
+    if not noti:
+        return None, None
+    nome, resto = _miglior_nome(modello, noti)
+    if nome is None and descrizione:
+        nome, _ = _miglior_nome(descrizione, noti)
+        resto = []
+    return nome, resto
+
+
+def allestimento_pulito(descrizione, marca, modello):
+    """La descrizione del veicolo senza marca e modello ripetuti all'inizio («GOLF 1.5 ETSI LIFE» → «1.5 ETSI LIFE»)."""
+    pezzi = (descrizione or "").split()
+    for nome in (marca, modello):
+        k = chiave(nome)
+        for n in range(1, min(len(pezzi), 4) + 1):
+            if chiave(" ".join(pezzi[:n])) == k:
+                pezzi = pezzi[n:]
+                break
+    return " ".join(pezzi)

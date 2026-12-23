@@ -2843,8 +2843,22 @@ ol.timeline small { font-size: var(--fs-12); color: var(--ios-testo-2); }
 .fatt-esito { justify-items: start; }
 .fatt-esito small { font-size: 13px; }
 .fatt-salta .fatt-auto { opacity: .7; }
+/* 23/12/2026: gruppi dell'anteprima e spunta a sinistra per scegliere cosa importare */
+.fatt-gruppo { padding: 0; margin-bottom: var(--sp-4); }
+.fatt-gruppo .fatt-elenco { margin: 0; }
+.fatt-gruppo-testa, .fatt-ripiega > summary { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--ios-separatore, rgba(60, 60, 67, .12)); }
+.fatt-ripiega:not([open]) > summary { border-bottom: 0; }
+.fatt-ripiega > summary { cursor: pointer; }
+.fatt-gruppo h2 { margin: 0; font-size: 17px; }
+.fatt-spunta { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; margin: -8px 0; cursor: pointer; }
+.fatt-spunta input { width: 20px; height: 20px; accent-color: var(--primario); margin: 0; cursor: pointer; }
+.fatt-riga.con-spunta { grid-template-columns: 40px 72px minmax(0, 1fr) minmax(180px, 280px); }
+.fatt-riga.fatt-spenta .fatt-auto, .fatt-riga.fatt-spenta .fatt-esito, .fatt-escluso .fatt-auto { opacity: .5; }
 @media (max-width: 759px) {
   .fatt-riga { grid-template-columns: minmax(0, 1fr); padding: var(--sp-3) var(--sp-5); }
+  .fatt-riga.con-spunta { grid-template-columns: 40px minmax(0, 1fr); }
+  .fatt-riga.con-spunta > :not(.fatt-spunta) { grid-column: 2; }
 }
 
 /* 21/12/2026: Riconosci il veicolo (riconosci.html) e pulsante NFC secondario sotto "Inquadra il veicolo" */

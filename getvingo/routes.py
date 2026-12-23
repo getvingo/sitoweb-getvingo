@@ -2363,7 +2363,9 @@ def carica_fatturate():
                     continue
                 if giorno <= adesso().date():
                     consegne[int(k[9:])] = giorno
-        voci, conta, consegnati = fatturate.applica(salvato["righe"], sedi, g.utente, scelte, consegne)
+        # 23/12/2026, richiesta dell'utente: si importano solo i veicoli spuntati nell'anteprima
+        scelti = set(request.form.getlist("vin")) if request.form.get("con_spunte") else None
+        voci, conta, consegnati = fatturate.applica(salvato["righe"], sedi, g.utente, scelte, consegne, scelti)
         db.session.commit()
         for marca in {v["dati"]["marca"] for v in voci if v.get("nuovo") and v["dati"].get("marca")}:
             marchi.assicura(marca)  # marca nuova: il logo si scarica da solo

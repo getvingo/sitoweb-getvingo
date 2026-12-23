@@ -52,8 +52,11 @@ COLONNE = {
                          "immatricolazione", "dataimm"),
     "fattura": ("numerofattura", "nfattura", "nrfattura", "fattura", "numerodocumento", "ndocumento", "ndoc"),
 }
-OBBLIGATORI = (("marca", "marca"), ("modello", "modello"), ("versione", "versione"), ("anno", "anno"),
+# 23/12/2026: niente anno tra gli obbligatori (il gestionale non ha l'anno modello: si prende dalla data di
+# immatricolazione quando c'è)
+OBBLIGATORI = (("marca", "marca"), ("modello", "modello"), ("versione", "versione"),
                ("alimentazione", "alimentazione"), ("colore", "colore"))
+TELAIO_MINIMO = 11  # sotto, nella cella non c'è un telaio (vuota, «-», un codice interno): la riga non compare
 MAX_RIGHE = 2000
 MAX_BYTE = 10 * 1024 * 1024
 DURATA_S = 6 * 3600  # l'anteprima vale 6 ore, poi il file si ricarica
@@ -249,10 +252,10 @@ def prepara(righe, sedi, scelte=None):
                     "ubicazione": (r.get("sede") or "").strip(), "chiave_ubic": ""}
             giorno = data_di(r.get("data"))
             voce["data"] = giorno.isoformat() if giorno else ""
-            uscita.append(voce)
-            if not vin and not any(v for k, v in r.items() if k not in ("_n", "vin", "_file")):
-                voce["esito"], voce["motivo"] = "salta", "riga vuota"
+            # 23/12/2026, richieste dell'utente: senza telaio e ritiri per rottamazione non compaiono nemmeno
+            if len(vin) < TELAIO_MINIMO or "rottam" in _chiave(r.get("ritiro")):
                 continue
+            uscita.append(voce)
             if not vin_mod.valido(vin):
                 voce["esito"], voce["motivo"] = "salta", f"telaio non valido «{r.get('vin', '')}»"
                 continue
@@ -260,9 +263,6 @@ def prepara(righe, sedi, scelte=None):
                 voce["esito"], voce["motivo"] = "salta", "stesso telaio già in una riga sopra"
                 continue
             viste.add(vin)
-            if "rottam" in _chiave(r.get("ritiro")):  # 23/12/2026: ritirati per la rottamazione, non entrano
-                voce["esito"], voce["motivo"] = "salta", "ritiro per rottamazione"
-                continue
             esistente = Veicolo.query.filter_by(vin=vin).first()
             if esistente is not None:
                 voce["id"] = esistente.id
@@ -275,8 +275,6 @@ def prepara(righe, sedi, scelte=None):
                     voce["esito"] = "gia"
                 continue
             dati = _dati(r, None, condizione_del_file(r))
-            imm = data_di(r.get("immatricolazione"))
-            dati["immatricolata_il"] = imm.isoformat() if imm else ""
             voce["dati"] = dati
             # 12/12/2026: marca e modello devono esistere (catalogo, auto già caricate o VIN)
             errore = uniforma.controlla_marca_modello(dati["marca"], dati["modello"], vin, None)
@@ -335,7 +333,21 @@ def _dati(r, esistente, condizione_base):
     base = esistente
     for campo in ("marca", "modello", "versione", "colore"):
         setattr(v, campo, (r.get(campo) or "") or (getattr(base, campo) if base else "") or "")
-    v.anno = anno_di(r.get("anno")) or (base.anno if base else None)
+    # 23/12/2026, richiesta dell'utente: marca e modello scritti in modo un po' diverso dal nome noto si accettano
+    # con la formula fissa di uniforma (le parole in più del modello vanno nell'allestimento, che perde marca e
+    # modello ripetuti all'inizio)
+    if base is None:
+        v.marca = uniforma.marca_base(v.marca) or v.marca
+        modello, resto = uniforma.modello_base(v.marca, v.modello, v.versione)
+        if modello:
+            versione = uniforma.allestimento_pulito(v.versione, v.marca, v.modello)
+            versione = uniforma.allestimento_pulito(versione, v.marca, modello)
+            resto = " ".join(resto or [])
+            if resto and uniforma.chiave(resto) not in uniforma.chiave(versione):
+                versione = f"{resto} {versione}".strip()
+            v.modello, v.versione = modello, versione
+    imm = data_di(r.get("immatricolazione"))
+    v.anno = anno_di(r.get("anno")) or (base.anno if base else None) or (imm.year if imm else None)
     v.alimentazione = alimentazione_di(r.get("alimentazione")) or (base.alimentazione if base else "") or ""
     tip = tipologia_di(r.get("tipologia"))
     v.tipologia = tip or (base.tipologia if base else "") or ""
@@ -349,6 +361,7 @@ def _dati(r, esistente, condizione_base):
     dati = {k: getattr(v, k) for k in ("marca", "modello", "versione", "colore", "anno", "alimentazione",
                                        "tipologia", "targa", "condizione", "km")}
     dati["tipologia"] = dati["tipologia"] or "vettura"
+    dati["immatricolata_il"] = imm.isoformat() if imm else ""
     if v in db.session:  # mai nel database dall'anteprima
         db.session.expunge(v)
     return dati
@@ -402,17 +415,20 @@ def leggi_anteprima(codice):
 
 # --- salvataggio --------------------------------------------------------------------------------------------------
 
-def applica(righe, sedi, utente, scelte=None, consegne=None):
+def applica(righe, sedi, utente, scelte=None, consegne=None, scelti=None):
     """Carica le righe dell'anteprima, ricontrollate da capo (nel frattempo qualcuno può aver caricato un veicolo).
     I veicoli nuovi vanno in "Da localizzare" (o "In arrivo dal costruttore") con il codice adesivo digitale e
     l'impronta; entrano in stock alla prima posizione (servizi.localizza).
     consegne = {veicolo_id: date}: i veicoli che il file non ha più, segnati consegnati in quel giorno.
+    scelti = telai spuntati nell'anteprima (23/12/2026): gli altri non si importano; None = tutti.
     Ritorna (voci, conteggi, consegnati)."""
     from datetime import datetime
     from . import adesivi_digitali, servizi
     voci = prepara(righe, sedi, scelte)
-    conta = {"entra": 0, "scegli": 0, "gia": 0, "salta": 0}
+    conta = {"entra": 0, "scegli": 0, "gia": 0, "salta": 0, "escluso": 0}
     for voce in voci:
+        if scelti is not None and voce["esito"] in ("entra", "scegli") and voce["vin"] not in scelti:
+            voce["esito"] = "escluso"
         if voce["esito"] == "scegli":
             voce["esito"], voce["motivo"] = "salta", "sede non scelta"
         conta[voce["esito"]] += 1

@@ -83,7 +83,7 @@ class TestCaricaFatturati(Base):
         # 23/12/2026: l'ubicazione che Getvingo non riconosce si sceglie nell'anteprima
         self.assertIn("«Magazzino Marte» · 1 veicolo", testo)
         self.assertIn('name="ubic__magazzinomarte"', testo)
-        self.assertIn("telaio non valido", testo)
+        self.assertNotIn("CORTO", testo)  # 23/12/2026: senza telaio la riga non compare
         self.assertIn("Da completare: versione", testo)
         with self.app.app_context():
             self.assertEqual(Veicolo.query.count(), 0)  # l'anteprima non scrive niente
@@ -206,7 +206,7 @@ class TestFileDelGestionale(Base):
 
     def test_colonne_viaggiante_rottamazione_immatricolazione(self):
         testo, codice = self.anteprima(usati=USATI_GESTIONALE)
-        self.assertIn("ritiro per rottamazione", testo)
+        self.assertNotIn("FW000111", testo)  # 23/12/2026: i ritiri per rottamazione non compaiono
         self.assertIn("in arrivo dal costruttore", testo)
         self.assertIn("«Piazzale Luna» · 1 veicolo", testo)
         self.c.post("/stock/fatturati", data={"azione": "conferma", "codice": codice,
@@ -270,3 +270,39 @@ class TestFileDelGestionale(Base):
             self.assertEqual((arrivo.attesa, arrivo.sede_id), ("", self.sede))
             db.session.commit()
             self.assertEqual(Veicolo.query.filter(Veicolo.in_stock).count(), 2)
+
+
+class TestModelliESpunte(TestFileDelGestionale):
+    """23/12/2026, richieste dell'utente: modelli scritti un po' diversi accettati con una formula fissa, anno dalla
+    data di immatricolazione, importazione solo dei veicoli spuntati."""
+
+    def test_formula_dei_modelli(self):
+        from getvingo import uniforma
+        with self.app.app_context():
+            self.assertEqual(uniforma.marca_base("VW"), "Volkswagen")
+            self.assertEqual(uniforma.marca_base("MERCEDES BENZ VANS"), "Mercedes-Benz")
+            self.assertEqual(uniforma.modello_base("Volkswagen", "GOLF 8 VARIANT"), ("Golf", ["8", "VARIANT"]))
+            self.assertEqual(uniforma.modello_base("Volkswagen", "T ROC")[0], "T-Roc")
+            self.assertEqual(uniforma.modello_base("Fiat", "NUOVA PANDA")[0], "Panda")
+            self.assertEqual(uniforma.modello_base("Volkswagen", "8A", "GOLF 1.5 eTSI")[0], "Golf")
+            self.assertEqual(uniforma.modello_base("Volkswagen", "Zorro"), (None, None))
+
+    def test_modello_simile_entra_e_solo_gli_spuntati(self):
+        file = xlsx([["Telaio", "Marca", "Modello", "Descrizione Veicolo", "Colore", "Status", "Descr. Ubicazione",
+                      "Alimentazione", "Data Immatr."],
+                     ["WVWZZZ1KZAW000123", "VOLKSWAGEN", "GOLF 8 VARIANT", "GOLF 1.5 ETSI LIFE", "Bianco", "STOCK",
+                      "Sede A", "Benzina", "10/03/2024"],
+                     ["", "Volkswagen", "Golf", "RIGAVUOTA", "Nero", "STOCK", "Sede A", "Benzina", ""],
+                     ["WVWZZZCDZRW104381", "Volkswagen", "T ROC", "1.0 TSI", "Blu", "STOCK", "Sede A", "Benzina", ""]])
+        testo, codice = self.anteprima(nuovi=file)
+        self.assertNotIn("RIGAVUOTA", testo.upper())
+        self.assertNotIn("Da completare: anno", testo)
+        self.assertIn("data-spunta", testo)
+        self.c.post("/stock/fatturati", data={"azione": "conferma", "codice": codice, "con_spunte": "1",
+                                              "vin": "WVWZZZ1KZAW000123"})
+        with self.app.app_context():
+            golf = Veicolo.query.filter_by(vin="WVWZZZ1KZAW000123").one()
+            self.assertEqual((golf.marca, golf.modello, golf.anno), ("Volkswagen", "Golf", 2024))
+            self.assertIn("Variant", golf.versione)
+            self.assertNotIn("Golf", golf.versione)
+            self.assertIsNone(Veicolo.query.filter_by(vin="WVWZZZCDZRW104381").first())  # senza spunta
