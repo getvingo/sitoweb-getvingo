@@ -3346,3 +3346,45 @@ body.con-barra .barra-laterale::before, body.con-barra .barra-laterale::after { 
 .da-loc-elenco a { display: flex; align-items: center; gap: var(--sp-3); color: inherit; text-decoration: none; }
 .da-loc-elenco a > span { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
 .da-loc-elenco .etichette-auto { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+
+/* 24/12/2026 sera: dati da confermare nell'anteprima dell'importazione (arancio = da fare) */
+.fatt-dati { border-left: 3px solid var(--ios-arancio); }
+.fatt-dati > summary { gap: var(--sp-3); }
+.fatt-dati > summary > .fatt-espandi > .icona { transition: transform var(--ios-breve); }
+.fatt-dati[open] > summary > .fatt-espandi > .icona { transform: rotate(90deg); }
+.fatt-dati:not([open]) .se-aperto, .fatt-dati[open] .se-chiuso { display: none; }
+.fatt-dati-corpo { display: grid; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5) var(--sp-5); }
+.fatt-dati-corpo > p { margin: 0; font-size: 13px; max-width: 760px; }
+.fatt-dati-elenco { list-style: none; margin: 0; padding: 0; display: grid; border: 1px solid var(--ios-separatore);
+  border-radius: var(--ios-r-carta); overflow: hidden; }
+.fatt-dato { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 320px); align-items: center;
+  gap: var(--sp-2) var(--sp-4); padding: var(--sp-3) var(--sp-4); background: var(--ios-superficie); }
+.fatt-dato + .fatt-dato { border-top: 1px solid var(--ios-separatore); }
+.fatt-dato:not(.confermato) { box-shadow: inset 3px 0 0 var(--ios-arancio); }
+.fatt-dato-testo { display: grid; gap: 2px; min-width: 0; }
+.fatt-dato-testo b { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); font-size: 15px; }
+.fatt-dato-testo > span { font-size: 14px; }
+.fatt-dato-testo small { font-size: 12px; overflow-wrap: anywhere; }
+.fatt-dato-campo { margin: 0; }
+.fatt-dato-campo :is(input, select) { width: 100%; min-height: 44px; }
+.fatt-dato-scelte { grid-column: 2; display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.fatt-dato-scelte .btn[aria-pressed="true"] { background: var(--ios-tinta-tenue); color: var(--ios-tinta); }
+.fatt-dati-piede { display: flex; justify-content: flex-end; }
+.fatt-conferma-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600;
+  color: var(--arancio-testo); text-decoration: none; }
+.fatt-conferma-chip:hover { text-decoration: underline; }
+.fatt-da-confermare { display: flex; align-items: center; gap: 4px; margin-top: 2px; font-size: 12px; color: var(--arancio-testo); }
+@media (max-width: 759px) {
+  .fatt-dato { grid-template-columns: minmax(0, 1fr); padding: var(--sp-3) var(--sp-5); }
+  .fatt-dato-scelte { grid-column: 1; }
+  .fatt-dati-corpo { padding: var(--sp-3) var(--sp-5) var(--sp-5); }
+  .fatt-dati-piede .btn { flex: 1; justify-content: center; }
+  .fatt-dati > summary { flex-wrap: nowrap; align-items: flex-start; }
+}
+.fatt-ripiega[open] > summary .fatt-scegli-testa > .icona { transform: none; }
+a.fatt-num { color: inherit; text-decoration: none; }
+a.fatt-num.arancio span { color: var(--arancio-testo); }
+/* 24/12/2026 sera: etichette libere da stampare (Veicoli in stock e registro degli adesivi) */
+.azioni-titolo .form-in-riga { display: contents; }
+.adesivi-stampa { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-3); }
+.adesivi-stampa .campo select { min-height: 44px; }

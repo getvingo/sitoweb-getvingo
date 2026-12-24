@@ -1,6 +1,7 @@
 """21/12/2026: Excel dei veicoli fatturati in un periodo -> Veicoli in stock con i dati compilati (fatturate.py)."""
 import io
 import os
+import re
 import unittest
 import zipfile
 from datetime import date
@@ -490,3 +491,90 @@ class TestArchivioImportazioni(TestLineaRitiroMotoModelliColori):
         r = self.c.get(f"/stock/fatturati/archivio/{vid}/nuovi")
         self.assertEqual((r.status_code, r.data), (200, self.FILE))
         self.assertEqual(self.c.get(f"/stock/fatturati/archivio/{vid}/usati").status_code, 404)
+
+
+NUOVI_DUBBI = xlsx([
+    ["Telaio", "Targa", "Descrizione Marca", "Descrizione Modello", "Descrizione veicolo", "Colore", "Status",
+     "Descr. Ubicazione", "Alimentazione", "Descr. Linea", "Tipo Veicolo"],
+    ["ZFA31200000123456", "BT0045", "", "500", "500 1.0 HYBRID DOLCEVITA DOLCEVITA 70CV", "549 - BIANCO PASTELLO", "STOCK", "Sede A", "", "NORMALE", "Autovettura"],
+    ["ZFA31200000123457", "", "FIAT", "500", "500 1.0 HYBRID DOLCEVITA 70CV", "314", "STOCK", "Sede A", "", "NORMALE", "Autovettura"],
+    ["LSFAM11A0PA000111", "", "MAXUS", "VAN", "DELIVER 7 2.0 L2H1 150CV", "BIANCO", "STOCK", "Sede A", "", "NORMALE", "Autocarro"],
+    ["WVWZZZ1KZAW000999", "GA 123 BC", "VOLKSWAGEN", "POLO", "POLOPOLO LIFE 1.0TSI 95CV", "NERO", "STOCK", "Sede A", "Benzina", "NORMALE", "Autovettura"],
+    ["WVWZZZ1KZAW000888", "", "VOLKSWAGEN", "TIGUAN", "TIGUAN LIFE 2.0 150CV", "NERO", "STOCK", "Sede A", "", "NORMALE", "Autovettura"],
+])
+
+
+class TestNuoviConDubbi(TestCaricaFatturati):
+    """24/12/2026 sera, richieste dell'utente: targa solo se italiana, marca dal modello, parole doppie e attaccate,
+    codice colore tolto, nuovo con targa = Km 0, alimentazione dalla descrizione, furgoni diesel, e nei dubbi si
+    chiede conferma nell'anteprima invece di indovinare."""
+
+    def anteprima(self):
+        r = self.c.post("/stock/fatturati", data={"azione": "anteprima", "file_nuovi": (io.BytesIO(NUOVI_DUBBI), "n.xlsx")},
+                        content_type="multipart/form-data")
+        testo = r.get_data(as_text=True)
+        return testo, testo.split('name="codice" value="')[1].split('"')[0]
+
+    def test_regole_e_domande(self):
+        testo, codice = self.anteprima()
+        self.assertIn("Da confermare", testo)
+        self.assertIn("Nel file c&#39;è solo il codice colore 314", testo)
+        self.assertIn("Nel file il modello è «VAN»", testo)
+        self.assertIn('data-metti="Deliver 7"', testo)
+        nomi = set(re.findall(r'name="(dato__[^"]+)"', testo))
+        colore = next(n for n in nomi if n.startswith("dato__colore__"))
+        modello = next(n for n in nomi if n.startswith("dato__modello__"))
+        alim = next(n for n in nomi if n.startswith("dato__alimentazione__"))
+        self.assertEqual(len([n for n in nomi if n.startswith("dato__alimentazione__")]), 1)  # solo la Tiguan
+        # risposte nell'anteprima, poi importa tutto
+        r = self.c.post("/stock/fatturati", data={"azione": "riprendi", "codice": codice, colore: "Rosso passione",
+                                                  modello: "Deliver 7", alim: "Diesel"})
+        testo = r.get_data(as_text=True)
+        self.assertIn("confermato", testo)
+        codice = testo.split('name="codice" value="')[1].split('"')[0]
+        self.c.post("/stock/fatturati", data={"azione": "conferma", "codice": codice})
+        with self.app.app_context():
+            v = {x.vin: x for x in Veicolo.query.all()}
+            cinquecento = v["ZFA31200000123456"]
+            self.assertEqual((cinquecento.marca, cinquecento.modello, cinquecento.targa, cinquecento.km0),
+                             ("Fiat", "500", "", False))  # «BT0045» non è una targa italiana
+            self.assertEqual(cinquecento.colore, "Bianco pastello")
+            self.assertEqual(cinquecento.alimentazione, "Ibrida benzina")
+            self.assertEqual(cinquecento.versione.lower().count("dolcevita"), 1)
+            self.assertEqual(v["ZFA31200000123457"].colore, "Rosso Passione")  # linea comune dei colori
+            maxus = v["LSFAM11A0PA000111"]
+            self.assertEqual((maxus.modello, maxus.alimentazione), ("Deliver 7", "Diesel"))
+            polo = v["WVWZZZ1KZAW000999"]
+            self.assertEqual((polo.targa, polo.km0), ("GA123BC", True))  # nuovo con la targa = Km 0
+            self.assertNotIn("polo", polo.versione.lower())
+            self.assertIn("1.0 TSI", polo.versione)
+            self.assertEqual(v["WVWZZZ1KZAW000888"].alimentazione, "Diesel")
+
+    def test_senza_risposta_resta_da_completare(self):
+        _, codice = self.anteprima()
+        self.c.post("/stock/fatturati", data={"azione": "conferma", "codice": codice})
+        with self.app.app_context():
+            v = {x.vin: x for x in Veicolo.query.all()}
+            self.assertEqual(v["ZFA31200000123457"].colore, "")  # mai «314» come colore
+            self.assertEqual(v["WVWZZZ1KZAW000888"].alimentazione, "")
+
+    def test_veicoli_importati_prima_sistemati(self):
+        with self.app.app_context():
+            org = db.session.get(Sede, self.sede).org_id
+            v = Veicolo(vin="ZFA31200000123999", marca="00", modello="500", versione="500 1.0 Hybrid Dolcevita Dolcevita",
+                        colore="549 - BIANCO PASTELLO", targa="BT0045", condizione="nuovo", org_id=org,
+                        sede_id=self.sede, stato="in_sede")
+            w = Veicolo(vin="ZFA31200000123998", marca="Fiat", modello="Panda", versione="1.0 Hybrid City Life",
+                        colore="Nero", targa="GA123BC", condizione="nuovo", org_id=org, sede_id=self.sede,
+                        stato="in_sede")
+            db.session.add_all([v, w])
+            db.session.flush()
+            for x in (v, w):
+                db.session.add(Evento(veicolo=x, tipo="fatturata", org_id=org))
+            db.session.commit()
+            self.assertEqual(fatturate.sistema_importati(), 2)
+            v, w = db.session.get(Veicolo, v.id), db.session.get(Veicolo, w.id)
+            self.assertEqual((v.marca, v.targa, v.colore, v.alimentazione), ("Fiat", "", "Bianco pastello", "Ibrida benzina"))
+            self.assertEqual(v.versione.lower().count("dolcevita"), 1)
+            self.assertTrue(w.km0)
+            self.assertEqual(fatturate.sistema_importati(), 0)  # una volta sola

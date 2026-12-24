@@ -134,6 +134,58 @@ def assegna_mancanti():
     return len(senza)
 
 
+# --- etichette stampate prima, libere (24/12/2026 sera, scelta dell'utente) ----------------------------------------
+# Si stampa un foglio di etichette che non sono ancora di nessun veicolo: ognuna ha il suo codice (stessa serie degli
+# adesivi), il QR firmato e un'impronta riservata. In piazzale si attacca l'etichetta, si inquadra il QR e poi la
+# targhetta del telaio: l'etichetta passa a quel veicolo, come un adesivo NFC vergine.
+
+STAMPATO = "stampato"
+MAX_ETICHETTE = 50
+
+
+def crea_etichette_libere(quanti, utente=None):
+    """quanti etichette nuove, ognuna con il prossimo codice e la prima impronta libera (riservata)."""
+    from . import impronte, servizi
+    quanti = max(1, min(MAX_ETICHETTE, int(quanti or 1)))
+    codici = servizi.nuovi_codici_adesivi(quanti, controlla_limite=False)
+    with db.session.no_autoflush:
+        nuovi = {o.codice: o for o in db.session.new if isinstance(o, Tag) and o.codice in codici}
+        libere = impronte.liberi(impronte.numeri_usati())
+    out = []
+    for c in codici:
+        t = nuovi[c]
+        t.origine, t.preparato_at, t.preparato_da, t.impronta = STAMPATO, adesso(), utente, next(libere)
+        out.append(t)
+    return out
+
+
+def libera(tag):
+    """Un'etichetta stampata che aspetta il suo veicolo."""
+    return tag is not None and tag.origine == STAMPATO and tag.veicolo_id is None and tag.mai_usato
+
+
+def abbina_etichetta(tag, v, utente, lat=None, lon=None):
+    """L'etichetta libera va sul veicolo che ha già il suo codice digitale: il codice di prima non vale più (resta nel
+    registro come «sostituito da», non si riusa), il veicolo prende l'impronta dell'etichetta. Un veicolo con
+    l'adesivo NFC attaccato non cambia: l'adesivo fisico vince."""
+    from . import servizi
+    from .servizi import Vietato
+    if not libera(tag):
+        raise Vietato(f"L'etichetta {tag.codice} è già su un altro veicolo.")
+    if v.stato == "consegnato" or v.trasferita_a:
+        raise Vietato("Questo veicolo non è più in stock: l'etichetta va su un veicolo in stock.")
+    vecchio = v.tag
+    if vecchio is not None and vecchio.origine not in (ORIGINE, STAMPATO):
+        raise Vietato(f"Questo veicolo ha già l'adesivo NFC {vecchio.codice}: l'etichetta non serve. Usala per un "
+                      "veicolo senza adesivo.")
+    if vecchio is not None:
+        vecchio.veicolo, vecchio.sostituito_da = None, tag.codice
+        db.session.flush()  # un veicolo ha un solo adesivo (veicolo_id unico): prima si stacca il vecchio
+    servizi.abbina_tag(tag, v, utente)
+    servizi.registra_evento(v, "abbinamento", utente, lat, lon)
+    return vecchio
+
+
 # --- copie ----------------------------------------------------------------------------------------------------------
 
 def avviso_copia(v, lat, lon):
@@ -188,12 +240,16 @@ def pdf(tags):
         c.rect(x, y, LARGO * mm, ALTO * mm)  # linea di taglio
         c.setDash()
         v = t.veicolo
-        # impronta del veicolo a sinistra
-        lato = 26 * mm
-        if v is not None and v.impronta is not None:
-            _impronta(c, impronte.celle(v.impronta), x + 4 * mm, y + ALTO * mm - 4 * mm - lato, lato, asfalto, verde, filo)
+        # impronta del veicolo a sinistra (etichetta libera: l'impronta riservata che passerà al veicolo)
+        lato = 24 * mm
+        numero = v.impronta if v is not None and v.impronta is not None else t.impronta
+        if numero is not None:
+            _impronta(c, impronte.celle(numero), x + 4 * mm, y + ALTO * mm - 4 * mm - lato, lato, asfalto, verde, filo)
+        # 24/12/2026 sera, richiesta dell'utente: il logo ben visibile al centro, tra impronta e QR (la marca del
+        # veicolo; sull'etichetta libera quello di Getvingo)
+        _logo(c, (v.marca if v is not None else "") or None, x + 31 * mm, y + ALTO * mm - 4 * mm - lato, 25 * mm, lato)
         # QR a destra
-        lato_qr = 30 * mm
+        lato_qr = 27 * mm
         w = QrCodeWidget(link_qr(t), barLevel="M")
         b = w.getBounds()
         d = Drawing(lato_qr, lato_qr, transform=[lato_qr / (b[2] - b[0]), 0, 0, lato_qr / (b[3] - b[1]), 0, 0])
@@ -207,14 +263,48 @@ def pdf(tags):
         c.setFillColor(grigio)
         nome = (v.descrizione if v is not None else "")[:34]
         telaio = f"Telaio …{v.vin[-8:]}" if v is not None and v.vin else ""
-        c.drawString(x + 4 * mm, y + 5.5 * mm, " · ".join(p for p in (nome, telaio) if p))
-        c.setFont("Helvetica-Bold", 7)
-        c.drawRightString(x + LARGO * mm - 4 * mm, y + 5.5 * mm, "getvingo")
+        testo = " · ".join(p for p in (nome, telaio) if p) or "Etichetta libera: inquadra il QR, poi il telaio"
+        c.drawString(x + 4 * mm, y + 5.5 * mm, testo)
+        if v is not None:  # sull'etichetta libera il logo Getvingo è già grande al centro
+            c.setFont("Helvetica-Bold", 7)
+            c.drawRightString(x + LARGO * mm - 4 * mm, y + 5.5 * mm, "getvingo")
     if not tags:
         c.setFont("Helvetica", 11)
         c.drawString(20 * mm, altezza - 30 * mm, "Nessun veicolo da stampare.")
     c.save()
     return buf.getvalue()
+
+
+def _logo(c, marca, x, y, largo, alto):
+    """Il logo della marca (o di Getvingo, senza marca) centrato nel riquadro: SVG con svglib, PNG/JPG come immagine.
+    Un logo che non si legge non ferma la stampa."""
+    import os
+    from flask import current_app
+    from . import marchi
+    percorso = marchi.file(marca) if marca else os.path.join(current_app.root_path, "static", "logo.svg")
+    if not percorso:
+        return False
+    try:
+        if percorso.endswith(".svg"):
+            from reportlab.graphics import renderPDF
+            from svglib.svglib import svg2rlg
+            d = svg2rlg(percorso)
+            if d is None or not d.width or not d.height:
+                return False
+            scala = min(largo / d.width, alto / d.height)
+            d.width, d.height = d.width * scala, d.height * scala
+            d.scale(scala, scala)
+            renderPDF.draw(d, c, x + (largo - d.width) / 2, y + (alto - d.height) / 2)
+        else:
+            from reportlab.lib.utils import ImageReader
+            img = ImageReader(percorso)
+            w, h = img.getSize()
+            scala = min(largo / w, alto / h)
+            c.drawImage(img, x + (largo - w * scala) / 2, y + (alto - h * scala) / 2, w * scala, h * scala, mask="auto")
+        return True
+    except Exception:  # noqa: BLE001 - un logo rovinato non deve impedire di stampare gli adesivi
+        current_app.logger.warning("Logo non disegnato sull'adesivo: %s", percorso, exc_info=True)
+        return False
 
 
 def _impronta(c, celle, x, y, lato, scuro, verde, filo):

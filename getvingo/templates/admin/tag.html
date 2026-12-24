@@ -19,11 +19,22 @@
   <p class="tenue piccolo" style="margin:0">La pagina si apre anche da Il mio profilo → Account sul telefono. Gli adesivi già scritti in altri modi (link <code>/t/{{ sigla or 'SIGLA' }}-000N</code>, UID mirror) continuano a funzionare.</p>
 </section>
 
+{# 24/12/2026 sera, scelta dell'utente: etichette stampate prima, ancora di nessun veicolo #}
+<section class="scheda adesivi-come" style="margin-bottom:var(--sp-4)">
+  <h3>{{ i('qr', 's') }} Etichette da stampare prima</h3>
+  <p class="tenue piccolo" style="margin:var(--sp-2) 0 var(--sp-3)">Etichette con codice, QR e impronta, non ancora di nessun veicolo. In piazzale attacchi l'etichetta, inquadri il QR e poi la targhetta del telaio: l'etichetta passa a quel veicolo, come un adesivo NFC nuovo. Se il veicolo aveva già un codice digitale, quel codice non vale più. Sui veicoli con l'adesivo NFC non serve.</p>
+  <form method="post" action="{{ url_for('main.stampa_etichette_libere') }}" target="_blank" class="adesivi-stampa">{{ csrf_input() }}
+    <label class="campo" style="margin:0"><span>Quante</span><select name="quante">{% for n in (10, 20, 30, 50) %}<option value="{{ n }}">{{ n }} ({{ (n / 10)|int }} {{ 'foglio' if n == 10 else 'fogli' }} A4)</option>{% endfor %}</select></label>
+    <button class="btn primario">{{ i('qr', 's') }} Stampa le etichette</button></form>
+</section>
+
 {{ pillole([
   ('tutti', 'Tutti', url_for('admin.tag'), totale, None),
   ('liberi', 'Liberi', url_for('admin.tag', vista='liberi'), conta.liberi, None),
   ('auto', 'Su un\'auto', url_for('admin.tag', vista='auto'), conta.auto, None),
   ('consegnate', 'Su auto consegnate', url_for('admin.tag', vista='consegnate'), conta.consegnate, None),
+  ('etichette', 'Etichette libere', url_for('admin.tag', vista='etichette'), conta.etichette, None),
+  ('sostituiti', 'Codici sostituiti', url_for('admin.tag', vista='sostituiti'), conta.sostituiti, None),
   ('trasferiti', 'Trasferiti', url_for('admin.tag', vista='trasferiti'), conta.trasferiti, None),
   ('eliminate', 'Auto eliminate', url_for('admin.tag', vista='eliminate'), conta.eliminate, None),
 ], vista or 'tutti', etichetta='Adesivi') }}
@@ -50,6 +61,8 @@
         {% elif stato == 'consegnate' %}{% set u = ultime.get(t.id) %}{% if u %}<a href="{{ url_for('main.veicolo', veicolo_id=u.id) }}">{{ u.descrizione }}</a> · {% if u.stato == 'consegnato' %}consegnata{% if u.consegnato_at %} il {{ u.consegnato_at|data('%d/%m/%Y') }}{% endif %}{% else %}in stock{% endif %}<br><small class="tenue">{{ u.vin }}{% if u.stato == 'consegnato' %} · se è un errore apri l'auto e annulla la consegna{% endif %}</small>{% else %}Su un'auto consegnata{% endif %}
         {% elif stato == 'eliminate' %}{% set r = rifatte.get(t.id) %}{% if r %}<a href="{{ url_for('main.veicolo', veicolo_id=r.id) }}">{{ r.descrizione }}</a> · ricaricata con {{ r.tag.codice if r.tag else 'un altro adesivo' }}<br><small class="tenue">{{ r.vin }}</small>
           {% else %}<b>Auto eliminata</b><br><small class="tenue">Per rimetterla in stock tocca l'adesivo: si riabbina solo al telaio {{ t.primo_vin or 'di prima' }}.</small>{% endif %}
+        {% elif stato == 'sostituiti' %}{% set u = ultime.get(t.id) %}Non vale più: sostituito dall'etichetta <a href="#{{ t.sostituito_da }}">{{ t.sostituito_da }}</a>{% if u %}<br><small class="tenue">{{ u.descrizione }} · {{ u.vin }}</small>{% endif %}
+        {% elif stato == 'etichette' %}<span class="tenue">Etichetta stampata, da abbinare: inquadra il QR e poi il telaio</span>
         {% else %}<span class="tenue">Libero</span>{% endif %}</td>
     </tr>
   {% else %}

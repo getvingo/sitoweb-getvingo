@@ -148,11 +148,14 @@ def prossimo(usati):
 
 
 def numeri_usati():
-    """Le impronte già assegnate su tutto il portale (tutte le organizzazioni)."""
-    from .models import Veicolo, db
+    """Le impronte già assegnate su tutto il portale (tutte le organizzazioni), anche quelle riservate alle etichette
+    stampate ancora libere (24/12/2026 sera)."""
+    from .models import Tag, Veicolo, db
     righe = db.session.query(Veicolo.impronta).filter(Veicolo.impronta.isnot(None)) \
         .execution_options(tutte_le_organizzazioni=True).all()
-    return {r[0] for r in righe}
+    etichette = db.session.query(Tag.impronta).filter(Tag.impronta.isnot(None)) \
+        .execution_options(tutte_le_organizzazioni=True).all()
+    return {r[0] for r in righe} | {r[0] for r in etichette}
 
 
 def assegna_mancanti():

@@ -17,7 +17,7 @@
     <div class="na-testa-riga">
       <a class="na-chiudi" href="{{ url_for('main.home') if tag else url_for('main.piazzale') }}" aria-label="Esci senza salvare">{{ i('x') }}</a>
       <div class="na-testa-t"><b>Nuovo veicolo in stock</b>
-        <small>{% if tag %}{{ i('nfc', 's') }} Adesivo {{ tag.codice }} · nuovo{% else %}Da computer, con un adesivo libero{% endif %}</small></div>
+        <small>{% if tag and tag.origine == 'stampato' %}{{ i('qr', 's') }} Etichetta {{ tag.codice }} · da abbinare al telaio{% elif tag %}{{ i('nfc', 's') }} Adesivo {{ tag.codice }} · nuovo{% else %}Da computer, con un adesivo libero{% endif %}</small></div>
     </div>
     <div class="na-passi" aria-hidden="true"><span data-p="0">VIN</span><span data-p="1">Dati</span><span data-p="2">Salva</span></div>
   </header>
@@ -100,11 +100,17 @@
   {# ---- VIN già in stock con un adesivo ---- #}
   <section class="na-sezione" data-sezione="doppione">
     <h1>Quest'auto è già in Getvingo</h1>
-    <p class="na-sotto">Non serve un adesivo nuovo: prosegui con lei.</p>
+    {% set etichetta = tag and tag.origine == 'stampato' and not tag.veicolo_id %}
+    <p class="na-sotto">{% if etichetta %}Metti l'etichetta {{ tag.codice }} su questo veicolo: prende l'impronta dell'etichetta e il suo codice digitale di prima non vale più.{% else %}Non serve un adesivo nuovo: prosegui con lei.{% endif %}</p>
     <div class="na-auto" data-doppione-auto></div>
     <p class="avviso info" data-doppione-info></p>
     <div class="na-azioni">
-      {% if tag %}
+      {% if etichetta %}
+      {# 24/12/2026 sera: etichetta stampata prima → passa a questo veicolo #}
+      <button class="btn primario pieno" formaction="{{ url_for('main.abbina_esistente', codice=tag.codice) }}" name="azione" value="etichetta" data-se="etichetta_ok">{{ i('qr') }} Abbina l'etichetta a questo veicolo</button>
+      <p class="avviso info" data-se-non="etichetta_ok" hidden>{{ i('nfc') }}<span>Questo veicolo ha già l'adesivo NFC attaccato (o non è più in stock): l'etichetta non serve. Usala per un altro veicolo.</span></p>
+      <button class="btn pieno" formaction="{{ url_for('main.abbina_esistente', codice=tag.codice) }}" name="azione" value="dati">{{ i('auto') }} Vedi i dati</button>
+      {% elif tag %}
       <button class="btn primario pieno" formaction="{{ url_for('main.abbina_esistente', codice=tag.codice) }}" name="azione" value="sposta" data-se="puo_spostare">{{ i('camion') }} Crea DDT</button>
       <a class="btn primario pieno" href="#" data-ddt-aperto hidden>{{ i('doc') }} <span></span></a>
       <button class="btn pieno btn-prepara-larga" formaction="{{ url_for('main.abbina_esistente', codice=tag.codice) }}" name="azione" value="prepara" data-se="puo_preparare">{{ i('brilla') }} Metti in preparazione</button>

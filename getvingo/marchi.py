@@ -59,6 +59,19 @@ def trova(marca):
     return None, None
 
 
+def file(marca):
+    """24/12/2026 sera: il percorso sul disco del logo della marca (per il PDF delle etichette), o None."""
+    k = chiave(marca)
+    if not k:
+        return None
+    for _fonte, base, sotto in FONTI:
+        for est in ESTENSIONI_TUTTE:
+            p = os.path.join(_cartella(base, sotto), f"{k}.{est}")
+            if os.path.exists(p):
+                return p
+    return None
+
+
 def url(marca):
     """Indirizzo del logo della marca, oppure None (si mostrano le iniziali)."""
     return trova(marca)[1]

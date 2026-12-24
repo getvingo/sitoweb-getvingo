@@ -34,7 +34,7 @@
 <li class="fatt-riga fatt-{{ v.esito }}{{ ' con-spunta' if spunta }}{{ ' con-anteprima' if anteprima }}" data-riga="{{ v.file }}-{{ v.n }}"
     data-cerca="{{ [d.marca, d.modello, d.versione, d.colore, d.targa, v.vin, v.sede, v.ubicazione]|select|join(' ')|lower }}"
     data-cond="{{ 'km0' if d.km0 else d.condizione }}" data-sede="{{ v.sede_id or '' }}" data-arrivo="{{ '1' if v.attesa == 'arrivo' }}"
-    data-manca="{{ '1' if v.mancano }}" data-nuovo-modello="{{ '1' if v.nuovo_modello }}">
+    data-manca="{{ '1' if v.mancano }}" data-nuovo-modello="{{ '1' if v.nuovo_modello }}" data-confermare="{{ '1' if v.da_confermare }}">
   {% if spunta %}<label class="fatt-spunta"><input type="checkbox" name="vin" value="{{ v.vin }}" checked data-spunta aria-label="Importa {{ v.dati.marca if v.dati }} {{ v.dati.modello if v.dati }} {{ v.vin[-8:] }}"></label>{% endif %}
   {% if v.dati %}{{ marchio(v.dati) }}{% else %}<span class="logo-marca sigla">?</span>{% endif %}
   <div class="fatt-auto">
@@ -50,7 +50,8 @@
     {% elif v.esito == 'escluso' %}<span class="badge annullato">Non importato</span><small>senza spunta</small>
     {% else %}
       {{ destinazione(v) }}
-      {% if v.mancano %}<small class="fatt-manca">{{ i('attenzione', 's') }} Da completare: {{ v.mancano|join(', ') }}</small>{% endif %}
+      {% if v.da_confermare %}<a class="fatt-conferma-chip" href="#fatt-dati" data-apri-dati>{{ i('attenzione', 's') }} Da confermare: {{ v.da_confermare|map(attribute='campo')|join(', ') }}</a>
+      {% elif v.mancano %}<small class="fatt-manca">{{ i('attenzione', 's') }} Da completare: {{ v.mancano|join(', ') }}</small>{% endif %}
     {% endif %}
   </div>
   {% if anteprima %}<div class="fatt-azioni">
@@ -62,6 +63,7 @@
 {# 24/12/2026, richiesta dell'utente: la singola anagrafica come comparirà dopo l'importazione (stesse righe di
    veicolo_dati.html), con accanto com'era scritto nel file quando Getvingo l'ha riscritto #}
 {% macro dal_file(v, campo, valore) %}{% set f = v.dal_file.get(campo) if v.dal_file else none %}{% if f and f|lower != (valore|string)|lower %}<small class="fatt-dal-file">nel file: «{{ f }}»</small>{% endif %}{% endmacro %}
+{% macro conferma(v, campo) %}{% for x in v.da_confermare or [] if x.campo == campo %}<small class="fatt-da-confermare">{{ i('attenzione', 's') }} da confermare{{ ': proposta «' ~ x.valore ~ '»' if x.valore }} · {{ x.nota }}</small>{% endfor %}{% endmacro %}
 {% macro anagrafica(v, n, totale) %}
 {% set d = v.dati %}
 <template id="anag-{{ v.file }}-{{ v.n }}" data-pos="{{ n }}">
@@ -80,13 +82,13 @@
     <h4 class="sezione-t">Il veicolo</h4>
     <dl class="dati-righe">
       <div><dt>Telaio (VIN)</dt><dd class="vin">{{ v.vin|vin }}</dd></div>
-      <div><dt>Targa</dt><dd>{% if d.targa %}<span class="targa-grande">{{ d.targa }}</span>{% else %}<span class="tenue">non ancora targata</span>{% endif %}</dd></div>
-      <div><dt>Marca</dt><dd>{{ d.marca or '—' }}{{ dal_file(v, 'marca', d.marca) }}</dd></div>
-      <div><dt>Modello</dt><dd>{{ d.modello or '—' }}{% if v.nuovo_modello %} <span class="fatt-nuovo-modello">{{ i('brilla', 's') }}{{ 'marca nuova' if v.nuovo_modello == 'marca' else 'modello nuovo' }}</span>{% endif %}{{ dal_file(v, 'modello', d.modello) }}{% if v.nuovo_modello %}<small class="fatt-dal-file">Getvingo non lo conosceva: lo configura con questa importazione</small>{% endif %}</dd></div>
+      <div><dt>Targa</dt><dd>{% if d.targa %}<span class="targa-grande">{{ d.targa }}</span>{% else %}<span class="tenue">non ancora targata</span>{% endif %}{% if v.dal_file and v.dal_file.targa and v.dal_file.targa|replace(' ', '')|upper != d.targa %}<small class="fatt-dal-file">nel file: «{{ v.dal_file.targa }}» · non è una targa italiana, non si scrive</small>{% endif %}</dd></div>
+      <div><dt>Marca</dt><dd>{{ d.marca or '—' }}{{ dal_file(v, 'marca', d.marca) }}{{ conferma(v, 'marca') }}</dd></div>
+      <div><dt>Modello</dt><dd>{{ d.modello or '—' }}{% if v.nuovo_modello %} <span class="fatt-nuovo-modello">{{ i('brilla', 's') }}{{ 'marca nuova' if v.nuovo_modello == 'marca' else 'modello nuovo' }}</span>{% endif %}{{ dal_file(v, 'modello', d.modello) }}{% if v.nuovo_modello %}<small class="fatt-dal-file">Getvingo non lo conosceva: lo configura con questa importazione</small>{% endif %}{{ conferma(v, 'modello') }}</dd></div>
       <div><dt>Versione</dt><dd>{{ d.versione or '—' }}{{ dal_file(v, 'versione', d.versione) }}</dd></div>
       <div><dt>Anno</dt><dd>{{ d.anno or '—' }}</dd></div>
-      <div><dt>Alimentazione</dt><dd>{{ d.alimentazione or '—' }}{{ dal_file(v, 'alimentazione', d.alimentazione) }}</dd></div>
-      <div><dt>Colore</dt><dd>{{ d.colore or '—' }}{{ dal_file(v, 'colore', d.colore) }}</dd></div>
+      <div><dt>Alimentazione</dt><dd>{{ d.alimentazione or '—' }}{{ dal_file(v, 'alimentazione', d.alimentazione) }}{{ conferma(v, 'alimentazione') }}</dd></div>
+      <div><dt>Colore</dt><dd>{{ d.colore or '—' }}{{ dal_file(v, 'colore', d.colore) }}{{ conferma(v, 'colore') }}</dd></div>
       <div><dt>Tipo</dt><dd>{% if d.tipologia == 'commerciale' %}<span class="badge-comm">{{ i('camion', 's') }} Veicolo commerciale</span>{% else %}Vettura{% endif %}</dd></div>
       <div><dt>Condizione</dt><dd>{{ badge_condizione(d) }}{% if v.dal_file and v.dal_file.linea %}<small class="fatt-dal-file">linea nel file: «{{ v.dal_file.linea }}»</small>{% endif %}</dd></div>
       {% if d.km is not none and d.km != '' %}<div><dt>Km</dt><dd>{{ '{:,}'.format(d.km).replace(',', '.') }} km</dd></div>{% endif %}
@@ -236,6 +238,8 @@
 {% set modelli_nuovi = da_importare|selectattr('nuovo_modello')|list %}
 {% set moto = voci|selectattr('esito', 'equalto', 'moto')|list %}
 {% set da_completare = da_importare|selectattr('mancano')|list %}
+{% set da_confermare = da_importare|selectattr('da_confermare')|list %}
+{% set dubbi = dubbi if dubbi is defined else [] %}
 
 <div class="titolo-pagina"><div><h1>{{ 'Importazione fatta' if fatto else "Anteprima dell'importazione" }}</h1>
   {% if nomi is defined and nomi %}<p class="fatt-file-nomi">{% for t, nome in nomi.items() %}<span>{{ i('doc', 's') }} {{ tipi[t] }}: <b>{{ nome }}</b></span>{% endfor %}</p>{% endif %}</div></div>
@@ -248,6 +252,7 @@
   {% if da_scegliere and not fatto %}<div class="fatt-num arancio"><b>{{ da_scegliere|length }}</b><span>sede da scegliere</span><small>qui sotto</small></div>{% endif %}
   {% if km0 %}<div class="fatt-num"><b>{{ km0|length }}</b><span>Km 0</span><small>dalla colonna Linea</small></div>{% endif %}
   {% if modelli_nuovi %}<div class="fatt-num"><b>{{ modelli_nuovi|length }}</b><span>{{ 'modello nuovo' if modelli_nuovi|length == 1 else 'modelli nuovi' }}</span><small>configurati ora</small></div>{% endif %}
+  {% if da_confermare and not fatto %}<a class="fatt-num arancio" href="#fatt-dati" data-apri-dati><b>{{ da_confermare|length }}</b><span>da confermare</span><small>{{ dubbi|rejectattr('confermato')|list|length }} {{ 'domanda' if dubbi|rejectattr('confermato')|list|length == 1 else 'domande' }} qui sotto</small></a>{% endif %}
   {% if da_completare %}<div class="fatt-num arancio"><b>{{ da_completare|length }}</b><span>da completare</span><small>dati mancanti</small></div>{% endif %}
   {% if gia %}<div class="fatt-num grigio"><b>{{ gia|length }}</b><span>già in Getvingo</span></div>{% endif %}
   {% if saltati %}<div class="fatt-num grigio"><b>{{ saltati|length }}</b><span>non {{ 'entra' if saltati|length == 1 else 'entrano' }}</span></div>{% endif %}
@@ -260,6 +265,46 @@
 
 {% if codice %}<form method="post" data-una-volta id="fatt-conferma">
   {{ csrf_input() }}<input type="hidden" name="azione" value="conferma"><input type="hidden" name="codice" value="{{ codice }}">
+{% endif %}
+
+{# 24/12/2026 sera, richiesta dell'utente: "se hai il dubbio chiedi conferma invece di indicare informazioni errate".
+   Una domanda per ogni gruppo di veicoli con lo stesso dubbio; la risposta vale per tutti. Senza risposta il dato
+   resta vuoto (da completare dopo) o vale la proposta già scritta. #}
+{% if dubbi and codice %}
+{% set aperti = dubbi|rejectattr('confermato')|list %}
+<details class="scheda fatt-gruppo fatt-ripiega fatt-dati" id="fatt-dati"{{ ' open' if aperti }}>
+  <summary><span class="fatt-scegli-testa">{{ i('attenzione', 's') }}<h2>Da confermare</h2>
+    <span class="fatt-scegli-n">{{ dubbi|length }} {{ 'domanda' if dubbi|length == 1 else 'domande' }}{% if aperti|length != dubbi|length %} · {{ dubbi|length - aperti|length }} confermate{% endif %}</span></span>
+    <span class="btn piccolo fatt-espandi"><span class="se-chiuso">Apri</span><span class="se-aperto">Chiudi</span>{{ i('chevron', 's') }}</span></summary>
+  <div class="fatt-dati-corpo">
+    <p class="tenue">Getvingo non è sicuro di questi dati: invece di indovinare te li chiede. La risposta vale per tutti i veicoli del gruppo. Una proposta già scritta vale se la lasci; un campo vuoto resta da completare dopo in Modifica dati.</p>
+    <ul class="fatt-dati-elenco">
+    {% for d in dubbi %}
+      {% set nomi_campo = {'marca': 'Marca', 'modello': 'Modello', 'alimentazione': 'Alimentazione', 'colore': 'Colore'} %}
+      <li class="fatt-dato{{ ' confermato' if d.confermato }}">
+        <div class="fatt-dato-testo">
+          <b>{{ nomi_campo.get(d.campo, d.campo) }}{% if d.confermato %} <span class="badge pronta">confermato</span>{% elif d.valore %} <span class="badge">proposta</span>{% endif %}</b>
+          <span>{{ d.nota }}</span>
+          <small class="tenue">{{ d.veicoli|length }} {{ 'veicolo' if d.veicoli|length == 1 else 'veicoli' }}: {% for v in d.veicoli[:3] %}{{ v.dati.marca }} {{ v.dati.modello or v.dal_file.get('modello', '') }} …{{ v.vin[-8:] }}{{ ', ' if not loop.last }}{% endfor %}{% if d.veicoli|length > 3 %} e altri {{ d.veicoli|length - 3 }}{% endif %}{% if d.campo == 'colore' and d.veicoli[0].dal_file %} · nel file «{{ d.veicoli[0].dal_file.get('colore', '') }}»{% endif %}{% if d.campo == 'alimentazione' and d.veicoli[0].dal_file %} · «{{ d.veicoli[0].dal_file.get('versione', '') }}»{% endif %}</small>
+        </div>
+        <label class="campo fatt-dato-campo"><span class="cs-vh">{{ nomi_campo.get(d.campo, d.campo) }}</span>
+        {% if d.campo == 'alimentazione' %}
+          <select name="dato__{{ d.gruppo }}"><option value="">Scegli…</option>
+            {% for a in d.opzioni %}<option{{ ' selected' if a == d.valore }}>{{ a }}</option>{% endfor %}
+            {% for a in ALIMENTAZIONI if a not in d.opzioni %}<option{{ ' selected' if a == d.valore }}>{{ a }}</option>{% endfor %}
+          </select>
+        {% else %}
+          <input name="dato__{{ d.gruppo }}" value="{{ d.valore }}" placeholder="{{ 'Scegli o scrivi' if d.opzioni else 'Scrivi' }}…" list="dl-{{ d.gruppo }}" autocomplete="off" maxlength="80">
+          {% if d.opzioni %}<datalist id="dl-{{ d.gruppo }}">{% for o in d.opzioni %}<option value="{{ o }}">{% endfor %}</datalist>{% endif %}
+        {% endif %}
+        </label>
+        {% if d.opzioni and d.campo != 'alimentazione' %}<div class="fatt-dato-scelte">{% for o in d.opzioni[:4] %}<button type="button" class="btn piccolo" data-metti="{{ o }}">{{ o }}</button>{% endfor %}</div>{% endif %}
+      </li>
+    {% endfor %}
+    </ul>
+    <div class="fatt-dati-piede"><button class="btn" name="azione" value="riprendi" formnovalidate>{{ i('check', 's') }} Aggiorna l'anteprima con le risposte</button></div>
+  </div>
+</details>
 {% endif %}
 
 {# 23/12/2026: ubicazioni che Getvingo non riconosce, una scelta per ognuna #}
@@ -314,6 +359,7 @@
       {% if da_scegliere %}<option value="scegli">Sede da scegliere</option>{% endif %}
     </select></label>
     {% endif %}
+    {% if da_confermare %}<label class="fatt-chip-filtro"><input type="checkbox" data-filtro-confermare> Da confermare</label>{% endif %}
     {% if da_completare %}<label class="fatt-chip-filtro"><input type="checkbox" data-filtro-manca> Da completare</label>{% endif %}
     {% if modelli_nuovi %}<label class="fatt-chip-filtro"><input type="checkbox" data-filtro-nuovo> Modelli nuovi</label>{% endif %}
     <p class="fatt-filtri-esito" aria-live="polite"><span data-visibili>{{ da_importare|length }}</span> di {{ da_importare|length }} veicoli
@@ -413,13 +459,15 @@
     var q = (filtri.querySelector('[data-filtro-testo]').value || '').toLowerCase().trim().split(/\s+/).filter(Boolean);
     var sede = filtri.querySelector('[data-filtro-sede]'), s = sede ? sede.value : '';
     var manca = filtri.querySelector('[data-filtro-manca]'), nuovo = filtri.querySelector('[data-filtro-nuovo]');
+    var confermare = filtri.querySelector('[data-filtro-confermare]');
     var n = 0;
     righe.forEach(function (r) {
       var ok = q.every(function (p) { return r.dataset.cerca.indexOf(p) >= 0; })
         && (!cond || r.dataset.cond === cond)
         && (!s || (s === 'arrivo' ? r.dataset.arrivo === '1' : (s === 'scegli' ? r.classList.contains('fatt-scegli') : r.dataset.sede === s)))
         && (!manca || !manca.checked || r.dataset.manca === '1')
-        && (!nuovo || !nuovo.checked || r.dataset.nuovoModello === '1');
+        && (!nuovo || !nuovo.checked || r.dataset.nuovoModello === '1')
+        && (!confermare || !confermare.checked || r.dataset.confermare === '1');
       r.hidden = !ok; if (ok) n++;
     });
     filtri.querySelector('[data-visibili]').textContent = n;
@@ -440,6 +488,20 @@
       righe.forEach(function (r) { var c = r.querySelector('[data-spunta]'); if (c) c.checked = !r.hidden; }); conta();
     });
   }
+  // 24/12/2026: dati da confermare. "Da confermare" di una riga apre il riquadro, una proposta riempie il campo
+  document.querySelectorAll('[data-apri-dati]').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      var d = document.getElementById('fatt-dati'); if (!d) return;
+      e.preventDefault(); d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+  document.querySelectorAll('[data-metti]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var c = b.closest('.fatt-dato').querySelector('input[name^="dato__"], select[name^="dato__"]'); if (!c) return;
+      c.value = b.getAttribute('data-metti'); c.focus();
+      b.closest('.fatt-dato-scelte').querySelectorAll('[data-metti]').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+    });
+  });
   // "Scegli la sede" di una riga apre il riquadro chiuso delle sedi da scegliere
   document.querySelectorAll('[data-apri-scegli]').forEach(function (a) {
     a.addEventListener('click', function (e) {

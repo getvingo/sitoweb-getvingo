@@ -716,11 +716,17 @@ class Tag(PerOrganizzazione, db.Model):
     trasferito_at = db.Column(db.DateTime)
     trasferito_a = db.Column(db.String(200), default="")
     codice_precedente = db.Column(db.String(16))  # sull'adesivo del nuovo dealer: il link vecchio ancora scritto
+    # 24/12/2026 sera, scelta dell'utente: etichette stampate prima, libere. L'etichetta ha già la sua impronta
+    # (numero riservato, che passa al veicolo all'abbinamento); sul codice digitale sostituito da un'etichetta resta
+    # il codice dell'etichetta (il vecchio codice non vale più e non si riusa)
+    impronta = db.Column(db.Integer)
+    sostituito_da = db.Column(db.String(16))
 
     ORIGINI = {"scritto": "Scritto dal telefono con Getvingo", "prepara": "Preparato dal telefono", "link_unico": "Link unico, registrato al primo tocco",
                "manuale": "Creato a mano da computer", "trasferito": "Arrivato con l'auto da un altro dealer",
                "iphone": "Link generato per iPhone (scritto con un'app NFC)",
-               "digitale": "Digitale: codice dato all'ingresso in stock, senza adesivo NFC"}
+               "digitale": "Digitale: codice dato all'ingresso in stock, senza adesivo NFC",
+               "stampato": "Etichetta stampata libera, abbinata con la foto del telaio"}
 
     preparato_da = db.relationship("Utente", foreign_keys=[preparato_da_id])
     primo_abbinamento_da = db.relationship("Utente", foreign_keys=[primo_abbinamento_da_id])

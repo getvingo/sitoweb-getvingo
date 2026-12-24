@@ -641,7 +641,8 @@ def _tipo_pezzo(w, dopo=""):
         return "motore"  # batteria delle elettriche: 54kWh
     if k in MOTORE or (k.startswith("hybrid") and len(k) <= 8):
         return "motore"
-    if k in MOTORE_DAVANTI and chiave(dopo) in ("hybrid", "ibrida", "ibrido", "in", "inhybrid"):
+    if k in MOTORE_DAVANTI and chiave(dopo) in ("hybrid", "ibrida", "ibrido", "in", "inhybrid", "electric",
+                                                "elettrica", "elettrico"):
         return "motore"
     if k in ("in",) and chiave(dopo).startswith("hybrid"):
         return "motore"  # «Plug in Hybrid»
@@ -740,6 +741,12 @@ def modello_nuovo(testo, marca=""):
         k = p.lower().strip(".")
         generazione = k in _ROMANI or bool(_ANNO.match(k)) or bool(_CODICI_TELAIO.match(k))
         numero = k.isdigit() and (len(k) > 1 or any(c.isdigit() for c in "".join(nome)))
+        # 24/12/2026 sera: dopo un nome con cifre, un'altra parola con cifre è già allestimento («Deliver 9 L3 H2»)
+        numero = numero or (any(c.isdigit() for c in k) and any(c.isdigit() for c in "".join(nome)))
+        if chiave(p) in _NUOVO_PAROLE and not nome:
+            continue  # «NEW D9»
+        if nome and _carburante_parola(p):  # «PANDINA HYBRID», «EDUCATO (ELETTRICO)»: il carburante non è il nome
+            fermo = True
         if nome and (generazione or numero):
             fermo = True
         if generazione:
@@ -747,7 +754,7 @@ def modello_nuovo(testo, marca=""):
         (resto if fermo else nome).append(p)
     if not nome and marca:  # «Mini IV F54…» di Mini: senza la marca non resta niente, quindi il modello è la marca
         return modello_nuovo(testo)
-    return formatta(" ".join(nome)), resto
+    return formatta(accenti(" ".join(nome))), resto
 
 
 # ---------------------------------------------------------------- linea comune dei colori (24/12/2026)
@@ -775,13 +782,16 @@ FINITURE_COLORE = {
     "perla": "perla", "pearl": "perla", "perlato": "perla", "perlata": "perla", "perlescente": "perla",
     "opaco": "opaco", "opaca": "opaco", "matt": "opaco", "matte": "opaco",
 }
-_RUMORE_COLORE = {"vernice", "colore", "col", "tinta", "carrozzeria"}
+_RUMORE_COLORE = {"vernice", "colore", "col", "tinta", "carrozzeria", "bicolore"}
 _PAROLINE_COLORE = {"di", "del", "della", "dello", "e", "la", "il", "lo", "de", "du", "of", "the"}
 
 
 def _parola_colore(w):
     if w.lower() in _PAROLINE_COLORE:
         return w.lower()
+    if "'" in w and len(w.split("'")[0]) == 1:  # «D'ITALIA» → «d'Italia»
+        prima, dopo = w.split("'", 1)
+        return prima.lower() + "'" + dopo[:1].upper() + dopo[1:].lower()
     if w.lower() in SIGLE:  # BMW Individual
         return w.upper()
     return "-".join(p[:1].upper() + p[1:].lower() for p in w.split("-"))
@@ -800,12 +810,23 @@ def _un_colore(testo):
     t = " ".join((testo or "").split())
     t = re.sub(r"\bclear\s*-?\s*coat\b", " pastello ", t, flags=re.I)
     t = re.sub(r"\bpearl\s*-?\s*coat\b", " perla ", t, flags=re.I)
+    # 24/12/2026 sera: tra parentesi resta solo la finitura («(Pastello)»), il resto si toglie («(ispirato a Luna
+    # Rossa)»)
+    def _parentesi(m):
+        dentro = m[1]
+        parole = dentro.split()
+        tenute = [w for w in parole if chiave(w) in FINITURE_COLORE]
+        if len(parole) == 1 and _base_colore(parole[0]):
+            tenute = parole  # «(RED)»
+        return " " + " ".join(tenute) + " "
+    t = re.sub(r"\(([^)]*)\)", _parentesi, t)
     tetto = ""
-    m = re.search(r"[\s-]*\b(?:con\s+)?(?:tetto|roof)\s+([a-zà-ü]+)", t, flags=re.I)
+    m = re.search(r"[\s-]*\b(?:con\s+)?(?:tetto|roof)\s+(in\s+vetro|panoramico|apribile|[a-zà-ü]+)", t, flags=re.I)
     if m:
         colore_tetto = _base_colore(m[1])
-        tetto = "con tetto " + (colore_tetto or m[1]).lower()
+        tetto = "con tetto " + (colore_tetto or " ".join(m[1].split())).lower()
         t = t[:m.start()] + " " + t[m.end():]
+        t = re.sub(r"\broof\b", " ", t, flags=re.I)
     parole = [w for w in re.split(r"\s+", t) if chiave(w) and chiave(w) not in _RUMORE_COLORE]
     if not any(_base_colore(w) for w in parole):  # senza colore di base l'ordine resta quello scritto
         pezzi = [FINITURE_COLORE.get(chiave(w)) or _parola_colore(w.strip(".,")) for w in parole]
@@ -821,6 +842,8 @@ def _un_colore(testo):
         if base is None and _base_colore(w):
             base = _base_colore(w)
             continue
+        if base is not None and _base_colore(w) == base:
+            continue  # «Blanc White»: lo stesso colore di base scritto due volte
         nome.append(w.strip(".,"))
     pezzi = ([base] if base else []) + [_parola_colore(w) for w in nome if w] + finiture + ([tetto] if tetto else [])
     scritto = " ".join(pezzi)
@@ -832,4 +855,305 @@ def colore_comune(testo):
     testo = " ".join((testo or "").split())
     if not testo:
         return testo
+    testo = re.sub(r"\s*/\s*(?=(?:con\s+)?tetto\b)", " ", testo, flags=re.I)  # «Bianco / Tetto Nero» è un colore solo
     return " / ".join(x for x in (_un_colore(p) for p in testo.split("/")) if x)
+
+
+# ---------------------------------------------------------------- dati del gestionale, quinto giro (24/12/2026 sera)
+# Richieste dell'utente, valgono per i due file (nuovi e usati): parole doppie tolte e spazi tra le parole attaccate
+# nelle descrizioni, colore senza il codice del costruttore, targa vuota se non ha il formato italiano, alimentazione
+# letta dalla descrizione, marca ricavata dal modello («500» → Fiat). Quando un dato non è sicuro non si inventa:
+# fatturate.py lo segna "da confermare" nell'anteprima.
+
+# parole con maiuscole in mezzo che non vanno divise («MultiJet» non è «Multi Jet»)
+_NON_DIVIDERE = {"multijet", "bluehdi", "puretech", "ecotsi", "ecoboost", "ecoblue", "twinair", "firefly", "skyactiv",
+                 "etsi", "etfsi", "xdrive", "sdrive", "ehybrid", "etron", "powershift", "selfcharging", "twinpower",
+                 "bluemotion", "proace", "crossback", "sportback", "sportstourer", "stepway", "turbojet", "mcpherson",
+                 "airbump", "airflow", "mild", "hfline", "instyle", "intouch", "skyline", "superb", "gtline",
+                 "jcw", "ecojet", "tjet", "mhybrid", "hybrid4", "mokka", "tgdi", "turbomax", "maxitrack"}
+_NUOVO_PAROLE = {"nuova", "nuovo", "new", "nouvelle", "nouveau", "neue", "neuer"}
+_GENERICI_MODELLO = {"van", "furgone", "furgoni", "cabinato", "cassonato", "pickup", "autocarro", "combi", "bus",
+                     "minibus", "camion", "telaio", "chassis", "veicolo", "vettura", "auto", "lcv", "vu", "vc"}
+_SINONIMI = {"ibrida": "hybrid", "ibrido": "hybrid", "hybrid": "hybrid",
+             "elettrica": "elettrica", "elettrico": "elettrica", "electric": "elettrica"}
+# parole tagliate a fine descrizione dal gestionale (la cella ha un numero massimo di caratteri)
+_TAGLIATE = {"manua": "Manuale", "automa": "Automatico", "automat": "Automatico", "autom": "Automatico",
+             "die": "Diesel", "dies": "Diesel", "diese": "Diesel", "benz": "Benzina", "benzi": "Benzina",
+             "benzin": "Benzina", "hybri": "Hybrid", "ehybri": "e-Hybrid", "elettri": "Elettrica"}
+_ACCENTI = {"a": "à", "e": "è", "i": "ì", "o": "ò", "u": "ù", "A": "À", "E": "È", "I": "Ì", "O": "Ò", "U": "Ù"}
+
+
+def accenti(testo):
+    """«DOBLO'» → «DOBLÒ», «PERCHE'» → «PERCHÈ»: l'apostrofo dopo una vocale a fine parola è un accento."""
+    return re.sub(r"([AEIOUaeiou])'(?=\s|$|[),;/])", lambda m: _ACCENTI[m[1]], testo or "")
+
+
+def _dividi_attaccate(w):
+    """Una parola scritta attaccata alla successiva diventa due (o più): «Icon1.2» → «Icon 1.2», «LastratoL2h2» →
+    «Lastrato L2h2», «Hybrid110cv» → «Hybrid 110cv», «DoblòVan» → «Doblò Van», «1.2110» → «1.2 110»."""
+    if chiave(w) in _NON_DIVIDERE:
+        return [w]
+    t = w
+    t = re.sub(r"(?i)^(plug-?in)(?=[A-Za-z])", r"\1 ", t)                                   # Plug-InAltitude
+    t = re.sub(r"(?<=[^\W\d_]{3})(?=\d[.,]\d(?!\d{3,}))", " ", t)                          # Icon1.2, Summit1.2
+    t = re.sub(r"(?<=[^\W\d_]{3})(?=\d{2,3}(?:cv|kw|hp)\b)", " ", t, flags=re.I)           # Hybrid110cv
+    t = re.sub(r"(?<=[^\W\d_]{3})(?=[LH]\d)", " ", t)                                      # LastratoL2h2
+    t = re.sub(r"^(\d[.,]\d)(\d{2,3}(?:cv)?)$", r"\1 \2", t, flags=re.I)                   # 1.2110, 1.2145cv
+    t = re.sub(r"(?<=\d[.,]\d)(?=[^\W\d_]{3,})", " ", t)                                      # 1.0TSI, 1.0HYBRID
+    # una minuscola seguita da una parola con l'iniziale maiuscola: «AvengerSummit», «EdizioneLuna»
+    t = re.sub(r"(?<=[^\W\d_]{3})(?<=[a-zà-ÿ])(?=[A-ZÀ-Þ][a-zà-ÿ]{2})", " ", t)
+    return t.split()
+
+
+def descrizione_pulita(testo, marca="", modello=""):
+    """La descrizione del veicolo del gestionale prima dell'allestimento in ordine fisso: spazi tra le parole
+    attaccate, senza marca, modello, «Nuova»/«New», anni e parole ripetute, con l'ultima parola tagliata
+    completata. «Nuova Avenger E-Hybrid Nuova Jeep Avenger Summit 1.2 110cv Dct E-Hybri» → «E-Hybrid Summit 1.2
+    110cv Dct»."""
+    testo = accenti(" ".join((testo or "").split()))
+    testo = re.sub(r"\(\s*0\s*mm\s*\)|\b0mm\b", " ", testo, flags=re.I)  # «Version 0mm» del gestionale
+    testo = re.sub(r"\b(?:19|20)\d{2}\s*/\s*(?:19|20)\d{2}\b", " ", testo)  # «2025/2026»
+    pezzi = []
+    for w in re.split(r"\s+|(?<=\w)/(?=[A-Za-z])", testo):
+        w = w.strip(" -·")
+        if w:
+            pezzi += _dividi_attaccate(w)
+    # ultima parola tagliata dal gestionale
+    if pezzi:
+        ultima = pezzi[-1]
+        m = re.fullmatch(r"(\d{2,3})c", ultima, flags=re.I)
+        if m:
+            pezzi[-1] = m[1] + "cv"
+        elif ultima.count("(") > ultima.count(")"):
+            pezzi.pop()
+        elif chiave(ultima) in _TAGLIATE and len(pezzi) > 1:
+            pezzi[-1] = _TAGLIATE[chiave(ultima)]
+    # marca e modello ovunque (anche più parole: «Grande Panda»), «Nuova», anni, «Version Jlx», «Stock»
+    nomi = [n for n in {chiave(marca), chiave(modello), chiave(accenti(modello))} if n]
+    # 24/12/2026 sera: marca o modello attaccati alla parola dopo («POLOPOLO», «TIGUANLIFE», «PANDA1.0HYBRID»)
+    staccati = []
+    for w in pezzi:
+        k = chiave(w)
+        for n in sorted(nomi, key=len, reverse=True):
+            if len(n) >= 3 and k.startswith(n) and len(k) - len(n) >= 2 and w[:len(n)].isalnum() \
+                    and chiave(w[:len(n)]) == n and chiave(w) not in _NON_DIVIDERE \
+                    and (w.isupper() or not w[len(n)].islower()):
+                staccati += [w[:len(n)]] + _dividi_attaccate(w[len(n):])
+                break
+        else:
+            staccati.append(w)
+    pezzi = staccati
+    uscita, i = [], 0
+    while i < len(pezzi):
+        tolto = False
+        for lung in (3, 2, 1):
+            if i + lung <= len(pezzi) and chiave("".join(pezzi[i:i + lung])) in nomi:
+                i += lung
+                tolto = True
+                break
+        if tolto:
+            continue
+        w = pezzi[i]
+        k = chiave(w)
+        if k in _NUOVO_PAROLE or _ANNO.match(k) or k in ("stock", "version"):
+            i += 1
+            continue
+        if k in ("version", "versione") and i + 1 < len(pezzi) and len(chiave(pezzi[i + 1])) <= 3:
+            i += 2  # «Version Jlx»: codice interno del gestionale
+            continue
+        uscita.append(w)
+        i += 1
+    # parole ripetute (anche Ibrida/Hybrid, Elettrica/Electric): resta la prima
+    visti, finale = set(), []
+    for w in uscita:
+        k = chiave(w)
+        k = _SINONIMI.get(k, k)
+        if k in visti:
+            continue
+        visti.add(k)
+        finale.append(w)
+    return " ".join(finale)
+
+
+def senza_carburante(parole):
+    """(parole che restano, parole del carburante) dalle parole avanzate dal Modello: «Grande Panda Hybrid» di una
+    versione a benzina non deve dare «Hybrid» nell'allestimento; il carburante serve solo per l'alimentazione."""
+    resto, carburante = [], []
+    for p in parole or []:
+        (carburante if _carburante_parola(p) else resto).append(p)
+    return resto, carburante
+
+
+def _carburante_parola(p):
+    k = chiave(p)
+    return bool(k) and (k in _CARBURANTI or k.endswith("kwh") and k[:-3].replace(".", "").isdigit())
+
+
+_CARBURANTI = {
+    "hybrid": "ibrida", "ibrida": "ibrida", "ibrido": "ibrida", "hev": "ibrida", "mhev": "ibrida", "fhev": "ibrida",
+    "ehybrid": "ibrida", "mhybrid": "ibrida", "selfcharging": "ibrida", "hybrid4": "plugin",
+    "phev": "plugin", "plugin": "plugin", "pluginhybrid": "plugin",
+    "bev": "elettrica", "elettrica": "elettrica", "elettrico": "elettrica", "electric": "elettrica", "ev": "elettrica",
+    "diesel": "diesel", "gasolio": "diesel", "multijet": "diesel", "mjet": "diesel", "bluehdi": "diesel",
+    "hdi": "diesel", "tdi": "diesel", "crdi": "diesel", "dci": "diesel", "jtd": "diesel", "jtdm": "diesel",
+    "ecoblue": "diesel", "d4d": "diesel",
+    "benzina": "benzina", "petrol": "benzina", "gasoline": "benzina",
+    "gpl": "gpl", "lpg": "gpl", "bifuel": "gpl", "metano": "metano", "cng": "metano",
+}
+
+
+def alimentazione_dal_testo(testo):
+    """L'alimentazione scritta nella descrizione, o "" se non dice niente; None se dice due cose che non vanno
+    insieme (es. diesel e benzina). Ibrida = hybrid, ibrida, mhev, hev, phev; bev = elettrica; diesel e i motori
+    diesel (MultiJet, BlueHDi, TDI…); benzina."""
+    t = accenti(testo or "")
+    t = re.sub(r"(?i)plug[\s-]*in", " plugin ", t)
+    tipi = set()
+    for w in re.split(r"[\s/()\[\],;+·-]+", t):
+        if _carburante_parola(w):
+            k = chiave(w)
+            tipi.add("elettrica" if k.endswith("kwh") else _CARBURANTI[k])
+    if not tipi:
+        return ""
+    if "plugin" in tipi:
+        tipi.discard("elettrica")  # «Plug-in Hybrid … 12kWh»
+        tipi.discard("ibrida")
+        return "Ibrida plug-in" if tipi <= {"plugin", "benzina"} else None
+    if "ibrida" in tipi:
+        tipi.discard("ibrida")
+        if not tipi or tipi == {"benzina"}:
+            return "Ibrida benzina"
+        return "Ibrida diesel" if tipi == {"diesel"} else None
+    if len(tipi) > 1:
+        return None
+    return {"elettrica": "Elettrica", "diesel": "Diesel", "benzina": "Benzina", "gpl": "GPL",
+            "metano": "Metano"}[tipi.pop()]
+
+
+def alimentazione_unita(colonna, descrizione, modello="", commerciale=False):
+    """(alimentazione, None) se è sicura, oppure ("", [scelte possibili]) se colonna e descrizione non vanno
+    d'accordo. La descrizione precisa la colonna (colonna Benzina + «Hybrid» = Ibrida benzina), il Modello vale
+    solo se la descrizione non dice niente, i furgoni senza indicazioni sono diesel."""
+    dal_testo = alimentazione_dal_testo(descrizione)
+    if dal_testo == "" and modello and not colonna:  # il Modello solo se colonna e descrizione non dicono niente
+        dal_testo = alimentazione_dal_testo(modello) or ""
+    if dal_testo is None:
+        return "", [x for x in (colonna,) if x]
+    if colonna and dal_testo and colonna != dal_testo:
+        coppie = {("Benzina", "Ibrida benzina"): "Ibrida benzina", ("Diesel", "Ibrida diesel"): "Ibrida diesel",
+                  ("Diesel", "Ibrida benzina"): "Ibrida diesel", ("Benzina", "Ibrida plug-in"): "Ibrida plug-in",
+                  ("Ibrida benzina", "Ibrida plug-in"): "Ibrida plug-in", ("Ibrida benzina", "Benzina"): "Ibrida benzina",
+                  ("Ibrida plug-in", "Ibrida benzina"): "Ibrida plug-in", ("Ibrida diesel", "Diesel"): "Ibrida diesel",
+                  ("Ibrida plug-in", "Benzina"): "Ibrida plug-in", ("Ibrida diesel", "Ibrida benzina"): "Ibrida diesel"}
+        if (colonna, dal_testo) in coppie:
+            return coppie[(colonna, dal_testo)], None
+        return "", [colonna, dal_testo]
+    scelta = colonna or dal_testo
+    if not scelta and commerciale:
+        return "Diesel", None  # richiesta dell'utente: i furgoni, se non è indicato diversamente, sono diesel
+    return scelta or "", None
+
+
+# targhe italiane: AA000AA dal 1994; prima la sigla della provincia con 6 cifre o lettere (TV 123456, PN 062360)
+_PROVINCE = set(("AG AL AN AO AP AQ AR AT AV BA BG BI BL BN BO BR BS BT BZ CA CB CE CH CL CN CO CR CS CT CZ EN FC FE "
+                 "FG FI FM FO FR GE GO GR IM IS KR LC LE LI LO LT LU MB MC ME MI MN MO MS MT NA NO NU OR PA PC PD PE "
+                 "PG PI PN PO PR PS PT PU PV PZ RA RC RE RG RI RM RN RO SA SI SO SP SR SS SU SV TA TE TN TO TP TR TS "
+                 "TV UD VA VB VC VE VI VR VT VV ROMA").split())
+
+
+def targa_italiana(testo):
+    """La targa scritta pulita se ha il formato italiano, altrimenti "" (richiesta dell'utente: se ci sono caratteri
+    che non rispettano il formato non si scrive niente). Spazi e trattini si tolgono."""
+    t = re.sub(r"[\s\-.]", "", (testo or "").upper())
+    if not t:
+        return ""
+    if re.fullmatch(r"[A-HJ-NPR-TV-Z]{2}\d{3}[A-HJ-NPR-TV-Z]{2}", t):  # dal 1994 (niente I, O, Q, U)
+        return t
+    m = re.fullmatch(r"(ROMA|[A-Z]{2})([0-9A-Z]{6})", t)  # prima del 1994: provincia + 6 tra cifre e lettere
+    if m and m[1] in _PROVINCE and sum(c.isdigit() for c in m[2]) >= 4:
+        return t
+    return ""
+
+
+def codice_e_colore(testo):
+    """(codice del costruttore, nome del colore) da come lo scrive il gestionale: «549 - BIANCO PASTELLO» → ("549",
+    "BIANCO PASTELLO"); «411 - 411» → ("411", ""); «BLU - RAW DENIM METALLIC» → ("", "BLU RAW DENIM METALLIC");
+    «BIANCO - BIANCO» → ("", "BIANCO"); «533 - (Descr. colore carrozzeria: 533)» → ("533", "")."""
+    t = " ".join((testo or "").split())
+    m = re.match(r"^(.+?)\s+-\s+(.*)$", t)
+    if not m:
+        if re.fullmatch(r"[-\s]*", t):
+            return "", ""
+        m2 = re.match(r"^(\d{2,4})\s+(\D.*)$", t)  # «549 BIANCO PASTELLO»
+        if m2:
+            return m2[1], m2[2]
+        if " " not in t and _CODICE_COLORE.match(t.upper()):  # «314», «P0PR»: solo il codice
+            return t.upper(), ""
+        return "", t
+    sx, dx = m[1].strip(), m[2].strip()
+    sx_colore = not any(c.isdigit() for c in sx) and any(_base_colore(w) for w in sx.split())
+    segnaposto = (not chiave(dx) or chiave(dx) == chiave(sx) or re.search(r"descr\.?\s*colore", dx, re.I)
+                  or re.fullmatch(r"[-\s.]*", dx))
+    if segnaposto:
+        return ("", sx) if sx_colore else (sx, "")
+    if sx_colore:
+        return ("", f"{sx} {dx}") if not any(_base_colore(w) for w in re.split(r"[\s-]+", dx)) else ("", dx)
+    return sx, dx
+
+
+_CODICE_COLORE = re.compile(r"^(?:\d{2,4}|(?=.*\d)(?=.*[A-Z])[A-Z0-9]+)$")  # 549, P0PR, B0NBLANC
+
+
+def colore_senza_codici(testo):
+    """Il colore già scritto senza i codici rimasti in mezzo («Bianco 549 pastello» → «Bianco pastello»)."""
+    parole = (testo or "").split()
+    tenute = [w for w in parole if not _CODICE_COLORE.match(w.upper().strip(".,()"))]
+    return " ".join(tenute) if tenute else (testo or "")
+
+
+def marca_da_modello(testo):
+    """La marca di un modello che ne ha una sola («500» → Fiat, «Avenger» → Jeep), o "" se non si sa o se più
+    marche hanno quel nome."""
+    from .models import Veicolo, db
+    noti = {}
+    for ma, elenco in MODELLI_BASE.items():
+        for mo in elenco.split(", "):
+            noti.setdefault(chiave(mo), set()).add(ma)
+    for km, modelli in catalogo()["modelli"].items():
+        ma = catalogo()["marche"].get(km, km)
+        for kmo in modelli:
+            noti.setdefault(kmo, set()).add(ma)
+    with db.session.no_autoflush:
+        q = (db.session.query(Veicolo.marca, Veicolo.modello).filter(Veicolo.modello != "", Veicolo.marca != "")
+             .execution_options(tutte_le_organizzazioni=True).distinct())
+        for ma, mo in q:
+            if marca_base(ma):
+                noti.setdefault(chiave(mo), set()).add(marca_base(ma))
+    unici = {k: next(iter(v)) for k, v in noti.items() if len({chiave(x) for x in v}) == 1}
+    nome, _ = _miglior_nome(accenti(testo), {k: k for k in unici})
+    return unici[nome] if nome else ""
+
+
+def marca_codice(testo):
+    """True se nella colonna Marca c'è un codice del gestionale («00», «57», «2793», «FA») invece del nome."""
+    t = (testo or "").strip()
+    if not t:
+        return False
+    if marca_base(t):
+        return False
+    return not re.search(r"[A-Za-z]{3}", t)
+
+
+def modello_generico(testo):
+    """True se nel Modello c'è solo il tipo di carrozzeria («VAN», «FURGONE»): il modello vero non si sa."""
+    parole = [chiave(p) for p in _parole(testo)]
+    return bool(parole) and all(p in _GENERICI_MODELLO for p in parole)
+
+
+def colore_senza_codici_o_vuoto(testo):
+    """Come colore_senza_codici, ma "" se nel testo ci sono solo codici («B0MP0B B0NBLANC ICYB» resta "": ICYB?)."""
+    parole = (testo or "").split()
+    tenute = [w for w in parole if not _CODICE_COLORE.match(w.upper().strip(".,()"))]
+    if not tenute or (len(tenute) < len(parole) and not any(_base_colore(w) or len(chiave(w)) >= 5 for w in tenute)):
+        return ""
+    return " ".join(tenute)

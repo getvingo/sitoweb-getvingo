@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macro.html" import i, badge_veicolo, badge_condizione, icona_fase, marchio, filtro_select, fase_css, legenda, targa, logo_marca, metri, badge_posizione_da_aggiornare %}
+{% from "_macro.html" import i, badge_veicolo, badge_condizione, icona_fase, marchio, filtro_select, fase_css, legenda, targa, logo_marca, metri, badge_posizione_da_aggiornare, csrf_input %}
 {% from "_auto.html" import in_viaggio_da, avanzamento_lavoro %}
 {% block head %}<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">{% endblock %}
 {% block titolo %}Veicoli in stock · Getvingo{% endblock %}
@@ -13,6 +13,9 @@
   {# 21/12/2026: veicoli fatturati da Excel direttamente in stock #}
   {% if g.utente.puo('modificare_auto') %}<a class="btn piccolo" href="{{ url_for('main.carica_fatturate') }}" title="Carica gli Excel del gestionale: nuovi, usati e importati">{{ i('carica', 's') }} Carica</a>{% endif %}
   {% if not g.utente.venditore %}<a class="btn piccolo" href="{{ url_for('main.stampa_adesivi') }}" target="_blank" rel="noopener" title="Gli adesivi di tutti i veicoli in stock, 10 per foglio A4">{{ i('qr', 's') }} Stampa adesivi</a>
+  {# 24/12/2026 sera: etichette stampate prima, libere: si abbinano in piazzale inquadrando il QR e poi il telaio #}
+  <form method="post" action="{{ url_for('main.stampa_etichette_libere') }}" target="_blank" class="form-in-riga">{{ csrf_input() }}<input type="hidden" name="quante" value="10">
+    <button class="btn piccolo" title="Un foglio A4 di 10 etichette non ancora di nessun veicolo: attaccale, inquadra il QR e poi il telaio">{{ i('qr', 's') }} Etichette libere</button></form>
   <a class="btn piccolo primario" href="{{ url_for('main.nuova_auto') }}">+ Nuovo veicolo</a>{% endif %}</div></div>
 
 {# 14/12/2026, rifacimento fase 2 (menu approvato): i veicoli per stato, prima nella barra laterale, stanno qui in cima #}

@@ -18,19 +18,22 @@ import re
 import secrets
 import time
 import unicodedata
+from collections import Counter
 from datetime import date, timedelta
 
 from flask import current_app, g
 
 from . import uniforma
 from . import vin as vin_mod
-from .models import Veicolo, adesso, db
+from .models import Organizzazione, Veicolo, adesso, db
 
 # intestazioni riconosciute (confrontate con uniforma.chiave: minuscolo, senza spazi, punti e accenti)
 COLONNE = {
     "vin": ("vin", "telaio", "numerotelaio", "ntelaio", "nrtelaio", "codicetelaio", "chassis", "vincode", "matricola"),
-    "marca": ("marca", "brand", "marchio", "costruttore", "make", "casa"),
-    "modello": ("modello", "model", "descrizionemodello", "desmodello"),
+    # 24/12/2026: nel file dei nuovi «Marca» e «Modello» sono codici del gestionale (00, 290): i nomi veri stanno in
+    # «Descrizione Marca» e «Descrizione Modello», che vengono prima
+    "marca": ("descrizionemarca", "desmarca", "descrmarca", "marca", "brand", "marchio", "costruttore", "make", "casa"),
+    "modello": ("descrizionemodello", "desmodello", "descrmodello", "modello", "model"),
     # 23/12/2026, scelta dell'utente: l'allestimento è la "Descrizione Veicolo" del gestionale (la "Versione" è un codice)
     "versione": ("descrizioneveicolo", "allestimento", "descrizioneversione", "desversione", "versione", "version",
                  "variante", "trim", "descrizione"),
@@ -55,7 +58,8 @@ COLONNE = {
     "kw": ("kw", "potenzakw", "kilowatt"),
     "cilindrata": ("cilindrata", "cc", "cilindratacc", "cm3"),
     # 24/12/2026, richieste dell'utente: Linea (normale = nuovo, km 0 o demo = Km 0) e Data ritiro (= in stock dal)
-    "linea": ("linea", "lineaveicolo", "tipolinea", "lineavendita"),
+    # 24/12/2026: nel file dei nuovi «Linea» è un codice (00, 01): il testo sta in «Descr. Linea» (NORMALE, Prodotto KM0)
+    "linea": ("descrlinea", "descrizionelinea", "deslinea", "linea", "lineaveicolo", "tipolinea", "lineavendita"),
     "ritirato_il": ("dataritiro", "dataentrata", "dataingresso", "dataarrivo"),
     "fattura": ("numerofattura", "nfattura", "nrfattura", "fattura", "numerodocumento", "ndocumento", "ndoc"),
 }
@@ -180,8 +184,8 @@ def condizione_di(testo):
 def km0_di(testo):
     """24/12/2026, richiesta dell'utente: la colonna Linea dice se il veicolo nuovo è un Km 0 (anche «demo»)."""
     t = _chiave(testo)
-    return bool(t) and ("km0" in t or "kmzero" in t or "chilometrizero" in t or t.startswith("demo")
-                        or t.startswith("dimostrativ"))
+    # 24/12/2026: anche «Prodotto KM0», «Prodotto DEMO», «Prodotto Demo Aggiuntiva» del file dei nuovi
+    return bool(t) and ("km0" in t or "kmzero" in t or "chilometrizero" in t or "demo" in t or "dimostrativ" in t)
 
 
 # 24/12/2026, richiesta dell'utente: moto e bici non entrano mai (Getvingo è per auto e veicoli commerciali)
@@ -298,6 +302,105 @@ def viaggiante(r):
     return r.get("_file") == "nuovi" and not (r.get("sede") or "").strip()
 
 
+def gruppo_dubbio(d, r, dati):
+    """Il nome del dato da confermare, uguale per tutti i veicoli che pongono lo stesso dubbio."""
+    k = uniforma.chiave
+    if d["campo"] == "colore":
+        parti = (r.get("marca"), r.get("modello"), d.get("codice"))
+    elif d["campo"] == "alimentazione":
+        parti = (r.get("marca"), r.get("modello"), r.get("versione"), r.get("alimentazione"))
+    elif d["campo"] == "modello":
+        parti = (dati.get("marca"), r.get("modello"))
+    else:
+        parti = (r.get("modello"), r.get("versione"))
+    return d["campo"] + "__" + "_".join(k(x)[:40] for x in parti)
+
+
+def dubbi_raggruppati(voci):
+    """[{campo, nota, opzioni, valore, confermato, gruppo, veicoli: [voce]}] per il riquadro «Da confermare»."""
+    gruppi = {}
+    for v in voci:
+        if v.get("esito") not in ("entra", "scegli"):
+            continue
+        for d in v.get("dubbi") or []:
+            g_ = gruppi.setdefault(d["gruppo"], dict(d, veicoli=[], opzioni=[]))
+            g_["veicoli"].append(v)
+            g_["opzioni"] += [o for o in d.get("opzioni") or [] if o and o not in g_["opzioni"]]
+    ordine = {"marca": 0, "modello": 1, "alimentazione": 2, "colore": 3}
+    return sorted(gruppi.values(), key=lambda x: (x.get("confermato", False), ordine.get(x["campo"], 9),
+                                                  -len(x["veicoli"])))
+
+
+class ColoriDaiCodici:
+    """24/12/2026 sera, richiesta dell'utente: dal codice colore del costruttore al nome del colore. Si guardano gli
+    altri veicoli dello stesso modello col medesimo codice, poi della stessa marca (righe dei file caricati e
+    codici già imparati dalle importazioni di prima, Organizzazione.impostazioni → "codici_colore"). Un nome solo =
+    sicuro; nomi diversi o nessuno = da confermare nell'anteprima."""
+
+    def __init__(self, righe):
+        self.modello, self.marca = {}, {}
+        for r in righe:
+            codice, nome = uniforma.codice_e_colore(r.get("colore"))
+            nome = uniforma.colore_senza_codici_o_vuoto(nome)
+            if codice and nome:
+                nome = uniforma.colore_comune(nome)
+                km, kmo = uniforma.chiave(r.get("marca")), chiave_modello(r.get("modello"))
+                self.modello.setdefault((km, kmo, codice), Counter())[nome] += 1
+                self.marca.setdefault((km, codice), Counter())[nome] += 1
+        self.imparati = codici_colore()
+
+    @staticmethod
+    def _uno(conta):
+        if not conta:
+            return None, []
+        nomi = [n for n, _ in conta.most_common()]
+        if len(nomi) == 1:
+            return nomi[0], []
+        return None, nomi[:5]
+
+    def nome(self, r, marca, codice):
+        km, kmo = uniforma.chiave(r.get("marca")), chiave_modello(r.get("modello"))
+        nome, opzioni = self._uno(self.modello.get((km, kmo, codice)))
+        if nome or opzioni:
+            return nome, opzioni
+        nome, opzioni = self._uno(self.marca.get((km, codice)))
+        if nome or opzioni:
+            return nome, opzioni
+        noto = self.imparati.get(uniforma.chiave(marca), {}).get(codice)
+        return (noto, []) if noto else (None, [])
+
+
+def codici_colore():
+    """{chiave della marca: {codice: nome del colore}} imparati dalle importazioni della concessionaria."""
+    org = db.session.get(Organizzazione, g.org_id) if g.get("org_id") else None
+    try:
+        return json.loads(org.impostazioni or "{}").get("codici_colore", {}) if org else {}
+    except ValueError:
+        return {}
+
+
+def impara_codici_colore(voci):
+    """Dopo l'importazione: i codici colore con il loro nome (uno solo per marca e codice) restano per le prossime."""
+    org = db.session.get(Organizzazione, g.org_id) if g.get("org_id") else None
+    if org is None:
+        return
+    try:
+        imp = json.loads(org.impostazioni or "{}")
+    except ValueError:
+        imp = {}
+    tabella = imp.setdefault("codici_colore", {})
+    nuovi = 0
+    for voce in voci:
+        cc = voce.get("codice_colore") or []
+        if voce.get("esito") == "entra" and len(cc) == 2 and cc[1]:
+            per_marca = tabella.setdefault(uniforma.chiave(voce["dati"]["marca"]), {})
+            if per_marca.get(cc[0]) != cc[1]:
+                per_marca[cc[0]] = cc[1]
+                nuovi += 1
+    if nuovi:
+        org.impostazioni = json.dumps(imp)
+
+
 def prepara(righe, sedi, scelte=None):
     """Anteprima: per ogni riga cosa succederà. Non scrive niente nel database.
     esito: "entra" (nuovo, in stock nella sua sede con la posizione da aggiornare, o in arrivo), "moto" (moto o bici,
@@ -307,6 +410,7 @@ def prepara(righe, sedi, scelte=None):
     scelte = scelte or {}
     per_id = {s.id: s for s in sedi}
     viste, uscita = set(), []
+    colori = ColoriDaiCodici(righe)
     with db.session.no_autoflush:
         for r in righe:
             vin = vin_mod.normalizza(r.get("vin"))
@@ -343,17 +447,53 @@ def prepara(righe, sedi, scelte=None):
             dati = _dati(r, None, condizione_del_file(r))
             voce["parti"] = dati.pop("_parti")
             voce["nuovo_modello"] = dati.pop("_nuovo", "")
+            # 24/12/2026 sera, richiesta dell'utente: colore con solo il codice del costruttore → il nome dagli
+            # altri veicoli dello stesso modello o della stessa marca col medesimo codice (in questo file o già
+            # importati); se non è sicuro si chiede conferma
+            dubbi = dati.pop("_dubbi", [])
+            codice = dati.pop("_codice_colore", "")
+            voce["codice_colore"] = dati.pop("_codice_con_nome", [])
+            if codice:
+                nome, opzioni = colori.nome(r, dati["marca"], codice)
+                if nome:
+                    dati["colore"] = nome
+                    voce["codice_colore"] = [codice, nome]
+                else:
+                    dati["colore"] = ""
+                    dubbi.append({"campo": "colore", "nota": f"Nel file c'è solo il codice colore {codice}."
+                                  + (" Altri veicoli con questo codice hanno nomi diversi." if opzioni else ""),
+                                  "opzioni": opzioni, "valore": "", "codice": codice})
+            # i dati da confermare, una volta sola per i veicoli uguali (stesso modello del file, stesso codice
+            # colore…): la scelta fatta nell'anteprima vince, altrimenti la proposta (o niente)
+            for d in dubbi:
+                d["gruppo"] = gruppo_dubbio(d, r, dati)
+                nome_campo = "dato__" + d["gruppo"]
+                if nome_campo in scelte:  # scritto o lasciato com'era nell'anteprima = confermato (se non vuoto)
+                    d["valore"] = (scelte.get(nome_campo) or "").strip()
+                    d["confermato"] = bool(d["valore"])
+                valore = d["valore"]
+                if d["campo"] == "alimentazione":
+                    valore = alimentazione_di(valore) or ("" if not valore else valore)
+                elif valore:
+                    valore = uniforma.formatta(valore, d["campo"])
+                dati[d["campo"]] = valore
+                if d["campo"] == "colore" and valore and d.get("codice"):
+                    voce["codice_colore"] = [d["codice"], valore]
+            voce["dubbi"] = dubbi
+            voce["da_confermare"] = [d for d in dubbi if not d.get("confermato")]
             ritirato = data_di(r.get("ritirato_il"))
             voce["in_stock_dal"] = ritirato.isoformat() if ritirato and ritirato <= adesso().date() else ""
             # 24/12/2026: com'era scritto nel file, per l'anteprima della singola anagrafica
             voce["dal_file"] = {k: r.get(k, "") for k in ("marca", "modello", "versione", "colore", "alimentazione",
-                                                           "tipologia", "km", "cv", "kw", "cilindrata", "linea")
+                                                           "tipologia", "km", "cv", "kw", "cilindrata", "linea",
+                                                           "targa")
                              if r.get(k)}
             voce["dati"] = dati
             # 12/12/2026: marca e modello devono esistere (catalogo, auto già caricate o VIN)
             # 24/12/2026: un modello (o una marca) mai visto si configura qui la prima volta, invece di restare fuori
-            errore = None if voce["nuovo_modello"] else uniforma.controlla_marca_modello(dati["marca"], dati["modello"],
-                                                                                         vin, None)
+            dubbio_nome = any(d["campo"] in ("marca", "modello") for d in dubbi)
+            errore = (None if voce["nuovo_modello"] or dubbio_nome or not (dati["marca"] and dati["modello"])
+                      else uniforma.controlla_marca_modello(dati["marca"], dati["modello"], vin, None))
             if errore:
                 voce["esito"], voce["motivo"] = "salta", errore
                 continue
@@ -410,31 +550,64 @@ def non_nel_file(righe):
 
 def _dati(r, esistente, condizione_base):
     """I dati che l'auto avrà: quelli del file, poi quelli già in Getvingo, poi quelli che il VIN dice con certezza,
-    scritti come le altre auto. Lavora su una copia staccata: niente finisce nel database."""
+    scritti come le altre auto. Lavora su una copia staccata: niente finisce nel database.
+    24/12/2026 sera: dati["_dubbi"] = [{"campo", "nota", "opzioni", "valore"}] per i dati non sicuri, che restano
+    vuoti (o con la proposta in "valore") finché non si confermano nell'anteprima."""
     v = Veicolo(vin=vin_mod.normalizza(r.get("vin")))
     base = esistente
-    for campo in ("marca", "modello", "versione", "colore"):
-        setattr(v, campo, (r.get(campo) or "") or (getattr(base, campo) if base else "") or "")
-    # 23/12/2026, richiesta dell'utente: marca e modello scritti in modo un po' diverso dal nome noto si accettano
-    # con la formula fissa di uniforma (le parole in più del modello vanno nell'allestimento, che perde marca e
-    # modello ripetuti all'inizio)
+    dubbi = []
+    # 24/12/2026 sera: nella colonna Marca a volte c'è un codice del gestionale («00», «57»): non è una marca
+    marca_file = "" if uniforma.marca_codice(r.get("marca")) else (r.get("marca") or "")
+    for campo, testo in (("marca", marca_file), ("modello", uniforma.accenti(r.get("modello") or "")),
+                         ("versione", r.get("versione") or "")):
+        setattr(v, campo, testo or (getattr(base, campo) if base else "") or "")
+    codice_colore, nome_colore = uniforma.codice_e_colore(r.get("colore"))
+    nome_colore = uniforma.colore_senza_codici(nome_colore) if uniforma.chiave(
+        uniforma.colore_senza_codici(nome_colore)) != uniforma.chiave(nome_colore) else nome_colore
+    if codice_colore and not uniforma.colore_senza_codici_o_vuoto(nome_colore):
+        nome_colore = ""  # «P0PR - B0MP0B B0NBLANC»: solo codici, il nome si cerca dal codice
+    v.colore = nome_colore or (base.colore if base else "") or ""
+    tip = tipologia_di(r.get("tipologia"))
     nuovo = ""
+    carburante = []
     if base is None:
+        # richiesta dell'utente: la marca si ricava dal modello se il file non la dice («500» → Fiat), poi dal VIN
+        if not v.marca:
+            v.marca = (uniforma.marca_da_modello(v.modello) or uniforma.marca_da_modello(v.versione)
+                       or vin_mod.marca_da_vin(v.vin) or "")
+            if not v.marca:
+                dubbi.append({"campo": "marca", "nota": "Il file non dice la marca e il telaio non basta.",
+                              "opzioni": [], "valore": ""})
         marca_nota = uniforma.marca_base(v.marca)
         if not marca_nota and v.marca:
             nuovo = "marca"
         v.marca = marca_nota or v.marca
+        modello_file = v.modello
+        if uniforma.modello_generico(v.modello):  # «VAN»: il modello vero va cercato nella descrizione
+            v.modello = ""
         modello, resto = uniforma.modello_base(v.marca, v.modello, v.versione)
         if not modello and v.modello:  # 24/12/2026: modello mai visto, configurato adesso
             modello, resto = uniforma.modello_nuovo(v.modello, v.marca)
             nuovo = nuovo or "modello"
-        if modello:
-            versione = uniforma.allestimento_pulito(v.versione, v.marca, v.modello)
-            versione = uniforma.allestimento_pulito(versione, v.marca, modello)
-            resto = [p for p in (resto or []) if uniforma.chiave(p) not in uniforma.chiave(versione)]
-            v.modello, v.versione = modello, versione
-        else:
-            resto = []
+        if not modello and modello_file:
+            proposta, _ = uniforma.modello_nuovo(uniforma.descrizione_pulita(v.versione, v.marca), v.marca)
+            dubbi.append({"campo": "modello", "nota": f"Nel file il modello è «{modello_file}»: non dice quale.",
+                          "opzioni": [proposta] if proposta else [], "valore": ""})
+        # 24/12/2026 sera: le parole del carburante avanzate dal Modello («Grande Panda Hybrid») non vanno
+        # nell'allestimento (la versione può essere a benzina): servono solo per l'alimentazione
+        resto, carburante = uniforma.senza_carburante(resto)
+        # parole doppie tolte, spazi tra le parole attaccate, marca, modello, «Nuova» e anni tolti ovunque
+        versione = uniforma.descrizione_pulita(v.versione, v.marca, modello or modello_file)
+        if modello and chiave_modello(modello_file) != chiave_modello(modello):
+            versione = uniforma.descrizione_pulita(versione, v.marca, modello_file)
+        resto = [p for p in (resto or []) if uniforma.chiave(p) not in uniforma.chiave(versione)]
+        v.modello, v.versione = modello or "", versione
+        if nuovo == "modello":  # un modello mai visto: la proposta si conferma (o si corregge) nell'anteprima
+            dubbi.append({"campo": "modello", "nota": "Modello mai visto in Getvingo: controlla che sia giusto.",
+                          "opzioni": [v.modello], "valore": v.modello})
+        elif nuovo == "marca":
+            dubbi.append({"campo": "marca", "nota": "Marca mai vista in Getvingo: controlla che sia giusta.",
+                          "opzioni": [v.marca], "valore": v.marca})
         # 24/12/2026, richiesta dell'utente: allestimento uguale per tutti i veicoli, comunque il file disponga le
         # colonne: motorizzazione · versione · cavalli · resto («1.2 Hybrid La Prima 145cv eDCT»)
         v.versione, parti_versione = uniforma.allestimento_ordinato(
@@ -443,17 +616,37 @@ def _dati(r, esistente, condizione_base):
         parti_versione = []
     imm = data_di(r.get("immatricolazione"))
     v.anno = anno_di(r.get("anno")) or (base.anno if base else None) or (imm.year if imm else None)
-    v.alimentazione = alimentazione_di(r.get("alimentazione")) or (base.alimentazione if base else "") or ""
-    tip = tipologia_di(r.get("tipologia"))
     v.tipologia = tip or (base.tipologia if base else "") or ""
-    v.targa = "".join(ch for ch in (r.get("targa") or "").upper() if ch.isalnum())[:12] or (base.targa if base else "") or ""
+    if base is None and not v.tipologia:
+        v.tipologia = vin_mod.decodifica(v.vin).get("tipologia") or ""
+    # 24/12/2026 sera, richiesta dell'utente: alimentazione anche dalla descrizione (hybrid, mhev, phev, hev =
+    # ibrida; bev = elettrica; diesel; benzina), i furgoni senza indicazioni sono diesel; se colonna e descrizione
+    # non vanno d'accordo si chiede conferma
+    colonna = alimentazione_di(r.get("alimentazione"))
+    if base is None:
+        v.alimentazione, scelte_alim = uniforma.alimentazione_unita(
+            colonna, r.get("versione") or "", " ".join(carburante) or (r.get("modello") or ""),
+            commerciale=v.tipologia == "commerciale")
+        if scelte_alim is not None:
+            nota = (f"Nel file «{r.get('alimentazione')}», nella descrizione dice altro."
+                    if r.get("alimentazione") else "La descrizione dice due alimentazioni diverse.")
+            dubbi.append({"campo": "alimentazione", "nota": nota, "opzioni": scelte_alim, "valore": ""})
+        elif not v.alimentazione:
+            dubbi.append({"campo": "alimentazione", "nota": "Né il file né la descrizione dicono l'alimentazione.",
+                          "opzioni": list(Veicolo.ALIMENTAZIONI[:6]), "valore": ""})
+    else:
+        v.alimentazione = colonna or base.alimentazione or ""
+    # 24/12/2026 sera, richiesta dell'utente: una targa che non ha il formato italiano non si scrive
+    v.targa = uniforma.targa_italiana(r.get("targa")) or (base.targa if base else "") or ""
     v.condizione = condizione_di(r.get("condizione")) or (base.condizione if base else "") or condizione_base
-    v.km0 = v.condizione == "nuovo" and km0_di(r.get("linea"))
+    # 24/12/2026 sera: un nuovo con la targa è un Km 0
+    v.km0 = v.condizione == "nuovo" and (km0_di(r.get("linea")) or bool(v.targa))
     v.km = km_di(r.get("km")) if v.condizione in Veicolo.CON_KM or v.km0 else None
     if v.km is None and base is not None and v.condizione in Veicolo.CON_KM:
         v.km = base.km
     vin_mod.completa(v, tipologia=not v.tipologia)
     uniforma.auto(v)
+    v.colore = uniforma.colore_senza_codici(v.colore)
     dati = {k: getattr(v, k) for k in ("marca", "modello", "versione", "colore", "anno", "alimentazione",
                                        "tipologia", "targa", "condizione", "km", "km0")}
     dati["km0"] = bool(dati["km0"])
@@ -461,9 +654,16 @@ def _dati(r, esistente, condizione_base):
     dati["tipologia"] = dati["tipologia"] or "vettura"
     dati["immatricolata_il"] = imm.isoformat() if imm else ""
     dati["_parti"] = parti_versione if dati["versione"] else []  # solo per l'anteprima, mai salvato
+    dati["_dubbi"] = dubbi
+    dati["_codice_colore"] = codice_colore if not nome_colore else ""
+    dati["_codice_con_nome"] = [codice_colore, dati["colore"]] if codice_colore and nome_colore else []
     if v in db.session:  # mai nel database dall'anteprima
         db.session.expunge(v)
     return dati
+
+
+def chiave_modello(testo):
+    return uniforma.chiave(uniforma.accenti(testo or ""))
 
 
 def mancanti(dati):
@@ -605,6 +805,7 @@ def applica(righe, sedi, utente, scelte=None, consegne=None, scelti=None):
         servizi.registra_evento(v, "fatturata", utente, None, None)
         adesivi_digitali.assegna(v, utente)  # 21/12/2026: NFC digitale, il codice adesivo subito
         voce["nuovo"] = True
+    impara_codici_colore(voci)  # 24/12/2026 sera: i codici colore con il loro nome per le prossime importazioni
     consegnati = []
     validi = {v.id: v for v in non_nel_file(righe)}
     for vid, giorno in (consegne or {}).items():
@@ -625,3 +826,67 @@ def applica(righe, sedi, utente, scelte=None, consegne=None, scelti=None):
         if voce.get("nuovo"):
             voce["id"] = Veicolo.query.filter_by(vin=voce["vin"]).first().id
     return voci, conta, consegnati
+
+
+# --- veicoli importati prima delle regole del 24/12/2026 sera -------------------------------------------------------
+
+SISTEMATI = "importati_regole_2412"
+
+
+def sistema_un_importato(v):
+    """Le regole dell'importazione applicate a un veicolo già caricato dal gestionale (richiesta dell'utente: «sistema
+    i veicoli caricati precedentemente con lo stesso nuovo formato»). Ritorna i campi cambiati {campo: (prima, dopo)}.
+    Un dato che non si può ricavare con certezza non si inventa: resta com'è (o vuoto se era solo un codice)."""
+    prima = {k: getattr(v, k) for k in ("marca", "modello", "versione", "colore", "alimentazione", "targa", "km0")}
+    if uniforma.marca_codice(v.marca):  # «00», «57»: un codice del gestionale, non una marca
+        v.marca = (uniforma.marca_da_modello(v.modello) or uniforma.marca_da_modello(v.versione)
+                   or vin_mod.marca_da_vin(v.vin) or "")
+    if v.versione:
+        pulita = uniforma.descrizione_pulita(v.versione, v.marca, v.modello)
+        if pulita and uniforma.chiave(pulita) != uniforma.chiave(v.versione):
+            v.versione = uniforma.allestimento_ordinato(pulita)
+    if v.colore:
+        codice, nome = uniforma.codice_e_colore(v.colore)
+        nome = uniforma.colore_senza_codici_o_vuoto(nome)
+        v.colore = uniforma.colore_comune(nome) if nome else ("" if codice else v.colore)
+    if v.targa and not uniforma.targa_italiana(v.targa):
+        v.targa = ""
+    elif v.targa:
+        v.targa = uniforma.targa_italiana(v.targa)
+    if not v.alimentazione:
+        dal_testo = uniforma.alimentazione_dal_testo(v.versione or "")
+        if dal_testo:
+            v.alimentazione = dal_testo
+        elif dal_testo == "" and v.tipologia == "commerciale":
+            v.alimentazione = "Diesel"  # i furgoni senza indicazioni sono diesel
+    if v.condizione == "nuovo" and v.targa and not v.km0:
+        v.km0 = True
+    uniforma.auto(v)
+    v.colore = uniforma.colore_senza_codici(v.colore) if v.colore else v.colore
+    return {k: (a, getattr(v, k)) for k, a in prima.items() if a != getattr(v, k)}
+
+
+def sistema_importati():
+    """Una volta sola per ogni concessionaria (all'avvio): i veicoli arrivati dal gestionale (evento «fatturata»)
+    riscritti con le regole di oggi. Ritorna quanti veicoli sono cambiati."""
+    from .models import Evento
+    cambiati = 0
+    for org in Organizzazione.query.all():
+        try:
+            imp = json.loads(org.impostazioni or "{}")
+        except ValueError:
+            continue
+        if imp.get(SISTEMATI):
+            continue
+        ids = {r[0] for r in db.session.query(Evento.veicolo_id).join(Veicolo, Veicolo.id == Evento.veicolo_id)
+               .filter(Evento.tipo == "fatturata", Veicolo.org_id == org.id)
+               .execution_options(tutte_le_organizzazioni=True)}
+        for v in (Veicolo.query.filter(Veicolo.id.in_(ids)).execution_options(tutte_le_organizzazioni=True).all()
+                  if ids else []):
+            if sistema_un_importato(v):
+                cambiati += 1
+        imp = json.loads(org.impostazioni or "{}")  # riletta: non perdere chiave_adesivi o altro
+        imp[SISTEMATI] = adesso().isoformat(timespec="minutes")
+        org.impostazioni = json.dumps(imp)
+        db.session.commit()
+    return cambiati

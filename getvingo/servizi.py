@@ -598,6 +598,8 @@ def abbina_tag(tag, v, utente):
         raise Vietato(errore)
     tag.veicolo, tag.abbinato_at = v, adesso()
     tag.ultimo_veicolo_id = v.id
+    if tag.impronta is not None:  # 24/12/2026 sera: etichetta stampata prima, l'impronta è già sull'etichetta
+        v.impronta = tag.impronta
     if tag.primo_abbinamento_at is None:
         tag.primo_abbinamento_at, tag.primo_abbinamento_da, tag.primo_vin = adesso(), utente, v.vin
 
@@ -607,7 +609,7 @@ def tag_dell_auto(v):
     if v.tag is not None:
         return v.tag
     return Tag.query.filter(Tag.ultimo_veicolo_id == v.id, Tag.veicolo_id.is_(None),
-                            Tag.trasferito_at.is_(None)).first()
+                            Tag.trasferito_at.is_(None), Tag.sostituito_da.is_(None)).first()
 
 
 CAMPI_TRASFERIMENTO = ("vin", "marca", "modello", "versione", "alimentazione", "anno", "colore", "targa",

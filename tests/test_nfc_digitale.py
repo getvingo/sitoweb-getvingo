@@ -106,3 +106,96 @@ class TestNfcDigitale(Base):
                 e.at = adesso() - timedelta(hours=2)
             db.session.commit()
             self.assertIsNone(adesivi_digitali.avviso_copia(v, 45.5, 12.5))
+
+
+class TestEtichetteLibere(Base):
+    """24/12/2026 sera, scelta dell'utente «Etichette stampate prima»: un foglio di etichette non ancora di nessun
+    veicolo; in piazzale si inquadra il QR, poi il telaio, e l'etichetta passa a quel veicolo."""
+    nuovo = TestNfcDigitale.nuovo
+
+    def setUp(self):
+        super().setUp()
+        self.entra("ufficio")
+        self.sede = self._id(Sede, nome="Sede A")
+
+    def stampa(self, quante=10):
+        r = self.c.post("/adesivi/etichette-libere.pdf", data={"quante": str(quante)})
+        self.assertEqual(r.mimetype, "application/pdf")
+        self.assertTrue(r.data.startswith(b"%PDF"))
+        with self.app.app_context():
+            return [t.codice for t in Tag.query.filter_by(origine="stampato").order_by(Tag.id)]
+
+    def test_etichette_con_impronta_riservata(self):
+        codici = self.stampa(3)
+        self.assertEqual(len(codici), 3)
+        with self.app.app_context():
+            etichette = Tag.query.filter_by(origine="stampato").all()
+            impronte = {t.impronta for t in etichette}
+            self.assertEqual(len(impronte), 3)
+            self.assertTrue(all(t.veicolo_id is None for t in etichette))
+        self.nuovo()  # un veicolo nuovo non prende un'impronta riservata a un'etichetta
+        with self.app.app_context():
+            self.assertNotIn(Veicolo.query.filter_by(vin=VIN).one().impronta, impronte)
+
+    def test_etichetta_su_veicolo_gia_in_stock(self):
+        vecchio = self.nuovo()
+        codice = self.stampa(1)[0]
+        with self.app.app_context():
+            etichetta = Tag.query.filter_by(codice=codice).one()
+            impronta, completo = etichetta.impronta, adesivi_digitali.codice_completo(etichetta)
+            completo_vecchio = adesivi_digitali.codice_completo(Tag.query.filter_by(codice=vecchio).one())
+        # QR dell'etichetta: posizione, poi la pagina del telaio
+        r = self.c.post(f"/q/{completo}", data={"lat": "45.0", "lon": "12.0"})
+        self.assertIn(f"/abbina/{codice}", r.headers["Location"])
+        pagina = self.c.get(f"/abbina/{codice}").get_data(as_text=True)
+        self.assertIn(f"Etichetta {codice}", pagina)
+        self.assertIn("Abbina l'etichetta a questo veicolo", pagina)
+        r = self.c.post(f"/abbina/{codice}/esistente", data={"vin": VIN, "azione": "etichetta"})
+        self.assertEqual(r.status_code, 302)
+        with self.app.app_context():
+            v = Veicolo.query.filter_by(vin=VIN).one()
+            self.assertEqual((v.tag.codice, v.impronta), (codice, impronta))
+            prima = Tag.query.filter_by(codice=vecchio).one()
+            self.assertEqual((prima.veicolo_id, prima.sostituito_da), (None, codice))
+        # il codice di prima non vale più
+        r = self.c.get(f"/q/{completo_vecchio}")
+        self.assertEqual(r.status_code, 410)
+        self.assertIn(f"sostituito dall&#39;etichetta {codice}", r.get_data(as_text=True))
+        # l'etichetta ormai usata non va su un altro veicolo
+        r = self.c.post(f"/abbina/{codice}/esistente", data={"vin": VIN, "azione": "etichetta"})
+        with self.app.app_context():
+            self.assertEqual(Veicolo.query.filter_by(vin=VIN).one().tag.codice, codice)
+
+    def test_etichetta_su_veicolo_nuovo_prende_la_sua_impronta(self):
+        codice = self.stampa(1)[0]
+        with self.app.app_context():
+            impronta = Tag.query.filter_by(codice=codice).one().impronta
+        r = self.c.post(f"/abbina/{codice}", data={**DATI, "sede_id": self.sede})
+        self.assertEqual(r.status_code, 302)
+        with self.app.app_context():
+            v = Veicolo.query.filter_by(vin=VIN).one()
+            self.assertEqual((v.tag.codice, v.impronta), (codice, impronta))
+
+    def test_etichetta_rifiutata_con_adesivo_nfc(self):
+        self.c.post("/piazzale/nuova", data={**DATI, "sede_id": self.sede, "tag": "ABCD2345"})
+        codice = self.stampa(1)[0]
+        r = self.c.post(f"/abbina/{codice}/esistente", data={"vin": VIN, "azione": "etichetta"}, follow_redirects=True)
+        self.assertIn("ha già l&#39;adesivo NFC ABCD2345", r.get_data(as_text=True))
+        with self.app.app_context():
+            self.assertEqual(Veicolo.query.filter_by(vin=VIN).one().tag.codice, "ABCD2345")
+            self.assertIsNone(Tag.query.filter_by(codice=codice).one().veicolo_id)
+
+    def test_logo_della_marca_nel_pdf(self):
+        self.nuovo()
+        with self.app.test_request_context():
+            from io import BytesIO
+            from reportlab.pdfgen import canvas
+            tela = canvas.Canvas(BytesIO())
+            self.assertTrue(adesivi_digitali._logo(tela, "Volkswagen", 0, 0, 70, 70))
+            self.assertTrue(adesivi_digitali._logo(tela, "Fiat", 0, 0, 70, 70))
+            self.assertTrue(adesivi_digitali._logo(tela, None, 0, 0, 70, 70))  # etichetta libera: Getvingo
+
+    def test_registro_e_stock_mostrano_le_etichette(self):
+        self.stampa(2)
+        self.assertIn("Etichette libere", self.c.get("/stock").get_data(as_text=True))
+

@@ -138,6 +138,12 @@ def create_app(config=None):
                 adesivi_digitali.assegna_mancanti()
             except (OperationalError, IntegrityError):
                 db.session.rollback()
+            try:  # 24/12/2026 sera: i veicoli importati prima riscritti con le regole nuove, una volta per dealer
+                from . import fatturate
+                fatturate.sistema_importati()
+            except Exception:  # noqa: BLE001 — non deve fermare l'avvio: si riprova al prossimo
+                app.logger.exception("Veicoli importati non sistemati all'avvio")
+                db.session.rollback()
 
 
     from . import admin, archivio, auth, filtri, piattaforma, routes

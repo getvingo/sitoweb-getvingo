@@ -818,6 +818,10 @@ def tag():
     def vista_di(t):
         if t.trasferito_at:
             return "trasferiti"
+        if t.sostituito_da:  # 24/12/2026 sera: codice digitale sostituito da un'etichetta stampata
+            return "sostituiti"
+        if t.origine == "stampato" and not t.veicolo_id and t.mai_usato:
+            return "etichette"
         if t.veicolo_id:
             return "auto"
         if t.ultimo_veicolo_id:

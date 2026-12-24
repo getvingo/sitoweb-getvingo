@@ -13,6 +13,7 @@ from sqlalchemy import and_, func, not_, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import aliased
 
+from . import adesivi_digitali
 from . import copie
 from . import ddt as ddt_pdf_mod
 from . import ia
@@ -1684,6 +1685,10 @@ def tap(codice):
         abort(404, "Adesivo non registrato nel sistema.")
     if tag.trasferito_at:
         abort(403, f"Questo adesivo è passato a {tag.trasferito_a} insieme all'auto.")
+    if tag.sostituito_da:  # 24/12/2026 sera: codice digitale sostituito da un'etichetta stampata
+        return render_template("errore.html", codice=410, titolo="Codice non più valido",
+                               spiegazione=f"Questo codice è stato sostituito dall'etichetta {tag.sostituito_da}: "
+                                           "usa quella e butta questo adesivo."), 410
     lat, lon = _coord(usa_tocco=False)  # il tocco rileva sempre una posizione nuova
     if request.method == "POST" and lat is None and current_app.config["DEMO"]:
         lat, lon = _posizione_simulata(tag.veicolo)
@@ -1806,6 +1811,19 @@ def stampa_adesivi():
     nome = f"adesivi-{tags[0].codice}.pdf" if len(tags) == 1 else "adesivi-getvingo.pdf"
     return Response(adesivi_digitali.pdf(tags), mimetype="application/pdf",
                     headers={"Content-Disposition": f"inline; filename={nome}"})
+
+
+@bp.route("/adesivi/etichette-libere.pdf", methods=["POST"])
+@solo_interni
+def stampa_etichette_libere():
+    """24/12/2026 sera, scelta dell'utente: un foglio di etichette non ancora di nessun veicolo, ognuna con codice, QR
+    e impronta. Si attaccano in piazzale e si abbinano inquadrando il QR e poi la targhetta del telaio."""
+    if g.utente.venditore:
+        abort(403)
+    tags = adesivi_digitali.crea_etichette_libere(request.form.get("quante", type=int) or 10, g.utente)
+    db.session.commit()
+    return Response(adesivi_digitali.pdf(tags), mimetype="application/pdf",
+                    headers={"Content-Disposition": f"inline; filename=etichette-{tags[0].codice}.pdf"})
 
 
 @bp.route("/demo/tocco")
@@ -2145,6 +2163,8 @@ def abbina(codice):
             flash(servizi.blocco_telaio(tag, vin), "errore")
             return render_template("abbina.html", tag=tag, sedi=sedi, form=request.form)
         veicolo = Veicolo.query.filter_by(vin=vin).first()
+        if veicolo and veicolo.tag and adesivi_digitali.libera(tag) and veicolo.stato != "consegnato":
+            return _metti_etichetta(tag, veicolo)  # 24/12/2026 sera: etichetta stampata prima su un veicolo già in stock
         if veicolo and veicolo.tag:
             flash(f"Questo VIN è già abbinato all'adesivo {veicolo.tag.codice}.", "errore")
             return render_template("abbina.html", tag=tag, sedi=sedi, form=request.form)
@@ -2352,7 +2372,8 @@ def carica_fatturate():
         # 24/12/2026, richiesta dell'utente: archivio delle importazioni fatte (data, ora, chi, file)
         archivio = (ImportazioneGestionale.query.order_by(ImportazioneGestionale.at.desc()).limit(50).all()
                     if "voci" not in k else [])
-        return render_template("fatturati.html", sedi=sedi, tipi=fatturate.FILE_TIPI, archivio=archivio, **k)
+        return render_template("fatturati.html", sedi=sedi, tipi=fatturate.FILE_TIPI, archivio=archivio,
+                               ALIMENTAZIONI=Veicolo.ALIMENTAZIONI, **k)
     if request.method == "GET":
         return pagina()
     if not sedi:
@@ -2368,7 +2389,8 @@ def carica_fatturate():
                                              "colonne": colonne or {}, "file": file or []})
                   if conta["entra"] + conta["scegli"] or mancano else "")
         return pagina(voci=voci, conta=conta, codice=codice, colonne=colonne or {}, nomi=nomi or {}, scelte=scelte,
-                      scegliere=fatturate.da_scegliere(voci), non_nel_file=mancano, **altro)
+                      scegliere=fatturate.da_scegliere(voci), non_nel_file=mancano,
+                      dubbi=fatturate.dubbi_raggruppati(voci), **altro)
 
     if request.form.get("azione") in ("conferma", "riprendi"):
         salvato = fatturate.leggi_anteprima(request.form.get("codice"))
@@ -2379,6 +2401,8 @@ def carica_fatturate():
         # non ha più, decise nell'anteprima
         scelte = dict(salvato.get("scelte") or {})
         scelte.update({k[6:]: v for k, v in request.form.items() if k.startswith("ubic__") and v})
+        # 24/12/2026 sera: i dati da confermare scritti o scelti nell'anteprima (colore, alimentazione, modello…)
+        scelte.update({k: v.strip()[:80] for k, v in request.form.items() if k.startswith("dato__")})
         resto = {"nomi": salvato.get("nomi"), "colonne": salvato.get("colonne"), "file": salvato.get("file") or []}
         if request.form.get("azione") == "riprendi":  # 24/12/2026: torna all'anteprima per i veicoli rimasti
             return anteprima(salvato["righe"], scelte, **resto)
@@ -2417,7 +2441,8 @@ def carica_fatturate():
               + (", in stock nella loro sede con la posizione da aggiornare" if n else "")
               + (f", {len(consegnati)} segnati consegnati" if consegnati else "") + ".", "ok")
         # 24/12/2026: se ne restano da importare (senza spunta), si può tornare all'anteprima per loro
-        rimasti = conta["escluso"]
+        # 24/12/2026 sera: anche quelli senza sede scelta (prima restavano fuori e si doveva ricaricare il file)
+        rimasti = conta["escluso"] + sum(1 for v in voci if v.get("motivo") == "sede non scelta")
         codice = fatturate.salva_anteprima({"righe": salvato["righe"], "scelte": scelte, **resto}) if rimasti else ""
         return pagina(voci=voci, conta=conta, fatto=True, consegnati=consegnati, codice_riprendi=codice,
                       rimasti=rimasti, nomi=resto["nomi"], colonne=resto["colonne"])
@@ -2673,7 +2698,26 @@ def _auto_esistente(v):
             "dove": v.sede.nome if v.sede else "", "marca": v.marca or "", "logo": marchi.url(v.marca) if v.marca else None,
             "puo_spostare": bool(servizi.puo_emettere(v, g.utente) or servizi.puo_emettere_ultimo_ddt(v, g.utente)),
             "puo_preparare": not servizi.motivo_no_preparazione(v, g.utente),
+            # 24/12/2026 sera: un'etichetta stampata prima va solo su un veicolo in stock senza adesivo NFC fisico
+            "etichetta_ok": v.stato != "consegnato" and v.tag.origine in ("digitale", "stampato"),
             "ddt": {"sigla": m.ddt.sigla, "url": url_for("main.ddt_dettaglio", ddt_id=m.ddt.id)} if m and m.ddt else None}
+
+
+def _metti_etichetta(tag, v):
+    """24/12/2026 sera, scelta dell'utente («etichette stampate prima»): l'etichetta libera inquadrata va sul veicolo
+    del telaio fotografato; il suo codice digitale di prima non vale più."""
+    try:
+        vecchio = adesivi_digitali.abbina_etichetta(tag, v, g.utente, *_coord())
+        db.session.commit()
+    except Vietato as e:
+        db.session.rollback()
+        flash(str(e), "errore")
+        return redirect(url_for("main.abbina", codice=tag.codice))
+    session["ultimo_tocco"] = {"veicolo": v.id, "at": time.time()}
+    flash(f"Etichetta {tag.codice} abbinata a {v.descrizione} …{v.vin[-8:]}"
+          + (f": il codice {vecchio.codice} non vale più, butta l'adesivo stampato prima se c'era." if vecchio else "."),
+          "ok")
+    return redirect(url_for("main.tocco_scelta", veicolo_id=v.id))
 
 
 @bp.route("/abbina/<codice>/esistente", methods=["POST"])
@@ -2687,9 +2731,12 @@ def abbina_esistente(codice):
     if v is None or v.tag is None:
         flash("Quest'auto non è ancora in Getvingo: caricala come nuova.", "errore")
         return redirect(url_for("main.abbina", codice=codice))
+    azione = request.form.get("azione")
+    if azione == "etichetta":  # 24/12/2026 sera: l'etichetta libera passa a questo veicolo
+        tag = Tag.query.filter_by(codice=codice).first_or_404()
+        return _metti_etichetta(tag, v)
     session["ultimo_tocco"] = {"veicolo": v.id, "at": time.time()}
     scheda = url_for("main.tocco_scelta", veicolo_id=v.id)
-    azione = request.form.get("azione")
     if azione == "dati":
         return redirect(url_for("main.dati_auto", veicolo_id=v.id, torna=scheda))
     if azione == "prepara":

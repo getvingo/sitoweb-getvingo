@@ -111,6 +111,7 @@
     box.querySelector('span b').textContent = es.nome;
     $('[data-doppione-info]').textContent = 'Ha già l\'adesivo ' + es.adesivo + ' · ' + es.fase + (es.dove ? ' · ' + es.dove : '') + '.';
     $$('[data-se]').forEach(function (b) { b.hidden = !es[b.dataset.se]; });
+    $$('[data-se-non]').forEach(function (b) { b.hidden = !!es[b.dataset.seNon]; });
     var ddt = $('[data-ddt-aperto]');
     if (ddt) {
       ddt.hidden = !es.ddt;
