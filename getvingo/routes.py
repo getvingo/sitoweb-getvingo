@@ -8,7 +8,7 @@ from functools import wraps
 from itertools import groupby
 
 from flask import (Blueprint, Response, abort, current_app, flash, g, jsonify, redirect,
-                   render_template, request, send_from_directory, session, url_for)
+                   render_template, request, send_file, send_from_directory, session, url_for)
 from sqlalchemy import and_, func, not_, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import aliased
@@ -22,7 +22,7 @@ from . import funzioni
 from . import servizi
 from . import vin as vin_mod
 from .auth import login_richiesto, ruolo_richiesto
-from .models import (Azione, Danno, DannoFoto, Ddt, Movimento, Preparazione, Sede, Sollecito, Tag, Utente,
+from .models import (Azione, Danno, DannoFoto, Ddt, ImportazioneGestionale, Movimento, Preparazione, Sede, Sollecito, Tag, Utente,
                      Veicolo, Vettore, adesso, db)
 from .servizi import Vietato
 
@@ -2342,48 +2342,87 @@ def carica_fatturate():
     serve_permesso("modificare_auto", "I veicoli li caricano backoffice, responsabile commerciale e amministratore.")
     # 22/12/2026: sedi e piazzali del dealer; quale per ogni veicolo lo dice il file (colonna Sede)
     sedi = Sede.query.filter_by(attiva=True, tipo="propria").order_by(Sede.sede_legale.desc(), Sede.nome).all()
-    pagina = lambda **k: render_template("fatturati.html", sedi=sedi, tipi=fatturate.FILE_TIPI, **k)  # noqa: E731
+    def pagina(**k):
+        # 24/12/2026, richiesta dell'utente: archivio delle importazioni fatte (data, ora, chi, file)
+        archivio = (ImportazioneGestionale.query.order_by(ImportazioneGestionale.at.desc()).limit(50).all()
+                    if "voci" not in k else [])
+        return render_template("fatturati.html", sedi=sedi, tipi=fatturate.FILE_TIPI, archivio=archivio, **k)
     if request.method == "GET":
         return pagina()
     if not sedi:
         flash("Prima aggiungi una sede in Gestione → Sedi e piazzali.", "errore")
         return pagina()
-    if request.form.get("azione") == "conferma":
+    def anteprima(righe, scelte=None, nomi=None, colonne=None, file=None, **altro):
+        """Il passo 2: l'anteprima riga per riga, salvata per la conferma (anche dopo un'importazione parziale)."""
+        scelte = scelte or {}
+        voci = fatturate.prepara(righe, sedi, scelte)
+        conta = Counter(v["esito"] for v in voci)
+        mancano = fatturate.non_nel_file(righe)
+        codice = (fatturate.salva_anteprima({"righe": righe, "scelte": scelte, "nomi": nomi or {},
+                                             "colonne": colonne or {}, "file": file or []})
+                  if conta["entra"] + conta["scegli"] or mancano else "")
+        return pagina(voci=voci, conta=conta, codice=codice, colonne=colonne or {}, nomi=nomi or {}, scelte=scelte,
+                      scegliere=fatturate.da_scegliere(voci), non_nel_file=mancano, **altro)
+
+    if request.form.get("azione") in ("conferma", "riprendi"):
         salvato = fatturate.leggi_anteprima(request.form.get("codice"))
         if salvato is None:
             flash("L'anteprima è scaduta o è già stata usata: carica di nuovo i file.", "errore")
             return pagina()
         # 23/12/2026: le sedi scelte per le ubicazioni non riconosciute e le date di consegna dei veicoli che il file
         # non ha più, decise nell'anteprima
-        scelte = {k[6:]: v for k, v in request.form.items() if k.startswith("ubic__") and v}
+        scelte = dict(salvato.get("scelte") or {})
+        scelte.update({k[6:]: v for k, v in request.form.items() if k.startswith("ubic__") and v})
+        resto = {"nomi": salvato.get("nomi"), "colonne": salvato.get("colonne"), "file": salvato.get("file") or []}
+        if request.form.get("azione") == "riprendi":  # 24/12/2026: torna all'anteprima per i veicoli rimasti
+            return anteprima(salvato["righe"], scelte, **resto)
+        # 24/12/2026, richiesta dell'utente: "Importa" su una riga importa solo quel veicolo e l'anteprima resta
+        solo = vin_mod.normalizza(request.form.get("solo"))
         consegne = {}
         for k, val in request.form.items():
-            if k.startswith("consegna_") and k[9:].isdigit() and val:
-                try:
-                    giorno = date.fromisoformat(val)
-                except ValueError:
-                    continue
-                if giorno <= adesso().date():
-                    consegne[int(k[9:])] = giorno
+            if solo or not (k.startswith("consegna_") and k[9:].isdigit() and val):
+                continue
+            try:
+                giorno = date.fromisoformat(val)
+            except ValueError:
+                continue
+            if giorno <= adesso().date():
+                consegne[int(k[9:])] = giorno
         # 23/12/2026, richiesta dell'utente: si importano solo i veicoli spuntati nell'anteprima
-        scelti = set(request.form.getlist("vin")) if request.form.get("con_spunte") else None
+        scelti = {solo} if solo else (set(request.form.getlist("vin")) if request.form.get("con_spunte") else None)
         voci, conta, consegnati = fatturate.applica(salvato["righe"], sedi, g.utente, scelte, consegne, scelti)
+        if conta["entra"] or consegnati:  # 24/12/2026: nell'archivio, con data, ora, chi e i file
+            fatturate.archivia(salvato, g.utente, voci, consegnati, solo=bool(solo))
         db.session.commit()
         for marca in {v["dati"]["marca"] for v in voci if v.get("nuovo") and v["dati"].get("marca")}:
             marchi.assicura(marca)  # marca nuova: il logo si scarica da solo
         n = conta["entra"]
-        subito = sum(1 for v in voci if v.get("nuovo") and v.get("diretto"))
+        if solo:
+            fatto_ora = next((v for v in voci if v.get("nuovo")), None)
+            if fatto_ora:
+                d = fatto_ora["dati"]
+                flash(f"{d['marca']} {d['modello']} …{solo[-8:]} importato, in stock a {fatto_ora['sede']} con la "
+                      "posizione da aggiornare." if fatto_ora.get("diretto") else
+                      f"{d['marca']} {d['modello']} …{solo[-8:]} importato, in arrivo dal costruttore.", "ok")
+            else:
+                flash("Questo veicolo non si può importare: controlla il motivo nell'anteprima.", "errore")
+            return anteprima(salvato["righe"], scelte, **resto)
         flash(f"{n} {'veicolo importato' if n == 1 else 'veicoli importati'}"
-              + (f": {subito} già in stock nel loro piazzale, con la posizione da aggiornare" if subito else "")
+              + (", in stock nella loro sede con la posizione da aggiornare" if n else "")
               + (f", {len(consegnati)} segnati consegnati" if consegnati else "") + ".", "ok")
-        return pagina(voci=voci, conta=conta, fatto=True, consegnati=consegnati)
-    righe, colonne, nomi = [], {}, {}
+        # 24/12/2026: se ne restano da importare (senza spunta), si può tornare all'anteprima per loro
+        rimasti = conta["escluso"]
+        codice = fatturate.salva_anteprima({"righe": salvato["righe"], "scelte": scelte, **resto}) if rimasti else ""
+        return pagina(voci=voci, conta=conta, fatto=True, consegnati=consegnati, codice_riprendi=codice,
+                      rimasti=rimasti, nomi=resto["nomi"], colonne=resto["colonne"])
+    righe, colonne, nomi, caricati = [], {}, {}, []
     for tipo in fatturate.FILE_TIPI:
         file = request.files.get("file_" + tipo)
         if not file or not file.filename:
             continue
+        contenuto = file.read()
         try:
-            lette, col = fatturate.leggi(file.filename, file.read())
+            lette, col = fatturate.leggi(file.filename, contenuto)
         except fatturate.FileNonValido as e:
             flash(f"{fatturate.FILE_TIPI[tipo]}: {e}", "errore")
             return pagina()
@@ -2391,15 +2430,24 @@ def carica_fatturate():
             r["_file"] = tipo
         righe += lette
         colonne[tipo], nomi[tipo] = col, file.filename
+        caricati.append(fatturate.file_in_attesa(tipo, file.filename, contenuto))
     if not righe and not nomi:
         flash("Scegli almeno un file: quello dei veicoli nuovi o quello degli usati e importati.", "errore")
         return pagina()
-    voci = fatturate.prepara(righe, sedi)
-    conta = Counter(v["esito"] for v in voci)
-    mancano = fatturate.non_nel_file(righe)
-    codice = fatturate.salva_anteprima({"righe": righe}) if conta["entra"] + conta["scegli"] or mancano else ""
-    return pagina(voci=voci, conta=conta, codice=codice, colonne=colonne, nomi=nomi,
-                  scegliere=fatturate.da_scegliere(voci), non_nel_file=mancano)
+    return anteprima(righe, {}, nomi, colonne, caricati)
+
+
+@bp.route("/stock/fatturati/archivio/<int:voce_id>/<tipo>")
+@solo_interni
+def archivio_importazione(voce_id, tipo):
+    """24/12/2026: scarica il file del gestionale com'era al momento dell'importazione (copia fissa)."""
+    from . import fatturate
+    serve_permesso("modificare_auto", "I veicoli li caricano backoffice, responsabile commerciale e amministratore.")
+    voce = db.get_or_404(ImportazioneGestionale, voce_id)  # solo della propria concessionaria (filtro unico)
+    trovato = fatturate.file_archiviato(voce, tipo)
+    if trovato is None:
+        abort(404)
+    return send_file(trovato[0], as_attachment=True, download_name=trovato[1])
 
 
 @bp.route("/veicolo/<int:veicolo_id>/modifica", methods=["GET", "POST"])
@@ -2424,7 +2472,7 @@ def modifica_auto(veicolo_id):
 
     if request.method == "GET":
         form = {"sede_id": v.sede_id, "lat": v.lat if v.lat is not None else "",
-                "lon": v.lon if v.lon is not None else "", "vin": v.vin, "condizione": v.condizione, "km": v.km if v.km is not None else "", "tipologia": v.tipologia, "targa": v.targa or "",
+                "lon": v.lon if v.lon is not None else "", "vin": v.vin, "condizione": v.condizione, "km0": v.km0, "km": v.km if v.km is not None else "", "tipologia": v.tipologia, "targa": v.targa or "",
                 "marca": v.marca or "", "modello": v.modello or "", "versione": v.versione or "",
                 "colore": v.colore or "", "anno": v.anno or "", "alimentazione": v.alimentazione or "", "in_stock_dal": v.creato_at.date().isoformat() if v.creato_at else "",
                 "immatricolata_il": v.immatricolata_il.isoformat() if v.immatricolata_il else "",
@@ -2474,7 +2522,8 @@ def modifica_auto(veicolo_id):
             flash(str(e), "errore")
             return pagina(f)
     v.vin, v.condizione, v.targa = vin, f["condizione"], _targa()
-    v.km = _km() if v.condizione in Veicolo.CON_KM else None
+    v.km0 = v.condizione == "nuovo" and bool(f.get("km0"))  # 24/12/2026
+    v.km = _km() if v.condizione in Veicolo.CON_KM or v.km0 else None
     try:  # 23/12/2026: data di immatricolazione, facoltativa
         imm = date.fromisoformat(f.get("immatricolata_il", ""))
         v.immatricolata_il = imm if imm <= adesso().date() else v.immatricolata_il

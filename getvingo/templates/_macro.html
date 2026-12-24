@@ -287,7 +287,8 @@
 {% endmacro %}
 
 {# Stato dell'auto in Stock: Nuovo / Usato (al posto di "In sede", che in stock è sempre vero) #}
-{% macro badge_condizione(v) %}{% if v.condizione == 'nuovo' %}<span class="badge nuovo con-icona">{{ i('brilla', 's') }}Nuovo</span>{% elif v.condizione == 'usato' %}<span class="badge usato con-icona">{{ i('contakm', 's') }}Usato</span>{% elif v.condizione == 'importato' %}<span class="badge importato con-icona">{{ i('mondo', 's') }}Importato</span>{% else %}<span class="badge da-indicare">Nuovo, usato o importato?</span>{% endif %}{% endmacro %}
+{# 24/12/2026, richiesta dell'utente: i Km 0 (Linea del gestionale «km 0» o «demo») hanno il loro segno #}
+{% macro badge_condizione(v) %}{% if v.condizione == 'nuovo' and v.km0 %}<span class="badge km0 con-icona">{{ i('contakm', 's') }}Km 0</span>{% elif v.condizione == 'nuovo' %}<span class="badge nuovo con-icona">{{ i('brilla', 's') }}Nuovo</span>{% elif v.condizione == 'usato' %}<span class="badge usato con-icona">{{ i('contakm', 's') }}Usato</span>{% elif v.condizione == 'importato' %}<span class="badge importato con-icona">{{ i('mondo', 's') }}Importato</span>{% else %}<span class="badge da-indicare">Nuovo, usato o importato?</span>{% endif %}{% endmacro %}
 
 
 {# DDT: prima si apre l'anteprima (da lì si scarica); "Condividi" manda il PDF dal telefono #}

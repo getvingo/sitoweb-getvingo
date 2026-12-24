@@ -2938,7 +2938,7 @@ ol.timeline small { font-size: var(--fs-12); color: var(--ios-testo-2); }
 .fatt-salta .fatt-auto { opacity: .7; }
 .fatt-spunta { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; cursor: pointer; }
 .fatt-spunta input { width: 20px; height: 20px; accent-color: var(--ios-tinta); margin: 0; cursor: pointer; }
-.fatt-riga.fatt-spenta > :not(.fatt-spunta):not(.fatt-apri), .fatt-escluso .fatt-auto { opacity: .5; }
+.fatt-riga.fatt-spenta > :not(.fatt-spunta):not(.fatt-azioni), .fatt-escluso .fatt-auto { opacity: .5; }
 .fatt-fuori .fatt-esito .campo { margin: 0; }
 .fatt-piede { position: sticky; bottom: 0; z-index: 2; padding: var(--sp-3) 0; background: var(--ios-superficie); border-top: 1px solid var(--ios-separatore); }
 
@@ -2970,9 +2970,13 @@ dialog.fatt-foglio[open] { display: flex; flex-direction: column; }
 @media (max-width: 759px) {
   .fatt-riga, .fatt-riga.con-anteprima { grid-template-columns: 40px minmax(0, 1fr); padding: var(--sp-3) var(--sp-5); }
   .fatt-riga.con-spunta, .fatt-riga.con-spunta.con-anteprima { grid-template-columns: 40px 40px minmax(0, 1fr); }
-  .fatt-riga > .fatt-esito, .fatt-riga > .fatt-apri { grid-column: 2 / -1; }
-  .fatt-riga.con-spunta > .fatt-esito, .fatt-riga.con-spunta > .fatt-apri { grid-column: 3 / -1; }
-  .fatt-riga > .fatt-apri { justify-self: start; min-height: 40px; }
+  .fatt-riga > .fatt-esito, .fatt-riga > .fatt-azioni { grid-column: 2 / -1; }
+  .fatt-riga.con-spunta > .fatt-esito, .fatt-riga.con-spunta > .fatt-azioni { grid-column: 3 / -1; }
+  .fatt-azioni { justify-self: start; }
+  .fatt-azioni .btn { min-height: 40px; }
+  .fatt-filtri { padding: var(--sp-3) var(--sp-5); }
+  .fatt-cerca { flex-basis: 100%; }
+  .fatt-filtri-esito { margin-left: 0; width: 100%; justify-content: space-between; }
   .fatt-gruppo-nota { margin-left: 0; width: 100%; }
   .fatt-file { padding: var(--sp-5); }
   dialog.fatt-foglio { width: 100vw; max-height: 92vh; }
@@ -2980,6 +2984,98 @@ dialog.fatt-foglio[open] { display: flex; flex-direction: column; }
   .fatt-anag .dati-testa { grid-template-columns: 48px 1fr; }
   .fatt-impronta { display: none; }
   .fatt-anag .dati-righe > div { grid-template-columns: 112px 1fr; }
+}
+
+/* 24/12/2026: Km 0, modelli nuovi, filtri e "Importa" del singolo veicolo nell'anteprima dell'importazione */
+.badge.km0 { background: var(--st-pronta-pieno, #0A7A4E); color: #fff; }
+:where([data-tema="scuro"]) .badge.km0 { color: var(--notte, #000); }
+.carta-auto .badge.km0 { background: #fff; color: var(--st-pronta, #0A8F5A); }
+.anagrafica-dati .badge.km0 { background: color-mix(in srgb, var(--st-pronta, #0A8F5A) 14%, transparent); color: var(--st-pronta, #0A8F5A); }
+.interruttore-riga { display: flex; align-items: center; gap: var(--sp-3); min-height: 44px; cursor: pointer; }
+.interruttore-riga[hidden] { display: none; }
+.fatt-nuovo-modello { display: inline-flex; align-items: center; gap: 4px; padding: 0 var(--sp-2); border-radius: var(--ios-r-pillola);
+  background: var(--ios-tinta-tenue); color: var(--ios-tinta); font-size: 12px; font-weight: 600; line-height: 20px; }
+.fatt-nuovo-modello .icona { width: 12px; height: 12px; }
+.fatt-azioni { display: flex; flex-wrap: wrap; gap: var(--sp-2); justify-content: flex-end; }
+.fatt-azioni .btn { gap: var(--sp-1); white-space: nowrap; }
+.fatt-solo:disabled { opacity: .45; cursor: not-allowed; }
+.fatt-riga[hidden] { display: none; }
+.fatt-filtri { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--ios-separatore); background: var(--ios-riempimento-4, transparent); }
+.fatt-cerca { display: flex; align-items: center; gap: var(--sp-2); flex: 1 1 240px; min-height: 40px; padding: 0 var(--sp-3);
+  border-radius: var(--ios-r-comando); background: var(--ios-riempimento-3); color: var(--ios-testo-2); }
+.fatt-cerca input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 0; min-height: 40px; font: inherit; color: var(--ios-testo); box-shadow: none; }
+.fatt-cerca input:focus { outline: none; }
+.fatt-seg { flex: 0 0 auto; }
+.fatt-seg button { min-height: 32px; }
+.fatt-sede-filtro select { min-height: 40px; }
+.fatt-chip-filtro { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 40px; padding: 0 var(--sp-3);
+  border-radius: var(--ios-r-pillola); background: var(--ios-riempimento-3); font-size: 13px; font-weight: 600; cursor: pointer; }
+.fatt-chip-filtro:has(input:checked) { background: var(--ios-tinta-tenue); color: var(--ios-tinta); }
+.fatt-chip-filtro input { width: 16px; height: 16px; margin: 0; accent-color: var(--ios-tinta); }
+.fatt-filtri-esito { display: flex; align-items: center; gap: var(--sp-3); margin: 0 0 0 auto; font-size: 13px; color: var(--ios-testo-2); }
+.fatt-filtri-esito [data-visibili] { font-weight: 600; color: var(--ios-testo); font-variant-numeric: tabular-nums; }
+.fatt-link { border: 0; background: none; padding: 0; min-height: 40px; font: inherit; font-weight: 600; color: var(--ios-tinta); cursor: pointer; }
+.fatt-nessuno { margin: 0; padding: var(--sp-6) var(--sp-4); text-align: center; }
+.fatt-nessuno[hidden] { display: none; }
+.fatt-riprendi { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-4); padding: var(--sp-4) var(--sp-5); }
+.fatt-riprendi p { margin: 0; }
+
+/* 24/12/2026: anteprima a tutta larghezza (fino a 1280), "Scegli la sede" ripiegato, archivio delle importazioni */
+.largo:has(.fatt-numeri-griglia, .fatt-carica) { max-width: 1280px; }
+@media (min-width: 760px) { .fatt-riga.con-spunta.con-anteprima { grid-template-columns: 40px 40px minmax(280px, 1fr) minmax(240px, 360px) auto; } }
+.fatt-sedi > summary { gap: var(--sp-3); }
+.fatt-scegli-testa { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); min-width: 0; }
+.fatt-scegli-testa > .icona { color: var(--arancio-testo); }
+.fatt-scegli-n { font-size: 13px; font-weight: 600; color: var(--arancio-testo); }
+.fatt-espandi { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.fatt-sedi > summary > .fatt-espandi > .icona { transition: transform var(--ios-breve); }
+.fatt-sedi[open] > summary > .fatt-espandi > .icona { transform: rotate(90deg); }
+.fatt-sedi:not([open]) .se-aperto, .fatt-sedi[open] .se-chiuso { display: none; }
+.fatt-sedi { border-left: 3px solid var(--ios-arancio); }
+.fatt-scegli-corpo { display: grid; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5) var(--sp-5); }
+.fatt-scegli-corpo > p { margin: 0; font-size: 13px; }
+.fatt-scegli-griglia { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--sp-4); }
+.fatt-scegli-griglia .campo { margin: 0; }
+a.badge[data-apri-scegli] { text-decoration: none; cursor: pointer; }
+
+.fatt-archivio { display: grid; gap: var(--sp-3); margin-top: var(--sp-8); }
+.fatt-archivio-testa { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--sp-2); }
+.fatt-archivio-testa h2 { display: flex; align-items: center; gap: var(--sp-2); margin: 0; font-size: 17px; }
+.fatt-archivio-testa .tenue { font-size: 13px; }
+.fatt-archivio-elenco { list-style: none; margin: 0; padding: 0; border: 1px solid var(--ios-separatore); border-radius: var(--ios-r-carta);
+  background: var(--ios-superficie); overflow: hidden; }
+.fatt-archivio-elenco > li + li { border-top: 1px solid var(--ios-separatore); }
+.fatt-archivio-voce > summary { display: grid; grid-template-columns: 96px minmax(120px, 180px) minmax(0, 1fr) auto; align-items: center;
+  gap: var(--sp-2) var(--sp-4); padding: var(--sp-3) var(--sp-4); cursor: pointer; list-style: none; min-height: 56px; }
+.fatt-archivio-voce > summary::-webkit-details-marker { display: none; }
+.fatt-archivio-voce > summary > .icona { color: var(--ios-testo-2); transition: transform var(--ios-breve); }
+.fatt-archivio-voce[open] > summary > .icona { transform: rotate(90deg); }
+.fatt-archivio-quando { display: grid; }
+.fatt-archivio-quando small, .fatt-archivio-chi { font-size: 13px; color: var(--ios-testo-2); }
+.fatt-archivio-chi { display: inline-flex; align-items: center; gap: var(--sp-1); min-width: 0; overflow-wrap: anywhere; }
+.fatt-archivio-cosa { font-size: 14px; }
+.fatt-archivio-file { grid-column: 3; display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); font-size: 12px; color: var(--ios-testo-2); }
+.fatt-archivio-file span { display: inline-flex; align-items: center; gap: 4px; overflow-wrap: anywhere; }
+.fatt-archivio-voce > summary > .icona { grid-column: 4; grid-row: 1 / span 2; }
+.fatt-archivio-corpo { display: grid; gap: var(--sp-3); padding: 0 var(--sp-4) var(--sp-4); }
+.fatt-archivio-scarica { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: 0; }
+.fatt-archivio-veicoli { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2);
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); font-size: 14px; }
+.fatt-archivio-veicoli li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.fatt-archivio-veicoli .badge { margin: 0; }
+.fatt-archivio-vuoto { margin: 0; padding: var(--sp-6) var(--sp-4); border: 1px dashed var(--ios-separatore-forte); border-radius: var(--ios-r-carta); }
+@media (max-width: 759px) {
+  .fatt-archivio-voce > summary { grid-template-columns: minmax(0, 1fr) auto; padding: var(--sp-3) var(--sp-5); }
+  .fatt-archivio-voce > summary > * { grid-column: 1; }
+  .fatt-archivio-voce > summary > .icona { grid-column: 2; grid-row: 1 / span 4; }
+  .fatt-archivio-corpo { padding: 0 var(--sp-5) var(--sp-4); }
+  .fatt-scegli-corpo { padding: var(--sp-3) var(--sp-5) var(--sp-5); }
+  .fatt-riga > .fatt-azioni { justify-self: stretch; justify-content: flex-start; flex-wrap: nowrap; }
+  .fatt-azioni .btn { flex: 1 1 0; justify-content: center; }
+  .fatt-filtri-esito { justify-content: flex-start; }
+  .fatt-filtri-esito .fatt-link { margin-left: auto; }
+  .fatt-sedi > summary { flex-wrap: nowrap; align-items: flex-start; }
 }
 
 /* 21/12/2026: Riconosci il veicolo (riconosci.html) e pulsante NFC secondario sotto "Inquadra il veicolo" */

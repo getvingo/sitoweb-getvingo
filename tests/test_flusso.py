@@ -4028,9 +4028,9 @@ class TestDatiAutoObbligatori(Base):
         with self.app.app_context():
             v = Veicolo.query.filter_by(vin="WVWZZZAUZFW123456").one()
             self.assertEqual((v.marca, v.modello, v.versione, v.colore, v.anno),
-                             ("Volkswagen", "Golf", "1.6 TDI Highline", "Bianco Perla", 2015))
+                             ("Volkswagen", "Golf", "1.6 TDI Highline", "Bianco perla", 2015))  # 24/12/2026: finitura minuscola
         d = self.c.get("/api/versioni?marca=Volkswagen&modello=Golf&anno=2015").json
-        self.assertEqual((d["anno"], d["altre"], d["colori"]), (["1.6 TDI Highline"], [], ["Bianco Perla"]))
+        self.assertEqual((d["anno"], d["altre"], d["colori"]), (["1.6 TDI Highline"], [], ["Bianco perla"]))
         self.assertEqual(self.c.get("/api/versioni?marca=Volkswagen&modello=Golf&anno=2020").json["altre"], ["1.6 TDI Highline"])
         self.assertEqual(self.c.get("/api/formatta?campo=colore&testo=grigio NARDO").json["testo"], "Grigio Nardo")
         # un valore già presente scritto male non si ricopia: si corregge

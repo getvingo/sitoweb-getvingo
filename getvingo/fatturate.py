@@ -54,6 +54,9 @@ COLONNE = {
     "cv": ("cv", "cavalli", "potenzacv", "potenza", "hp", "potenzafiscale"),
     "kw": ("kw", "potenzakw", "kilowatt"),
     "cilindrata": ("cilindrata", "cc", "cilindratacc", "cm3"),
+    # 24/12/2026, richieste dell'utente: Linea (normale = nuovo, km 0 o demo = Km 0) e Data ritiro (= in stock dal)
+    "linea": ("linea", "lineaveicolo", "tipolinea", "lineavendita"),
+    "ritirato_il": ("dataritiro", "dataentrata", "dataingresso", "dataarrivo"),
     "fattura": ("numerofattura", "nfattura", "nrfattura", "fattura", "numerodocumento", "ndocumento", "ndoc"),
 }
 # 23/12/2026: niente anno tra gli obbligatori (il gestionale non ha l'anno modello: si prende dalla data di
@@ -174,6 +177,30 @@ def condizione_di(testo):
     return ""
 
 
+def km0_di(testo):
+    """24/12/2026, richiesta dell'utente: la colonna Linea dice se il veicolo nuovo è un Km 0 (anche «demo»)."""
+    t = _chiave(testo)
+    return bool(t) and ("km0" in t or "kmzero" in t or "chilometrizero" in t or t.startswith("demo")
+                        or t.startswith("dimostrativ"))
+
+
+# 24/12/2026, richiesta dell'utente: moto e bici non entrano mai (Getvingo è per auto e veicoli commerciali)
+_TIPI_MOTO = ("moto", "motociclo", "motocicli", "motoveicolo", "ciclomotore", "scooter", "quad", "bici", "bicicletta",
+              "biciclette", "ebike", "monopattino", "motorbike", "motorcycle")
+MARCHE_MOTO = {"ducati", "aprilia", "motoguzzi", "mvagusta", "harleydavidson", "kawasaki", "ktm", "benelli", "vespa",
+               "husqvarna", "royalenfield", "triumphmotorcycles", "betamotor", "malaguti", "fantic", "sym", "kymco",
+               "zontes", "voge", "cfmoto", "bimota", "moto morini", "swm", "gasgas", "yamaha"}
+
+
+def moto_o_bici(r, vin=""):
+    t = _chiave(r.get("tipologia"))
+    if t and any(t.startswith(_chiave(x)) for x in _TIPI_MOTO):
+        return True
+    if _chiave(r.get("marca")) in {_chiave(m) for m in MARCHE_MOTO}:
+        return True
+    return bool(vin) and vin_mod.decodifica(vin).get("tipologia") == "moto"
+
+
 def tipologia_di(testo):
     t = _chiave(testo)
     if not t:
@@ -273,7 +300,8 @@ def viaggiante(r):
 
 def prepara(righe, sedi, scelte=None):
     """Anteprima: per ogni riga cosa succederà. Non scrive niente nel database.
-    esito: "entra" (nuovo, va in Da localizzare), "scegli" (nuovo, ubicazione da scegliere), "gia" (già in Getvingo:
+    esito: "entra" (nuovo, in stock nella sua sede con la posizione da aggiornare, o in arrivo), "moto" (moto o bici,
+    non entrano mai), "scegli" (nuovo, ubicazione da scegliere), "gia" (già in Getvingo:
     resta com'è, 23/12/2026 scelta dell'utente), "salta" (con il motivo).
     scelte = {chiave_ubicazione: sede_id} decise nell'anteprima per le ubicazioni che Getvingo non riconosce."""
     scelte = scelte or {}
@@ -291,6 +319,9 @@ def prepara(righe, sedi, scelte=None):
             if len(vin) < TELAIO_MINIMO or "rottam" in _chiave(r.get("ritiro")):
                 continue
             uscita.append(voce)
+            if moto_o_bici(r, vin):  # 24/12/2026: si contano soltanto, non compaiono tra i veicoli
+                voce["esito"] = "moto"
+                continue
             if not vin_mod.valido(vin):
                 voce["esito"], voce["motivo"] = "salta", f"telaio non valido «{r.get('vin', '')}»"
                 continue
@@ -311,12 +342,18 @@ def prepara(righe, sedi, scelte=None):
                 continue
             dati = _dati(r, None, condizione_del_file(r))
             voce["parti"] = dati.pop("_parti")
+            voce["nuovo_modello"] = dati.pop("_nuovo", "")
+            ritirato = data_di(r.get("ritirato_il"))
+            voce["in_stock_dal"] = ritirato.isoformat() if ritirato and ritirato <= adesso().date() else ""
             # 24/12/2026: com'era scritto nel file, per l'anteprima della singola anagrafica
             voce["dal_file"] = {k: r.get(k, "") for k in ("marca", "modello", "versione", "colore", "alimentazione",
-                                                           "tipologia", "km", "cv", "kw", "cilindrata") if r.get(k)}
+                                                           "tipologia", "km", "cv", "kw", "cilindrata", "linea")
+                             if r.get(k)}
             voce["dati"] = dati
             # 12/12/2026: marca e modello devono esistere (catalogo, auto già caricate o VIN)
-            errore = uniforma.controlla_marca_modello(dati["marca"], dati["modello"], vin, None)
+            # 24/12/2026: un modello (o una marca) mai visto si configura qui la prima volta, invece di restare fuori
+            errore = None if voce["nuovo_modello"] else uniforma.controlla_marca_modello(dati["marca"], dati["modello"],
+                                                                                         vin, None)
             if errore:
                 voce["esito"], voce["motivo"] = "salta", errore
                 continue
@@ -325,14 +362,15 @@ def prepara(righe, sedi, scelte=None):
             if viaggiante(r):
                 voce["attesa"] = "arrivo"
                 continue
-            piazzale = piazzale_da_indirizzo(voce["ubicazione"], sedi)
-            if piazzale is not None:  # 24/12/2026: in stock subito in quel piazzale, posizione da aggiornare
-                voce["attesa"], voce["diretto"] = "", True
-                voce["sede"], voce["sede_id"] = piazzale.nome, piazzale.id
-                continue
-            voce["attesa"] = "localizzare"
-            sede = (sede_di(voce["ubicazione"], sedi) if voce["ubicazione"]
-                    else (sedi[0] if len(sedi) == 1 else None))
+            # 24/12/2026, richiesta dell'utente: ogni veicolo importato per la prima volta entra subito in stock
+            # nella sua sede con la posizione da aggiornare, che l'ubicazione del file sia l'indirizzo di un piazzale,
+            # il nome di una sede o una sede scelta qui; la posizione vera arriva col primo tocco o la foto del telaio
+            voce["attesa"], voce["diretto"] = "", True
+            sede = piazzale_da_indirizzo(voce["ubicazione"], sedi)
+            voce["dall_indirizzo"] = sede is not None
+            if sede is None:
+                sede = (sede_di(voce["ubicazione"], sedi) if voce["ubicazione"]
+                        else (sedi[0] if len(sedi) == 1 else None))
             voce["chiave_ubic"] = chiave_ubicazione(voce["ubicazione"])
             if sede is None and str(scelte.get(voce["chiave_ubic"], "")).isdigit():
                 sede = per_id.get(int(scelte[voce["chiave_ubic"]]))
@@ -380,9 +418,16 @@ def _dati(r, esistente, condizione_base):
     # 23/12/2026, richiesta dell'utente: marca e modello scritti in modo un po' diverso dal nome noto si accettano
     # con la formula fissa di uniforma (le parole in più del modello vanno nell'allestimento, che perde marca e
     # modello ripetuti all'inizio)
+    nuovo = ""
     if base is None:
-        v.marca = uniforma.marca_base(v.marca) or v.marca
+        marca_nota = uniforma.marca_base(v.marca)
+        if not marca_nota and v.marca:
+            nuovo = "marca"
+        v.marca = marca_nota or v.marca
         modello, resto = uniforma.modello_base(v.marca, v.modello, v.versione)
+        if not modello and v.modello:  # 24/12/2026: modello mai visto, configurato adesso
+            modello, resto = uniforma.modello_nuovo(v.modello, v.marca)
+            nuovo = nuovo or "modello"
         if modello:
             versione = uniforma.allestimento_pulito(v.versione, v.marca, v.modello)
             versione = uniforma.allestimento_pulito(versione, v.marca, modello)
@@ -403,13 +448,16 @@ def _dati(r, esistente, condizione_base):
     v.tipologia = tip or (base.tipologia if base else "") or ""
     v.targa = "".join(ch for ch in (r.get("targa") or "").upper() if ch.isalnum())[:12] or (base.targa if base else "") or ""
     v.condizione = condizione_di(r.get("condizione")) or (base.condizione if base else "") or condizione_base
-    v.km = km_di(r.get("km")) if v.condizione in Veicolo.CON_KM else None
+    v.km0 = v.condizione == "nuovo" and km0_di(r.get("linea"))
+    v.km = km_di(r.get("km")) if v.condizione in Veicolo.CON_KM or v.km0 else None
     if v.km is None and base is not None and v.condizione in Veicolo.CON_KM:
         v.km = base.km
     vin_mod.completa(v, tipologia=not v.tipologia)
     uniforma.auto(v)
     dati = {k: getattr(v, k) for k in ("marca", "modello", "versione", "colore", "anno", "alimentazione",
-                                       "tipologia", "targa", "condizione", "km")}
+                                       "tipologia", "targa", "condizione", "km", "km0")}
+    dati["km0"] = bool(dati["km0"])
+    dati["_nuovo"] = nuovo
     dati["tipologia"] = dati["tipologia"] or "vettura"
     dati["immatricolata_il"] = imm.isoformat() if imm else ""
     dati["_parti"] = parti_versione if dati["versione"] else []  # solo per l'anteprima, mai salvato
@@ -464,11 +512,68 @@ def leggi_anteprima(codice):
         return None
 
 
+# --- archivio delle importazioni (24/12/2026) -------------------------------------------------------------------
+
+def _nome_sicuro(nome):
+    base = os.path.basename(nome or "file")
+    return re.sub(r"[^A-Za-z0-9._-]+", "_", base)[-80:] or "file"
+
+
+def file_in_attesa(tipo, nome, dati):
+    """Il file caricato resta accanto all'anteprima finché non si importa (poi va nell'archivio)."""
+    tmp = f"{g.org_id}-{secrets.token_hex(8)}-{tipo}-{_nome_sicuro(nome)}"
+    with open(os.path.join(_cartella(), tmp), "wb") as f:
+        f.write(dati)
+    return {"tipo": tipo, "nome": nome, "tmp": tmp, "byte": len(dati)}
+
+
+def cartella_archivio():
+    c = os.path.join(current_app.instance_path, "archivio-importazioni", str(g.org_id))
+    os.makedirs(c, exist_ok=True)
+    return c
+
+
+def archivia(salvato, utente, voci, consegnati, solo=False):
+    """Una riga d'archivio per l'importazione appena fatta. I file si copiano una volta sola: le conferme successive
+    della stessa anteprima (veicoli importati uno alla volta) puntano alla stessa copia."""
+    from .models import ImportazioneGestionale
+    import shutil
+    file = []
+    for f in salvato.get("file") or []:
+        if not f.get("percorso") and f.get("tmp"):
+            sorgente = os.path.join(_cartella(), f["tmp"])
+            if os.path.exists(sorgente):
+                nome = f"{adesso():%Y%m%d-%H%M%S}-{secrets.token_hex(4)}-{_nome_sicuro(f['nome'])}"
+                shutil.copyfile(sorgente, os.path.join(cartella_archivio(), nome))
+                f["percorso"] = nome
+        file.append({k: f.get(k) for k in ("tipo", "nome", "percorso", "byte")})
+    veicoli = [{"id": v.get("id"), "vin": v["vin"], "nome": f"{v['dati'].get('marca', '')} {v['dati'].get('modello', '')}".strip(),
+                "come": "importato"} for v in voci if v.get("nuovo")]
+    veicoli += [{"id": v.id, "vin": v.vin, "nome": v.descrizione, "come": "consegnato"} for v in consegnati]
+    voce = ImportazioneGestionale(utente_id=utente.id if utente else None,
+                                  utente_nome=(utente.nome if utente else "") or "", file=json.dumps(file),
+                                  veicoli=json.dumps(veicoli), importati=sum(1 for v in voci if v.get("nuovo")),
+                                  consegnati=len(consegnati), solo=solo)
+    db.session.add(voce)
+    return voce
+
+
+def file_archiviato(voce, tipo):
+    """(percorso sul disco, nome del file) di un file dell'archivio, o None."""
+    for f in voce.elenco_file:
+        if f.get("tipo") == tipo and f.get("percorso"):
+            p = os.path.join(cartella_archivio(), os.path.basename(f["percorso"]))
+            if os.path.exists(p):
+                return p, f.get("nome") or f["percorso"]
+    return None
+
+
 # --- salvataggio --------------------------------------------------------------------------------------------------
 
 def applica(righe, sedi, utente, scelte=None, consegne=None, scelti=None):
     """Carica le righe dell'anteprima, ricontrollate da capo (nel frattempo qualcuno può aver caricato un veicolo).
-    I veicoli nuovi vanno in "Da localizzare" (o "In arrivo dal costruttore") con il codice adesivo digitale e
+    I veicoli nuovi vanno in stock nella loro sede con la posizione da aggiornare (24/12/2026; i viaggianti "In arrivo
+    dal costruttore") con il codice adesivo digitale e
     l'impronta; entrano in stock alla prima posizione (servizi.localizza).
     consegne = {veicolo_id: date}: i veicoli che il file non ha più, segnati consegnati in quel giorno.
     scelti = telai spuntati nell'anteprima (23/12/2026): gli altri non si importano; None = tutti.
@@ -476,7 +581,7 @@ def applica(righe, sedi, utente, scelte=None, consegne=None, scelti=None):
     from datetime import datetime
     from . import adesivi_digitali, servizi
     voci = prepara(righe, sedi, scelte)
-    conta = {"entra": 0, "scegli": 0, "gia": 0, "salta": 0, "escluso": 0}
+    conta = {"entra": 0, "scegli": 0, "gia": 0, "salta": 0, "escluso": 0, "moto": 0}
     for voce in voci:
         if scelti is not None and voce["esito"] in ("entra", "scegli") and voce["vin"] not in scelti:
             voce["esito"] = "escluso"
@@ -494,7 +599,9 @@ def applica(righe, sedi, utente, scelte=None, consegne=None, scelti=None):
         v.immatricolata_il = date.fromisoformat(imm) if imm else None
         v.stato, v.consegnato_at, v.sede_id, v.attesa = "in_sede", None, voce["sede_id"], voce["attesa"]
         v.posizione_da_aggiornare = bool(voce.get("diretto"))
-        v.creato_at = adesso()  # diventa l'ingresso vero alla prima posizione (servizi.localizza)
+        # 24/12/2026, richiesta dell'utente: in stock dal giorno del ritiro scritto nel file (colonna Data Ritiro)
+        dal = voce.get("in_stock_dal")
+        v.creato_at = datetime.combine(date.fromisoformat(dal), datetime.min.time()).replace(hour=12) if dal else adesso()
         servizi.registra_evento(v, "fatturata", utente, None, None)
         adesivi_digitali.assegna(v, utente)  # 21/12/2026: NFC digitale, il codice adesivo subito
         voce["nuovo"] = True

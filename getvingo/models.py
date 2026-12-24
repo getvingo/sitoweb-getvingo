@@ -501,6 +501,8 @@ class Veicolo(PerOrganizzazione, db.Model):
     tipologia = db.Column(db.String(20), nullable=False, default="vettura")
     condizione = db.Column(db.String(10), default="")  # nuovo / usato / importato: scelto all'ingresso in stock
     km = db.Column(db.Integer)  # chilometri, obbligatori per usate e importate (23/11/2026)
+    # 24/12/2026, richiesta dell'utente: veicolo nuovo Km 0 (anche "demo"), dalla colonna Linea del gestionale
+    km0 = db.Column(db.Boolean, default=False)
     immatricolata_il = db.Column(db.Date)  # 23/12/2026: data di immatricolazione (dal file del gestionale o a mano)
     # 23/12/2026, richiesta dell'utente: veicolo caricato dal file del gestionale e non ancora visto da nessuno.
     # "arrivo" = viaggiante, in arrivo dal costruttore; "localizzare" = in una sede secondo il gestionale.
@@ -1233,6 +1235,39 @@ class Azione(PerOrganizzazione, db.Model):
 # 18/12/2026 sera, scelta dell'utente: tolte dal codice le nuove idee. Le loro tabelle (riepilogo_giornata, inventario,
 # verbale_consegna, cornice_vin, lettura_cornice, ingresso_ddt) restano nel database senza modello: si tolgono a
 # parte. Finché ci sono, svuota.TABELLE_ORFANE ne cancella le righe della concessionaria che si svuota.
+
+
+class ImportazioneGestionale(PerOrganizzazione, db.Model):
+    """24/12/2026, richiesta dell'utente: archivio delle importazioni dal gestionale. Ogni conferma (anche di un veicolo
+    solo) lascia una riga con data, ora, chi l'ha fatta, i file caricati (copia fissa nella cartella dei dati) e i
+    veicoli entrati o segnati consegnati."""
+    id = db.Column(db.Integer, primary_key=True)
+    at = db.Column(db.DateTime, nullable=False, default=adesso, index=True)
+    utente_id = db.Column(db.Integer, db.ForeignKey("utente.id"))
+    utente_nome = db.Column(db.String(200), default="")  # copia fissa: resta anche se l'account viene eliminato
+    file = db.Column(db.Text, default="[]")  # JSON [{"tipo", "nome", "percorso", "byte"}]
+    veicoli = db.Column(db.Text, default="[]")  # JSON [{"id", "vin", "nome", "come"}]: come = importato · consegnato
+    importati = db.Column(db.Integer, default=0)
+    consegnati = db.Column(db.Integer, default=0)
+    solo = db.Column(db.Boolean, default=False)  # "Importa" di un singolo veicolo
+
+    utente = db.relationship("Utente")
+
+    @property
+    def elenco_file(self):
+        import json
+        try:
+            return json.loads(self.file or "[]")
+        except ValueError:
+            return []
+
+    @property
+    def elenco_veicoli(self):
+        import json
+        try:
+            return json.loads(self.veicoli or "[]")
+        except ValueError:
+            return []
 
 
 class Evento(PerOrganizzazione, db.Model):

@@ -27,7 +27,14 @@ MARCHE = {m.lower(): m for m in WMI.values()}
 MARCHE.update({"vw": "Volkswagen", "mercedes": "Mercedes-Benz", "mercedes benz": "Mercedes-Benz",
                "alfa": "Alfa Romeo", "alfaromeo": "Alfa Romeo", "land rover": "Land Rover", "landrover": "Land Rover",
                "mini": "Mini", "ds": "DS", "mg": "MG", "byd": "BYD", "kia": "Kia", "seat": "Seat", "cupra": "Cupra",
-               "skoda": "Škoda", "citroen": "Citroën"})  # come nell'elenco dei costruttori (vin.WMI)
+               "skoda": "Škoda", "citroen": "Citroën",
+               # 24/12/2026: marche arrivate dal gestionale che Getvingo non conosceva
+               "ssangyong": "SsangYong", "kgm": "KGM", "great wall": "Great Wall", "greatwall": "Great Wall",
+               "maxus": "Maxus", "omoda": "Omoda", "jaecoo": "Jaecoo", "leapmotor": "Leapmotor", "dr": "DR",
+               "evo": "EVO", "xev": "XEV", "lynk & co": "Lynk & Co", "polestar": "Polestar", "chevrolet": "Chevrolet",
+               "chrysler": "Chrysler", "dodge": "Dodge", "infiniti": "Infiniti", "isuzu": "Isuzu", "lada": "Lada",
+               "rover": "Rover", "saab": "Saab", "daihatsu": "Daihatsu", "daewoo": "Daewoo", "piaggio": "Piaggio",
+               "aixam": "Aixam", "ligier": "Ligier", "microcar": "Microcar", "mahindra": "Mahindra", "tata": "Tata"})  # come nell'elenco dei costruttori (vin.WMI)
 SIGLE = {"gti", "gtd", "gte", "gt", "tdi", "tsi", "tfsi", "dci", "hdi", "crdi", "jtd", "suv", "amg", "rs", "st",
          "cng", "lpg", "gpl", "phev", "hev", "mhev", "bev", "ev", "awd", "4wd", "fwd", "rwd", "bmw", "dsg", "cv", "kw", "dct", "cvt",
          "fhev", "gdi", "tgi", "hdi", "sw", "eat8", "eat6"}
@@ -75,8 +82,9 @@ def _colore(w):
 
 
 def formatta(testo, campo=None):
-    parola = _colore if campo == "colore" else _parola
-    return " ".join(parola(w) for w in (testo or "").split())
+    if campo == "colore":
+        return colore_comune(testo)  # 24/12/2026: una linea comune per i colori di tutte le marche
+    return " ".join(_parola(w) for w in (testo or "").split())
 
 
 def _gia_usato(campo, valore, escludi_id=None, **filtri):
@@ -708,3 +716,120 @@ def _scritto(w):
 
 _PAROLINE = {"LA", "LE", "IL", "LO", "GLI", "DI", "DA", "DEL", "DELLA", "CON", "PER", "BY", "THE", "OF", "AND", "ONE",
              "TOP", "PRO", "MAX", "ACE", "SKY", "GO"}
+
+
+# ---------------------------------------------------------------- modello mai visto (24/12/2026)
+# Richiesta dell'utente: un modello che Getvingo non conosce ancora si configura la prima volta che arriva dal file
+# del gestionale, invece di lasciare fuori il veicolo. Si tengono le parole del nome e si tolgono anno e generazione:
+# «Pandina III 2024 Cross» → Pandina (avanza «Cross», che va nell'allestimento), «Ka III» → Ka, «Cherokee V 2014» →
+# Cherokee, «NV400 35 FWD E5 2014» → NV400, «Mini IV F54-F55-F56-F57» → Mini. Dal veicolo dopo è un modello noto.
+_ROMANI = {"i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"}
+_ANNO = re.compile(r"^(19|20)\d{2}$")
+_CODICI_TELAIO = re.compile(r"^[a-z]\d{2}(-[a-z]\d{2})+$", re.I)  # F54-F55-F56-F57
+
+
+def modello_nuovo(testo, marca=""):
+    """(modello scritto bene, parole che avanzano) per un modello che Getvingo non conosce. La marca ripetuta davanti
+    si toglie («Omoda 5» di Omoda → 5); un numero dopo il nome resta se è una cifra sola («Deliver 9»), mentre dopo
+    un nome con cifre o di più cifre è già allestimento («NV400 35»)."""
+    parole = _parole(testo)
+    if marca and len(parole) > 1 and chiave(parole[0]) == chiave(marca):
+        parole = parole[1:]
+    nome, resto, fermo = [], [], False
+    for p in parole:
+        k = p.lower().strip(".")
+        generazione = k in _ROMANI or bool(_ANNO.match(k)) or bool(_CODICI_TELAIO.match(k))
+        numero = k.isdigit() and (len(k) > 1 or any(c.isdigit() for c in "".join(nome)))
+        if nome and (generazione or numero):
+            fermo = True
+        if generazione:
+            continue
+        (resto if fermo else nome).append(p)
+    if not nome and marca:  # «Mini IV F54…» di Mini: senza la marca non resta niente, quindi il modello è la marca
+        return modello_nuovo(testo)
+    return formatta(" ".join(nome)), resto
+
+
+# ---------------------------------------------------------------- linea comune dei colori (24/12/2026)
+# Richiesta dell'utente: i colori di tutte le marche si scrivono con la stessa linea, comunque li scriva il
+# gestionale: prima il colore di base in italiano, poi il nome del colore, poi la finitura, poi il tetto.
+# «STONE GREY MATELLIC» → «Grigio Stone metallizzato», «NERO MET» → «Nero metallizzato», «ALPINE WHITE TETTO NERO» →
+# «Bianco Alpine con tetto nero», «JAZZ BLUE PEARL COAT» → «Blu Jazz perla», «Vernice Blu Lancia» → «Blu Lancia».
+# Senza un colore di base riconosciuto il nome resta com'è (solo finitura scritta per esteso e in fondo).
+BASI_COLORE = {
+    "bianco": "Bianco", "bianca": "Bianco", "white": "Bianco", "blanc": "Bianco", "weiss": "Bianco",
+    "nero": "Nero", "nera": "Nero", "black": "Nero", "noir": "Nero", "schwarz": "Nero",
+    "grigio": "Grigio", "grigia": "Grigio", "grey": "Grigio", "gray": "Grigio", "gris": "Grigio", "grau": "Grigio",
+    "argento": "Argento", "silver": "Argento", "blu": "Blu", "blue": "Blu", "bleu": "Blu", "azzurro": "Azzurro",
+    "rosso": "Rosso", "rossa": "Rosso", "red": "Rosso", "rouge": "Rosso", "verde": "Verde", "green": "Verde",
+    "giallo": "Giallo", "yellow": "Giallo", "arancio": "Arancione", "arancione": "Arancione", "orange": "Arancione",
+    "marrone": "Marrone", "brown": "Marrone", "beige": "Beige", "bronzo": "Bronzo", "bronze": "Bronzo",
+    "oro": "Oro", "gold": "Oro", "viola": "Viola", "purple": "Viola", "bordeaux": "Bordeaux", "bordo": "Bordeaux",
+    "avorio": "Avorio", "ivory": "Avorio",
+}
+FINITURE_COLORE = {
+    "met": "metallizzato", "metal": "metallizzato", "metallic": "metallizzato", "metallizzato": "metallizzato",
+    "metallizzata": "metallizzato", "metallizato": "metallizzato", "metalizzato": "metallizzato",
+    "metallizzati": "metallizzato", "matellic": "metallizzato", "metalic": "metallizzato", "metallico": "metallizzato",
+    "metallica": "metallizzato", "pastello": "pastello", "pastel": "pastello", "solid": "pastello",
+    "perla": "perla", "pearl": "perla", "perlato": "perla", "perlata": "perla", "perlescente": "perla",
+    "opaco": "opaco", "opaca": "opaco", "matt": "opaco", "matte": "opaco",
+}
+_RUMORE_COLORE = {"vernice", "colore", "col", "tinta", "carrozzeria"}
+_PAROLINE_COLORE = {"di", "del", "della", "dello", "e", "la", "il", "lo", "de", "du", "of", "the"}
+
+
+def _parola_colore(w):
+    if w.lower() in _PAROLINE_COLORE:
+        return w.lower()
+    if w.lower() in SIGLE:  # BMW Individual
+        return w.upper()
+    return "-".join(p[:1].upper() + p[1:].lower() for p in w.split("-"))
+
+
+def _base_colore(w):
+    k = chiave(w)
+    if k in BASI_COLORE:
+        return BASI_COLORE[k]
+    if len(k) >= 7 and k[1:] in BASI_COLORE:  # una lettera in più davanti: «BARANCIONE», «GARANCIO»
+        return BASI_COLORE[k[1:]]
+    return None
+
+
+def _un_colore(testo):
+    t = " ".join((testo or "").split())
+    t = re.sub(r"\bclear\s*-?\s*coat\b", " pastello ", t, flags=re.I)
+    t = re.sub(r"\bpearl\s*-?\s*coat\b", " perla ", t, flags=re.I)
+    tetto = ""
+    m = re.search(r"[\s-]*\b(?:con\s+)?(?:tetto|roof)\s+([a-zà-ü]+)", t, flags=re.I)
+    if m:
+        colore_tetto = _base_colore(m[1])
+        tetto = "con tetto " + (colore_tetto or m[1]).lower()
+        t = t[:m.start()] + " " + t[m.end():]
+    parole = [w for w in re.split(r"\s+", t) if chiave(w) and chiave(w) not in _RUMORE_COLORE]
+    if not any(_base_colore(w) for w in parole):  # senza colore di base l'ordine resta quello scritto
+        pezzi = [FINITURE_COLORE.get(chiave(w)) or _parola_colore(w.strip(".,")) for w in parole]
+        scritto = " ".join(pezzi + ([tetto] if tetto else []))
+        return scritto[:1].upper() + scritto[1:]
+    base, nome, finiture = None, [], []
+    for w in parole:
+        k = chiave(w)
+        if k in FINITURE_COLORE:
+            if FINITURE_COLORE[k] not in finiture:
+                finiture.append(FINITURE_COLORE[k])
+            continue
+        if base is None and _base_colore(w):
+            base = _base_colore(w)
+            continue
+        nome.append(w.strip(".,"))
+    pezzi = ([base] if base else []) + [_parola_colore(w) for w in nome if w] + finiture + ([tetto] if tetto else [])
+    scritto = " ".join(pezzi)
+    return scritto[:1].upper() + scritto[1:]
+
+
+def colore_comune(testo):
+    """Il colore con la linea comune a tutte le marche (vedi sopra). Due colori con «/» restano due."""
+    testo = " ".join((testo or "").split())
+    if not testo:
+        return testo
+    return " / ".join(x for x in (_un_colore(p) for p in testo.split("/")) if x)
