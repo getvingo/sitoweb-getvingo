@@ -1372,7 +1372,13 @@ def _dati_mappa(risultati):
                      # 16/12/2026, richiesta dell'utente: fumetto dell'auto come una piccola carta (logo, condizione,
                      # targa e telaio, stato col suo colore e luogo, avviso a parte, due pulsanti)
                      "logo": marchi.url(v.marca), "targa": v.targa or "", "vin8": v.vin[-8:],
-                     "cond": Veicolo.CONDIZIONI.get(v.condizione or "", ""),
+                     "cond": "Km 0" if v.condizione == "nuovo" and v.km0 else Veicolo.CONDIZIONI.get(v.condizione or "", ""),
+                     # 24/12/2026, richiesta dell'utente: anteprima meno fitta, con i dati principali in griglia
+                     "cond_tipo": "km0" if v.condizione == "nuovo" and v.km0 else (v.condizione or ""),
+                     "versione": v.versione or "", "colore": v.colore or "", "alim": v.alimentazione or "",
+                     "immatricolato": v.immatricolata_il.strftime("%m/%Y") if v.immatricolata_il else "",
+                     "km": f"{v.km:,} km".replace(",", ".") if v.km and (v.condizione != "nuovo" or v.km0) else "",
+                     "adesivo": v.tag.codice if v.tag else "",
                      "luogo": v.sede.nome if v.stato == "in_sede" and v.sede is not None else "",
                      "nota": ("Spostata senza DDT: è sull'ultima posizione regolare, da regolarizzare" if fuori else
                               "Importato dal gestionale in questo piazzale: posizione da aggiornare"

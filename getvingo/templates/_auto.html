@@ -15,7 +15,11 @@
       <span>{{ v.versione or 'Versione non indicata' }}</span>
     </div>
     <div class="carta-auto-stato">{% if con_stato %}{{ badge_veicolo(v) }}{% endif %}
-      {% if modificabile %}<a class="btn piccolo modifica-auto" href="{{ url_for('main.modifica_auto', veicolo_id=v.id) }}">{{ i('matita', 's') }} Modifica dati</a>{% endif %}</div>
+      {# 24/12/2026, richiesta dell'utente: "Stampa l'adesivo" in alto accanto a "Modifica dati", non più dentro il dato #}
+      {% if modificabile or (v.tag and g.utente.interno and v.stato != 'consegnato') %}<div class="carta-auto-azioni">
+        {% if v.tag and g.utente.interno and v.stato != 'consegnato' %}<a class="btn piccolo modifica-auto" href="{{ url_for('main.stampa_adesivi', veicolo=v.id) }}" target="_blank" rel="noopener">{{ i('qr', 's') }} Stampa l'adesivo</a>{% endif %}
+        {% if modificabile %}<a class="btn piccolo modifica-auto" href="{{ url_for('main.modifica_auto', veicolo_id=v.id) }}">{{ i('matita', 's') }} Modifica dati</a>{% endif %}
+      </div>{% endif %}</div>
     {# 15/11/2026: impronta del bene in alto a destra dell'intestazione (fondo scuro → nel riquadro chiaro) #}
     {% if v.impronta is not none %}<div class="testa-impronta">{{ v.impronta|impronta(72, riquadro=True, titolo='Impronta di questa auto') }}</div>{% endif %}
   </div>
@@ -23,11 +27,11 @@
     <div class="dato-telaio"><dt>Telaio</dt><dd>{{ v.vin|vin }}</dd></div>
     <div><dt>Targa</dt><dd>{% if v.targa %}<span class="targa">{{ v.targa }}</span>{% else %}<span class="tenue">Senza targa</span>{% endif %}</dd></div>
     <div><dt>Colore</dt><dd>{{ v.colore or '—' }}</dd></div>
-    <div><dt>{{ 'Alimentazione · anno' if v.alimentazione else 'Anno' }}</dt><dd>{% if v.alimentazione %}{{ v.alimentazione }}{% if v.anno %} · {{ v.anno }}{% endif %}{% else %}{{ v.anno or '—' }}{% endif %}</dd></div>
+    {# 24/12/2026, richiesta dell'utente: alimentazione e mese di immatricolazione (12/2026), non più l'anno #}
+    <div><dt>Alimentazione · immatricolazione</dt><dd class="dato-due"><span>{{ v.alimentazione or '—' }}</span>{% if v.immatricolata_il %}<span>{{ v.immatricolata_il.strftime('%m/%Y') }}</span>{% else %}<span class="tenue">non immatricolato</span>{% endif %}</dd></div>
     <div><dt>Condizione</dt><dd>{{ badge_condizione(v) or '—' }}{% if v.km is not none %}<span class="km-auto">{{ v.km_testo }}</span>{% endif %}</dd></div>
-    {% if v.immatricolata_il %}<div><dt>Immatricolato il</dt><dd>{{ v.immatricolata_il.strftime('%d/%m/%Y') }}</dd></div>{% endif %}
     {% if v.attesa and v.stato != 'consegnato' %}<div><dt>Stock</dt><dd><span class="badge predisposto">{{ v.ATTESE[v.attesa] }}</span> <span class="tenue">entra in stock alla prima posizione</span></dd></div>{% endif %}
-    <div><dt>Adesivo</dt><dd>{% if v.tag %}{{ i('nfc' if v.tag.origine != 'digitale' else 'qr', 's') }} {{ v.tag.codice }}{% if v.tag.origine == 'digitale' %} <span class="tenue">· digitale</span>{% endif %}{% if g.utente.interno and v.stato != 'consegnato' %} · <a href="{{ url_for('main.stampa_adesivi', veicolo=v.id) }}" target="_blank" rel="noopener">Stampa l'adesivo</a>{% endif %}{% else %}<span class="tenue">non abbinato</span>{% endif %}</dd></div>
+    <div><dt>Adesivo</dt><dd class="dato-adesivo">{% if v.tag %}{{ i('nfc' if v.tag.origine != 'digitale' else 'qr', 's') }}<span class="codice-adesivo">{{ v.tag.codice }}</span><span class="badge-adesivo">{{ 'digitale' if v.tag.origine == 'digitale' else 'NFC' }}</span>{% else %}<span class="tenue">non abbinato</span>{% endif %}</dd></div>
   </dl>
 </section>
 {% endmacro %}

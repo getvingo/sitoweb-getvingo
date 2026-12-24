@@ -211,6 +211,8 @@ def init_app(app):
         nomi = {"nuovo": "Nuovo", "usato": "Usato", "importato": "Importato"}  # 23/11/2026: anche Importato
         if c not in nomi:
             return ""
+        if c == "nuovo" and getattr(v, "km0", False):  # 24/12/2026: i Km 0 hanno il loro segno anche qui
+            return Markup('<span class="condizione km0">Km 0</span>')
         return Markup(f'<span class="condizione {c}">{nomi[c]}</span>')
     app.jinja_env.globals["condizione"] = condizione
 

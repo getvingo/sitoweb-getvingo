@@ -422,6 +422,24 @@ class TestLineaRitiroMotoModelliColori(TestCaricaFatturati):
         pagina = self.c.get("/stock").get_data(as_text=True)
         self.assertIn("Km 0", pagina)
 
+    def test_scheda_e_anteprima_in_stock(self):
+        """24/12/2026: alimentazione con il mese di immatricolazione, Stampa l'adesivo in testa, anteprima della mappa."""
+        testo, codice = self.anteprima()
+        self.c.post("/stock/fatturati", data={"azione": "conferma", "codice": codice})
+        with self.app.app_context():
+            v = Veicolo.query.filter_by(vin="WVWZZZ1KZAW000123").one()
+            v.immatricolata_il = date(2026, 12, 3)
+            db.session.commit()
+            vid = v.id
+        scheda = self.c.get(f"/veicolo/{vid}").get_data(as_text=True)
+        self.assertIn("Alimentazione · immatricolazione", scheda)
+        self.assertIn("12/2026", scheda)
+        self.assertIn('class="carta-auto-azioni"', scheda)
+        self.assertNotIn("Immatricolato il", scheda)
+        pagina = self.c.get("/stock").get_data(as_text=True)
+        self.assertIn('"cond": "Km 0"', pagina)
+        self.assertIn('"immatricolato": "12/2026"', pagina)
+
     def test_importa_solo_un_veicolo_e_l_anteprima_resta(self):
         testo, codice = self.anteprima()
         r = self.c.post("/stock/fatturati", data={"azione": "conferma", "codice": codice, "con_spunte": "1",

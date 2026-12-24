@@ -50,18 +50,34 @@ window.GetvingoMappa = (function () {
   }
 
   // 16/12/2026, richiesta dell'utente: il fumetto dell'auto sulla mappa come una piccola carta
+  // 24/12/2026, richiesta dell'utente ("troppo accavallata e confusionaria"): nome e allestimento in testa, condizione
+  // e stato su una riga, poi i dati in una griglia a due colonne con l'etichetta sopra il valore
   function schedaAuto(a, colore) {
     function el(tag, cls, testo) { var e = document.createElement(tag); if (cls) e.className = cls; if (testo) e.textContent = testo; return e; }
     var d = el('div', 'mappa-auto');
     var testa = el('div', 'mappa-auto-testa');
     if (a.logo) { var img = el('img', 'mappa-auto-logo'); img.src = a.logo; img.alt = ''; testa.appendChild(img); }
     var nome = el('div', 'mappa-auto-nome'); nome.appendChild(el('b', '', a.titolo));
-    var dati = el('small', '', [a.cond, a.targa, '…' + a.vin8].filter(Boolean).join(' · ')); nome.appendChild(dati);
+    if (a.versione) nome.appendChild(el('small', '', a.versione));
     testa.appendChild(nome); d.appendChild(testa);
     var stato = el('div', 'mappa-auto-stato');
+    if (a.cond) stato.appendChild(el('span', 'mappa-auto-cond ' + (a.cond_tipo || ''), a.cond));
     var p = el('span', 'mappa-auto-pillola', a.stato); p.style.setProperty('--c', colore || '#00A86B'); stato.appendChild(p);
-    if (a.luogo) stato.appendChild(el('span', '', a.luogo));
+    if (a.luogo) stato.appendChild(el('span', 'mappa-auto-luogo', a.luogo));
     d.appendChild(stato);
+    var voci = [['Telaio', '…' + a.vin8, 'mono'], ['Targa', a.targa || 'Senza targa', a.targa ? '' : 'tenue']];
+    if (a.alim !== undefined) {
+      voci.push(['Alimentazione', a.alim || '—', a.alim ? '' : 'tenue']);
+      voci.push(['Immatricolazione', a.immatricolato || 'non immatricolato', a.immatricolato ? 'mono' : 'tenue']);
+      if (a.colore) voci.push(['Colore', a.colore, '']);
+      if (a.km) voci.push(['Km', a.km, '']);
+      if (a.adesivo) voci.push(['Adesivo', a.adesivo, 'mono']);
+    }
+    var dl = el('dl', 'mappa-auto-dati');
+    voci.forEach(function (v) {
+      var c = el('div'); c.appendChild(el('dt', '', v[0])); c.appendChild(el('dd', v[2], v[1])); dl.appendChild(c);
+    });
+    d.appendChild(dl);
     if (a.nota) d.appendChild(el('p', 'mappa-auto-nota', a.nota));
     var az = el('div', 'mappa-auto-azioni');
     var apri = el('a', 'btn piccolo primario', 'Apri'); apri.href = a.url; az.appendChild(apri);
