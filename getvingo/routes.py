@@ -1375,6 +1375,8 @@ def _dati_mappa(risultati):
                      "cond": Veicolo.CONDIZIONI.get(v.condizione or "", ""),
                      "luogo": v.sede.nome if v.stato == "in_sede" and v.sede is not None else "",
                      "nota": ("Spostata senza DDT: è sull'ultima posizione regolare, da regolarizzare" if fuori else
+                              "Importato dal gestionale in questo piazzale: posizione da aggiornare"
+                              if stimata and v.posizione_da_aggiornare else
                               "Posizione del luogo: il veicolo non ha ancora la sua" if stimata else "")})
     # tutti i piazzali con la posizione, anche vuoti, più i luoghi dove ci sono auto ferme
     luoghi = {v.sede for v in risultati if v.sede is not None and v.stato == "in_sede"}
@@ -2370,7 +2372,9 @@ def carica_fatturate():
         for marca in {v["dati"]["marca"] for v in voci if v.get("nuovo") and v["dati"].get("marca")}:
             marchi.assicura(marca)  # marca nuova: il logo si scarica da solo
         n = conta["entra"]
-        flash(f"{n} {'veicolo importato' if n == 1 else 'veicoli importati'} in Da localizzare"
+        subito = sum(1 for v in voci if v.get("nuovo") and v.get("diretto"))
+        flash(f"{n} {'veicolo importato' if n == 1 else 'veicoli importati'}"
+              + (f": {subito} già in stock nel loro piazzale, con la posizione da aggiornare" if subito else "")
               + (f", {len(consegnati)} segnati consegnati" if consegnati else "") + ".", "ok")
         return pagina(voci=voci, conta=conta, fatto=True, consegnati=consegnati)
     righe, colonne, nomi = [], {}, {}

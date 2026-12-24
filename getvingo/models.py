@@ -507,6 +507,10 @@ class Veicolo(PerOrganizzazione, db.Model):
     # Finché non ha la prima posizione (tocco, foto del telaio, QR) sta in "Da localizzare", non in stock e non conta
     # per la fee (servizi.localizza). Vuoto = veicolo normale.
     attesa = db.Column(db.String(12), default="")
+    # 24/12/2026, richiesta dell'utente: importato dal gestionale direttamente in un piazzale perché l'ubicazione del
+    # file è il suo indirizzo. È in stock lì, ma non ha ancora una posizione sua: si spegne al primo tocco, QR o foto
+    # del telaio (servizi.registra_evento).
+    posizione_da_aggiornare = db.Column(db.Boolean, default=False)
     stato = db.Column(db.String(20), nullable=False, default="in_sede")
     sede_id = db.Column(db.Integer, db.ForeignKey("sede.id"))
     # Ultima posizione nota (aggiornata a ogni tap e a ogni arrivo)

@@ -29,10 +29,13 @@ MARCHE.update({"vw": "Volkswagen", "mercedes": "Mercedes-Benz", "mercedes benz":
                "mini": "Mini", "ds": "DS", "mg": "MG", "byd": "BYD", "kia": "Kia", "seat": "Seat", "cupra": "Cupra",
                "skoda": "Škoda", "citroen": "Citroën"})  # come nell'elenco dei costruttori (vin.WMI)
 SIGLE = {"gti", "gtd", "gte", "gt", "tdi", "tsi", "tfsi", "dci", "hdi", "crdi", "jtd", "suv", "amg", "rs", "st",
-         "cng", "lpg", "gpl", "phev", "hev", "mhev", "bev", "ev", "awd", "4wd", "fwd", "rwd", "bmw", "dsg", "cv", "kw"}
+         "cng", "lpg", "gpl", "phev", "hev", "mhev", "bev", "ev", "awd", "4wd", "fwd", "rwd", "bmw", "dsg", "cv", "kw", "dct", "cvt",
+         "fhev", "gdi", "tgi", "hdi", "sw", "eat8", "eat6"}
 PAROLE_FISSE = {"e-tron": "e-tron", "etsi": "eTSI", "etfsi": "eTFSI", "ehybrid": "eHybrid", "e-hybrid": "e-Hybrid",
                 "xdrive": "xDrive", "sdrive": "sDrive", "4motion": "4Motion", "bluehdi": "BlueHDi", "puretech": "PureTech",
-                "ecoblue": "EcoBlue", "ecoboost": "EcoBoost", "multijet": "MultiJet", "tce": "TCe", "dci": "dCi"}
+                "ecoblue": "EcoBlue", "ecoboost": "EcoBoost", "multijet": "MultiJet", "tce": "TCe", "dci": "dCi",
+                "edct": "eDCT", "ecvt": "e-CVT", "kwh": "kWh", "plug-in": "Plug-in",
+                "porte": "porte", "posti": "posti"}
 
 
 def chiave(testo):
@@ -557,3 +560,151 @@ def allestimento_pulito(descrizione, marca, modello):
                 pezzi = pezzi[n:]
                 break
     return " ".join(pezzi)
+
+
+# ---------------------------------------------------------------- allestimento sempre nello stesso ordine
+# 24/12/2026, richiesta dell'utente: all'importazione dal gestionale l'allestimento si scrive per tutti i veicoli allo
+# stesso modo, comunque il file lo disponga nelle colonne: prima la motorizzazione (cilindrata e tipo di motore),
+# poi la versione, poi i cavalli, poi il resto (cambio, trazione, carrozzeria, porte…).
+# «JEEP AVENGER LA PRIMA 145CV 1.2 HYBRID EDCT» → «1.2 Hybrid La Prima 145cv eDCT».
+MOTORE = {
+    "hybrid", "ibrida", "ibrido", "phev", "hev", "mhev", "fhev", "bev", "ev", "elettrica", "elettrico", "electric",
+    "turbo", "tsi", "etsi", "tfsi", "etfsi", "tdi", "tgi", "tce", "dci", "hdi", "bluehdi", "puretech", "multijet",
+    "mjet", "jtd", "jtdm", "crdi", "gdi", "tgdi", "ecoboost", "ecoblue", "ehybrid", "etense", "epower", "etech",
+    "skyactiv", "skyactivg", "skyactivd", "skyactivx", "benzina", "diesel", "gasolio", "gpl", "metano", "cng", "lpg",
+    "bifuel", "firefly", "tjet", "gse", "vvt", "48v", "hybrid4", "4xe", "plugin", "plug", "mhybrid", "selfcharging",
+    "ecog", "etron", "erpower", "ibridaplugin", "vtec", "ivtec", "dynamicforce", "boosterjet", "smarthybrid",
+}
+MOTORE_DAVANTI = {"mild", "full", "plug", "plugin", "self"}  # valgono come motore solo davanti a un "hybrid"
+RESTO = {
+    # cambio
+    "dsg", "edct", "dct", "at", "mt", "aut", "automatico", "automatica", "automatic", "manuale", "cambio", "cvt",
+    "ecvt", "stronic", "steptronic", "tiptronic", "powershift", "eat6", "eat8", "at6", "at7", "at8", "at9", "6m",
+    "6mt", "7dct", "8at", "dualogic", "edc", "xtronic", "multitronic",
+    # trazione
+    "awd", "4wd", "fwd", "rwd", "4x4", "4x2", "4motion", "xdrive", "sdrive", "q4", "quattro", "all4", "4matic",
+    # carrozzeria e porte
+    "variant", "sportback", "sw", "sportwagon", "touring", "avant", "allspace", "cabrio", "cabriolet", "coupe",
+    "berlina", "wagon", "station", "hatchback", "5p", "3p", "4p", "2p", "porte", "5porte", "3porte", "van", "furgone",
+    "combi", "kombi", "crossback", "limousine", "spider", "roadster", "shootingbrake", "sportstourer", "tourer",
+}
+_CILINDRATA = re.compile(r"^(\d)[.,](\d{1,2})$")
+_CILINDRATA_ATTACCATA = re.compile(r"^(\d[.,]\d{1,2})([a-z].*)$", re.I)
+_CV = re.compile(r"^(\d{2,4})(cv|hp|ch|ps)$", re.I)
+_KW = re.compile(r"^(\d{2,3})kw$", re.I)
+_UNITA_CV = {"cv", "hp", "ch", "ps"}
+
+
+def _pezzi_allestimento(testo):
+    """Il testo diviso in parole, con le unità staccate riattaccate al numero («145 CV» → «145CV») e la cilindrata
+    staccata dal motore («1.5TSI» → «1.5», «TSI»)."""
+    grezzi = []
+    for w in re.split(r"[\s/()\[\];]+|,(?!\d)", testo or ""):
+        w = w.strip(" -+·.").strip()
+        if not w:
+            continue
+        m = _CILINDRATA_ATTACCATA.match(w)
+        grezzi += [m[1], m[2]] if m and not _CV.match(w) else [w]
+    pezzi, i = [], 0
+    while i < len(grezzi):
+        w, dopo = grezzi[i], (grezzi[i + 1] if i + 1 < len(grezzi) else "")
+        if w.isdigit() and dopo.lower() in _UNITA_CV | {"kw"}:
+            pezzi.append(w + dopo)
+            i += 2
+            continue
+        if w.isdigit() and dopo.lower() in ("porte", "posti"):
+            pezzi.append(f"{w} {dopo}")
+            i += 2
+            continue
+        pezzi.append(w)
+        i += 1
+    return pezzi
+
+
+def _tipo_pezzo(w, dopo=""):
+    k = chiave(w)
+    if _CILINDRATA.match(w):
+        return "cilindrata"
+    if _CV.match(w):
+        return "cv"
+    if _KW.match(w):
+        return "kw"
+    if k.endswith("kwh") and k[:-3].replace(".", "").isdigit():
+        return "motore"  # batteria delle elettriche: 54kWh
+    if k in MOTORE or (k.startswith("hybrid") and len(k) <= 8):
+        return "motore"
+    if k in MOTORE_DAVANTI and chiave(dopo) in ("hybrid", "ibrida", "ibrido", "in", "inhybrid"):
+        return "motore"
+    if k in ("in",) and chiave(dopo).startswith("hybrid"):
+        return "motore"  # «Plug in Hybrid»
+    if k in RESTO or re.fullmatch(r"my\d{2}", k) or re.fullmatch(r"\d (porte|posti)", w.lower()):
+        return "resto"
+    return "versione"
+
+
+def allestimento_ordinato(descrizione, resto_modello=(), cilindrata="", potenza="", potenza_kw="", con_parti=False):
+    """L'allestimento nell'ordine fisso: motorizzazione · versione · cavalli · resto.
+    descrizione = la descrizione del veicolo (già senza marca e modello); resto_modello = le parole del Modello del
+    file che non fanno parte del nome del modello («8 Variant» di «GOLF 8 VARIANT»): vanno nel resto, tranne
+    motore e cavalli. cilindrata (cc o litri), potenza (cv) e potenza_kw: colonne a parte del file, usate se la
+    descrizione non le dice già. Mai dati inventati: i kW diventano cavalli solo con la conversione esatta.
+    con_parti=True: anche [(motore|versione|cavalli|resto, testo)] per l'anteprima dell'importazione."""
+    parti = {"cilindrata": [], "motore": [], "versione": [], "cv": [], "kw": [], "resto": []}
+    visti = set()
+
+    def metti(pezzi, dal_modello):
+        for n, w in enumerate(pezzi):
+            tipo = _tipo_pezzo(w, pezzi[n + 1] if n + 1 < len(pezzi) else "")
+            k = chiave(w)
+            if k in visti and tipo != "versione":
+                continue  # lo stesso motore scritto sia nel modello sia nella descrizione
+            visti.add(k)
+            if dal_modello and tipo == "versione":
+                tipo = "resto"
+            parti[tipo].append(w.replace(",", ".") if tipo == "cilindrata" else w)
+
+    metti(_pezzi_allestimento(" ".join(resto_modello or [])), True)
+    metti(_pezzi_allestimento(descrizione), False)
+    if not parti["cilindrata"]:
+        c = (cilindrata or "").replace(",", ".").strip()
+        if re.fullmatch(r"\d{3,4}", c) and 600 <= int(c) <= 8000:
+            parti["cilindrata"].append(f"{round(int(c) / 1000, 1):.1f}")
+        elif re.fullmatch(r"\d\.\d{1,2}", c):
+            parti["cilindrata"].append(c)
+    cavalli = ""
+    if parti["cv"]:
+        cavalli = _CV.match(parti["cv"][0])[1]
+    else:
+        p = chiave(potenza)
+        kw = chiave(potenza_kw)
+        if p.endswith("kw"):
+            p, kw = "", kw or p[:-2]
+        p = re.sub(r"(cv|hp|ch|ps)$", "", p)
+        if p.isdigit() and 30 <= int(p) <= 2000:
+            cavalli = p
+        elif kw.endswith("kw"):
+            kw = kw[:-2]
+        if not cavalli and parti["kw"]:
+            kw = _KW.match(parti["kw"][0])[1]
+        if not cavalli and kw.isdigit() and 20 <= int(kw) <= 1500:
+            cavalli = str(round(int(kw) * 1.35962))
+    gruppi = (("motore", parti["cilindrata"][:1] + parti["motore"]), ("versione", parti["versione"]),
+              ("cavalli", [f"{cavalli}cv"] if cavalli else []), ("resto", parti["resto"]))
+    uscita = [(nome, formatta(" ".join(_scritto(w) for w in pezzi))) for nome, pezzi in gruppi if pezzi]
+    testo = " ".join(t for _, t in uscita)
+    return (testo, uscita) if con_parti else testo
+
+
+def _scritto(w):
+    m = re.fullmatch(r"(\d+(?:[.,]\d+)?)kwh", w, re.I)
+    if m:
+        return m[1] + "kWh"
+    if re.fullmatch(r"\d (porte|posti)", w, re.I):
+        return w.lower()
+    if w.upper() in _PAROLINE:
+        return w.lower()  # dal gestionale in maiuscolo: «LA PRIMA» → «La Prima», non «LA Prima»
+    return w
+
+
+_PAROLINE = {"LA", "LE", "IL", "LO", "GLI", "DI", "DA", "DEL", "DELLA", "CON", "PER", "BY", "THE", "OF", "AND", "ONE",
+             "TOP", "PRO", "MAX", "ACE", "SKY", "GO"}

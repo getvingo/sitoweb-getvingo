@@ -2830,35 +2830,156 @@ ol.timeline small { font-size: var(--fs-12); color: var(--ios-testo-2); }
 .cella-tratta .trk-luoghi b { font-weight: 500; }
 .cella-tratta .trk-luoghi .dx b { font-weight: 600; }
 
-/* 21/12/2026: Carica i veicoli fatturati (fatturati.html) — elenco a righe, esito a destra */
-.fatt-sintesi { display: grid; gap: var(--sp-2); margin-bottom: var(--sp-4); }
-.fatt-sintesi p { margin: 0; }
-.fatt-numeri { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); list-style: none; margin: 0; padding: 0; }
+/* 21/12/2026: Carica i veicoli dal gestionale (fatturati.html). 24/12/2026, richiesta dell'utente: ridisegnata — passi,
+   file a riquadri, regole in tre colonne, anteprima a numeri, righe con l'esito e il foglio dell'anagrafica */
+.fatt-passi { display: flex; flex-wrap: wrap; gap: var(--sp-2); list-style: none; margin: 0 0 var(--sp-6); padding: 0; }
+.fatt-passi li { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 36px; padding: 0 var(--sp-4) 0 var(--sp-1);
+  border-radius: var(--ios-r-pillola); background: var(--ios-riempimento-3); color: var(--ios-testo-2); font-size: var(--ios-t-sotto, 15px); font-weight: 600; }
+.fatt-passi li.ora { background: var(--ios-tinta-tenue); color: var(--ios-tinta); }
+.fatt-passi li.fatto { color: var(--ios-testo); }
+.fatt-passo-n { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--ios-superficie);
+  border: 1px solid var(--ios-separatore); font-size: 13px; }
+.fatt-passi li.ora .fatt-passo-n { background: var(--ios-tinta); border-color: var(--ios-tinta); color: #fff; }
+.fatt-passi li.fatto .fatt-passo-n { color: var(--ios-tinta); }
+.fatt-passo-n .icona { width: 14px; height: 14px; }
+:where([data-tema="scuro"]) .fatt-passi li.ora .fatt-passo-n { color: #000; }
+
+.fatt-carica { display: grid; gap: var(--sp-6); }
+.fatt-file-griglia { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--sp-4); }
+.fatt-file { display: grid; align-content: start; justify-items: start; gap: var(--sp-3); padding: var(--sp-6);
+  border: 1.5px dashed var(--ios-separatore-forte); border-radius: var(--ios-r-carta); background: var(--ios-superficie);
+  cursor: pointer; transition: border-color var(--ios-breve), background-color var(--ios-breve); }
+.fatt-file:hover, .fatt-file.sopra { border-color: var(--ios-tinta); background: var(--ios-tinta-tenue); }
+.fatt-file:focus-within { outline: 2px solid var(--ios-tinta); outline-offset: 2px; }
+.fatt-file.scelto { border-style: solid; border-color: var(--ios-tinta); box-shadow: 0 0 0 4px var(--ios-tinta-tenue); }
+.fatt-file input[type=file] { width: 1px; height: 1px; opacity: 0; overflow: hidden; margin: 0; padding: 0; border: 0; min-height: 0; }
+.fatt-file-icona { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--ios-r-comando);
+  background: var(--ios-tinta-tenue); color: var(--ios-tinta); }
+.fatt-file-testo { display: grid; gap: var(--sp-1); }
+.fatt-file-testo b { font-size: 17px; }
+.fatt-file-testo small, .fatt-file > small { font-size: 13px; color: var(--ios-testo-2); }
+.fatt-file-scegli { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 40px; padding: 0 var(--sp-4);
+  border-radius: var(--ios-r-comando); background: var(--ios-riempimento-3); font-weight: 600; overflow-wrap: anywhere; }
+.fatt-file-scegli u { color: var(--ios-tinta); text-decoration: none; }
+.fatt-file.scelto .fatt-file-scegli { background: var(--ios-tinta-tenue); color: var(--ios-tinta); }
+
+.fatt-come { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sp-4); }
+.fatt-come-voce { display: grid; align-content: start; gap: var(--sp-3); padding: var(--sp-5); border: 1px solid var(--ios-separatore);
+  border-radius: var(--ios-r-carta); background: var(--ios-superficie); }
+.fatt-come-voce h2 { display: flex; align-items: center; gap: var(--sp-2); margin: 0; font-size: 15px; }
+.fatt-come-voce h2 .icona { color: var(--ios-tinta); }
+.fatt-come-voce p { margin: 0; font-size: 13px; color: var(--ios-testo-2); }
+.fatt-regole { display: grid; gap: var(--sp-2); list-style: none; margin: 0; padding: 0; }
+.fatt-regole li { display: grid; gap: 2px; padding-top: var(--sp-2); border-top: 1px solid var(--ios-separatore); font-size: 13px; }
+.fatt-regole li:first-child { padding-top: 0; border-top: 0; }
+.fatt-regole span { color: var(--ios-testo-2); }
+
+/* allestimento in quattro parti: motorizzazione · versione · cavalli · altro */
+.fatt-parti { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.fatt-parte { display: grid; gap: 2px; padding: var(--sp-2) var(--sp-3); border-radius: var(--ios-r-comando);
+  background: var(--parte-tenue, var(--ios-riempimento-3)); border-left: 3px solid var(--parte, var(--ios-grigio)); }
+.fatt-parte b { font-size: 15px; }
+.fatt-parte small { font-size: 12px; color: var(--ios-testo-2); }
+.fatt-parte-motore { --parte: var(--st-viaggio); --parte-tenue: color-mix(in srgb, var(--st-viaggio) 10%, transparent); }
+.fatt-parte-versione { --parte: var(--ios-tinta); --parte-tenue: var(--ios-tinta-tenue); }
+.fatt-parte-cavalli { --parte: var(--st-lavoro); --parte-tenue: color-mix(in srgb, var(--st-lavoro) 12%, transparent); }
+
+.fatt-colonne { padding: var(--sp-4) var(--sp-5); border: 1px solid var(--ios-separatore); border-radius: var(--ios-r-carta); background: var(--ios-superficie); }
+.fatt-colonne > summary { cursor: pointer; font-weight: 600; min-height: 24px; }
+.fatt-colonne p { margin: var(--sp-3) 0; font-size: 13px; }
+.fatt-chip { display: flex; flex-wrap: wrap; gap: var(--sp-2); list-style: none; margin: 0; padding: 0; }
+.fatt-chip li { padding: var(--sp-1) var(--sp-3); border-radius: var(--ios-r-pillola); background: var(--ios-riempimento-3); font-size: 13px; }
+
+/* anteprima: file caricati, numeri, gruppi a righe */
+.fatt-file-nomi { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); margin: var(--sp-2) 0 0; font-size: 13px; color: var(--ios-testo-2); }
+.fatt-file-nomi span { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.fatt-numeri-griglia { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--sp-3); margin-bottom: var(--sp-6); }
+.fatt-num { display: grid; align-content: start; gap: 2px; padding: var(--sp-4); border: 1px solid var(--ios-separatore);
+  border-radius: var(--ios-r-carta); background: var(--ios-superficie); border-top: 3px solid var(--fase, var(--ios-separatore)); }
+.fatt-num b { font-size: 28px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.fatt-num span { font-weight: 600; }
+.fatt-num small { font-size: 12px; color: var(--ios-testo-2); }
+.fatt-num.principale { --fase: var(--ios-tinta); }
+.fatt-num.arancio { --fase: var(--ios-arancio); }
+.fatt-num.arancio b { color: var(--arancio-testo); }
+.fatt-num.grigio b { color: var(--ios-testo-2); }
+
 .fatt-manca { color: var(--arancio-testo); }
-.fatt-elenco { list-style: none; margin: 0 0 var(--sp-4); padding: 0; }
-.fatt-riga { display: grid; grid-template-columns: 72px minmax(0, 1fr) minmax(180px, 280px); gap: var(--sp-2) var(--sp-4);
-  align-items: start; padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--ios-separatore, rgba(60, 60, 67, .12)); }
-.fatt-riga:first-child { border-top: 0; }
-.fatt-auto, .fatt-esito { display: grid; gap: var(--sp-1); min-width: 0; }
-.fatt-esito { justify-items: start; }
-.fatt-esito small { font-size: 13px; }
-.fatt-salta .fatt-auto { opacity: .7; }
-/* 23/12/2026: gruppi dell'anteprima e spunta a sinistra per scegliere cosa importare */
-.fatt-gruppo { padding: 0; margin-bottom: var(--sp-4); }
-.fatt-gruppo .fatt-elenco { margin: 0; }
-.fatt-gruppo-testa, .fatt-ripiega > summary { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4);
-  border-bottom: 1px solid var(--ios-separatore, rgba(60, 60, 67, .12)); }
+.fatt-manca .icona { width: 12px; height: 12px; vertical-align: -1px; }
+.fatt-elenco { list-style: none; margin: 0; padding: 0; }
+.fatt-gruppo { padding: 0; margin-bottom: var(--sp-4); overflow: hidden; }
+.fatt-gruppo-testa, .fatt-ripiega > summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--ios-separatore); }
+.fatt-gruppo-nota { margin-left: auto; font-size: 13px; }
 .fatt-ripiega:not([open]) > summary { border-bottom: 0; }
-.fatt-ripiega > summary { cursor: pointer; }
+.fatt-ripiega > summary { cursor: pointer; list-style: none; justify-content: space-between; }
+.fatt-ripiega > summary::-webkit-details-marker { display: none; }
+.fatt-ripiega > summary .icona { transition: transform var(--ios-breve); color: var(--ios-testo-2); }
+.fatt-ripiega[open] > summary .icona { transform: rotate(90deg); }
 .fatt-gruppo h2 { margin: 0; font-size: 17px; }
-.fatt-spunta { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; margin: -8px 0; cursor: pointer; }
-.fatt-spunta input { width: 20px; height: 20px; accent-color: var(--primario); margin: 0; cursor: pointer; }
-.fatt-riga.con-spunta { grid-template-columns: 40px 72px minmax(0, 1fr) minmax(180px, 280px); }
-.fatt-riga.fatt-spenta .fatt-auto, .fatt-riga.fatt-spenta .fatt-esito, .fatt-escluso .fatt-auto { opacity: .5; }
+
+.fatt-riga { display: grid; grid-template-columns: 40px minmax(0, 1fr) minmax(200px, 300px); gap: var(--sp-2) var(--sp-4);
+  align-items: center; padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--ios-separatore); }
+.fatt-riga:first-child { border-top: 0; }
+.fatt-riga.con-spunta { grid-template-columns: 40px 40px minmax(0, 1fr) minmax(200px, 300px); }
+.fatt-riga.con-anteprima { grid-template-columns: 40px minmax(0, 1fr) minmax(200px, 300px) auto; }
+.fatt-riga.con-spunta.con-anteprima { grid-template-columns: 40px 40px minmax(0, 1fr) minmax(200px, 300px) auto; }
+.fatt-riga > .logo-marca { width: 40px; height: 40px; }
+.fatt-auto, .fatt-esito { display: grid; gap: 2px; min-width: 0; }
+.fatt-versione { font-size: 13px; color: var(--ios-testo-2); overflow-wrap: anywhere; }
+.fatt-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); margin-top: var(--sp-1); font-size: 12px; color: var(--ios-testo-2); }
+.fatt-meta .badge { margin: 0; }
+.fatt-esito { justify-items: start; }
+.fatt-esito small { font-size: 13px; color: var(--ios-testo-2); }
+.fatt-esito .fatt-manca { color: var(--arancio-testo); }
+.fatt-dest { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
+.fatt-dest small .icona { width: 12px; height: 12px; vertical-align: -1px; }
+.fatt-apri { gap: var(--sp-1); }
+.fatt-salta .fatt-auto { opacity: .7; }
+.fatt-spunta { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; cursor: pointer; }
+.fatt-spunta input { width: 20px; height: 20px; accent-color: var(--ios-tinta); margin: 0; cursor: pointer; }
+.fatt-riga.fatt-spenta > :not(.fatt-spunta):not(.fatt-apri), .fatt-escluso .fatt-auto { opacity: .5; }
+.fatt-fuori .fatt-esito .campo { margin: 0; }
+.fatt-piede { position: sticky; bottom: 0; z-index: 2; padding: var(--sp-3) 0; background: var(--ios-superficie); border-top: 1px solid var(--ios-separatore); }
+
+/* foglio dell'anagrafica: stesse righe dell'anagrafica vera (veicolo_dati.html) */
+dialog.fatt-foglio { width: min(640px, 100vw); max-height: min(88vh, 900px); padding: 0; display: none; }
+dialog.fatt-foglio[open] { display: flex; flex-direction: column; }
+.fatt-foglio-testa { display: flex; justify-content: space-between; padding: var(--sp-5) var(--sp-6) var(--sp-3) !important; border-bottom: 1px solid var(--ios-separatore); }
+.fatt-foglio-testa h2 { margin: 0; font-size: 20px; }
+.fatt-foglio-corpo { flex: 1; overflow-y: auto; padding: var(--sp-5) var(--sp-6); background: var(--ios-sfondo); }
+.fatt-foglio-piede { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-3) var(--sp-6) calc(var(--sp-3) + env(safe-area-inset-bottom)); border-top: 1px solid var(--ios-separatore); }
+.fatt-foglio-scorri { display: flex; align-items: center; gap: var(--sp-2); }
+.fatt-foglio-scorri .btn { min-width: 40px; min-height: 40px; padding: 0; justify-content: center; }
+.fatt-foglio-scorri [data-posto] { min-width: 56px; text-align: center; font-variant-numeric: tabular-nums; }
+.fatt-foglio-spunta { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 40px; font-weight: 600; cursor: pointer; }
+.fatt-foglio-spunta[hidden] { display: none; }
+.fatt-foglio-spunta input { width: 20px; height: 20px; accent-color: var(--ios-tinta); margin: 0; }
+.fatt-anag { display: grid; gap: var(--sp-4); }
+.fatt-anag .dati-testa { grid-template-columns: 56px 1fr auto; margin: 0; }
+.fatt-anag .dati-testa h3 { margin: 0; font-size: 22px; }
+.fatt-anag .sezione-t { margin: var(--sp-2) 0 0; font-size: 15px; }
+.fatt-anag .dati-righe { margin: 0; }
+.fatt-impronta { display: grid; justify-items: center; gap: var(--sp-1); min-width: 96px; max-width: 128px; padding: var(--sp-2); border: 1.5px dashed var(--ios-separatore-forte);
+  border-radius: var(--ios-r-comando); color: var(--ios-testo-2); text-align: center; }
+.fatt-impronta small { font-size: 12px; line-height: 1.2; }
+.fatt-dal-file { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--ios-testo-2); }
+.fatt-anag-manca { margin: 0; padding: var(--sp-3) var(--sp-4); border-radius: var(--ios-r-comando); background: var(--arancio-tenue); color: var(--arancio-testo); font-size: 13px; }
+
 @media (max-width: 759px) {
-  .fatt-riga { grid-template-columns: minmax(0, 1fr); padding: var(--sp-3) var(--sp-5); }
-  .fatt-riga.con-spunta { grid-template-columns: 40px minmax(0, 1fr); }
-  .fatt-riga.con-spunta > :not(.fatt-spunta) { grid-column: 2; }
+  .fatt-riga, .fatt-riga.con-anteprima { grid-template-columns: 40px minmax(0, 1fr); padding: var(--sp-3) var(--sp-5); }
+  .fatt-riga.con-spunta, .fatt-riga.con-spunta.con-anteprima { grid-template-columns: 40px 40px minmax(0, 1fr); }
+  .fatt-riga > .fatt-esito, .fatt-riga > .fatt-apri { grid-column: 2 / -1; }
+  .fatt-riga.con-spunta > .fatt-esito, .fatt-riga.con-spunta > .fatt-apri { grid-column: 3 / -1; }
+  .fatt-riga > .fatt-apri { justify-self: start; min-height: 40px; }
+  .fatt-gruppo-nota { margin-left: 0; width: 100%; }
+  .fatt-file { padding: var(--sp-5); }
+  dialog.fatt-foglio { width: 100vw; max-height: 92vh; }
+  .fatt-foglio-testa, .fatt-foglio-corpo, .fatt-foglio-piede { padding-left: var(--sp-5) !important; padding-right: var(--sp-5) !important; }
+  .fatt-anag .dati-testa { grid-template-columns: 48px 1fr; }
+  .fatt-impronta { display: none; }
+  .fatt-anag .dati-righe > div { grid-template-columns: 112px 1fr; }
 }
 
 /* 21/12/2026: Riconosci il veicolo (riconosci.html) e pulsante NFC secondario sotto "Inquadra il veicolo" */

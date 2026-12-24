@@ -50,6 +50,10 @@ COLONNE = {
     "ritiro": ("tiporitiro",),
     "immatricolazione": ("dataimmatr", "dataimmatricolazione", "dataprimaimmatricolazione", "primaimmatricolazione",
                          "immatricolazione", "dataimm"),
+    # 24/12/2026: potenza e cilindrata in colonne a parte (servono all'allestimento in ordine fisso)
+    "cv": ("cv", "cavalli", "potenzacv", "potenza", "hp", "potenzafiscale"),
+    "kw": ("kw", "potenzakw", "kilowatt"),
+    "cilindrata": ("cilindrata", "cc", "cilindratacc", "cm3"),
     "fattura": ("numerofattura", "nfattura", "nrfattura", "fattura", "numerodocumento", "ndocumento", "ndoc"),
 }
 # 23/12/2026: niente anno tra gli obbligatori (il gestionale non ha l'anno modello: si prende dalla data di
@@ -222,6 +226,37 @@ def sede_di(testo, sedi):
     return simili[0] if len(simili) == 1 else None
 
 
+_ABBREVIAZIONI = ((r"\bv\.?\s?le\b", "viale"), (r"\bp\.?\s?(zz|z)a\b", "piazza"), (r"\bc\.?\s?so\b", "corso"),
+                  (r"\bl\.?\s?go\b", "largo"), (r"\bstr\.", "strada"), (r"\bloc\.", "localita"),
+                  (r"\bv\.\s", "via "), (r"\bn\s?[.°º]\s?", " "), (r"\bcivico\b", " "))
+
+
+def _parole_indirizzo(testo):
+    """L'indirizzo come parole minuscole senza accenti né punteggiatura, con le abbreviazioni sciolte:
+    «V.le Italia, 140 - 31020» → «viale italia 140 31020»."""
+    t = "".join(c for c in unicodedata.normalize("NFKD", (testo or "").lower()) if not unicodedata.combining(c))
+    for cerca, metti in _ABBREVIAZIONI:
+        t = re.sub(cerca, metti, t)
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", t).split())
+
+
+def piazzale_da_indirizzo(testo, sedi):
+    """24/12/2026, richiesta dell'utente: l'ubicazione del file è l'indirizzo di un piazzale («Via Roma 140», anche
+    con CAP e comune, «V.le» per «Viale»…) → il piazzale. Serve il civico, perché «Via Roma» da sola non basta;
+    si confrontano parole intere, così «Via Roma 14» non è «Via Roma 140»."""
+    k = f" {_parole_indirizzo(testo)} "
+    if not any(c.isdigit() for c in k):
+        return None
+    trovati = []
+    for s in sedi:
+        if not s.e_piazzale or not s.indirizzo:
+            continue
+        ki = _parole_indirizzo(s.indirizzo)
+        if len(ki) >= 6 and any(c.isdigit() for c in ki) and f" {ki} " in k:
+            trovati.append((len(ki), s))
+    return max(trovati, key=lambda x: x[0])[1] if trovati else None
+
+
 def chiave_ubicazione(testo):
     """La stessa ubicazione scritta in modi diversi vale una scelta sola nell'anteprima."""
     return _chiave(testo) or "senza"
@@ -275,6 +310,10 @@ def prepara(righe, sedi, scelte=None):
                     voce["esito"] = "gia"
                 continue
             dati = _dati(r, None, condizione_del_file(r))
+            voce["parti"] = dati.pop("_parti")
+            # 24/12/2026: com'era scritto nel file, per l'anteprima della singola anagrafica
+            voce["dal_file"] = {k: r.get(k, "") for k in ("marca", "modello", "versione", "colore", "alimentazione",
+                                                           "tipologia", "km", "cv", "kw", "cilindrata") if r.get(k)}
             voce["dati"] = dati
             # 12/12/2026: marca e modello devono esistere (catalogo, auto già caricate o VIN)
             errore = uniforma.controlla_marca_modello(dati["marca"], dati["modello"], vin, None)
@@ -285,6 +324,11 @@ def prepara(righe, sedi, scelte=None):
             voce["esito"] = "entra"
             if viaggiante(r):
                 voce["attesa"] = "arrivo"
+                continue
+            piazzale = piazzale_da_indirizzo(voce["ubicazione"], sedi)
+            if piazzale is not None:  # 24/12/2026: in stock subito in quel piazzale, posizione da aggiornare
+                voce["attesa"], voce["diretto"] = "", True
+                voce["sede"], voce["sede_id"] = piazzale.nome, piazzale.id
                 continue
             voce["attesa"] = "localizzare"
             sede = (sede_di(voce["ubicazione"], sedi) if voce["ubicazione"]
@@ -342,10 +386,16 @@ def _dati(r, esistente, condizione_base):
         if modello:
             versione = uniforma.allestimento_pulito(v.versione, v.marca, v.modello)
             versione = uniforma.allestimento_pulito(versione, v.marca, modello)
-            resto = " ".join(resto or [])
-            if resto and uniforma.chiave(resto) not in uniforma.chiave(versione):
-                versione = f"{resto} {versione}".strip()
+            resto = [p for p in (resto or []) if uniforma.chiave(p) not in uniforma.chiave(versione)]
             v.modello, v.versione = modello, versione
+        else:
+            resto = []
+        # 24/12/2026, richiesta dell'utente: allestimento uguale per tutti i veicoli, comunque il file disponga le
+        # colonne: motorizzazione · versione · cavalli · resto («1.2 Hybrid La Prima 145cv eDCT»)
+        v.versione, parti_versione = uniforma.allestimento_ordinato(
+            v.versione, resto, r.get("cilindrata", ""), r.get("cv", ""), r.get("kw", ""), con_parti=True)
+    else:
+        parti_versione = []
     imm = data_di(r.get("immatricolazione"))
     v.anno = anno_di(r.get("anno")) or (base.anno if base else None) or (imm.year if imm else None)
     v.alimentazione = alimentazione_di(r.get("alimentazione")) or (base.alimentazione if base else "") or ""
@@ -362,6 +412,7 @@ def _dati(r, esistente, condizione_base):
                                        "tipologia", "targa", "condizione", "km")}
     dati["tipologia"] = dati["tipologia"] or "vettura"
     dati["immatricolata_il"] = imm.isoformat() if imm else ""
+    dati["_parti"] = parti_versione if dati["versione"] else []  # solo per l'anteprima, mai salvato
     if v in db.session:  # mai nel database dall'anteprima
         db.session.expunge(v)
     return dati
@@ -442,6 +493,7 @@ def applica(righe, sedi, utente, scelte=None, consegne=None, scelti=None):
             setattr(v, k, val)
         v.immatricolata_il = date.fromisoformat(imm) if imm else None
         v.stato, v.consegnato_at, v.sede_id, v.attesa = "in_sede", None, voce["sede_id"], voce["attesa"]
+        v.posizione_da_aggiornare = bool(voce.get("diretto"))
         v.creato_at = adesso()  # diventa l'ingresso vero alla prima posizione (servizi.localizza)
         servizi.registra_evento(v, "fatturata", utente, None, None)
         adesivi_digitali.assegna(v, utente)  # 21/12/2026: NFC digitale, il codice adesivo subito

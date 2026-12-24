@@ -90,7 +90,7 @@ class TestCaricaFatturati(Base):
         codice = testo.split('name="codice" value="')[1].split('"')[0]
         r = self.c.post("/stock/fatturati", data={"azione": "conferma", "codice": codice,
                                                   "ubic__magazzinomarte": str(self.sede)})
-        self.assertIn("3 veicoli importati in Da localizzare", r.get_data(as_text=True))
+        self.assertIn("3 veicoli importati.", r.get_data(as_text=True))
         with self.app.app_context():
             self.assertEqual(Veicolo.query.count(), 3)
             golf = Veicolo.query.filter_by(vin="WVWZZZ1KZAW000123").one()
@@ -306,3 +306,70 @@ class TestModelliESpunte(TestFileDelGestionale):
             self.assertIn("Variant", golf.versione)
             self.assertNotIn("Golf", golf.versione)
             self.assertIsNone(Veicolo.query.filter_by(vin="WVWZZZCDZRW104381").first())  # senza spunta
+
+
+class TestAllestimentoEPiazzale(TestFileDelGestionale):
+    """24/12/2026, richieste dell'utente: allestimento uguale per tutti (motorizzazione · versione · cavalli · resto),
+    ubicazione = indirizzo di un piazzale → in stock lì con la posizione da aggiornare, anteprima dell'anagrafica."""
+
+    def test_ordine_fisso_dell_allestimento(self):
+        from getvingo import uniforma
+        casi = {
+            ("LA PRIMA 145CV 1.2 HYBRID EDCT", ()): "1.2 Hybrid La Prima 145cv eDCT",
+            ("Life 1.5 TSI 150 CV DSG", ()): "1.5 TSI Life 150cv DSG",
+            ("Allure 1.2 PureTech 110kW/150cv EAT8", ()): "1.2 PureTech Allure 150cv EAT8",
+            ("1,6 TDI 115CV Style 5 porte", ()): "1.6 TDI Style 115cv 5 porte",
+            ("1.5 eTSI Life", ("8", "VARIANT")): "1.5 eTSI Life 8 Variant",
+        }
+        for (testo, resto), atteso in casi.items():
+            self.assertEqual(uniforma.allestimento_ordinato(testo, resto), atteso)
+        # cilindrata e potenza in colonne a parte; i kW diventano cavalli con la conversione esatta
+        self.assertEqual(uniforma.allestimento_ordinato("Business", (), "1199", "100 kW"), "1.2 Business 136cv")
+
+    def piazzale(self):
+        with self.app.app_context():
+            sede = db.session.get(Sede, self.sede)
+            p = Sede(nome="Piazzale Nord", tipo="propria", luogo="piazzale", indirizzo="Viale Italia 140",
+                     comune="Villorba (TV)", lat=45.7, lon=12.2, org_id=sede.org_id)
+            db.session.add(p)
+            db.session.commit()
+            return p.id
+
+    def test_indirizzo_del_piazzale_in_stock_con_posizione_da_aggiornare(self):
+        from getvingo import servizi
+        from getvingo.models import Utente
+        piazzale = self.piazzale()
+        file = xlsx([["Telaio", "Marca", "Modello", "Descrizione Veicolo", "Colore", "Status", "Descr. Ubicazione",
+                      "Alimentazione"],
+                     ["WVWZZZ1KZAW000123", "Volkswagen", "Golf", "GOLF LIFE 150 CV 1.5 ETSI DSG", "Bianco", "STOCK",
+                      "V.le Italia, 140 - 31020 Villorba", "Benzina"],
+                     ["WVWZZZCDZRW104381", "Volkswagen", "Golf", "2.0 TDI Style", "Blu", "STOCK",
+                      "Viale Italia 14", "Gasolio"]])
+        testo, codice = self.anteprima(nuovi=file)
+        self.assertIn("In stock · Piazzale Nord", testo)
+        self.assertIn("posizione da aggiornare", testo)
+        self.assertIn('data-anteprima="nuovi-2"', testo)  # anteprima della singola anagrafica
+        self.assertIn('id="anag-nuovi-2"', testo)
+        self.assertIn("nel file: «GOLF LIFE 150 CV 1.5 ETSI DSG»", testo)
+        self.assertIn("«Viale Italia 14» · 1 veicolo", testo)  # civico diverso: non è quel piazzale
+        self.c.post("/stock/fatturati", data={"azione": "conferma", "codice": codice})
+        with self.app.app_context():
+            golf = Veicolo.query.filter_by(vin="WVWZZZ1KZAW000123").one()
+            self.assertEqual((golf.versione, golf.attesa, golf.sede_id, golf.posizione_da_aggiornare),
+                             ("1.5 eTSI Life 150cv DSG", "", piazzale, True))
+            self.assertEqual(Veicolo.query.filter(Veicolo.in_stock).count(), 1)  # in stock subito
+            self.assertIsNone(Veicolo.query.filter_by(vin="WVWZZZCDZRW104381").first())  # sede non scelta
+        self.assertIn("posizione da aggiornare", self.c.get("/stock").get_data(as_text=True))
+        with self.app.app_context():
+            from flask import g
+            golf = Veicolo.query.filter_by(vin="WVWZZZ1KZAW000123").one()
+            g.org_id = golf.org_id
+            u = Utente.query.filter_by(email="ufficio@t.it").one()
+            servizi.registra_evento(golf, "tocco", u, 45.7, 12.2)  # primo tocco: la posizione è sua
+            self.assertFalse(golf.posizione_da_aggiornare)
+
+    def test_pagina_di_caricamento(self):
+        testo = self.c.get("/stock/fatturati").get_data(as_text=True)
+        self.assertIn("data-file-zona", testo)
+        self.assertIn("Motorizzazione", testo)
+        self.assertIn('aria-current="step"', testo)

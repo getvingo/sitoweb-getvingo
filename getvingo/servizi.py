@@ -124,6 +124,7 @@ def registra_evento(veicolo, tipo, utente, lat, lon, ddt=None, precisione=None):
                           precisione=round(precisione) if precisione is not None else None))
     if lat is not None:
         veicolo.lat, veicolo.lon, veicolo.posizione_at = lat, lon, adesso()
+        veicolo.posizione_da_aggiornare = False
         if veicolo.attesa:
             localizza(veicolo)
 

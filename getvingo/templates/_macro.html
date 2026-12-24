@@ -566,7 +566,10 @@
    una posizione valida e compare solo nella pagina Regolarizza #}
 {% macro metri(d) %}{{ (d ~ ' m') if d < 1000 else ('%.1f'|format(d / 1000)).replace('.', ',') ~ ' km' }}{% endmacro %}
 {% macro indirizzo_posizione(v) %}<span class="indirizzo-posizione" {% if not v.posizione_indirizzo %}data-indirizzo-posizione="{{ url_for('main.api_indirizzo_posizione', veicolo_id=v.id) }}" data-lat="{{ v.lat }}" data-lon="{{ v.lon }}"{% endif %}>{{ v.posizione_indirizzo or 'indirizzo in lettura…' }}</span>{% endmacro %}
-{% macro dove_scritto(v) %}{% if v.sede and v.sede.dove %}{{ v.sede.dove }}{% endif %}{% if v.fuori_posto %} <span class="badge-da-regolarizzare" title="Ultima posizione regolare: l'auto è stata spostata senza DDT">{{ i('attenzione', 's') }} da regolarizzare</span>{% endif %}{% endmacro %}
+{% macro dove_scritto(v) %}{% if v.sede and v.sede.dove %}{{ v.sede.dove }}{% endif %}{% if v.fuori_posto %} <span class="badge-da-regolarizzare" title="Ultima posizione regolare: l'auto è stata spostata senza DDT">{{ i('attenzione', 's') }} da regolarizzare</span>{% elif v.posizione_da_aggiornare and v.stato == 'in_sede' %} {{ badge_posizione_da_aggiornare() }}{% endif %}{% endmacro %}
+{# 24/12/2026, richiesta dell'utente: importato dal gestionale direttamente nel piazzale del suo indirizzo; la posizione
+   vera arriva al primo tocco, QR o foto del telaio #}
+{% macro badge_posizione_da_aggiornare() %}<span class="badge-da-regolarizzare badge-pos-aggiornare" title="Importato dal gestionale nel piazzale del suo indirizzo: tocca l'adesivo o inquadra il telaio sul posto per salvare la posizione">{{ i('pin', 's') }} posizione da aggiornare</span>{% endmacro %}
 {% macro avviso_fuori_posto(v) %}{% set d = v.fuori_posto %}{% if d %}
 <div class="avviso-fuori-posto" role="status">{{ i('attenzione', 's') }}<span><b>Spostata senza DDT</b><br>
   Secondo l'ultimo DDT è a <b>{{ v.sede.nome }}</b>, ma {% if v.posizione_at %}il {{ v.posizione_at|data('%d/%m') }} alle {{ v.posizione_at|data('%H:%M') }} {% endif %}un tocco dell'adesivo l'ha trovata a <b>{{ metri(d) }}</b> da lì.<br>

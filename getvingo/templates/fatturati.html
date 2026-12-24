@@ -1,70 +1,216 @@
 {% extends "base.html" %}
-{% from "_macro.html" import i, csrf_input, indietro, badge_condizione %}
+{% from "_macro.html" import i, csrf_input, indietro, badge_condizione, marchio, badge_posizione_da_aggiornare %}
 {% block titolo %}Carica i veicoli dal gestionale · Getvingo{% endblock %}
 {# 21/12/2026, richiesta dell'utente: Excel dei veicoli fatturati in un periodo -> Veicoli in stock (fatturate.py) #}
 {# 22/12/2026: due file (nuovi · usati e importati), la sede di ogni veicolo dal file, niente periodo #}
-{% macro riga(v, spunta=false) %}
-<li class="fatt-riga fatt-{{ v.esito }}{{ ' con-spunta' if spunta }}">
+{# 24/12/2026, richiesta dell'utente: pagine ridisegnate (file a riquadri, passi, anteprima a numeri) e anteprima della
+   singola anagrafica com'è dopo l'importazione; allestimento in ordine fisso, piazzale riconosciuto dall'indirizzo #}
+{% set PARTI = {'motore': 'Motorizzazione', 'versione': 'Versione', 'cavalli': 'Cavalli', 'resto': 'Altro'} %}
+
+{% macro passi(n) %}
+<ol class="fatt-passi" aria-label="Passi dell'importazione">
+  {% for t in ['Carica i file', "Controlla l'anteprima", 'Importa'] %}
+  <li class="{{ 'fatto' if loop.index < n else ('ora' if loop.index == n) }}"{% if loop.index == n %} aria-current="step"{% endif %}>
+    <span class="fatt-passo-n">{% if loop.index < n %}{{ i('check', 's') }}{% else %}{{ loop.index }}{% endif %}</span>{{ t }}</li>
+  {% endfor %}
+</ol>
+{% endmacro %}
+
+{# dove andrà il veicolo: in stock subito (indirizzo di un piazzale), da localizzare, in arrivo, sede da scegliere #}
+{% macro destinazione(v) %}
+  {% if v.attesa == 'arrivo' %}<span class="fatt-dest in_viaggio"><span class="pillola-stato"><i aria-hidden="true"></i>In arrivo dal costruttore</span></span>
+  {% elif v.esito == 'scegli' %}<span class="fatt-dest"><span class="badge predisposto">Scegli la sede</span><small>{{ '«' ~ v.ubicazione ~ '»' if v.ubicazione else 'senza ubicazione' }}</small></span>
+  {% elif v.diretto %}<span class="fatt-dest in_sede"><span class="pillola-stato"><i aria-hidden="true"></i>In stock · {{ v.sede }}</span>{{ badge_posizione_da_aggiornare() }}</span>
+  {% else %}<span class="fatt-dest"><span class="badge pronta">Da localizzare</span><small>{{ i('pin', 's') }} {{ v.sede }}</small></span>{% endif %}
+{% endmacro %}
+
+{% macro riga(v, spunta=false, anteprima=false) %}
+<li class="fatt-riga fatt-{{ v.esito }}{{ ' con-spunta' if spunta }}{{ ' con-anteprima' if anteprima }}" data-riga="{{ v.file }}-{{ v.n }}">
   {% if spunta %}<label class="fatt-spunta"><input type="checkbox" name="vin" value="{{ v.vin }}" checked data-spunta aria-label="Importa {{ v.dati.marca if v.dati }} {{ v.dati.modello if v.dati }} {{ v.vin[-8:] }}"></label>{% endif %}
-  <span class="fatt-n tenue">{{ {'nuovi': 'Nuovi', 'usati': 'Usati'}.get(v.file, '') }} · riga {{ v.n }}</span>
+  {% if v.dati %}{{ marchio(v.dati) }}{% else %}<span class="logo-marca sigla">?</span>{% endif %}
   <div class="fatt-auto">
     {% if v.dati %}
       <b>{% if v.id %}<a href="{{ url_for('main.veicolo', veicolo_id=v.id) }}">{{ v.dati.marca }} {{ v.dati.modello }}</a>{% else %}{{ v.dati.marca or '—' }} {{ v.dati.modello }}{% endif %}</b>
-      <span class="tenue">{{ [v.dati.versione, v.dati.alimentazione, v.dati.colore]|select|join(' · ') }}{% if v.dati.km is not none and v.dati.km != '' %} · {{ '{:,}'.format(v.dati.km).replace(',', '.') }} km{% endif %}{% if v.dati.targa %} · {{ v.dati.targa }}{% endif %}{% if v.dati.immatricolata_il %} · immatricolato il {{ v.dati.immatricolata_il[8:10] }}/{{ v.dati.immatricolata_il[5:7] }}/{{ v.dati.immatricolata_il[:4] }}{% endif %}</span>
+      {% if v.dati.versione %}<span class="fatt-versione">{{ v.dati.versione }}</span>{% endif %}
     {% endif %}
-    <span class="vin-riga">{{ v.vin|vin if v.vin else '—' }}{% if v.sede %} · {{ i('pin', 's') }} {{ v.sede }}{% elif v.esito == 'scegli' %} · {{ i('pin', 's') }} {{ '«' ~ v.ubicazione ~ '» da scegliere' if v.ubicazione else 'ubicazione da scegliere' }}{% endif %}</span>
+    <small class="fatt-meta">{% if v.dati and v.esito in ('entra', 'scegli') %}{{ badge_condizione(v.dati) }}{% endif %}<span class="vin">{{ '…' ~ v.vin[-8:] if v.vin else '—' }}</span>{% if v.dati and v.dati.targa %}<span>{{ v.dati.targa }}</span>{% endif %}{% for x in ([v.dati.colore, v.dati.alimentazione] if v.dati else []) if x %}<span>{{ x }}</span>{% endfor %}{% if v.dati and v.dati.km is not none and v.dati.km != '' %}<span>{{ '{:,}'.format(v.dati.km).replace(',', '.') }} km</span>{% endif %}<span class="tenue">{{ {'nuovi': 'Nuovi', 'usati': 'Usati'}.get(v.file, '') }} · riga {{ v.n }}</span></small>
   </div>
   <div class="fatt-esito">
     {% if v.esito == 'salta' %}<span class="badge annullato">Non entra</span><small>{{ v.motivo }}</small>
     {% elif v.esito == 'gia' %}<span class="badge">Già in Getvingo</span><small>resta com'è</small>
     {% elif v.esito == 'escluso' %}<span class="badge annullato">Non importato</span><small>senza spunta</small>
     {% else %}
-      {% if v.dati %}{{ badge_condizione(v.dati) }}{% endif %}
-      {% if v.attesa == 'arrivo' %}<span class="badge in_viaggio">{{ 'Importato' if fatto else 'Entra' }} · in arrivo dal costruttore</span>
-      {% elif v.esito == 'scegli' %}<span class="badge predisposto">Scegli la sede</span>
-      {% else %}<span class="badge pronta">{{ 'Importato' if fatto else 'Entra' }} · da localizzare</span>{% endif %}
-      {% if v.mancano %}<small class="fatt-manca">Da completare: {{ v.mancano|join(', ') }}</small>{% endif %}
+      {{ destinazione(v) }}
+      {% if v.mancano %}<small class="fatt-manca">{{ i('attenzione', 's') }} Da completare: {{ v.mancano|join(', ') }}</small>{% endif %}
     {% endif %}
   </div>
+  {% if anteprima %}<button type="button" class="btn piccolo fatt-apri" data-anteprima="{{ v.file }}-{{ v.n }}" aria-label="Anteprima dell'anagrafica di {{ v.dati.marca }} {{ v.dati.modello }} {{ v.vin[-8:] }}">{{ i('occhio', 's') }}<span>Anteprima</span></button>{% endif %}
 </li>{% endmacro %}
+
+{# 24/12/2026, richiesta dell'utente: la singola anagrafica come comparirà dopo l'importazione (stesse righe di
+   veicolo_dati.html), con accanto com'era scritto nel file quando Getvingo l'ha riscritto #}
+{% macro dal_file(v, campo, valore) %}{% set f = v.dal_file.get(campo) if v.dal_file else none %}{% if f and f|lower != (valore|string)|lower %}<small class="fatt-dal-file">nel file: «{{ f }}»</small>{% endif %}{% endmacro %}
+{% macro anagrafica(v, n, totale) %}
+{% set d = v.dati %}
+<template id="anag-{{ v.file }}-{{ v.n }}" data-pos="{{ n }}">
+  <div class="fatt-anag">
+    <div class="dati-testa {{ 'in_viaggio' if v.attesa == 'arrivo' else 'in_sede' }}">{{ marchio(d) }}
+      <div><small>{{ d.marca }}{% if d.anno %} · {{ d.anno }}{% endif %}</small><h3>{{ d.modello or '—' }}</h3>
+        {% if d.versione %}<div class="tenue">{{ d.versione }}</div>{% endif %}
+        <div class="dati-stato"><span class="pillola-stato"><i aria-hidden="true"></i>{{ 'In arrivo dal costruttore' if v.attesa == 'arrivo' else ('In sede' if v.diretto else 'Da localizzare') }}</span></div></div>
+      <div class="fatt-impronta" title="L'impronta si assegna all'importazione">{{ i('brilla', 's') }}<small>impronta all'importazione</small></div>
+    </div>
+    {% if v.parti %}
+    <div class="fatt-parti" aria-label="Allestimento in ordine fisso">
+      {% for nome, t in v.parti %}<span class="fatt-parte fatt-parte-{{ nome }}"><b>{{ t }}</b><small>{{ PARTI[nome] }}</small></span>{% endfor %}
+    </div>
+    {% endif %}
+    <h4 class="sezione-t">Il veicolo</h4>
+    <dl class="dati-righe">
+      <div><dt>Telaio (VIN)</dt><dd class="vin">{{ v.vin|vin }}</dd></div>
+      <div><dt>Targa</dt><dd>{% if d.targa %}<span class="targa-grande">{{ d.targa }}</span>{% else %}<span class="tenue">non ancora targata</span>{% endif %}</dd></div>
+      <div><dt>Marca</dt><dd>{{ d.marca or '—' }}{{ dal_file(v, 'marca', d.marca) }}</dd></div>
+      <div><dt>Modello</dt><dd>{{ d.modello or '—' }}{{ dal_file(v, 'modello', d.modello) }}</dd></div>
+      <div><dt>Versione</dt><dd>{{ d.versione or '—' }}{{ dal_file(v, 'versione', d.versione) }}</dd></div>
+      <div><dt>Anno</dt><dd>{{ d.anno or '—' }}</dd></div>
+      <div><dt>Alimentazione</dt><dd>{{ d.alimentazione or '—' }}{{ dal_file(v, 'alimentazione', d.alimentazione) }}</dd></div>
+      <div><dt>Colore</dt><dd>{{ d.colore or '—' }}</dd></div>
+      <div><dt>Tipo</dt><dd>{% if d.tipologia == 'commerciale' %}<span class="badge-comm">{{ i('camion', 's') }} Veicolo commerciale</span>{% else %}Vettura{% endif %}</dd></div>
+      <div><dt>Condizione</dt><dd>{{ badge_condizione(d) }}</dd></div>
+      {% if d.km is not none and d.km != '' %}<div><dt>Km</dt><dd>{{ '{:,}'.format(d.km).replace(',', '.') }} km</dd></div>{% endif %}
+      {% if d.immatricolata_il %}<div><dt>Immatricolato il</dt><dd>{{ d.immatricolata_il[8:10] }}/{{ d.immatricolata_il[5:7] }}/{{ d.immatricolata_il[:4] }}</dd></div>{% endif %}
+      <div><dt>Adesivo</dt><dd>codice digitale nuovo <span class="tenue">· assegnato all'importazione</span></dd></div>
+    </dl>
+    <h4 class="sezione-t">Dove e da quando</h4>
+    <dl class="dati-righe">
+      <div><dt>Dove si trova</dt><dd>
+        {% if v.attesa == 'arrivo' %}in arrivo dal costruttore<small class="fatt-dal-file">prende la sede alla prima posizione rilevata</small>
+        {% elif v.esito == 'scegli' %}<span class="fatt-manca">da scegliere</span>{% if v.ubicazione %}<small class="fatt-dal-file">nel file: «{{ v.ubicazione }}»</small>{% endif %}
+        {% else %}{{ v.sede }}{% if v.diretto %} · {{ badge_posizione_da_aggiornare() }}{% endif %}{% if v.ubicazione and v.ubicazione|lower != v.sede|lower %}<small class="fatt-dal-file">nel file: «{{ v.ubicazione }}»</small>{% endif %}{% endif %}</dd></div>
+      <div><dt>In stock dal</dt><dd>{% if v.diretto %}giorno dell'importazione{% else %}<span class="tenue">dalla prima posizione rilevata</span>{% endif %}</dd></div>
+      <div><dt>Posizione</dt><dd>{% if v.diretto %}quella del piazzale finché qualcuno non tocca l'adesivo o inquadra il telaio{% else %}non ancora rilevata{% endif %}</dd></div>
+    </dl>
+    {% if v.mancano %}<p class="fatt-anag-manca">{{ i('attenzione', 's') }} Da completare dopo l'importazione in Modifica dati: <b>{{ v.mancano|join(', ') }}</b></p>{% endif %}
+  </div>
+</template>
+{% endmacro %}
 
 {% block contenuto %}
 {{ indietro(url_for('main.piazzale'), 'Veicoli in stock') }}
-<div class="titolo-pagina"><div><h1>Carica i veicoli dal gestionale</h1>
-  <p class="descrizione-pagina">Carica gli Excel del gestionale, uno dei nuovi e uno degli usati e importati. Prima vedi l'anteprima, poi importi. I veicoli nuovi per Getvingo prendono marca, modello, allestimento, telaio, targa, colore, ubicazione, tipo, alimentazione, km e data di immatricolazione, il codice adesivo digitale, l'impronta e il codice antifalsificazione da stampare. Restano in "Da localizzare" finché qualcuno non li trova la prima volta: da lì sono in stock. Scegli con la spunta quali importare. I telai già in Getvingo restano come sono; righe senza telaio e ritiri per rottamazione non compaiono.</p></div></div>
 
 {% if voci is not defined %}
-<form method="post" enctype="multipart/form-data" class="scheda modulo" data-una-volta>
+{# ---------------------------------------------------------------- passo 1: i file #}
+<div class="titolo-pagina"><div><h1>Carica i veicoli dal gestionale</h1>
+  <p class="descrizione-pagina">Carica l'export dello stock del gestionale: un file dei veicoli nuovi, uno degli usati e importati, o tutti e due. Prima vedi l'anteprima riga per riga, poi importi solo i veicoli che spunti. Ogni veicolo prende il codice adesivo digitale, l'impronta e il codice antifalsificazione da stampare.</p></div></div>
+{{ passi(1) }}
+
+<form method="post" enctype="multipart/form-data" class="fatt-carica" data-una-volta id="fatt-carica">
   {{ csrf_input() }}<input type="hidden" name="azione" value="anteprima">
-  <fieldset class="gruppo-campi">
-    <legend>I file</legend>
-    <div class="campi-2">
-      <label class="campo"><span>Veicoli nuovi</span>
-        <input type="file" name="file_nuovi" accept=".xlsx,.xlsm,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"></label>
-      <label class="campo"><span>Usati e importati</span>
-        <input type="file" name="file_usati" accept=".xlsx,.xlsm,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"></label>
+  <div class="fatt-file-griglia">
+    {% for tipo, ic, sotto in [('nuovi', 'brilla', 'Tutti nuovi. Viaggianti = in arrivo dal costruttore.'), ('usati', 'contakm', 'Usati, tranne le righe segnate come importate.')] %}
+    <label class="fatt-file" data-file-zona>
+      <span class="fatt-file-icona">{{ i(ic) }}</span>
+      <span class="fatt-file-testo"><b>{{ tipi[tipo] }}</b><small>{{ sotto }}</small></span>
+      <span class="fatt-file-scegli" data-file-nome>{{ i('carica', 's') }} <span><span class="solo-computer">Trascina qui il file o <u>sceglilo</u></span><span class="solo-telefono">Scegli il file</span></span></span>
+      <small class="tenue">Excel .xlsx, .xls o CSV · massimo 10 MB</small>
+      <input type="file" name="file_{{ tipo }}" accept=".xlsx,.xlsm,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv">
+    </label>
+    {% endfor %}
+  </div>
+
+  <section class="fatt-come" aria-label="Come vengono importati i veicoli">
+    <div class="fatt-come-voce">
+      <h2>{{ i('auto', 's') }} Stesso allestimento per tutti</h2>
+      <p>Comunque il gestionale lo scriva, l'allestimento esce sempre in quest'ordine.</p>
+      <div class="fatt-parti"><span class="fatt-parte fatt-parte-motore"><b>1.2 Hybrid</b><small>Motorizzazione</small></span><span class="fatt-parte fatt-parte-versione"><b>La Prima</b><small>Versione</small></span><span class="fatt-parte fatt-parte-cavalli"><b>145cv</b><small>Cavalli</small></span><span class="fatt-parte fatt-parte-resto"><b>eDCT</b><small>Altro</small></span></div>
     </div>
-    <p class="spiega">Carica uno o tutti e due i file (Excel .xlsx o .xls, oppure CSV), una riga per veicolo con l'intestazione delle colonne. Colonne lette: Telaio, Targa, Marca, Modello, Descrizione Veicolo, Colore, Descr. Ubicazione, Status (in stock o viaggiante), Tipo Ritiro, Tipo Veicolo, Alimentazione, Km, Data Immatr. Viaggiante, o senza ubicazione nel file dei nuovi, vuol dire in arrivo dal costruttore. Un'ubicazione che Getvingo non riconosce la scegli nell'anteprima. I veicoli in Getvingo che il file non ha più compaiono a parte, per indicare la data di consegna.</p>
-  </fieldset>
-  <div class="modulo-piede"><a class="btn" href="{{ url_for('main.piazzale') }}">Annulla</a><button class="btn primario">Vedi l'anteprima</button></div>
+    <div class="fatt-come-voce">
+      <h2>{{ i('pin', 's') }} Dove va ogni veicolo</h2>
+      <ul class="fatt-regole">
+        <li><b>Indirizzo di un piazzale</b><span>in stock lì, con la posizione da aggiornare</span></li>
+        <li><b>Nome di una sede o di un piazzale</b><span>da localizzare in quella sede</span></li>
+        <li><b>Viaggiante</b><span>in arrivo dal costruttore</span></li>
+        <li><b>Ubicazione sconosciuta</b><span>la scegli nell'anteprima</span></li>
+      </ul>
+    </div>
+    <div class="fatt-come-voce">
+      <h2>{{ i('check', 's') }} Cosa non cambia</h2>
+      <ul class="fatt-regole">
+        <li><b>Telai già in Getvingo</b><span>restano come sono</span></li>
+        <li><b>Righe senza telaio e rottamazioni</b><span>non compaiono</span></li>
+        <li><b>Veicoli che il file non ha più</b><span>li vedi a parte, per la data di consegna</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <details class="fatt-colonne">
+    <summary>Colonne lette dal file</summary>
+    <p class="tenue">Una riga per veicolo, con l'intestazione delle colonne (anche sotto un titolo). Conta il nome, non l'ordine.</p>
+    <ul class="fatt-chip">{% for c in ['Telaio', 'Targa', 'Marca', 'Modello', 'Descrizione Veicolo', 'Colore', 'Descr. Ubicazione', 'Status', 'Tipo Ritiro', 'Tipo Veicolo', 'Alimentazione', 'Km', 'Data Immatr.', 'Cilindrata', 'Cavalli o kW'] %}<li>{{ c }}</li>{% endfor %}</ul>
+  </details>
+
+  <div class="modulo-piede"><a class="btn" href="{{ url_for('main.piazzale') }}">Annulla</a><button class="btn primario" data-vedi-anteprima>Vedi l'anteprima</button></div>
 </form>
+<script>
+(function () {
+  var f = document.getElementById('fatt-carica'); if (!f) return;
+  var bott = f.querySelector('[data-vedi-anteprima]');
+  function aggiorna() {
+    var n = 0;
+    f.querySelectorAll('[data-file-zona]').forEach(function (z) {
+      var inp = z.querySelector('input[type=file]'), nome = z.querySelector('[data-file-nome] span');
+      var file = inp.files && inp.files[0];
+      z.classList.toggle('scelto', !!file);
+      if (!nome.dataset.vuoto) nome.dataset.vuoto = nome.innerHTML;
+      if (file) { n++; nome.textContent = file.name + ' · ' + Math.max(1, Math.round(file.size / 1024)) + ' KB'; }
+      else nome.innerHTML = nome.dataset.vuoto;
+    });
+    bott.disabled = n === 0;
+  }
+  f.querySelectorAll('[data-file-zona]').forEach(function (z) {
+    var inp = z.querySelector('input[type=file]');
+    inp.addEventListener('change', aggiorna);
+    ['dragenter', 'dragover'].forEach(function (t) { z.addEventListener(t, function (e) { e.preventDefault(); z.classList.add('sopra'); }); });
+    ['dragleave', 'drop'].forEach(function (t) { z.addEventListener(t, function () { z.classList.remove('sopra'); }); });
+    z.addEventListener('drop', function (e) {
+      e.preventDefault();
+      if (e.dataTransfer && e.dataTransfer.files.length) { inp.files = e.dataTransfer.files; aggiorna(); }
+    });
+  });
+  aggiorna();
+})();
+</script>
 
 {% else %}
-{% set entrano = (conta.entra or 0) + (conta.scegli or 0) %}
-<section class="scheda fatt-sintesi">
-  <p>{% if fatto %}<b>Fatto.</b>{% else %}<b>{{ nomi.values()|join(' · ') }}</b> · anteprima: non è ancora stato importato niente.{% endif %}</p>
-  <ul class="fatt-numeri">
-    <li><b>{{ entrano }}</b> {{ ('importato' if entrano == 1 else 'importati') if fatto else ('nuovo' if entrano == 1 else 'nuovi') }}</li>
-    {% set in_arrivo = voci|selectattr('attesa', 'equalto', 'arrivo')|rejectattr('esito', 'equalto', 'salta')|list %}
-    {% if in_arrivo %}<li><b>{{ in_arrivo|length }}</b> in arrivo dal costruttore</li>{% endif %}
-    {% if conta.gia %}<li><b>{{ conta.gia }}</b> già in Getvingo</li>{% endif %}
-    {% if conta.escluso %}<li><b>{{ conta.escluso }}</b> senza spunta, non importati</li>{% endif %}
-    {% if conta.salta %}<li><b>{{ conta.salta }}</b> non {{ 'entra' if conta.salta == 1 else 'entrano' }}</li>{% endif %}
-    {% if non_nel_file %}<li class="fatt-manca"><b>{{ non_nel_file|length }}</b> non più nel file</li>{% endif %}
-    {% if consegnati %}<li><b>{{ consegnati|length }}</b> segnati consegnati</li>{% endif %}
-  </ul>
-  {% if colonne is defined %}<p class="spiega">{% for t, col in colonne.items() %}{{ tipi[t] }}, colonne riconosciute: {{ col|join(', ') }}. {% endfor %}</p>{% endif %}
+{# ---------------------------------------------------------------- passi 2 e 3: anteprima e risultato #}
+{% set da_importare = voci|selectattr('esito', 'in', ['entra', 'scegli'])|list %}
+{% set gia = voci|selectattr('esito', 'equalto', 'gia')|list %}
+{% set saltati = voci|selectattr('esito', 'equalto', 'salta')|list %}
+{% set esclusi = voci|selectattr('esito', 'equalto', 'escluso')|list %}
+{% set subito = da_importare|selectattr('diretto')|list %}
+{% set in_arrivo = da_importare|selectattr('attesa', 'equalto', 'arrivo')|list %}
+{% set da_scegliere = da_importare|selectattr('esito', 'equalto', 'scegli')|list %}
+{% set da_localizzare = da_importare|length - subito|length - in_arrivo|length - da_scegliere|length %}
+{% set da_completare = da_importare|selectattr('mancano')|list %}
+
+<div class="titolo-pagina"><div><h1>{{ 'Importazione fatta' if fatto else "Anteprima dell'importazione" }}</h1>
+  {% if nomi is defined and nomi %}<p class="fatt-file-nomi">{% for t, nome in nomi.items() %}<span>{{ i('doc', 's') }} {{ tipi[t] }}: <b>{{ nome }}</b></span>{% endfor %}</p>{% endif %}</div></div>
+{{ passi(4 if fatto else 2) }}
+
+<section class="fatt-numeri-griglia" aria-label="Riepilogo">
+  <div class="fatt-num principale"><b>{{ da_importare|length }}</b><span>{{ ('importato' if da_importare|length == 1 else 'importati') if fatto else 'da importare' }}</span>{% if not fatto and da_importare %}<small><span data-spunte-n>{{ da_importare|length }}</span> spuntati</small>{% endif %}</div>
+  {% if subito %}<div class="fatt-num in_sede"><b>{{ subito|length }}</b><span>in stock subito</span><small>indirizzo di un piazzale</small></div>{% endif %}
+  {% if da_localizzare %}<div class="fatt-num"><b>{{ da_localizzare }}</b><span>da localizzare</span><small>alla prima posizione</small></div>{% endif %}
+  {% if in_arrivo %}<div class="fatt-num in_viaggio"><b>{{ in_arrivo|length }}</b><span>in arrivo</span><small>dal costruttore</small></div>{% endif %}
+  {% if da_scegliere and not fatto %}<div class="fatt-num arancio"><b>{{ da_scegliere|length }}</b><span>sede da scegliere</span><small>qui sotto</small></div>{% endif %}
+  {% if da_completare %}<div class="fatt-num arancio"><b>{{ da_completare|length }}</b><span>da completare</span><small>dati mancanti</small></div>{% endif %}
+  {% if gia %}<div class="fatt-num grigio"><b>{{ gia|length }}</b><span>già in Getvingo</span></div>{% endif %}
+  {% if saltati %}<div class="fatt-num grigio"><b>{{ saltati|length }}</b><span>non {{ 'entra' if saltati|length == 1 else 'entrano' }}</span></div>{% endif %}
+  {% if esclusi %}<div class="fatt-num grigio"><b>{{ esclusi|length }}</b><span>non importati</span></div>{% endif %}
+  {% if non_nel_file %}<div class="fatt-num arancio"><b>{{ non_nel_file|length }}</b><span>non più nel file</span></div>{% endif %}
+  {% if consegnati %}<div class="fatt-num"><b>{{ consegnati|length }}</b><span>segnati consegnati</span></div>{% endif %}
 </section>
+{% if colonne is defined %}<p class="spiega">{% for t, col in colonne.items() %}{{ tipi[t] }}, colonne riconosciute: {{ col|join(', ') }}. {% endfor %}</p>{% endif %}
 
 {% if codice %}<form method="post" data-una-volta id="fatt-conferma">
   {{ csrf_input() }}<input type="hidden" name="azione" value="conferma"><input type="hidden" name="codice" value="{{ codice }}">
@@ -72,10 +218,10 @@
 
 {# 23/12/2026: ubicazioni che Getvingo non riconosce, una scelta per ognuna #}
 {% if scegliere and codice %}
-<section class="scheda modulo">
+<section class="scheda modulo fatt-scegli">
   <fieldset class="gruppo-campi">
     <legend>{{ i('pin', 's') }} Scegli la sede</legend>
-    <p class="spiega">Queste ubicazioni del file non corrispondono a una sede o a un piazzale di Getvingo. Le righe senza sede scelta non entrano.</p>
+    <p class="spiega">Queste ubicazioni del file non corrispondono né al nome né all'indirizzo di una sede o di un piazzale di Getvingo. Le righe senza sede scelta non entrano.</p>
     <div class="campi-2">
     {% for chiave, testo, n in scegliere %}
       <label class="campo"><span>{{ '«' ~ testo ~ '»' if testo else 'Senza ubicazione' }} · {{ n }} {{ 'veicolo' if n == 1 else 'veicoli' }}</span>
@@ -88,10 +234,6 @@
 
 {# 23/12/2026, richiesta dell'utente: prima i veicoli da importare, con la spunta a sinistra per sceglierli; già in
    Getvingo e quelli che non entrano ripiegati sotto #}
-{% set da_importare = voci|selectattr('esito', 'in', ['entra', 'scegli'])|list %}
-{% set gia = voci|selectattr('esito', 'equalto', 'gia')|list %}
-{% set saltati = voci|selectattr('esito', 'equalto', 'salta')|list %}
-{% set esclusi = voci|selectattr('esito', 'equalto', 'escluso')|list %}
 {% if da_importare %}
 <section class="scheda fatt-gruppo">
   <div class="fatt-gruppo-testa">
@@ -99,13 +241,14 @@
       <label class="fatt-spunta"><input type="checkbox" checked data-spunta-tutti aria-label="Seleziona tutti"></label>
       <h2>Da importare · <span data-spunte-n>{{ da_importare|length }}</span> di {{ da_importare|length }}</h2>
     {% else %}<h2>{{ 'Importati' if fatto else 'Da importare' }} · {{ da_importare|length }}</h2>{% endif %}
+    <span class="fatt-gruppo-nota tenue">Tocca Anteprima per vedere l'anagrafica di un veicolo</span>
   </div>
-  <ul class="fatt-elenco">{% for v in da_importare %}{{ riga(v, spunta=codice and not fatto) }}{% endfor %}</ul>
+  <ul class="fatt-elenco">{% for v in da_importare %}{{ riga(v, spunta=codice and not fatto, anteprima=true) }}{% endfor %}</ul>
 </section>
 {% endif %}
 {% for titolo, gruppo in [('Non importati', esclusi), ('Già in Getvingo · restano come sono', gia), ('Non entrano', saltati)] if gruppo %}
 <details class="scheda fatt-gruppo fatt-ripiega">
-  <summary><h2>{{ titolo }} · {{ gruppo|length }}</h2></summary>
+  <summary><h2>{{ titolo }} · {{ gruppo|length }}</h2>{{ i('chevron', 's') }}</summary>
   <ul class="fatt-elenco">{% for v in gruppo %}{{ riga(v) }}{% endfor %}</ul>
 </details>
 {% endfor %}
@@ -118,10 +261,10 @@
     <p class="spiega">Il gestionale non ha più questi veicoli: se sono stati consegnati, indica la data di consegna e all'importazione escono dallo stock. Senza data restano come sono.</p>
     <ul class="fatt-elenco">
     {% for v in non_nel_file %}
-      <li class="fatt-riga">
-        <span class="fatt-n tenue">{{ v.condizione|capitalize }}</span>
+      <li class="fatt-riga fatt-fuori">
+        {{ marchio(v) }}
         <div class="fatt-auto"><b><a href="{{ url_for('main.veicolo', veicolo_id=v.id) }}">{{ v.descrizione }}</a></b>
-          <span class="vin-riga">…{{ v.vin[-8:] }}{% if v.targa %} · {{ v.targa }}{% endif %}{% if v.sede %} · {{ i('pin', 's') }} {{ v.sede.nome }}{% endif %}</span></div>
+          <small class="fatt-meta"><span>{{ v.condizione|capitalize }}</span><span class="vin">…{{ v.vin[-8:] }}</span>{% if v.targa %}<span>{{ v.targa }}</span>{% endif %}{% if v.sede %}<span>{{ i('pin', 's') }} {{ v.sede.nome }}</span>{% endif %}</small></div>
         <div class="fatt-esito"><label class="campo"><span>Consegnato il</span><input type="date" name="consegna_{{ v.id }}" max="{{ adesso().date().isoformat() }}"></label></div>
       </li>
     {% endfor %}
@@ -134,29 +277,82 @@
   {% set nuovi = voci|selectattr('nuovo')|map(attribute='id')|list %}
   <div class="modulo-piede"><a class="btn" href="{{ url_for('main.carica_fatturate') }}">Carica altri file</a>
     {% if nuovi %}<a class="btn" href="{{ url_for('main.stampa_adesivi', veicolo=nuovi) }}" target="_blank" rel="noopener">{{ i('qr', 's') }} Stampa gli adesivi ({{ nuovi|length }})</a>{% endif %}
-    <a class="btn primario" href="{{ url_for('main.piazzale') }}#da-localizzare">Vai a Veicoli in stock</a></div>
+    <a class="btn primario" href="{{ url_for('main.piazzale') }}{{ '#da-localizzare' if subito|length < da_importare|length }}">Vai a Veicoli in stock</a></div>
 {% elif codice %}
-  <div class="modulo-piede"><a class="btn" href="{{ url_for('main.carica_fatturate') }}">Annulla</a>
+  <div class="modulo-piede fatt-piede"><a class="btn" href="{{ url_for('main.carica_fatturate') }}">Annulla</a>
     <button class="btn primario" data-importa>{{ i('check') }} Importa{% if da_importare %} <span data-spunte-n>{{ da_importare|length }}</span> {{ 'veicolo' if da_importare|length == 1 else 'veicoli' }}{% endif %}</button></div>
 </form>
+{% else %}
+  <div class="modulo-piede"><a class="btn primario" href="{{ url_for('main.carica_fatturate') }}">Carica altri file</a></div>
+{% endif %}
+
+{# 24/12/2026: anteprima della singola anagrafica, un foglio solo riempito dai <template> delle righe #}
+{% if da_importare %}
+{% for v in da_importare %}{{ anagrafica(v, loop.index, da_importare|length) }}{% endfor %}
+<dialog class="foglio fatt-foglio" id="fatt-foglio" aria-labelledby="fatt-foglio-t">
+  <div class="foglio-testa fatt-foglio-testa">
+    <div><h2 id="fatt-foglio-t">{{ "Anagrafica importata" if fatto else "Anteprima dell'anagrafica" }}</h2>
+      <p class="tenue">{{ "Così compare in Getvingo." if fatto else "Così comparirà in Getvingo dopo l'importazione." }}</p></div>
+    <button type="button" class="btn-icona" data-chiudi-foglio aria-label="Chiudi">{{ i('x') }}</button>
+  </div>
+  <div class="fatt-foglio-corpo" data-corpo></div>
+  <div class="fatt-foglio-piede">
+    <div class="fatt-foglio-scorri">
+      <button type="button" class="btn piccolo" data-vai="-1" aria-label="Veicolo precedente">{{ i('indietro', 's') }}</button>
+      <span class="tenue" data-posto></span>
+      <button type="button" class="btn piccolo" data-vai="1" aria-label="Veicolo successivo">{{ i('chevron', 's') }}</button>
+    </div>
+    {% if codice and not fatto %}<label class="fatt-foglio-spunta"><input type="checkbox" data-spunta-foglio> Importa questo veicolo</label>{% endif %}
+  </div>
+</dialog>
+{% endif %}
+
 <script>
 (function () {
-  var f = document.getElementById('fatt-conferma'); if (!f) return;
-  var tutti = f.querySelector('[data-spunta-tutti]'), spunte = f.querySelectorAll('[data-spunta]');
+  var f = document.getElementById('fatt-conferma');
+  var spunte = f ? f.querySelectorAll('[data-spunta]') : [];
+  var tutti = f ? f.querySelector('[data-spunta-tutti]') : null;
   function conta() {
     var n = 0; spunte.forEach(function (c) { if (c.checked) n++; c.closest('li').classList.toggle('fatt-spenta', !c.checked); });
-    f.querySelectorAll('[data-spunte-n]').forEach(function (s) { s.textContent = n; });
+    document.querySelectorAll('[data-spunte-n]').forEach(function (s) { s.textContent = n; });
     if (tutti) { tutti.checked = n === spunte.length; tutti.indeterminate = n > 0 && n < spunte.length; }
-    var b = f.querySelector('[data-importa]');
+    var b = f && f.querySelector('[data-importa]');
     if (b && spunte.length) b.disabled = n === 0 && !f.querySelector('input[type=date]');
   }
   if (tutti) tutti.addEventListener('change', function () { spunte.forEach(function (c) { c.checked = tutti.checked; }); conta(); });
   spunte.forEach(function (c) { c.addEventListener('change', conta); });
-  conta();
+  if (f) conta();
+
+  // anteprima della singola anagrafica: Precedente / Successivo scorrono i veicoli da importare, la spunta del foglio
+  // è la stessa della riga
+  var foglio = document.getElementById('fatt-foglio'); if (!foglio) return;
+  var corpo = foglio.querySelector('[data-corpo]'), posto = foglio.querySelector('[data-posto]');
+  var spuntaF = foglio.querySelector('[data-spunta-foglio]');
+  var chiavi = Array.prototype.map.call(document.querySelectorAll('[data-anteprima]'), function (b) { return b.getAttribute('data-anteprima'); });
+  var ora = 0;
+  function riga(k) { return document.querySelector('[data-riga="' + k + '"]'); }
+  function mostra(n) {
+    ora = (n + chiavi.length) % chiavi.length;
+    var t = document.getElementById('anag-' + chiavi[ora]);
+    corpo.innerHTML = ''; corpo.appendChild(t.content.cloneNode(true)); corpo.scrollTop = 0;
+    posto.textContent = (ora + 1) + ' di ' + chiavi.length;
+    var c = riga(chiavi[ora]) && riga(chiavi[ora]).querySelector('[data-spunta]');
+    if (spuntaF) { spuntaF.hidden = !c; spuntaF.parentNode.hidden = !c; if (c) spuntaF.checked = c.checked; }
+    foglio.querySelectorAll('[data-vai]').forEach(function (b) { b.disabled = chiavi.length < 2; });
+  }
+  document.querySelectorAll('[data-anteprima]').forEach(function (b, n) {
+    b.addEventListener('click', function () { mostra(n); if (foglio.showModal && !foglio.open) foglio.showModal(); });
+  });
+  foglio.querySelectorAll('[data-vai]').forEach(function (b) {
+    b.addEventListener('click', function () { mostra(ora + parseInt(b.getAttribute('data-vai'), 10)); });
+  });
+  foglio.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowRight') mostra(ora + 1); else if (e.key === 'ArrowLeft') mostra(ora - 1);
+  });
+  if (spuntaF) spuntaF.addEventListener('change', function () {
+    var c = riga(chiavi[ora]).querySelector('[data-spunta]'); c.checked = spuntaF.checked; conta();
+  });
 })();
 </script>
-{% else %}
-  <div class="modulo-piede"><a class="btn primario" href="{{ url_for('main.carica_fatturate') }}">Carica altri file</a></div>
-{% endif %}
 {% endif %}
 {% endblock %}
