@@ -405,7 +405,8 @@
     <button class="btn">{{ i('indietro', 's') }} Torna all'anteprima per {{ 'questo' if rimasti == 1 else 'questi' }}</button></form>
   {% endif %}
   <div class="modulo-piede"><a class="btn" href="{{ url_for('main.carica_fatturate') }}">Carica altri file</a>
-    {% if nuovi %}<a class="btn" href="{{ url_for('main.stampa_adesivi', veicolo=nuovi) }}" target="_blank" rel="noopener">{{ i('qr', 's') }} Stampa gli adesivi ({{ nuovi|length }})</a>{% endif %}
+    {# 24/12/2026 sera: etichette libere (con la bindella delle chiavi), da abbinare quando il veicolo è sul posto #}
+    {% if nuovi %}<form method="post" action="{{ url_for('main.stampa_etichette_libere') }}" target="_blank" class="form-in-riga">{{ csrf_input() }}<input type="hidden" name="quante" value="{{ [nuovi|length, 100]|min }}"><button class="btn" title="Attacca l'etichetta sul veicolo, inquadra il QR e poi il telaio">{{ i('qr', 's') }} Stampa {{ [nuovi|length, 100]|min }} etichette libere</button></form>{% endif %}
     <a class="btn primario" href="{{ url_for('main.piazzale') }}{{ '#da-localizzare' if in_arrivo }}">Vai a Veicoli in stock</a></div>
 {% elif codice %}
   <div class="modulo-piede fatt-piede"><a class="btn" href="{{ url_for('main.carica_fatturate') }}">Annulla</a>

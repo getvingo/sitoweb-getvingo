@@ -44,7 +44,7 @@
     <div class="ddt-testata-dx">{{ badge_ddt(d) }}
       <div class="azioni">{{ azioni_ddt(d, piccoli=True) }}{% if puo_modificare %}<a class="btn piccolo" href="{{ url_for('main.ddt_modifica', ddt_id=d.id) }}">{{ i('matita', 's') }} Modifica</a>{% endif %}</div></div>
     {# 16/11/2026: impronta dell'auto in alto a destra, come nell'intestazione dell'auto (non nel DDT multiplo) #}
-    {% if not d.multiplo and m.veicolo and m.veicolo.impronta is not none %}<div class="testa-impronta">{{ m.veicolo.impronta|impronta(72, riquadro=True, titolo='Impronta di questa auto') }}</div>{% endif %}
+    {% if not d.multiplo and m.veicolo and m.veicolo.impronta_visibile is not none %}<div class="testa-impronta">{{ m.veicolo.impronta_visibile|impronta(72, riquadro=True, titolo='Impronta di questa auto') }}</div>{% endif %}
   </div>
   <div class="ddt-percorso">
     {# 18/12/2026, design v2: la TRATTA (pallino · linea fino al punto raggiunto · tratteggio · pallino), indirizzi sotto #}

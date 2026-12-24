@@ -79,7 +79,7 @@ def link_qr(tag):
 def separa(testo):
     """(codice, controllo) da un codice scritto o da un link /q/: "cdemo 0042 k7q4m2" → ("CDEMO-0042", "K7Q4M2")."""
     t = (testo or "").upper()
-    t = t.split("/Q/")[-1]
+    t = re.split(r"/[QB]/", t)[-1]  # QR dell'etichetta (/q/) o della bindella delle chiavi (/b/)
     t = re.sub(r"[^A-Z0-9]", "", t)
     m = re.fullmatch(r"([A-Z]{2,5})(\d{4,})([A-Z0-9]{%d})" % LUNGHEZZA, t)
     if not m:
@@ -140,7 +140,7 @@ def assegna_mancanti():
 # targhetta del telaio: l'etichetta passa a quel veicolo, come un adesivo NFC vergine.
 
 STAMPATO = "stampato"
-MAX_ETICHETTE = 50
+MAX_ETICHETTE = 100
 
 
 def crea_etichette_libere(quanti, utente=None):
@@ -209,70 +209,114 @@ def avviso_copia(v, lat, lon):
 
 # --- PDF degli adesivi da stampare ----------------------------------------------------------------------------------
 
-LARGO, ALTO = 90, 50  # mm: 2 colonne × 5 righe su un foglio A4
+LARGO, ALTO = 90, 50  # mm: l'etichetta del veicolo
+CHIAVI_LARGO, CHIAVI_ALTO = 60, 30  # mm: la bindella delle chiavi, accanto (24/12/2026 sera)
+SPAZIO = 8  # mm tra etichetta e bindella
+PER_FOGLIO = 5  # coppie per foglio A4
+
+
+def link_chiavi(tag):
+    """Il QR della bindella: apre dove si trova il veicolo, senza aggiornare la posizione (le chiavi stanno in ufficio)."""
+    return f"{indirizzo_base()}/b/{codice_completo(tag)}"
 
 
 def pdf(tags):
-    """Foglio A4 con gli adesivi: impronta del veicolo, QR, codice in chiaro, marca e modello, ultime 8 del telaio."""
-    from reportlab.graphics import renderPDF
-    from reportlab.graphics.barcode.qr import QrCodeWidget
-    from reportlab.graphics.shapes import Drawing
+    """Foglio A4 con 5 coppie per foglio: a sinistra l'etichetta del veicolo (impronta, logo, QR, codice, marca e
+    modello, ultime 8 del telaio), a destra la sua **bindella delle chiavi** con la stessa impronta e lo stesso codice
+    (24/12/2026 sera, richiesta dell'utente: guardando l'impronta sulle chiavi si vede dove si trova il veicolo)."""
     from reportlab.lib.colors import HexColor
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.units import mm
     from reportlab.pdfgen import canvas
 
     from . import impronte
-    asfalto, grigio, filo, verde = HexColor("#11171D"), HexColor("#5A6672"), HexColor("#C9CEC8"), HexColor("#00A86B")
+    colori = {"asfalto": HexColor("#11171D"), "grigio": HexColor("#5A6672"), "filo": HexColor("#C9CEC8"),
+              "verde": HexColor("#00A86B")}
     buf = BytesIO()
     c = canvas.Canvas(buf, pagesize=A4)
     c.setTitle("Adesivi Getvingo")
     larghezza, altezza = A4
-    mx, my = (larghezza - 2 * LARGO * mm) / 2, (altezza - 5 * ALTO * mm) / 2
+    tutta = (LARGO + SPAZIO + CHIAVI_LARGO) * mm
+    mx, my = (larghezza - tutta) / 2, (altezza - PER_FOGLIO * ALTO * mm) / 2
     for i, t in enumerate(tags):
-        if i and i % 10 == 0:
+        if i and i % PER_FOGLIO == 0:
             c.showPage()
-        col, riga = i % 2, (i % 10) // 2
-        x, y = mx + col * LARGO * mm, altezza - my - (riga + 1) * ALTO * mm
-        c.setStrokeColor(filo)
-        c.setLineWidth(.4)
-        c.setDash(2, 2)
-        c.rect(x, y, LARGO * mm, ALTO * mm)  # linea di taglio
-        c.setDash()
+        riga = i % PER_FOGLIO
+        x, y = mx, altezza - my - (riga + 1) * ALTO * mm
         v = t.veicolo
-        # impronta del veicolo a sinistra (etichetta libera: l'impronta riservata che passerà al veicolo)
-        lato = 24 * mm
         numero = v.impronta if v is not None and v.impronta is not None else t.impronta
-        if numero is not None:
-            _impronta(c, impronte.celle(numero), x + 4 * mm, y + ALTO * mm - 4 * mm - lato, lato, asfalto, verde, filo)
-        # 24/12/2026 sera, richiesta dell'utente: il logo ben visibile al centro, tra impronta e QR (la marca del
-        # veicolo; sull'etichetta libera quello di Getvingo)
-        _logo(c, (v.marca if v is not None else "") or None, x + 31 * mm, y + ALTO * mm - 4 * mm - lato, 25 * mm, lato)
-        # QR a destra
-        lato_qr = 27 * mm
-        w = QrCodeWidget(link_qr(t), barLevel="M")
-        b = w.getBounds()
-        d = Drawing(lato_qr, lato_qr, transform=[lato_qr / (b[2] - b[0]), 0, 0, lato_qr / (b[3] - b[1]), 0, 0])
-        d.add(w)
-        renderPDF.draw(d, c, x + LARGO * mm - 3 * mm - lato_qr, y + ALTO * mm - 2.5 * mm - lato_qr)
-        # testi in basso
-        c.setFillColor(asfalto)
-        c.setFont("Courier-Bold", 11.5)
-        c.drawString(x + 4 * mm, y + 10 * mm, codice_completo(t))
-        c.setFont("Helvetica", 7.5)
-        c.setFillColor(grigio)
-        nome = (v.descrizione if v is not None else "")[:34]
-        telaio = f"Telaio …{v.vin[-8:]}" if v is not None and v.vin else ""
-        testo = " · ".join(p for p in (nome, telaio) if p) or "Etichetta libera: inquadra il QR, poi il telaio"
-        c.drawString(x + 4 * mm, y + 5.5 * mm, testo)
-        if v is not None:  # sull'etichetta libera il logo Getvingo è già grande al centro
-            c.setFont("Helvetica-Bold", 7)
-            c.drawRightString(x + LARGO * mm - 4 * mm, y + 5.5 * mm, "getvingo")
+        celle = impronte.celle(numero) if numero is not None else None
+        _etichetta(c, t, v, celle, x, y, mm, colori)
+        _bindella(c, t, v, celle, x + (LARGO + SPAZIO) * mm, y + (ALTO - CHIAVI_ALTO) / 2 * mm, mm, colori)
     if not tags:
         c.setFont("Helvetica", 11)
         c.drawString(20 * mm, altezza - 30 * mm, "Nessun veicolo da stampare.")
     c.save()
     return buf.getvalue()
+
+
+def _taglio(c, x, y, largo, alto, filo):
+    c.setStrokeColor(filo)
+    c.setLineWidth(.4)
+    c.setDash(2, 2)
+    c.rect(x, y, largo, alto)  # linea di taglio
+    c.setDash()
+
+
+def _qr(c, testo, x, y, lato):
+    from reportlab.graphics import renderPDF
+    from reportlab.graphics.barcode.qr import QrCodeWidget
+    from reportlab.graphics.shapes import Drawing
+    w = QrCodeWidget(testo, barLevel="M")
+    b = w.getBounds()
+    d = Drawing(lato, lato, transform=[lato / (b[2] - b[0]), 0, 0, lato / (b[3] - b[1]), 0, 0])
+    d.add(w)
+    renderPDF.draw(d, c, x, y)
+
+
+def _etichetta(c, t, v, celle, x, y, mm, k):
+    _taglio(c, x, y, LARGO * mm, ALTO * mm, k["filo"])
+    # impronta a sinistra (etichetta libera: l'impronta riservata che passerà al veicolo)
+    lato = 24 * mm
+    if celle is not None:
+        _impronta(c, celle, x + 4 * mm, y + ALTO * mm - 4 * mm - lato, lato, k["asfalto"], k["verde"], k["filo"])
+    # 24/12/2026 sera, richiesta dell'utente: il logo ben visibile al centro, tra impronta e QR (la marca del
+    # veicolo; sull'etichetta libera quello di Getvingo)
+    _logo(c, (v.marca if v is not None else "") or None, x + 31 * mm, y + ALTO * mm - 4 * mm - lato, 25 * mm, lato)
+    lato_qr = 27 * mm
+    _qr(c, link_qr(t), x + LARGO * mm - 3 * mm - lato_qr, y + ALTO * mm - 2.5 * mm - lato_qr, lato_qr)
+    c.setFillColor(k["asfalto"])
+    c.setFont("Courier-Bold", 11.5)
+    c.drawString(x + 4 * mm, y + 10 * mm, codice_completo(t))
+    c.setFont("Helvetica", 7.5)
+    c.setFillColor(k["grigio"])
+    nome = (v.descrizione if v is not None else "")[:34]
+    telaio = f"Telaio …{v.vin[-8:]}" if v is not None and v.vin else ""
+    testo = " · ".join(p for p in (nome, telaio) if p) or "Etichetta libera: inquadra il QR, poi il telaio"
+    c.drawString(x + 4 * mm, y + 5.5 * mm, testo)
+    if v is not None:  # sull'etichetta libera il logo Getvingo è già grande al centro
+        c.setFont("Helvetica-Bold", 7)
+        c.drawRightString(x + LARGO * mm - 4 * mm, y + 5.5 * mm, "getvingo")
+
+
+def _bindella(c, t, v, celle, x, y, mm, k):
+    """La bindella delle chiavi (60 × 30 mm): stessa impronta e stesso codice dell'etichetta, il QR apre dove si trova
+    il veicolo."""
+    _taglio(c, x, y, CHIAVI_LARGO * mm, CHIAVI_ALTO * mm, k["filo"])
+    lato = 18 * mm
+    alto_su = y + CHIAVI_ALTO * mm - 3 * mm - lato
+    if celle is not None:
+        _impronta(c, celle, x + 3 * mm, alto_su, lato, k["asfalto"], k["verde"], k["filo"])
+    lato_qr = 20 * mm
+    _qr(c, link_chiavi(t), x + CHIAVI_LARGO * mm - 2 * mm - lato_qr, y + CHIAVI_ALTO * mm - 2 * mm - lato_qr, lato_qr)
+    # tra impronta e QR il logo piccolo della marca (sulla bindella libera quello di Getvingo)
+    _logo(c, (v.marca if v is not None else "") or None, x + 22.5 * mm, alto_su + 3 * mm, 14 * mm, 12 * mm)
+    c.setFillColor(k["asfalto"])
+    c.setFont("Courier-Bold", 7.5)
+    c.drawString(x + 3 * mm, y + 3.5 * mm, codice_completo(t))
+    c.setFont("Helvetica", 6)
+    c.setFillColor(k["grigio"])
+    c.drawRightString(x + CHIAVI_LARGO * mm - 3 * mm, y + 3.5 * mm, "chiavi")
 
 
 def _logo(c, marca, x, y, largo, alto):

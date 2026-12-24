@@ -156,6 +156,10 @@ def init_app(app):
         if risposta.mimetype == "text/html" or (request.endpoint != "static" and risposta.mimetype in (
                 "application/pdf", "application/json", "text/csv")):
             risposta.headers.setdefault("Cache-Control", "no-store")
+        # 24/12/2026 sera ("perché il sito è così lento?"): CSS e JS hanno la versione nell'indirizzo (?v=, cambia a
+        # ogni pubblicazione), quindi il browser li tiene per un anno invece di richiederli a ogni pagina
+        if request.endpoint == "static" and request.args.get("v") and risposta.status_code == 200:
+            risposta.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         # Google indicizza solo la pagina d'ingresso e la privacy, mai le pagine interne o i link personali
         pubblica = request.endpoint in PAGINE_PUBBLICHE and g.get("utente") is None and request.method in ("GET", "HEAD")
         if not pubblica and request.endpoint not in ("static", "auth.robots", "auth.sitemap", "auth.favicon"):

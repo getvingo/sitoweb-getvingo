@@ -3388,3 +3388,22 @@ a.fatt-num.arancio span { color: var(--arancio-testo); }
 .azioni-titolo .form-in-riga { display: contents; }
 .adesivi-stampa { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-3); }
 .adesivi-stampa .campo select { min-height: 44px; }
+
+/* 24/12/2026 sera: pagina della bindella delle chiavi (QR /b/): impronta grande e dov'è il veicolo */
+.chiavi-scheda { display: grid; gap: var(--sp-5); max-width: 760px; }
+.chiavi-testa { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-5); }
+.chiavi-impronta { flex: none; }
+.chiavi-dati { display: grid; gap: var(--sp-2); min-width: 0; flex: 1 1 260px; margin: 0; }
+.chiavi-marca { display: flex; align-items: center; gap: var(--sp-3); }
+.chiavi-marca > span:last-child { display: grid; }
+.chiavi-marca b { font-size: 20px; }
+.chiavi-marca small { font-size: 14px; color: var(--ios-testo-2); }
+.chiavi-righe { font-size: 14px; color: var(--ios-testo-2); }
+.chiavi-dove { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--sp-4); margin: 0;
+  padding-top: var(--sp-4); border-top: 1px solid var(--ios-separatore); }
+.chiavi-dove dt { font-size: 13px; color: var(--ios-testo-2); }
+.chiavi-dove dd { margin: 2px 0 0; font-size: 16px; }
+.chiavi-azioni { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
+@media (max-width: 759px) { .chiavi-azioni .btn { flex: 1 1 0; justify-content: center; } }
+.azioni-titolo .stampa-libere { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.stampa-libere select { min-height: 36px; padding: 0 var(--sp-2); border-radius: 10px; }

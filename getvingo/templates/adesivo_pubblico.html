@@ -14,7 +14,7 @@
   <section class="pub-eroe" aria-label="Veicolo">
     <div class="pub-eroe-alto">
       {{ logo_marca(v.marca, 64) }}
-      {% if v.impronta is not none %}<span class="pub-impronta" title="Impronta Getvingo del veicolo">{{ v.impronta|impronta(44) }}</span>{% endif %}
+      {% if v.impronta_visibile is not none %}<span class="pub-impronta" title="Impronta Getvingo del veicolo">{{ v.impronta_visibile|impronta(44) }}</span>{% endif %}
     </div>
     <p class="pub-marca">{{ v.marca or 'Veicolo' }}</p>
     <h1 class="pub-modello">{{ v.modello or 'Modello non indicato' }}</h1>

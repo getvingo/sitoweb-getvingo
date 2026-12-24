@@ -121,7 +121,7 @@ class TestCaricaFatturati(Base):
         testo = self.carica().get_data(as_text=True)
         codice = testo.split('name="codice" value="')[1].split('"')[0]
         r = self.c.post("/stock/fatturati", data={"azione": "conferma", "codice": codice})
-        self.assertIn("/adesivi/stampa.pdf?veicolo=", r.get_data(as_text=True))
+        self.assertIn("etichette libere", r.get_data(as_text=True))  # 24/12/2026 sera: si stampano prima, libere
         with self.app.app_context():
             for v in Veicolo.query:
                 self.assertEqual(v.tag.origine, "digitale")

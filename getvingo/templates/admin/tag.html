@@ -22,9 +22,9 @@
 {# 24/12/2026 sera, scelta dell'utente: etichette stampate prima, ancora di nessun veicolo #}
 <section class="scheda adesivi-come" style="margin-bottom:var(--sp-4)">
   <h3>{{ i('qr', 's') }} Etichette da stampare prima</h3>
-  <p class="tenue piccolo" style="margin:var(--sp-2) 0 var(--sp-3)">Etichette con codice, QR e impronta, non ancora di nessun veicolo. In piazzale attacchi l'etichetta, inquadri il QR e poi la targhetta del telaio: l'etichetta passa a quel veicolo, come un adesivo NFC nuovo. Se il veicolo aveva già un codice digitale, quel codice non vale più. Sui veicoli con l'adesivo NFC non serve.</p>
+  <p class="tenue piccolo" style="margin:var(--sp-2) 0 var(--sp-3)">Etichette con codice, QR e impronta, non ancora di nessun veicolo, ognuna con la sua bindella per le chiavi (stessa impronta: dal suo QR vedi dov'è il veicolo). In piazzale attacchi l'etichetta, inquadri il QR e poi la targhetta del telaio: l'etichetta passa a quel veicolo, come un adesivo NFC nuovo. Se il veicolo aveva già un codice digitale, quel codice non vale più. Sui veicoli con l'adesivo NFC non serve.</p>
   <form method="post" action="{{ url_for('main.stampa_etichette_libere') }}" target="_blank" class="adesivi-stampa">{{ csrf_input() }}
-    <label class="campo" style="margin:0"><span>Quante</span><select name="quante">{% for n in (10, 20, 30, 50) %}<option value="{{ n }}">{{ n }} ({{ (n / 10)|int }} {{ 'foglio' if n == 10 else 'fogli' }} A4)</option>{% endfor %}</select></label>
+    <label class="campo" style="margin:0"><span>Quante</span><select name="quante">{% for n in (10, 20, 50, 100) %}<option value="{{ n }}">{{ n }} ({{ (n / 5)|int }} fogli A4)</option>{% endfor %}</select></label>
     <button class="btn primario">{{ i('qr', 's') }} Stampa le etichette</button></form>
 </section>
 

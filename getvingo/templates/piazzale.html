@@ -12,10 +12,12 @@
   {% if funzione('file') and g.utente.puo('statistiche') %}<a class="btn piccolo" href="{{ url_for('main.esporta', cosa='veicoli') }}" title="Tutti i veicoli in stock in un file che si apre con Excel">{{ i('scarica', 's') }} Scarica in Excel</a>{% endif %}
   {# 21/12/2026: veicoli fatturati da Excel direttamente in stock #}
   {% if g.utente.puo('modificare_auto') %}<a class="btn piccolo" href="{{ url_for('main.carica_fatturate') }}" title="Carica gli Excel del gestionale: nuovi, usati e importati">{{ i('carica', 's') }} Carica</a>{% endif %}
-  {% if not g.utente.venditore %}<a class="btn piccolo" href="{{ url_for('main.stampa_adesivi') }}" target="_blank" rel="noopener" title="Gli adesivi di tutti i veicoli in stock, 10 per foglio A4">{{ i('qr', 's') }} Stampa adesivi</a>
-  {# 24/12/2026 sera: etichette stampate prima, libere: si abbinano in piazzale inquadrando il QR e poi il telaio #}
-  <form method="post" action="{{ url_for('main.stampa_etichette_libere') }}" target="_blank" class="form-in-riga">{{ csrf_input() }}<input type="hidden" name="quante" value="10">
-    <button class="btn piccolo" title="Un foglio A4 di 10 etichette non ancora di nessun veicolo: attaccale, inquadra il QR e poi il telaio">{{ i('qr', 's') }} Etichette libere</button></form>
+  {% if not g.utente.venditore %}
+  {# 24/12/2026 sera, richiesta dell'utente: gli adesivi si stampano tutti prima, liberi (etichetta + bindella delle
+     chiavi), e si abbinano quando arriva il mezzo inquadrando il QR e poi il telaio #}
+  <form method="post" action="{{ url_for('main.stampa_etichette_libere') }}" target="_blank" class="stampa-libere" title="Etichette con la bindella delle chiavi, non ancora di nessun veicolo: 5 coppie per foglio A4">{{ csrf_input() }}
+    <select name="quante" aria-label="Quante etichette">{% for n in (10, 20, 50, 100) %}<option value="{{ n }}">{{ n }}</option>{% endfor %}</select>
+    <button class="btn piccolo">{{ i('qr', 's') }} Stampa etichette</button></form>
   <a class="btn piccolo primario" href="{{ url_for('main.nuova_auto') }}">+ Nuovo veicolo</a>{% endif %}</div></div>
 
 {# 14/12/2026, rifacimento fase 2 (menu approvato): i veicoli per stato, prima nella barra laterale, stanno qui in cima #}
@@ -59,7 +61,9 @@
     {% endfor %}
   </ul>
   {% endfor %}
-  {% if not g.utente.venditore %}<p><a class="btn piccolo" href="{{ url_for('main.stampa_adesivi', veicolo=da_localizzare|map(attribute='voci')|sum(start=[])|map(attribute='id')|list) }}" target="_blank" rel="noopener">{{ i('qr', 's') }} Stampa gli adesivi ({{ n_attesa }})</a></p>{% endif %}
+  {% if not g.utente.venditore %}<form method="post" action="{{ url_for('main.stampa_etichette_libere') }}" target="_blank">{{ csrf_input() }}<input type="hidden" name="quante" value="{{ [n_attesa, 100]|min }}">
+    <p class="tenue piccolo">Quando arrivano, attacca un'etichetta, inquadra il suo QR e poi il telaio.</p>
+    <button class="btn piccolo">{{ i('qr', 's') }} Stampa {{ [n_attesa, 100]|min }} etichette libere</button></form>{% endif %}
 </details>
 {% endif %}
 {% if piazzali %}

@@ -16,12 +16,15 @@
     </div>
     <div class="carta-auto-stato">{% if con_stato %}{{ badge_veicolo(v) }}{% endif %}
       {# 24/12/2026, richiesta dell'utente: "Stampa l'adesivo" in alto accanto a "Modifica dati", non più dentro il dato #}
-      {% if modificabile or (v.tag and g.utente.interno and v.stato != 'consegnato') %}<div class="carta-auto-azioni">
-        {% if v.tag and g.utente.interno and v.stato != 'consegnato' %}<a class="btn piccolo modifica-auto" href="{{ url_for('main.stampa_adesivi', veicolo=v.id) }}" target="_blank" rel="noopener">{{ i('qr', 's') }} Stampa l'adesivo</a>{% endif %}
+      {# 24/12/2026 sera: gli adesivi si stampano prima, liberi; qui si ristampano (etichetta + bindella) solo dopo il
+         primo abbinamento, quando l'impronta è del veicolo #}
+      {% set ristampa = v.tag and g.utente.interno and v.stato != 'consegnato' and v.impronta_visibile is not none %}
+      {% if modificabile or ristampa %}<div class="carta-auto-azioni">
+        {% if ristampa %}<a class="btn piccolo modifica-auto" href="{{ url_for('main.stampa_adesivi', veicolo=v.id) }}" target="_blank" rel="noopener">{{ i('qr', 's') }} Ristampa l'adesivo</a>{% endif %}
         {% if modificabile %}<a class="btn piccolo modifica-auto" href="{{ url_for('main.modifica_auto', veicolo_id=v.id) }}">{{ i('matita', 's') }} Modifica dati</a>{% endif %}
       </div>{% endif %}</div>
     {# 15/11/2026: impronta del bene in alto a destra dell'intestazione (fondo scuro → nel riquadro chiaro) #}
-    {% if v.impronta is not none %}<div class="testa-impronta">{{ v.impronta|impronta(72, riquadro=True, titolo='Impronta di questa auto') }}</div>{% endif %}
+    {% if v.impronta_visibile is not none %}<div class="testa-impronta">{{ v.impronta_visibile|impronta(72, riquadro=True, titolo='Impronta di questa auto') }}</div>{% endif %}
   </div>
   <dl class="anagrafica-dati">
     <div class="dato-telaio"><dt>Telaio</dt><dd>{{ v.vin|vin }}</dd></div>
@@ -242,7 +245,7 @@
   {{ marchio(v) }}
   <div class="auto-breve-dati">
     <b>{{ v.descrizione }}</b>{{ condizione(v) }}
-    <div class="auto-breve-vin con-impronta">{{ v.impronta|impronta(20) }}{{ v.vin|vin }}{% if v.targa %} <span class="targa">{{ v.targa }}</span>{% endif %}</div>
+    <div class="auto-breve-vin{{ ' con-impronta' if v.impronta_visibile is not none }}">{% if v.impronta_visibile is not none %}{{ v.impronta_visibile|impronta(20) }}{% endif %}{{ v.vin|vin }}{% if v.targa %} <span class="targa">{{ v.targa }}</span>{% endif %}</div>
     {% if stato %}<div class="auto-breve-stato"><i aria-hidden="true"></i>{{ testo }}{% if v.sede and v.stato == 'in_sede' %} · {{ v.sede.nome }}{% endif %}</div>
     {{ dettaglio_stato(v, collegato=not dati) }}
     {% set d = v.fuori_posto %}{% if d %}<div class="auto-breve-fuori">{{ i('attenzione', 's') }}<span><b>Spostata senza DDT</b> · ultima posizione regolare {{ v.sede.nome }} · da regolarizzare</span></div>{% endif %}{% endif %}

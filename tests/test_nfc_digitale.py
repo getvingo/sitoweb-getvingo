@@ -80,10 +80,10 @@ class TestNfcDigitale(Base):
         self.nuovo()
         with self.app.app_context():
             vid = Veicolo.query.filter_by(vin=VIN).one().id
+        # 24/12/2026 sera: col solo codice digitale non si stampa (l'impronta non è ancora del veicolo)
         r = self.c.get(f"/adesivi/stampa.pdf?veicolo={vid}")
-        self.assertEqual(r.mimetype, "application/pdf")
-        self.assertTrue(r.data.startswith(b"%PDF"))
-        self.assertTrue(self.c.get("/adesivi/stampa.pdf").data.startswith(b"%PDF"))
+        self.assertEqual(r.status_code, 404)
+        self.assertIn("Nessun adesivo da ristampare", r.get_data(as_text=True))
 
     def test_avvio_da_il_codice_ai_veicoli_senza(self):
         with self.app.app_context():
@@ -197,5 +197,59 @@ class TestEtichetteLibere(Base):
 
     def test_registro_e_stock_mostrano_le_etichette(self):
         self.stampa(2)
-        self.assertIn("Etichette libere", self.c.get("/stock").get_data(as_text=True))
+        self.assertIn("Stampa etichette", self.c.get("/stock").get_data(as_text=True))
 
+    def abbina(self, nuovo=True):
+        """Veicolo in stock col codice digitale, poi un'etichetta libera abbinata col QR e il telaio (con la posizione)."""
+        if nuovo:
+            self.nuovo()
+        codice = self.stampa(1)[0]
+        with self.app.app_context():
+            completo = adesivi_digitali.codice_completo(Tag.query.filter_by(codice=codice).one())
+        self.c.post(f"/q/{completo}", data={"lat": "45.0", "lon": "12.0"})
+        self.c.post(f"/abbina/{codice}/esistente", data={"vin": VIN, "azione": "etichetta"})
+        with self.app.app_context():
+            return Veicolo.query.filter_by(vin=VIN).one().id, completo
+
+    def test_impronta_solo_dopo_il_primo_abbinamento(self):
+        """24/12/2026 sera, richiesta dell'utente: finché non c'è il primo abbinamento con la posizione l'impronta non
+        compare."""
+        self.nuovo()
+        with self.app.app_context():
+            vid = Veicolo.query.filter_by(vin=VIN).one().id
+        self.assertNotIn("testa-impronta", self.c.get(f"/veicolo/{vid}").get_data(as_text=True))
+        self.assertNotIn("testa-impronta", self.c.get(f"/veicolo/{vid}/dati").get_data(as_text=True))
+        vid, _ = self.abbina(nuovo=False)
+        self.assertIn("testa-impronta", self.c.get(f"/veicolo/{vid}").get_data(as_text=True))
+        self.assertIn("Ristampa l'adesivo", self.c.get(f"/veicolo/{vid}").get_data(as_text=True))
+        r = self.c.get(f"/adesivi/stampa.pdf?veicolo={vid}")
+        self.assertTrue(r.data.startswith(b"%PDF"))
+
+    def test_bindella_delle_chiavi_mostra_dove_si_trova(self):
+        vid, completo = self.abbina()
+        with self.app.app_context():
+            prima = Veicolo.query.filter_by(vin=VIN).one()
+            posizione = (prima.lat, prima.lon, prima.posizione_at)
+        r = self.c.get(f"/b/{completo}")
+        testo = r.get_data(as_text=True)
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("Bindella delle chiavi", testo)
+        self.assertIn("Dove si trova", testo)
+        self.assertIn("Sede A", testo)
+        with self.app.app_context():  # le chiavi non spostano il veicolo
+            dopo = Veicolo.query.filter_by(vin=VIN).one()
+            self.assertEqual((dopo.lat, dopo.lon, dopo.posizione_at), posizione)
+        # inquadrata da Riconosci porta alla stessa pagina
+        r = self.c.post("/riconosci", data={"codice": f"https://getvingo.com/b/{completo}"})
+        self.assertIn(f"/b/{completo}", r.headers["Location"])
+        self.assertEqual(self.c.get(f"/b/{completo[:-2]}AA").status_code, 404)
+
+    def test_bindella_libera_e_senza_accesso(self):
+        codice = self.stampa(1)[0]
+        with self.app.app_context():
+            completo = adesivi_digitali.codice_completo(Tag.query.filter_by(codice=codice).one())
+        self.assertIn("non ancora abbinata", self.c.get(f"/b/{completo}").get_data(as_text=True))
+        self.c.post("/logout")
+        r = self.c.get(f"/b/{completo}")
+        self.assertEqual(r.status_code, 302)
+        self.assertIn("/login", r.headers["Location"])

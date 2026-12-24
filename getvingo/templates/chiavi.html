@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i, logo_marca, badge_veicolo, dove_scritto %}
+{% block titolo %}Chiavi {{ tag.codice }} · Getvingo{% endblock %}
+{% block contenuto %}
+{# 24/12/2026 sera, richiesta dell'utente: dal QR della bindella delle chiavi si vede dov'è il veicolo, con la stessa
+   impronta dell'etichetta sul veicolo. Niente tocco: la posizione del veicolo non cambia. #}
+{% set impronta = (v.impronta_visibile if v else none) %}
+{% if impronta is none and tag.impronta is not none and not v %}{% set impronta = tag.impronta %}{% endif %}
+<div class="titolo-pagina"><div><div class="sopratitolo">{{ i('chiave', 's') }} Bindella delle chiavi · {{ tag.codice }}</div>
+  <h1>{{ v.descrizione if v else 'Etichetta non ancora abbinata' }}</h1></div></div>
+
+<section class="scheda chiavi-scheda">
+  <div class="chiavi-testa">
+    {% if impronta is not none %}<span class="chiavi-impronta">{{ impronta|impronta(96, riquadro=True, titolo='Impronta: la stessa dell\'etichetta sul veicolo') }}</span>{% endif %}
+    {% if v %}
+    <div class="chiavi-dati">
+      <span class="chiavi-marca">{{ logo_marca(v.marca, 40) }}<span><b>{{ v.descrizione }}</b>{% if v.versione %}<small>{{ v.versione }}</small>{% endif %}</span></span>
+      <span class="chiavi-righe"><span class="vin">…{{ v.vin[-8:] }}</span>{% if v.targa %} · <span class="targa">{{ v.targa }}</span>{% endif %}{% if v.colore %} · {{ v.colore }}{% endif %}</span>
+      <span>{{ badge_veicolo(v) }}</span>
+    </div>
+    {% else %}
+    <p class="tenue chiavi-dati">Questa bindella va con l'etichetta {{ tag.codice }}, non ancora su un veicolo. Attacca l'etichetta sul veicolo e inquadra il suo QR, poi il telaio: da lì le chiavi mostrano dove si trova.</p>
+    {% endif %}
+  </div>
+
+  {% if v %}
+  <dl class="chiavi-dove">
+    <div><dt>Dove si trova</dt><dd>{% if v.stato == 'in_sede' and v.sede %}<b>{{ v.sede.nome }}</b> {{ dove_scritto(v) }}{% elif v.stato == 'consegnato' %}Consegnato{% if v.consegnato_at %} il {{ v.consegnato_at|data('%d/%m/%Y') }}{% endif %}{% elif v.movimento_aperto %}In viaggio verso <b>{{ v.movimento_aperto.a_sede.nome if v.movimento_aperto.a_sede else 'destinazione' }}</b>{% else %}{{ v.sede.nome if v.sede else 'Luogo non indicato' }}{% endif %}</dd></div>
+    {% set pos = v.ultima_posizione %}
+    <div><dt>Ultima posizione</dt><dd>{% if pos %}{{ pos.at|data('%d/%m/%Y %H:%M') }}{% if pos.utente %} · {{ pos.utente.nome }}{% endif %}{% else %}Non ancora rilevata{% endif %}</dd></div>
+  </dl>
+  <div class="chiavi-azioni">
+    {% if funzione('trova_auto') and v.lat is not none and v.stato != 'consegnato' %}<a class="btn primario" href="{{ url_for('main.trova', veicolo_id=v.id) }}" data-portami data-lat="{{ v.lat }}" data-lon="{{ v.lon }}">{{ i('pin', 's') }} Trova l'auto</a>{% endif %}
+    <a class="btn" href="{{ url_for('main.veicolo', veicolo_id=v.id) }}">{{ i('auto', 's') }} Apri la scheda</a>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

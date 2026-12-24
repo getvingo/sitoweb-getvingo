@@ -9,7 +9,7 @@ import re
 import unicodedata
 import urllib.request
 
-from flask import current_app, url_for
+from flask import current_app, g, has_request_context, url_for
 
 SIMPLE_ICONS = "https://cdn.jsdelivr.net/npm/simple-icons@16.36.0/icons/{}.svg"
 CAR_LOGOS = "https://cdn.jsdelivr.net/gh/filippofilip95/car-logos-dataset@2.5.0/logos/optimized/{}.png"
@@ -45,10 +45,21 @@ def _cartelle():
 
 
 def trova(marca):
-    """(fonte, url) del logo della marca, oppure (None, None)."""
+    """(fonte, url) del logo della marca, oppure (None, None). 24/12/2026 sera: cercato una volta per pagina per
+    marca (lo Stock con mille veicoli guardava i file sul disco migliaia di volte)."""
     k = chiave(marca)
     if not k:
         return None, None
+    memo = g.setdefault("_loghi", {}) if has_request_context() else None
+    if memo is not None and k in memo:
+        return memo[k]
+    trovato = _trova(k)
+    if memo is not None:
+        memo[k] = trovato
+    return trovato
+
+
+def _trova(k):
     for fonte, base, sotto in FONTI:
         for est in ESTENSIONI_TUTTE:
             if os.path.exists(os.path.join(_cartella(base, sotto), f"{k}.{est}")):

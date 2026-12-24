@@ -1348,6 +1348,12 @@ def _zona_stock(v):
     return f"sede-{v.sede_id}"
 
 
+def _carica_insieme():
+    """24/12/2026 sera: negli elenchi lunghi adesivo, luogo e danni si leggono per tutti i veicoli insieme."""
+    from sqlalchemy.orm import selectinload
+    return selectinload(Veicolo.tag), selectinload(Veicolo.sede), selectinload(Veicolo.danni)
+
+
 def _dati_mappa(risultati):
     """Punti della mappa dello Stock (anche dal telefono, scheda Cerca): auto con la posizione e luoghi."""
     from . import console
@@ -1422,7 +1428,9 @@ def piazzale():
     if g.utente.venditore and request.args.get("vista") in ("mie", "libere"):
         # 23/11/2026: le sue vetture e quelle libere; 29/11/2026: senza "vista" anche lui vede tutto lo stock con la mappa
         return _pagina_venditore(request.args.get("vista"))
-    stock = Veicolo.query.filter(Veicolo.in_stock).order_by(Veicolo.marca, Veicolo.modello).all()
+    # 24/12/2026 sera: adesivo, luogo e danni di tutti i veicoli in tre letture (prima una per veicolo)
+    stock = (Veicolo.query.filter(Veicolo.in_stock).options(*_carica_insieme())
+             .order_by(Veicolo.marca, Veicolo.modello).all())
     f = {k: request.args.get(k, "").strip() for k in CHIAVI_FILTRO + ("q",)}
     # la sede si sceglie sulla mappa, senza ricaricare: qui non si filtra per sede
     risultati = _filtra_veicoli(stock, {k: v for k, v in f.items() if k != "sede"})
@@ -1589,7 +1597,8 @@ def cerca():
     tutti = [v for v in base.order_by(Veicolo.marca, Veicolo.modello, Veicolo.id).limit(500).all() if g.utente.vede_auto(v)]
     if request.args.get("parziale"):  # dal telefono, mentre si scrive: solo le auto trovate
         return render_template("_risultati_telefono.html", f=f, risultati=_filtra_veicoli(tutti, f))
-    stock = [v for v in Veicolo.query.filter(Veicolo.in_stock).all() if g.utente.vede_auto(v)]
+    stock = [v for v in Veicolo.query.filter(Veicolo.in_stock).options(*_carica_insieme()).all()
+             if g.utente.vede_auto(v)]
     auto_mappa, luoghi_mappa = _dati_mappa(stock)
     return render_template("cerca.html", f=f, risultati=_filtra_veicoli(tutti, f), auto_mappa=auto_mappa,
                            luoghi_mappa=luoghi_mappa,
@@ -1765,6 +1774,30 @@ def adesivo_stampato(testo):
     return tap(tag.codice)
 
 
+@bp.route("/b/<testo>")
+def chiavi(testo):
+    """24/12/2026 sera, richiesta dell'utente: il QR della bindella delle chiavi. Mostra dov'è il veicolo (luogo,
+    posizione sulla mappa, Trova l'auto) senza aggiornare la posizione: le chiavi stanno in ufficio, non sul veicolo.
+    Solo con l'accesso e solo per i veicoli della propria concessionaria."""
+    tag = adesivi_digitali.verifica(testo)
+    if tag is None:
+        return render_template("errore.html", codice=404, titolo="Bindella non valida",
+                               spiegazione="Il codice di questa bindella non è giusto: potrebbe essere una copia o "
+                                           "un'etichetta rovinata."), 404
+    if g.utente is None:
+        return redirect(url_for("auth.login", next=request.full_path))
+    if tag.org_id != g.org_id:
+        return _pagina_pubblica(tag, altra_org=True)
+    if tag.sostituito_da:
+        nuovo = Tag.query.filter_by(codice=tag.sostituito_da).first()
+        if nuovo is not None:
+            return redirect(url_for("main.chiavi", testo=adesivi_digitali.codice_completo(nuovo)))
+    v = tag.veicolo
+    if v is not None and not servizi.puo_vedere_veicolo(v, g.utente):
+        abort(403, "Questo veicolo non è in carico alla tua sede.")
+    return render_template("chiavi.html", tag=tag, v=v)
+
+
 @bp.route("/riconosci", methods=["GET", "POST"])
 @login_richiesto
 def riconosci():
@@ -1779,6 +1812,8 @@ def riconosci():
             tag = adesivi_digitali.verifica(testo)
             if tag is None or tag.org_id != g.org_id:
                 errore = "Codice non riconosciuto: controlla di averlo scritto tutto, con i 6 caratteri finali."
+            elif "/B/" in testo.upper():  # 24/12/2026 sera: QR della bindella delle chiavi → dov'è, senza tocco
+                return redirect(url_for("main.chiavi", testo=adesivi_digitali.codice_completo(tag)))
             else:
                 return redirect(url_for("main.tap", codice=tag.codice))
         elif vin_mod.valido(vin):
@@ -1806,8 +1841,14 @@ def stampa_adesivi():
     if ids:
         q = q.filter(Veicolo.id.in_(ids))
     veicoli = q.order_by(Veicolo.marca, Veicolo.modello, Veicolo.id).all()
-    tags = [v.tag or adesivi_digitali.assegna(v, g.utente) for v in veicoli]
-    db.session.commit()
+    # 24/12/2026 sera, richiesta dell'utente: gli adesivi si stampano prima, liberi, e si abbinano col telaio. Qui si
+    # ristampano (etichetta + bindella) solo i veicoli già abbinati: prima l'impronta non è ancora del veicolo
+    tags = [v.tag for v in veicoli if v.tag is not None and v.impronta_visibile is not None]
+    if not tags:
+        return render_template("errore.html", codice=404, titolo="Nessun adesivo da ristampare",
+                               spiegazione="Questi veicoli non hanno ancora un'etichetta abbinata. Stampa le etichette "
+                                           "libere da Veicoli in stock, attaccane una sul veicolo e inquadra il suo QR, "
+                                           "poi il telaio."), 404
     nome = f"adesivi-{tags[0].codice}.pdf" if len(tags) == 1 else "adesivi-getvingo.pdf"
     return Response(adesivi_digitali.pdf(tags), mimetype="application/pdf",
                     headers={"Content-Disposition": f"inline; filename={nome}"})

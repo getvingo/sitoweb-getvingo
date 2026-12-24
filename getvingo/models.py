@@ -553,10 +553,8 @@ class Veicolo(PerOrganizzazione, db.Model):
 
     def _movimento(self, stato):
         # comprese le lavorazioni senza DDT (auto messa dal fornitore dall'amministratore)
-        return (Movimento.query.outerjoin(Ddt, Movimento.ddt_id == Ddt.id).filter(
-            Movimento.veicolo_id == self.id, Movimento.stato == stato,
-            or_(Movimento.ddt_id.is_(None), Ddt.annullato_at.is_(None)))
-            .order_by(Movimento.id.desc()).first())
+        # 24/12/2026 sera: letti una volta per pagina per tutti i veicoli caricati (vedi _memo)
+        return _memo(self, "mov", _carica_movimenti).get(stato)
 
     @property
     def movimento_aperto(self):
@@ -587,7 +585,7 @@ class Veicolo(PerOrganizzazione, db.Model):
     def preparazione_attiva(self):
         if not self.usa_preparazione:
             return None
-        return Preparazione.query.filter_by(veicolo_id=self.id, completata_at=None).first()
+        return _memo(self, "prep", _carica_preparazioni)[0]
 
     # oltre questa distanza dal suo luogo l'auto risulta spostata senza DDT (come il raggio dell'arrivo)
     FUORI_POSTO_M = 200
@@ -617,6 +615,15 @@ class Veicolo(PerOrganizzazione, db.Model):
                 .order_by(Evento.at.desc(), Evento.id.desc()).first())
 
     @property
+    def impronta_visibile(self):
+        """24/12/2026 sera, richiesta dell'utente: l'impronta del veicolo compare solo dopo il primo abbinamento con la
+        posizione (etichetta stampata prima o adesivo NFC inquadrati sul veicolo), mai col solo codice digitale dato
+        all'ingresso: prima l'impronta non è ancora attaccata a niente."""
+        if self.impronta is None or self.tag is None or self.tag.origine == "digitale":
+            return None
+        return self.impronta if _memo(self, "abbinato", _carica_abbinati) else None
+
+    @property
     def danni_aperti(self):
         return [d for d in self.danni if d.aperto]
 
@@ -624,8 +631,7 @@ class Veicolo(PerOrganizzazione, db.Model):
     def ultima_preparazione(self):
         if not self.usa_preparazione:
             return None
-        return (Preparazione.query.filter_by(veicolo_id=self.id)
-                .order_by(Preparazione.id.desc()).first())
+        return _memo(self, "prep", _carica_preparazioni)[1]
 
     @property
     def fase(self):
@@ -1311,6 +1317,102 @@ class Evento(PerOrganizzazione, db.Model):
 
 # 23/12/2026: i veicoli davvero in stock (non consegnati e non più in attesa di essere localizzati)
 Veicolo.in_stock = and_(Veicolo.stato != "consegnato", func.coalesce(Veicolo.attesa, "") == "")
+
+
+# ---------------------------------------------------------------------------------------------------
+# 24/12/2026 sera, richiesta dell'utente ("perché il sito è così lento?"): lo stato di ogni veicolo (fase, preparazione,
+# ultimo DDT) chiedeva al database una riga alla volta, decine di migliaia di volte per pagina con mille veicoli in stock.
+# Ora si legge una volta sola per tutti i veicoli caricati nella pagina e si ricorda finché nel database non cambia
+# niente: ogni scrittura (flush, commit, rollback, update in blocco) fa ripartire il giro, e con modifiche non ancora
+# salvate nella sessione si rilegge sempre dal database come prima.
+# ---------------------------------------------------------------------------------------------------
+_GIRO = [0]
+
+
+def _giro_nuovo(*_a, **_k):
+    _GIRO[0] += 1
+
+
+for _ev in ("after_flush", "after_commit", "after_rollback", "after_soft_rollback"):
+    event.listen(Session, _ev, _giro_nuovo)
+
+
+@event.listens_for(Session, "do_orm_execute")
+def _giro_dopo_scrittura(stato):
+    if not stato.is_select:
+        _giro_nuovo()
+
+
+def _memo(v, chiave, carica):
+    """Il valore `chiave` del veicolo, letto con `carica(sessione, veicoli)` → {id: valore} per tutti i veicoli della
+    sessione che non l'hanno ancora in questo giro."""
+    from sqlalchemy.orm import object_session
+    sess = object_session(v)
+    if sess is None or v.id is None or not sess._is_clean():
+        return carica(sess or db.session, [v])[v.id] if v.id is not None else carica(None, [])
+    m = v.__dict__.get("_memo_giro")
+    if m is None or m[0] != _GIRO[0]:
+        m = (_GIRO[0], {})
+        v.__dict__["_memo_giro"] = m
+    if chiave not in m[1]:
+        giro = _GIRO[0]
+        altri = [o for o in list(sess.identity_map.values()) if isinstance(o, Veicolo) and o.id is not None]
+        valori = carica(sess, altri)
+        if _GIRO[0] != giro:  # la lettura ha scritto qualcosa (non dovrebbe): niente memoria
+            return valori.get(v.id) if v.id in valori else carica(sess, [v])[v.id]
+        for o in altri:
+            mo = o.__dict__.get("_memo_giro")
+            if mo is None or mo[0] != giro:
+                mo = (giro, {})
+                o.__dict__["_memo_giro"] = mo
+            mo[1].setdefault(chiave, valori[o.id])
+    return m[1][chiave]
+
+
+def _a_pezzi(ids, quanti=500):
+    ids = sorted(set(ids))
+    for i in range(0, len(ids), quanti):
+        yield ids[i:i + quanti]
+
+
+def _carica_movimenti(_sess, veicoli):
+    """{id veicolo: {stato: ultimo movimento non annullato in quello stato}} (aperto, predisposto, chiuso)."""
+    out = {v.id: {} for v in veicoli}
+    if not veicoli:
+        return {None: {}}
+    for pezzo in _a_pezzi(out):
+        q = (Movimento.query.outerjoin(Ddt, Movimento.ddt_id == Ddt.id)
+             .filter(Movimento.veicolo_id.in_(pezzo), Movimento.stato.in_(("aperto", "predisposto", "chiuso")),
+                     or_(Movimento.ddt_id.is_(None), Ddt.annullato_at.is_(None)))
+             .order_by(Movimento.id))
+        for m in q:
+            out[m.veicolo_id][m.stato] = m  # in ordine di id: resta l'ultimo
+    return out
+
+
+def _carica_abbinati(_sess, veicoli):
+    """{id veicolo: True se ha un abbinamento (o un inserimento con l'adesivo) con la posizione}."""
+    out = {v.id: False for v in veicoli}
+    if not veicoli:
+        return {None: False}
+    for pezzo in _a_pezzi(out):
+        for (vid,) in (db.session.query(Evento.veicolo_id).filter(
+                Evento.veicolo_id.in_(pezzo), Evento.tipo.in_(("abbinamento", "inserimento")), Evento.lat.isnot(None))
+                .distinct()):
+            out[vid] = True
+    return out
+
+
+def _carica_preparazioni(_sess, veicoli):
+    """{id veicolo: (preparazione in corso, ultima preparazione)}."""
+    out = {v.id: (None, None) for v in veicoli}
+    if not veicoli:
+        return {None: (None, None)}
+    for pezzo in _a_pezzi(out):
+        for p in Preparazione.query.filter(Preparazione.veicolo_id.in_(pezzo)).order_by(Preparazione.id):
+            attiva, _ = out[p.veicolo_id]
+            out[p.veicolo_id] = (attiva or (p if p.completata_at is None else None), p)
+    return out
 
 
 @event.listens_for(Session, "before_flush")
