@@ -376,7 +376,7 @@ def _popola(treviso, villorba, carrozzeria, officina, detailing, proprio, estern
         v.venditore_id = utenti["venditore"].id
     ypsilon.cliente_nome, troc.cliente_nome = "Elisa Bortolin", "Franco Marchi"
 
-    # DDT di ogni persona: in corso e chiusi (I tuoi DDT, Solo le mie, Chi ha fatto cosa)
+    # DDT di ogni persona: in corso e chiusi (I tuoi DDT, Solo le mie, Attività svolte)
     viaggio(kuga, detailing, "Invio lavorazione", "Lavaggio / detailing", "Lucidatura prima della consegna",
             _indietro(hours=3), MEZZO[3], proprio, utenti["admin"].nome, chi=utenti["admin"])          # arrivo in ritardo
     viaggio(ibiza, officina, "Invio lavorazione", "Meccanica / tagliando", "Rumore alla frizione",
@@ -436,7 +436,7 @@ def _popola(treviso, villorba, carrozzeria, officina, detailing, proprio, estern
 
 
 def _orari_del_registro(veicoli_ids):
-    """22/11/2026: la simulazione crea tutto in pochi secondi, quindi il registro "Chi ha fatto cosa" segnava
+    """22/11/2026: la simulazione crea tutto in pochi secondi, quindi il registro "Attività svolte" segnava
     ogni azione allo stesso minuto (una persona con più cose nello stesso orario). Ogni azione prende
     l'orario dell'evento che rappresenta: partenza, arrivo, fine lavori, passo, consegna, danno."""
     from .models import Azione, Danno, PreparazioneFase

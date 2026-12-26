@@ -2,6 +2,7 @@
 {# 26/12/2026, richiesta dell'utente: la situazione di un piazzale, dalla Home "Stock e piazzali" (piazzale.py) #}
 {% from "_macro.html" import i, indietro, marchio, badge_condizione %}
 {% block titolo %}{{ sede.nome }} · Getvingo{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% macro numero(titolo, n, sotto, attenzione=False) %}<div class="y-num"><span class="y-num-t">{{ titolo }}</span><span class="y-num-n {{ 'pz-pieno' if attenzione }}">{{ n }}<small>{{ sotto }}</small></span></div>{% endmacro %}
 {% macro barre(righe) %}<div class="st-barre">{% for r in righe %}<div class="st-riga"><span class="st-nome" title="{{ r.nome }}">{{ r.nome }}</span><span class="st-barra"><i style="width:{{ r.quota }}%"></i></span><b>{{ r.n }}</b></div>{% else %}<p class="tenue piccolo">Nessun veicolo.</p>{% endfor %}</div>{% endmacro %}
@@ -12,11 +13,8 @@
   {% if sede.dove or sede.indirizzo %}<p class="tenue piccolo pz-dove">{{ i('pin', 's') }} {{ [sede.indirizzo, sede.dove]|select|join(' · ') }}</p>{% endif %}</div>
   {% if g.utente.ruolo == 'admin' and not s.posti %}<div class="azioni-titolo"><a class="btn piccolo" href="{{ url_for('admin.sede', sede_id=sede.id) }}">Indica i posti</a></div>{% endif %}</div>
 
-{% if luoghi|length > 1 %}<nav class="pillole-sedi" aria-label="Altri piazzali">
-  {% for p in luoghi %}<a href="{{ url_for('main.situazione_piazzale', sede_id=p.sede.id) }}" class="{{ 'attivo' if p.sede.id == sede.id }}" {{ 'aria-current=page' if p.sede.id == sede.id }}><span class="nome">{{ p.sede.nome }}</span> <span class="n">{{ p.n }}</span></a>{% endfor %}
-</nav>{% endif %}
-
-<div class="y-tre pz-numeri">
+{# 26/12/2026, scelta dell'utente: niente pulsanti per passare a un altro piazzale, si torna alla Home e si rientra #}
+<div class="pz-numeri">
   {{ numero('Veicoli presenti', s.n, ('su ' ~ s.posti ~ ' posti · ' ~ s.pct ~ '% occupato') if s.posti else 'posti del piazzale non indicati', s.pct and s.pct > 90) }}
   {% if s.posti %}{{ numero('Posti liberi', [s.liberi, 0]|max, (-s.liberi ~ ' oltre la capienza') if s.liberi < 0 else 'prima degli arrivi in corso', s.liberi <= 0) }}{% endif %}
   {{ numero('Da vendere', s.disponibili, 'senza venditore né cliente') }}
@@ -24,23 +22,58 @@
 </div>
 
 {% if s.danni or s.senza_ddt or s.da_aggiornare or s.senza_etichetta %}
-<section class="scheda pz-sistemare"><h2>Da sistemare</h2><div class="pz-voci">
-  {% if s.danni %}<a class="btn piccolo" href="{{ url_for('main.danni') if funzione('danni') else url_for('main.veicolo', veicolo_id=s.danni[0].id) }}">{{ i('attenzione', 's') }} {{ s.danni|length }} con danni aperti</a>{% endif %}
-  {% if s.senza_ddt %}<a class="btn piccolo" href="{{ url_for('main.piazzale') }}">{{ i('doc', 's') }} {{ s.senza_ddt|length }} {{ 'spostato' if s.senza_ddt|length == 1 else 'spostati' }} senza DDT</a>{% endif %}
-  {% if s.da_aggiornare %}<span class="chip">{{ i('pin', 's') }} {{ s.da_aggiornare|length }} con posizione da aggiornare</span>{% endif %}
-  {% if s.senza_etichetta %}<span class="chip">{{ i('qr', 's') }} {{ s.senza_etichetta }} senza etichetta</span>{% endif %}
-</div></section>
+<section class="scheda pz-sezione"><h2>Da sistemare</h2><ul class="pz-voci">
+  {% if s.danni %}<li>{{ i('attenzione', 's') }}<span>Con danni aperti</span><b>{{ s.danni|length }}</b>{% if funzione('danni') %}<a href="{{ url_for('main.danni') }}">Vedi</a>{% endif %}</li>{% endif %}
+  {% if s.senza_ddt %}<li>{{ i('doc', 's') }}<span>Spostati senza DDT</span><b>{{ s.senza_ddt|length }}</b><a href="{{ url_for('main.piazzale') }}">Vedi</a></li>{% endif %}
+  {% if s.da_aggiornare %}<li>{{ i('pin', 's') }}<span>Posizione da aggiornare</span><b>{{ s.da_aggiornare|length }}</b></li>{% endif %}
+  {% if s.senza_etichetta %}<li>{{ i('qr', 's') }}<span>Senza etichetta</span><b>{{ s.senza_etichetta }}</b></li>{% endif %}
+</ul></section>
 {% endif %}
 
-<div class="st-griglia">
-  <div class="scheda"><h3>Per stato</h3>{{ barre(s.stato) }}</div>
-  <div class="scheda"><h3>Da quanto sono in stock</h3>{{ barre(s.eta) }}</div>
-  <div class="scheda"><h3>Condizione</h3>{{ barre(s.condizione) }}<h3 class="pz-h3">Vetture e commerciali</h3>{{ barre(s.tipologia) }}</div>
-  <div class="scheda"><h3>Marche</h3>{{ barre(s.marca) }}</div>
-  <div class="scheda"><h3>Alimentazione</h3>{{ barre(s.alimentazione) }}</div>
-  <div class="scheda"><h3>Ultimi 30 giorni</h3><dl class="pz-dati">
-    <div><dt>Arrivati con DDT</dt><dd>{{ s.arrivati }}</dd></div><div><dt>Partiti con DDT</dt><dd>{{ s.partiti }}</dd></div>
-    <div><dt>Consegnati al cliente</dt><dd>{{ s.consegnati }}</dd></div></dl></div>
+{# ---- mappa: come sono disposti i mezzi ---- #}
+<section class="scheda pz-sezione"><div class="pz-testa"><div><h2>Disposizione dei mezzi</h2>
+  <p class="tenue piccolo">{{ s.mappa|length }} sulla mappa{% if s.senza_posizione %} · {{ s.senza_posizione }} senza una posizione propria: {{ 'compare' if s.senza_posizione == 1 else 'compaiono' }} quando qualcuno inquadra l'etichetta o il telaio sul posto{% endif %}</p></div></div>
+  {% if s.mappa or sede.lat is not none %}
+  <div class="trk-mappa pz-mappa"><div id="mappa-piazzale" aria-label="Mappa dei mezzi in {{ sede.nome }}"></div>
+    {% if not s.mappa %}<p class="trk-leg">Nessun mezzo ha ancora la sua posizione in questo piazzale.</p>{% endif %}
+    <div class="trk-zoom" aria-label="Controlli della mappa">
+      <button type="button" data-pz-zoom="centra" aria-label="Centra la mappa" title="Centra">{{ i('centra', 's') }}</button>
+      <span class="trk-zoom-gruppo"><button type="button" data-pz-zoom="meno" aria-label="Allontana" title="Allontana">{{ i('meno', 's') }}</button><button type="button" data-pz-zoom="piu" aria-label="Avvicina" title="Avvicina">{{ i('piu', 's') }}</button></span></div>
+    <aside class="trk-scheda" id="pz-scheda" aria-label="Veicolo scelto" hidden>
+      <div class="trk-scheda-testa"><b>Veicolo scelto</b><span><kbd>esc</kbd><button type="button" class="trk-chiudi" data-pz-chiudi>{{ i('x', 's') }} Chiudi</button></span></div><div data-pz-corpo></div></aside>
+  </div>
+  {% if s.mappa %}<div class="pz-legenda">{% for k, nome in [('in_sede', 'In sede'), ('preparazione', 'In preparazione'), ('pronta', 'Pronti per la consegna')] if s.fasi[k] %}<span class="{{ k }}"><i></i>{{ nome }} · {{ s.fasi[k] }}</span>{% endfor %}<span class="tenue">La posizione è quella del GPS del telefono: può sbagliare di qualche metro.</span></div>{% endif %}
+  {% else %}<p class="tenue">Questo piazzale non ha ancora la sua posizione sulla mappa.{% if g.utente.ruolo == 'admin' %} <a href="{{ url_for('admin.sede', sede_id=sede.id) }}">Indicala</a>{% endif %}</p>{% endif %}
+</section>
+
+{# ---- ingressi e uscite giorno per giorno, con i DDT ---- #}
+<section class="scheda pz-sezione" id="movimenti">
+  <div class="pz-testa"><div><h2>Ingressi e uscite</h2>
+    <p class="tenue piccolo">{{ flusso.ingressi }} ingressi · {{ flusso.uscite }} uscite · saldo {{ '%+d'|format(flusso.saldo) if flusso.saldo else '0' }} · {{ flusso.ddt }} DDT</p></div>
+    <div class="interruttore" role="group" aria-label="Periodo">{% for n in periodi %}<a href="{{ url_for('main.situazione_piazzale', sede_id=sede.id, giorni=n, mostra=none if mostra == 'tutti' else mostra) }}#movimenti" class="{{ 'attivo' if n == flusso.quanti }}">{{ n }} giorni</a>{% endfor %}</div></div>
+  {% if flusso.massimo %}
+  <div class="pz-legenda"><span class="pz-in"><i></i>Ingressi</span><span class="pz-out"><i></i>Uscite</span></div>
+  <div class="pz-grafico" style="--n:{{ flusso.quanti }}"><span class="pz-max" aria-hidden="true">{{ flusso.massimo }}</span>
+    {% for d in flusso.giorni %}{% set vuoto = not d.ingressi and not d.uscite %}
+    <{{ 'span' if vuoto else 'a' }} class="pz-giorno {{ 'oggi' if d.oggi }}" {% if not vuoto %}href="#g{{ d.data.isoformat() }}" data-pz-giorno{% endif %} aria-label="{{ d.nome }} {{ d.data|data('%d/%m') }}: {{ d.ingressi }} ingressi, {{ d.uscite }} uscite">
+      <span class="pz-colonne"><i class="pz-in" style="height:{{ d.alto_in }}%"></i><i class="pz-out" style="height:{{ d.alto_out }}%"></i></span>
+      <small>{% if flusso.quanti <= 7 or d.oggi or (loop.revindex0 % (5 if flusso.quanti <= 30 else 15) == 0) %}{{ d.data|data('%d/%m') }}{% endif %}</small>
+      <span class="pz-nota"><b>{{ d.nome }} {{ d.data|data('%d/%m') }}</b>{{ d.ingressi }} ingressi · {{ d.uscite }} uscite</span></{{ 'span' if vuoto else 'a' }}>{% endfor %}
+  </div>
+  <div class="pz-giorni">
+    {% for d in flusso.giorni|reverse if d.voci %}
+    <details id="g{{ d.data.isoformat() }}" {{ 'open' if loop.first }}><summary><b>{{ d.nome|capitalize }} {{ d.data|data('%d/%m/%Y') }}{{ ' · oggi' if d.oggi }}</b><span class="pz-in"><i></i>{{ d.ingressi }} {{ 'ingresso' if d.ingressi == 1 else 'ingressi' }}</span><span class="pz-out"><i></i>{{ d.uscite }} {{ 'uscita' if d.uscite == 1 else 'uscite' }}</span></summary>
+      <div class="pz-righe"><table class="pz-mov"><thead><tr><th>Ora</th><th>Movimento</th><th>Veicolo</th><th>Da / verso</th><th>DDT</th></tr></thead><tbody>
+      {% for x in d.voci %}<tr><td>{{ x.ora or '—' }}</td><td class="pz-{{ 'in' if x.verso == 'ingresso' else 'out' }}"><i></i>{{ x.verso|capitalize }}</td>
+        <td><a href="{{ url_for('main.veicolo', veicolo_id=x.v.id) }}">{{ x.v.descrizione }}</a> <span class="tenue vin">…{{ x.v.vin[-8:] }}</span></td>
+        <td>{{ x.dove }}</td><td>{% if x.ddt %}<a href="{{ url_for('main.ddt_dettaglio', ddt_id=x.ddt.id) }}">{{ x.ddt.sigla }}</a>{% else %}<span class="tenue">senza DDT</span>{% endif %}</td></tr>{% endfor %}
+      </tbody></table></div>{% if d.altre %}<p class="tenue piccolo">e altri {{ d.altre }} in questo giorno</p>{% endif %}</details>
+    {% endfor %}
+  </div>
+  {% else %}<p class="tenue">Nessun ingresso o uscita negli ultimi {{ flusso.quanti }} giorni.</p>{% endif %}
+</section>
+
+<div class="pz-griglia pz-due">
   <div class="scheda"><h3>In arrivo qui · {{ s.in_arrivo|length + s.costruttore }}</h3>
     {% if s.in_arrivo %}<ul class="pz-viaggi">{% for m in s.in_arrivo[:6] %}{{ viaggio(m, 'qui') }}{% endfor %}</ul>{% endif %}
     {% if s.in_arrivo|length > 6 %}<p class="tenue piccolo">e altri {{ s.in_arrivo|length - 6 }}</p>{% endif %}
@@ -52,11 +85,21 @@
     {% else %}<p class="tenue piccolo">Nessun ritiro programmato.</p>{% endif %}</div>
 </div>
 
+<h2 class="pz-elenco-t">Stock di questo piazzale</h2>
+<div class="pz-griglia">
+  <div class="scheda"><h3>Condizione</h3>{{ barre(s.condizione) }}</div>
+  <div class="scheda"><h3>Per stato</h3>{{ barre(s.stato) }}</div>
+  <div class="scheda"><h3>Da quanto sono in stock</h3>{{ barre(s.eta) }}</div>
+  <div class="scheda"><h3>Marche</h3>{{ barre(s.marca) }}</div>
+  <div class="scheda"><h3>Alimentazione</h3>{{ barre(s.alimentazione) }}</div>
+  <div class="scheda"><h3>Vetture e commerciali</h3>{{ barre(s.tipologia) }}</div>
+</div>
+
 <h2 class="pz-elenco-t" id="veicoli">Veicoli in questo piazzale</h2>
 <div class="stock-cerca">
   <div class="ricerca">{{ i('cerca') }}<input id="cerca-righe" autocomplete="off" placeholder="Cerca: marca, modello, colore, telaio, targa…" aria-label="Cerca tra i veicoli del piazzale"></div>
   <div class="interruttore" role="group" aria-label="Quali veicoli">
-    {% for k, nome, n in [('tutti', 'Tutti', s.n), ('disponibili', 'Da vendere', s.disponibili), ('impegnati', 'Impegnati', s.n - s.disponibili)] %}<a href="{{ url_for('main.situazione_piazzale', sede_id=sede.id, mostra=none if k == 'tutti' else k) }}#veicoli" class="{{ 'attivo' if mostra == k }}">{{ nome }} · {{ n }}</a>{% endfor %}</div>
+    {% for k, nome, n in [('tutti', 'Tutti', s.n), ('disponibili', 'Da vendere', s.disponibili), ('impegnati', 'Impegnati', s.n - s.disponibili)] %}<a href="{{ url_for('main.situazione_piazzale', sede_id=sede.id, giorni=none if flusso.quanti == 30 else flusso.quanti, mostra=none if k == 'tutti' else k) }}#veicoli" class="{{ 'attivo' if mostra == k }}">{{ nome }} · {{ n }}</a>{% endfor %}</div>
 </div>
 {% set righe = s.righe if mostra == 'tutti' else (s.righe|selectattr('disponibile')|list if mostra == 'disponibili' else s.righe|rejectattr('disponibile')|list) %}
 {% if righe %}
@@ -65,7 +108,7 @@
   <thead><tr><th>Veicolo</th><th>Targa · telaio</th><th>Stato</th><th>Disponibilità</th><th>In stock da</th></tr></thead>
   <tbody class="gruppo-stock">
   {% for r in righe %}{% set v = r.v %}{% set k, etichetta = v.stato_per(g.utente) %}
-    <tr class="riga-stock {{ k }}" data-url="{{ url_for('main.veicolo', veicolo_id=v.id) }}"
+    <tr class="riga-stock {{ k }}" data-id="{{ v.id }}" data-url="{{ url_for('main.veicolo', veicolo_id=v.id) }}"
         data-cerca="{{ [v.marca, v.modello, v.versione, v.colore, v.alimentazione, v.anno, v.vin, v.targa, v.tag.codice if v.tag else '', etichetta]|select|join(' ')|lower }}">
       <td class="cella-auto"><div>{{ marchio(v) }}<span><a href="{{ url_for('main.veicolo', veicolo_id=v.id) }}"><b>{{ v.descrizione }}</b></a>
         <small class="etichette-auto">{{ badge_condizione(v) }}{% if v.colore %}<span>{{ v.colore }}</span>{% endif %}</small></span></div></td>
@@ -80,4 +123,10 @@
 <p class="vuoto" id="righe-nessuna" hidden>Nessun veicolo con questa ricerca.</p>
 {% else %}<div class="vuoto">{{ i('piazzale') }}Nessun veicolo{{ ' da vendere' if mostra == 'disponibili' }}{{ ' impegnato' if mostra == 'impegnati' }} in questo piazzale.</div>{% endif %}
 {% endblock %}
-{% block script %}<script src="{{ url_for('static', filename='righe.js', v=versione_statici) }}"></script>{% endblock %}
+{% block script %}<script src="{{ url_for('static', filename='righe.js', v=versione_statici) }}"></script>
+{% if s.mappa or sede.lat is not none %}
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='mappe.js', v=versione_statici) }}"></script>
+<script>window.PZ = {{ {'auto': s.mappa, 'centro': [sede.lat, sede.lon] if sede.lat is not none else none}|tojson }};</script>
+{% endif %}
+<script src="{{ url_for('static', filename='situazione-piazzale.js', v=versione_statici) }}"></script>{% endblock %}

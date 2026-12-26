@@ -4856,7 +4856,7 @@ class TestUtenzeEOrari(Base):
         # la sua pagina: niente riquadri di movimentazioni, chi ha fatto cosa solo sulle sue vetture
         home = self.c.get("/").get_data(as_text=True)
         self.assertNotIn("Movimentazioni di oggi", home)
-        self.assertIn("solo sui tuoi veicoli", home)
+        self.assertIn("Oggi, sui tuoi veicoli", home)
 
 
 class TestRichieste23Novembre(Base):

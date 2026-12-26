@@ -21,6 +21,11 @@ CATALOGO = [
     ("preparazione", "Operatività", "Preparazione per la consegna",
      "Pagina Preparazioni, \"Metti in preparazione\" e orari a slot.", "brilla",
      ("main.preparazione", "main.avvia_preparazione", "main.scadenza_preparazione")),
+    # 26/12/2026: prima era «Calendario completo» in Piazzale e non si trovava; ora sta sotto la preparazione
+    ("calendario", "Operatività", "Calendario di lavorazioni e preparazioni",
+     "Elenco o calendario in Lavorazioni e Preparazioni, più il calendario in Panoramica. Le preparazioni ci sono solo "
+     "con «Preparazione per la consegna» accesa.", "orologio",
+     ("main.calendario_completo",)),
     ("consegne", "Operatività", "Calendario consegne",
      "Appuntamenti di consegna al cliente finale nella pagina Consegne.", "bandiera",
      ("main.consegne", "main.appuntamento_consegna")),
@@ -36,9 +41,6 @@ CATALOGO = [
     ("trova_auto", "Piazzale", "Trova l'auto",
      "Freccia e distanza per raggiungere l'auto in piazzale dal telefono.", "pin",
      ("main.trova",)),
-    ("calendario", "Piazzale", "Calendario completo",
-     "Mese a griglia con preparazioni e fine lavori.", "orologio",
-     ("main.calendario_completo",)),
     ("statistiche", "Analisi", "Statistiche",
      "Movimentazioni, stock, consegne, tempi delle fasi e partner.", "cronometro",
      ("main.analisi",)),

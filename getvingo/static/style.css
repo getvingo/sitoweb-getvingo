@@ -3703,7 +3703,7 @@ input, select, textarea, .campo input, .campo select, .campo textarea, .stato-vo
 .y-fare td small { display: block; }
 /* agenda: orario e sotto cosa indica */
 .y-tab td > small { display: block; }
-/* Stock e piazzali e Chi ha fatto cosa: stessa altezza */
+/* Stock e piazzali e Attività svolte: stessa altezza */
 .y-due { align-items: stretch !important; }
 .y-due > .y-box { display: flex; flex-direction: column; }
 .y-due .y-registro { flex: 1; max-height: 420px; overflow-y: auto; }

@@ -68,7 +68,7 @@
 
   {# 23/12/2026, richiesta di Enrico: nuovo ordine della Home. 1 · la giornata in una riga (movimentazioni, preparazioni,
      veicoli da ritirare oggi), sotto i danni da verificare · 2 · Da fare · 3 · Movimentazioni di oggi · 4 · Calendario
-     della settimana (i prossimi giorni), Stock e piazzali, Chi ha fatto cosa. Un solo "Solo le mie · Tutte" in testata #}
+     della settimana (i prossimi giorni), Stock e piazzali, Attività svolte. Un solo "Solo le mie · Tutte" in testata #}
   <div class="y-tre">
     <div class="y-num"><span class="y-num-t">Movimentazioni di oggi</span>
       <span class="y-num-n">{{ giornata.mov.totale }} <small>tra trasporti, spostamenti, arrivi e consegne</small></span>{{ barra3(giornata.mov) }}</div>
@@ -168,7 +168,7 @@
   </section>
   {% endif %}
 
-  {# 5.5 Stock e piazzali + Chi ha fatto cosa #}
+  {# 5.5 Stock e piazzali + Attività svolte #}
   <div class="y-due">
     <section class="y-box">
       {% set in_sede = piazzali|sum(attribute='n') %}
@@ -185,9 +185,9 @@
       {% else %}<p class="tenue y-pad">Nessuna sede della concessionaria.</p>{% endfor %}
     </section>
     <section class="y-box">
-      <div class="y-box-testa"><div><h2>Chi ha fatto cosa</h2><span>Registro di oggi, in ordine di tempo</span></div></div>
+      <div class="y-box-testa"><div><h2>Attività svolte</h2><span>Oggi, dalla più recente</span></div></div>
       <ol class="y-registro">
-        {% for r in registro %}<li{% if loop.index > 8 %} data-oltre hidden{% endif %}><span class="y-mono">{{ r.at.strftime('%H:%M') }}</span><a href="{{ r.url }}"><b>{{ r.chi }}</b> {{ r.frase }}</a></li>
+        {% for r in registro %}<li{% if loop.index > 8 %} data-oltre hidden{% endif %}><span class="y-mono">{{ r.at.strftime('%H:%M') }}</span><a href="{{ r.url }}"><b>{{ r.attivita }}</b> · {{ r.su }}</a></li>
         {% else %}<li class="y-vuoto y-una-riga">Ancora niente oggi.</li>{% endfor %}
       </ol>
       {% if registro|length > 8 %}<button type="button" class="btn piccolo y-mostra-tutte" data-mostra-oltre>Mostra tutto · {{ registro|length }}</button>{% endif %}

@@ -833,7 +833,10 @@ def situazione_piazzale(sede_id):
     if sede.id not in {p["sede"].id for p in luoghi}:
         abort(404)
     mostra = request.args.get("mostra") if request.args.get("mostra") in ("disponibili", "impegnati") else "tutti"
-    return render_template("situazione_piazzale.html", sede=sede, luoghi=luoghi, mostra=mostra, s=piazzale.situazione(sede))
+    giorni = request.args.get("giorni", type=int)
+    giorni = giorni if giorni in piazzale.PERIODI else 30
+    return render_template("situazione_piazzale.html", sede=sede, mostra=mostra, s=piazzale.situazione(sede),
+                           flusso=piazzale.ingressi_uscite(sede, giorni), periodi=piazzale.PERIODI)
 
 
 @bp.route("/analisi")

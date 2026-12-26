@@ -1,7 +1,7 @@
 """Home "Getvingo Yard" B1 (22/11/2026, specifiche getvingo-dashboard-B1-specifiche.md dell'utente).
 Tutti i numeri della Home da computer, della barra laterale e del telefono del personale, presi dal database.
 Regola: ogni numero dice cosa conta e su quale periodo; niente analisi per singola persona (il registro
-"Chi ha fatto cosa" è un elenco di azioni, senza tempi, medie o confronti)."""
+"Attività svolte" è un elenco di azioni, senza nomi, tempi, medie o confronti)."""
 from collections import Counter
 from datetime import datetime, time, timedelta
 
@@ -323,24 +323,21 @@ def piazzali(veicoli, ids=None):
 
 # ---------------------------------------------------------------- registro e fornitori
 
-def _frase(a):
-    v = a.veicolo.descrizione if a.veicolo else "auto"
+def _attivita_svolta(a):
+    """(attività, veicolo e luogo) per "Attività svolte": si legge cosa è stato fatto, non chi l'ha fatto."""
+    v = a.veicolo.descrizione if a.veicolo else "veicolo"
     d = a.ddt
     m = d.movimento if d else None
     dove_a = m.sede_arrivo_effettiva.nome if m and m.a_sede else ""
     dove_da = m.da_sede.nome if m and m.da_sede else ""
-    return {
-        "partenza": f"ha emesso il DDT {d.sigla if d else ''}: {v}" + (f" verso {dove_a}" if dove_a else ""),
-        "predisposizione": f"ha predisposto il DDT {d.sigla if d else ''}: {v}",
-        "presa_in_carico": f"ha preso in carico il ritiro: {v}" + (f" da {dove_da}" if dove_da else ""),
-        "arrivo": f"ha confermato l'arrivo: {v}" + (f" a {dove_a}" if dove_a else ""),
-        "lavorazione_completata": f"ha confermato la fine dei lavori: {v}",
-        "preparazione_fase": f"ha chiuso un passo di preparazione: {v}",
-        "consegna": f"ha consegnato al cliente: {v}",
-        "annullamento": f"ha cancellato il DDT {d.sigla if d else ''}: {v}",
-        "danno": f"ha segnalato un danno: {v}",
-        "danno_risolto": f"ha segnato risolto un danno: {v}",
-    }.get(a.tipo, a.nome if hasattr(a, "nome") else a.tipo)
+    sigla = f" {d.sigla}" if d else ""
+    nome = {"partenza": f"DDT{sigla} emesso", "predisposizione": f"DDT{sigla} predisposto",
+            "annullamento": f"DDT{sigla} cancellato", "presa_in_carico": "Ritiro preso in carico",
+            "lavorazione_completata": "Lavori finiti", "preparazione_fase": "Passo di preparazione chiuso",
+            }.get(a.tipo, Azione.NOMI.get(a.tipo, a.tipo))
+    luogo = {"partenza": dove_a and f" verso {dove_a}", "arrivo": dove_a and f" a {dove_a}",
+             "presa_in_carico": dove_da and f" da {dove_da}"}.get(a.tipo) or ""
+    return nome, v + luogo
 
 
 def registro_oggi(quante=8, ids=None):
@@ -352,8 +349,10 @@ def registro_oggi(quante=8, ids=None):
         azioni = [a for a in q.order_by(Azione.at.desc()).limit(200) if della_sede(db.session.get(Veicolo, a.veicolo_id), ids)][:quante]
     else:
         azioni = q.order_by(Azione.at.desc()).limit(quante).all()
-    return [{"at": a.at, "chi": a.utente.nome if a.utente else "—", "frase": _frase(a),
-             "url": url_for("main.veicolo", veicolo_id=a.veicolo_id)} for a in azioni]
+    # 26/12/2026, richiesta dell'utente: elenco delle attività svolte, senza nomi (non serve a controllare le persone;
+    # chi ha fatto cosa resta nello storico del singolo veicolo)
+    return [dict(zip(("attivita", "su"), _attivita_svolta(a)), at=a.at, url=url_for("main.veicolo", veicolo_id=a.veicolo_id))
+            for a in azioni]
 
 
 def fornitori_30(ids=None):

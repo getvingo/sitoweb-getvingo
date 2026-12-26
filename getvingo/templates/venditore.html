@@ -57,9 +57,9 @@
   {{ righe(mie) }}
 </section>
 <section class="y-box">
-  <div class="y-box-testa"><div><h2>Chi ha fatto cosa</h2><span>Oggi, solo sui tuoi veicoli</span></div></div>
+  <div class="y-box-testa"><div><h2>Attività svolte</h2><span>Oggi, sui tuoi veicoli</span></div></div>
   <ol class="y-registro">
-    {% for r in registro %}<li><span class="y-mono">{{ r.at.strftime('%H:%M') }}</span><a href="{{ r.url }}"><b>{{ r.chi }}</b> {{ r.frase }}</a></li>
+    {% for r in registro %}<li><span class="y-mono">{{ r.at.strftime('%H:%M') }}</span><a href="{{ r.url }}"><b>{{ r.attivita }}</b> · {{ r.su }}</a></li>
     {% else %}<li class="y-vuoto y-una-riga">Ancora niente oggi sui tuoi veicoli.</li>{% endfor %}
   </ol>
 </section>
