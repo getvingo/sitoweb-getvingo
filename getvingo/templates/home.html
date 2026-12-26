@@ -56,15 +56,9 @@
     <div class="y-testa-dx">
       {# 23/12/2026: un solo "Solo le mie · Tutte" per tutta la Home (Da fare, movimentazioni di oggi, calendario) #}
       <div class="y-segmenti" role="group" aria-label="Quali attività">
-        <a href="{{ url_for('main.home', mie=1, sede=sede_id, dal=request.args.get('dal')) }}" aria-current="{{ 'true' if solo_mie else 'false' }}">Solo le mie</a>
-        <a href="{{ url_for('main.home', mie=0, sede=sede_id, dal=request.args.get('dal')) }}" aria-current="{{ 'false' if solo_mie else 'true' }}">Tutte</a></div>
-      <form method="get" class="y-sede">
-        <input type="hidden" name="mie" value="{{ '1' if solo_mie else '0' }}">
-        <select name="sede" aria-label="Sede" onchange="this.form.submit()">
-          <option value="">Tutte le sedi</option>
-          {% for s in sedi %}<option value="{{ s.id }}" {{ 'selected' if sede_id == s.id }}>{{ s.nome }}</option>{% endfor %}
-        </select>
-      </form>
+        <a href="{{ url_for('main.home', mie=1, dal=request.args.get('dal')) }}" aria-current="{{ 'true' if solo_mie else 'false' }}">Solo le mie</a>
+        <a href="{{ url_for('main.home', mie=0, dal=request.args.get('dal')) }}" aria-current="{{ 'false' if solo_mie else 'true' }}">Tutte</a></div>
+      {# 26/12/2026, richiesta dell'utente: via la scelta della sede; ogni piazzale ha la sua pagina, da Stock e piazzali #}
       {# 16/12/2026, richiesta dell'utente: la barra Trova era un doppione di Cerca ⌘K della barra laterale (stessi veicoli,
          DDT e adesivi): tolta. La ricerca è una sola, da ogni pagina. #}
     </div>
@@ -153,9 +147,9 @@
   {% set primo, ultimo = calendario[0][0], calendario[-1][0] %}
   <section class="y-box">
     <div class="y-box-testa"><div><h2>Calendario della settimana</h2><span>Cosa succede nei prossimi giorni: fine lavori dai partner{{ ', preparazioni in sede' if funzione('preparazione') }} e ritiri programmati{{ ' · solo i tuoi' if solo_mie }} · sabato e domenica scorrendo di lato</span></div>
-      <div class="y-frecce">{% if funzione('calendario') %}<a class="btn piccolo" href="{{ url_for('main.calendario_completo') }}">{{ i('orologio', 's') }} Calendario completo</a>{% endif %}<a href="{{ url_for('main.home', dal=(primo - timedelta(days=7)).isoformat(), mie='1' if solo_mie else '0', sede=sede_id) }}" aria-label="Settimana precedente">‹</a>
+      <div class="y-frecce">{% if funzione('calendario') %}<a class="btn piccolo" href="{{ url_for('main.calendario_completo') }}">{{ i('orologio', 's') }} Calendario completo</a>{% endif %}<a href="{{ url_for('main.home', dal=(primo - timedelta(days=7)).isoformat(), mie='1' if solo_mie else '0') }}" aria-label="Settimana precedente">‹</a>
         <b>{{ primo.day }}{{ ' ' ~ mesi[primo.month - 1] if primo.month != ultimo.month }}–{{ ultimo.day }} {{ mesi[ultimo.month - 1] }}</b>
-        <a href="{{ url_for('main.home', dal=(primo + timedelta(days=7)).isoformat(), mie='1' if solo_mie else '0', sede=sede_id) }}" aria-label="Settimana successiva">›</a></div></div>
+        <a href="{{ url_for('main.home', dal=(primo + timedelta(days=7)).isoformat(), mie='1' if solo_mie else '0') }}" aria-label="Settimana successiva">›</a></div></div>
     <div class="y-box-dentro">
       <div class="y-scorre y-cal-scorre"><div class="y-cal">
         {% for d, ev in calendario %}
@@ -182,7 +176,7 @@
         <a class="btn piccolo" href="{{ url_for('main.piazzale') }}">{{ i('pin', 's') }} Apri la mappa</a></div>
       {% for p in piazzali %}
       <div class="y-piazzale">
-        <div class="y-piazzale-t"><b>{{ p.sede.nome }}</b><span>{% if p.posti %}{{ p.n }} su {{ p.posti }} posti{% else %}{{ p.n }} {{ 'veicolo' if p.n == 1 else 'veicoli' }}{% endif %}</span></div>
+        <div class="y-piazzale-t"><a href="{{ url_for('main.situazione_piazzale', sede_id=p.sede.id) }}"><b>{{ p.sede.nome }}</b></a><span>{% if p.posti %}{{ p.n }} su {{ p.posti }} posti{% else %}{{ p.n }} {{ 'veicolo' if p.n == 1 else 'veicoli' }}{% endif %} <i class="y-vai" aria-hidden="true">›</i></span></div>
         {% if p.posti %}
         <div class="y-riga-pz"><span>Veicoli presenti</span><span><b>{{ p.n }}</b> <span class="tenue">veicoli su {{ p.posti }} posti ·</span> <b class="{{ 'y-att' if p.pct > 90 }}">{{ p.pct }}%</b></span></div>
         <div class="y-riempi"><span class="{{ 'att' if p.pct > 90 }}" style="width:{{ [p.pct, 100]|min }}%"></span></div>

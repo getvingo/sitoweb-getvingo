@@ -854,7 +854,8 @@ def attivita_per_mansione(org, ruolo):
 PAGINE = [
     ("home", "Panoramica", "main.home", "home", ("main.home", "main.calendario_completo")),
     ("stock", "Veicoli in stock", "main.piazzale", "auto",
-     ("main.piazzale", "main.cerca", "main.veicolo", "main.nuova_auto", "main.modifica_auto")),
+     ("main.piazzale", "main.situazione_piazzale", "main.cerca", "main.veicolo", "main.nuova_auto",
+      "main.modifica_auto")),
     ("lavorazioni", "Lavorazioni", "main.lavorazioni", "chiave", ("main.lavorazioni",)),
     ("preparazione", "Preparazioni", "main.preparazione", "brilla", ("main.preparazione",)),
     ("ddt", "DDT", "main.archivio_ddt", "doc",

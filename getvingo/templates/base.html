@@ -94,7 +94,7 @@
 
 {% set ep = request.endpoint or '' %}
 {# Pagine che dal telefono non servono (12/11/2026 sera): il quadro completo si guarda dal computer #}
-{% set solo_pc = g.utente and not g.utente.venditore and (ep in ('main.piazzale', 'main.lavorazioni', 'main.preparazione', 'main.archivio_ddt', 'main.danni',
+{% set solo_pc = g.utente and not g.utente.venditore and (ep in ('main.piazzale', 'main.situazione_piazzale', 'main.lavorazioni', 'main.preparazione', 'main.archivio_ddt', 'main.danni',
                   'main.analisi', 'main.nuova_auto', 'main.modifica_auto', 'main.cerca_avanzata', 'main.trasferisci_veicolo')
                   or (ep.startswith('admin.') and ep not in ('admin.utenti', 'admin.aziende', 'admin.scrivi_adesivi', 'admin.adesivi_iphone', 'admin.gruppo_concessionaria',
                                                             'admin.gruppo_fornitore', 'admin.utente'))
@@ -189,7 +189,7 @@
     <a href="{{ url_for('main.home') }}" class="{{ 'attivo' if ep in ('main.home', 'main.calendario_completo') }}">{{ i('home') }}<span>Home</span></a>
     <a href="{{ url_for('main.cerca') }}" class="solo-telefono {{ 'attivo' if ep in ('main.cerca', 'main.trova') }}">{{ i('cerca') }}<span>Cerca un'auto</span></a>
     <a href="{{ url_for('main.miei_ddt') }}" class="solo-telefono {{ 'attivo' if ep in ('main.miei_ddt', 'main.miei_ddt_chiusi') }}">{{ i('doc') }}<span>I tuoi DDT</span></a>
-    <a href="{{ url_for('main.piazzale') }}" class="{{ pc }} {{ 'attivo' if ep in ('main.piazzale', 'main.cerca', 'main.veicolo', 'main.nuova_auto', 'main.modifica_auto') }}">{{ i('auto') }}<span>Veicoli in stock</span></a>
+    <a href="{{ url_for('main.piazzale') }}" class="{{ pc }} {{ 'attivo' if ep in ('main.piazzale', 'main.situazione_piazzale', 'main.cerca', 'main.veicolo', 'main.nuova_auto', 'main.modifica_auto') }}">{{ i('auto') }}<span>Veicoli in stock</span></a>
     {% if funzione('lavorazioni') %}<a href="{{ url_for('main.lavorazioni') }}" class="{{ pc }} {{ 'attivo' if ep == 'main.lavorazioni' }}">{{ i('chiave') }}<span>Lavorazioni</span></a>{% endif %}
     {% if funzione('preparazione') %}<a href="{{ url_for('main.preparazione') }}" class="{{ pc }} {{ 'attivo' if ep == 'main.preparazione' }}">{{ i('brilla') }}<span>Preparazioni</span></a>{% endif %}
     <a href="{{ url_for('main.archivio_ddt') }}" class="{{ pc }} {{ 'attivo' if ep.startswith('main.ddt') or ep == 'main.archivio_ddt' }}">{{ i('doc') }}<span>DDT</span></a>

@@ -42,7 +42,8 @@ PAGINE_NON_VENDITORE = {
     "modifica_auto", "abbina_esistente", "partenza", "riposiziona", "ddt_multiplo",
     "ddt_multiplo_raccolta", "api_ddt_multiplo", "ddt_modifica", "ddt_presa_in_carico", "ddt_rinnova", "ddt_arrivo",
     "ddt_lavorazione", "ddt_lavorazione_completata", "ddt_annulla", "danni", "risolvi_danno",
-    "stato_vetture", "analisi", "trasferisci_veicolo", "elimina_veicolo", "assistente_ddt", "demo_tocco"}
+    "stato_vetture", "analisi", "situazione_piazzale", "trasferisci_veicolo", "elimina_veicolo", "assistente_ddt",
+    "demo_tocco"}
 
 
 @bp.before_request
@@ -771,15 +772,14 @@ def home():
     # numeri, stock per marca, agenda, calendario, piazzali, registro, fornitori; dal telefono solo "Da fare per te"
     from . import dashboard
     oggi = adesso().date()
-    sede_id = request.args.get("sede", type=int)
-    # 13/12/2026 sera, richiesta dell'utente: scelta una sede (o un piazzale) TUTTA la Home mostra solo i suoi dati
-    ids = dashboard.sedi_filtro(sede_id)
-    attivi = dashboard.attive(ids)
+    # 26/12/2026, richiesta dell'utente: niente più scelta della sede in Home (era del 13/12): la situazione di ogni
+    # piazzale sta nella sua pagina (situazione_piazzale), da "Stock e piazzali"
+    attivi = dashboard.attive()
     # 23/12/2026, richiesta di Enrico ("informazioni doppie e troppe scelte"): un solo "Solo le mie · Tutte" per tutta
     # la Home (Da fare, movimentazioni di oggi, calendario; ?mie=0 / ?mie=1, di base per mansione: _solo_mie_home).
     # Le movimentazioni sono solo quelle di oggi: i giorni dopo stanno nel calendario della settimana.
     solo_mie = _solo_mie_home()
-    agenda_oggi = [x for x in dashboard.agenda(oggi, oggi, sede_id=ids, solo_mie=solo_mie) if x["tipo"] != "preparazione"]
+    agenda_oggi = [x for x in dashboard.agenda(oggi, oggi, solo_mie=solo_mie) if x["tipo"] != "preparazione"]
     try:
         cal_dal = date.fromisoformat(request.args.get("dal", ""))
     except ValueError:
@@ -791,7 +791,7 @@ def home():
     # 24/11/2026 (controllo doppioni): i ritardi stanno solo in "Da fare", come dal telefono.
     # 23/12/2026: i ritiri di oggi sono già in "Movimentazioni di oggi": nel calendario solo dai giorni dopo
     eventi = [e for e in _eventi_calendario(cal_giorni[0], cal_giorni[-1], tipi_cal) if e["stato"] != "ritardo"
-              and dashboard.della_sede(e["v"], ids) and not (e["tipo"] == "ritiro" and e["data"] <= oggi)
+              and not (e["tipo"] == "ritiro" and e["data"] <= oggi)
               and (not solo_mie or _evento_mio(e))]
     calendario = [(d, [e for e in eventi if e["data"] == d]) for d in cal_giorni]
     # 23/11/2026, richiesta dell'utente: dal telefono il calendario di lavorazioni e preparazioni per chi ne ha
@@ -800,29 +800,40 @@ def home():
     tipi_tel = ("preparazione", "lavorazione") + \
         (("consegna",) if g.utente.puo("fissare_consegne") else ())
     giorni_tel = [oggi + timedelta(days=k) for k in range(7)]
-    eventi_tel = [e for e in _eventi_calendario(giorni_tel[0], giorni_tel[-1], tipi_tel) if e["stato"] != "ritardo"
-                  and dashboard.della_sede(e["v"], ids)]
+    eventi_tel = [e for e in _eventi_calendario(giorni_tel[0], giorni_tel[-1], tipi_tel) if e["stato"] != "ritardo"]
     calendario_tel = [(d, [e for e in eventi_tel if e["data"] == d]) for d in giorni_tel]
     marche, n_marche = dashboard.stock_per_marca(attivi)
     # 22/11/2026 notte (scelta dell'utente): in cima urgenze e calendario come nella Home di prima (avviso danni,
     # Pronte oggi, Da fare per urgenza con il pulsante), sotto i dati della dashboard B1
     tutte, gruppi = _gruppi_home()
-    da_fare, totale_da_fare, mie_fare = _da_fare_home(gruppi, tutte, ids=ids)
-    danni = [d for d in Danno.query.filter(Danno.risolto_at.is_(None), Danno.rimosso.is_(False)).order_by(Danno.segnalato_at.desc())
-             if dashboard.della_sede(d.veicolo, ids)]
-    pronte_oggi = [e for e in _eventi_calendario(oggi, oggi) if e["stato"] != "ritardo" and dashboard.della_sede(e["v"], ids)]
+    da_fare, totale_da_fare, mie_fare = _da_fare_home(gruppi, tutte)
+    danni = [d for d in Danno.query.filter(Danno.risolto_at.is_(None), Danno.rimosso.is_(False)).order_by(Danno.segnalato_at.desc())]
+    pronte_oggi = [e for e in _eventi_calendario(oggi, oggi) if e["stato"] != "ritardo"]
     # 14/12/2026, richiesta dell'utente: dal telefono niente dashboard, nemmeno per l'amministratore (prima, dal
     # 04/12/2026, poteva scegliere "Per te" o "Dashboard"): solo la home essenziale, la dashboard resta da computer
     return render_template(
         "home.html", da_fare=da_fare, totale_da_fare=totale_da_fare,
         REPARTI_DA_FARE=REPARTI_DA_FARE, danni=danni, pronte_oggi=pronte_oggi,
-        ora=adesso(), data_lunga=dashboard.data_lunga(oggi), sede_id=sede_id,
-        sedi=Sede.query.filter_by(attiva=True, tipo="propria").filter(Sede.sede_legale.isnot(True)).order_by(Sede.nome).all(),
-        giornata=dashboard.giornata(ids), marche=marche, n_marche=n_marche, n_attivi=len(attivi),
+        ora=adesso(), data_lunga=dashboard.data_lunga(oggi),
+        giornata=dashboard.giornata(), marche=marche, n_marche=n_marche, n_attivi=len(attivi),
         solo_mie=solo_mie, agenda=agenda_oggi,
         calendario=calendario, cal_dal=cal_dal, giorni_brevi=dashboard.GIORNI_BREVI, mesi=dashboard.MESI,
-        piazzali=dashboard.piazzali(attivi, ids), registro=dashboard.registro_oggi(ids=ids), fornitori=dashboard.fornitori_30(ids),
+        piazzali=dashboard.piazzali(attivi), registro=dashboard.registro_oggi(), fornitori=dashboard.fornitori_30(),
         compiti=dashboard.compiti_telefono(), timedelta=timedelta, calendario_tel=calendario_tel, tipi_tel=tipi_tel)
+
+
+@bp.route("/piazzali/<int:sede_id>")
+@solo_interni
+def situazione_piazzale(sede_id):
+    """26/12/2026, richiesta dell'utente: la situazione di un piazzale (posti, disponibilità, statistiche dello stock,
+    arrivi e partenze, cose da sistemare, elenco dei veicoli), dalla Home "Stock e piazzali"."""
+    from . import dashboard, piazzale
+    sede = db.get_or_404(Sede, sede_id)
+    luoghi = dashboard.piazzali(dashboard.attive())
+    if sede.id not in {p["sede"].id for p in luoghi}:
+        abort(404)
+    mostra = request.args.get("mostra") if request.args.get("mostra") in ("disponibili", "impegnati") else "tutti"
+    return render_template("situazione_piazzale.html", sede=sede, luoghi=luoghi, mostra=mostra, s=piazzale.situazione(sede))
 
 
 @bp.route("/analisi")

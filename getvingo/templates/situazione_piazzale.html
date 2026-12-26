@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{# 26/12/2026, richiesta dell'utente: la situazione di un piazzale, dalla Home "Stock e piazzali" (piazzale.py) #}
+{% from "_macro.html" import i, indietro, marchio, badge_condizione %}
+{% block titolo %}{{ sede.nome }} · Getvingo{% endblock %}
+{% block larghezza %}largo{% endblock %}
+{% macro numero(titolo, n, sotto, attenzione=False) %}<div class="y-num"><span class="y-num-t">{{ titolo }}</span><span class="y-num-n {{ 'pz-pieno' if attenzione }}">{{ n }}<small>{{ sotto }}</small></span></div>{% endmacro %}
+{% macro barre(righe) %}<div class="st-barre">{% for r in righe %}<div class="st-riga"><span class="st-nome" title="{{ r.nome }}">{{ r.nome }}</span><span class="st-barra"><i style="width:{{ r.quota }}%"></i></span><b>{{ r.n }}</b></div>{% else %}<p class="tenue piccolo">Nessun veicolo.</p>{% endfor %}</div>{% endmacro %}
+{% macro viaggio(m, verso) %}<li><a href="{{ url_for('main.ddt_dettaglio', ddt_id=m.ddt_id) if m.ddt_id else url_for('main.veicolo', veicolo_id=m.veicolo_id) }}"><b>{{ m.veicolo.descrizione }}</b>
+  <small>{% if verso == 'qui' %}da {{ m.da_sede.nome if m.da_sede else 'luogo non indicato' }}{% else %}verso {{ m.a_sede.nome }}{% endif %} · {{ 'in viaggio' if m.stato == 'aperto' else 'da ritirare' }}{% if m.stato != 'aperto' and m.ritiro_entro_at %} entro {{ m.ritiro_entro_at|data('%d/%m %H:%M') }}{% endif %}</small></a></li>{% endmacro %}
+{% block contenuto %}
+<div class="titolo-pagina"><div>{{ indietro(url_for('main.home', panoramica=1), 'Home') }}<h1>{{ sede.nome }}</h1>
+  {% if sede.dove or sede.indirizzo %}<p class="tenue piccolo pz-dove">{{ i('pin', 's') }} {{ [sede.indirizzo, sede.dove]|select|join(' · ') }}</p>{% endif %}</div>
+  {% if g.utente.ruolo == 'admin' and not s.posti %}<div class="azioni-titolo"><a class="btn piccolo" href="{{ url_for('admin.sede', sede_id=sede.id) }}">Indica i posti</a></div>{% endif %}</div>
+
+{% if luoghi|length > 1 %}<nav class="pillole-sedi" aria-label="Altri piazzali">
+  {% for p in luoghi %}<a href="{{ url_for('main.situazione_piazzale', sede_id=p.sede.id) }}" class="{{ 'attivo' if p.sede.id == sede.id }}" {{ 'aria-current=page' if p.sede.id == sede.id }}><span class="nome">{{ p.sede.nome }}</span> <span class="n">{{ p.n }}</span></a>{% endfor %}
+</nav>{% endif %}
+
+<div class="y-tre pz-numeri">
+  {{ numero('Veicoli presenti', s.n, ('su ' ~ s.posti ~ ' posti · ' ~ s.pct ~ '% occupato') if s.posti else 'posti del piazzale non indicati', s.pct and s.pct > 90) }}
+  {% if s.posti %}{{ numero('Posti liberi', [s.liberi, 0]|max, (-s.liberi ~ ' oltre la capienza') if s.liberi < 0 else 'prima degli arrivi in corso', s.liberi <= 0) }}{% endif %}
+  {{ numero('Da vendere', s.disponibili, 'senza venditore né cliente') }}
+  {{ numero('Giorni in stock', s.media, 'in media · ' ~ s.vecchi ~ ' da 90 giorni o più') }}
+</div>
+
+{% if s.danni or s.senza_ddt or s.da_aggiornare or s.senza_etichetta %}
+<section class="scheda pz-sistemare"><h2>Da sistemare</h2><div class="pz-voci">
+  {% if s.danni %}<a class="btn piccolo" href="{{ url_for('main.danni') if funzione('danni') else url_for('main.veicolo', veicolo_id=s.danni[0].id) }}">{{ i('attenzione', 's') }} {{ s.danni|length }} con danni aperti</a>{% endif %}
+  {% if s.senza_ddt %}<a class="btn piccolo" href="{{ url_for('main.piazzale') }}">{{ i('doc', 's') }} {{ s.senza_ddt|length }} {{ 'spostato' if s.senza_ddt|length == 1 else 'spostati' }} senza DDT</a>{% endif %}
+  {% if s.da_aggiornare %}<span class="chip">{{ i('pin', 's') }} {{ s.da_aggiornare|length }} con posizione da aggiornare</span>{% endif %}
+  {% if s.senza_etichetta %}<span class="chip">{{ i('qr', 's') }} {{ s.senza_etichetta }} senza etichetta</span>{% endif %}
+</div></section>
+{% endif %}
+
+<div class="st-griglia">
+  <div class="scheda"><h3>Per stato</h3>{{ barre(s.stato) }}</div>
+  <div class="scheda"><h3>Da quanto sono in stock</h3>{{ barre(s.eta) }}</div>
+  <div class="scheda"><h3>Condizione</h3>{{ barre(s.condizione) }}<h3 class="pz-h3">Vetture e commerciali</h3>{{ barre(s.tipologia) }}</div>
+  <div class="scheda"><h3>Marche</h3>{{ barre(s.marca) }}</div>
+  <div class="scheda"><h3>Alimentazione</h3>{{ barre(s.alimentazione) }}</div>
+  <div class="scheda"><h3>Ultimi 30 giorni</h3><dl class="pz-dati">
+    <div><dt>Arrivati con DDT</dt><dd>{{ s.arrivati }}</dd></div><div><dt>Partiti con DDT</dt><dd>{{ s.partiti }}</dd></div>
+    <div><dt>Consegnati al cliente</dt><dd>{{ s.consegnati }}</dd></div></dl></div>
+  <div class="scheda"><h3>In arrivo qui · {{ s.in_arrivo|length + s.costruttore }}</h3>
+    {% if s.in_arrivo %}<ul class="pz-viaggi">{% for m in s.in_arrivo[:6] %}{{ viaggio(m, 'qui') }}{% endfor %}</ul>{% endif %}
+    {% if s.in_arrivo|length > 6 %}<p class="tenue piccolo">e altri {{ s.in_arrivo|length - 6 }}</p>{% endif %}
+    {% if s.costruttore %}<p class="tenue piccolo">{{ s.costruttore }} in arrivo dal costruttore</p>{% endif %}
+    {% if not s.in_arrivo and not s.costruttore %}<p class="tenue piccolo">Nessun veicolo in arrivo.</p>{% endif %}</div>
+  <div class="scheda"><h3>In partenza da qui · {{ s.in_partenza|length }}</h3>
+    {% if s.in_partenza %}<ul class="pz-viaggi">{% for m in s.in_partenza[:6] %}{{ viaggio(m, 'via') }}{% endfor %}</ul>
+    {% if s.in_partenza|length > 6 %}<p class="tenue piccolo">e altri {{ s.in_partenza|length - 6 }}</p>{% endif %}
+    {% else %}<p class="tenue piccolo">Nessun ritiro programmato.</p>{% endif %}</div>
+</div>
+
+<h2 class="pz-elenco-t" id="veicoli">Veicoli in questo piazzale</h2>
+<div class="stock-cerca">
+  <div class="ricerca">{{ i('cerca') }}<input id="cerca-righe" autocomplete="off" placeholder="Cerca: marca, modello, colore, telaio, targa…" aria-label="Cerca tra i veicoli del piazzale"></div>
+  <div class="interruttore" role="group" aria-label="Quali veicoli">
+    {% for k, nome, n in [('tutti', 'Tutti', s.n), ('disponibili', 'Da vendere', s.disponibili), ('impegnati', 'Impegnati', s.n - s.disponibili)] %}<a href="{{ url_for('main.situazione_piazzale', sede_id=sede.id, mostra=none if k == 'tutti' else k) }}#veicoli" class="{{ 'attivo' if mostra == k }}">{{ nome }} · {{ n }}</a>{% endfor %}</div>
+</div>
+{% set righe = s.righe if mostra == 'tutti' else (s.righe|selectattr('disponibile')|list if mostra == 'disponibili' else s.righe|rejectattr('disponibile')|list) %}
+{% if righe %}
+<table class="tabella-stock pz-tabella">
+  <colgroup><col style="width:36%"><col style="width:19%"><col style="width:19%"><col style="width:14%"><col style="width:12%"></colgroup>
+  <thead><tr><th>Veicolo</th><th>Targa · telaio</th><th>Stato</th><th>Disponibilità</th><th>In stock da</th></tr></thead>
+  <tbody class="gruppo-stock">
+  {% for r in righe %}{% set v = r.v %}{% set k, etichetta = v.stato_per(g.utente) %}
+    <tr class="riga-stock {{ k }}" data-url="{{ url_for('main.veicolo', veicolo_id=v.id) }}"
+        data-cerca="{{ [v.marca, v.modello, v.versione, v.colore, v.alimentazione, v.anno, v.vin, v.targa, v.tag.codice if v.tag else '', etichetta]|select|join(' ')|lower }}">
+      <td class="cella-auto"><div>{{ marchio(v) }}<span><a href="{{ url_for('main.veicolo', veicolo_id=v.id) }}"><b>{{ v.descrizione }}</b></a>
+        <small class="etichette-auto">{{ badge_condizione(v) }}{% if v.colore %}<span>{{ v.colore }}</span>{% endif %}</small></span></div></td>
+      <td class="cella-telaio">{% if v.targa %}<span class="targa-chip">{{ v.targa }}</span> {% endif %}<span class="vin">…{{ v.vin[-8:] }}</span></td>
+      <td class="cella-stato"><span class="pillola-stato"><i aria-hidden="true"></i>{{ etichetta }}</span></td>
+      <td>{% if r.disponibile %}Da vendere{% elif v.consegna_prevista_at %}Consegna il {{ v.consegna_prevista_at|data('%d/%m') }}{% elif v.venduta_il or v.cliente_nome %}Venduto{% elif v.venditore %}<span class="tenue">{{ v.venditore.nome }}</span>{% else %}<span class="tenue">In consegna</span>{% endif %}</td>
+      <td class="{{ 'testo-ritardo' if r.giorni >= 90 }}">{{ 'oggi' if r.giorni == 0 else ('1 giorno' if r.giorni == 1 else r.giorni ~ ' giorni') }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="vuoto" id="righe-nessuna" hidden>Nessun veicolo con questa ricerca.</p>
+{% else %}<div class="vuoto">{{ i('piazzale') }}Nessun veicolo{{ ' da vendere' if mostra == 'disponibili' }}{{ ' impegnato' if mostra == 'impegnati' }} in questo piazzale.</div>{% endif %}
+{% endblock %}
+{% block script %}<script src="{{ url_for('static', filename='righe.js', v=versione_statici) }}"></script>{% endblock %}

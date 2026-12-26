@@ -3400,3 +3400,25 @@ a.fatt-num.arancio span { color: var(--arancio-testo); }
 .chiavi-dove dd { margin: 2px 0 0; font-size: 16px; }
 .chiavi-azioni { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
 @media (max-width: 759px) { .chiavi-azioni .btn { flex: 1 1 0; justify-content: center; } }
+
+/* 26/12/2026: Home "Stock e piazzali", ogni riga apre la situazione del piazzale (situazione_piazzale.html) */
+.y-piazzale { position: relative; }
+.y-piazzale-t a { color: inherit; text-decoration: none; }
+.y-piazzale-t a::after { content: ""; position: absolute; inset: 0; }
+.y-piazzale:hover { background: var(--ios-riempimento-3); }
+.y-piazzale .btn { position: relative; z-index: 1; }
+.y-vai { font-style: normal; margin-left: var(--sp-2); color: var(--ios-testo-2); }
+.pz-dove { margin: var(--sp-1) 0 0; }
+.pz-numeri { margin: var(--sp-4) 0; }
+.pz-numeri .y-num { flex-basis: 200px; }
+.pz-sistemare h2 { font-size: 17px; margin: 0 0 var(--sp-3); }
+.pz-voci { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.st-griglia h3.pz-h3 { margin-top: var(--sp-4); }
+.pz-dati { display: grid; gap: var(--sp-2); margin: 0; font-size: 14px; }
+.pz-dati > div { display: flex; justify-content: space-between; gap: var(--sp-3); }
+.pz-dati dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pz-viaggi { display: grid; gap: var(--sp-3); margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.pz-viaggi a { display: grid; color: inherit; text-decoration: none; }
+.pz-viaggi small { font-size: 12px; color: var(--ios-testo-2); }
+.pz-elenco-t { margin: var(--sp-6) 0 var(--sp-3); }
+.y-num-n.pz-pieno { color: var(--arancio-testo); }
