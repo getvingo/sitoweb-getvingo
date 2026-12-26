@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i, logo_marca %}
+{# 26/12/2026: il personale inquadra l'adesivo (o la bindella) di un veicolo già consegnato #}
+{% block titolo %}Veicolo consegnato · Getvingo{% endblock %}
+{% block contenuto %}
+<div class="colonna">
+  <div class="scheda">
+    {{ logo_marca(v.marca, 48) }}
+    <h1>{{ v.descrizione }}</h1>
+    <p class="tenue"><span class="vin">…{{ v.vin[-8:] }}</span> · adesivo {{ tag.codice }}</p>
+    <p>{{ i("check", "s") }} <b>Consegnato{% if v.consegnato_at %} il {{ v.consegnato_at|data('%d/%m/%Y') }}{% endif %}.</b>
+      {% if chiavi|default(false) %}Il veicolo non è più in stock: butta la bindella, il codice resta sul veicolo.{% else %}L'adesivo resta sul veicolo. La posizione non è stata salvata.{% endif %}</p>
+    <p><a class="btn primario pieno" href="{{ url_for('main.veicolo', veicolo_id=v.id) }}">Apri lo storico</a></p>
+    {% if g.utente.interno and not g.utente.venditore and not chiavi|default(false) %}
+    <p><a class="btn pieno" href="{{ url_for('main.abbina', codice=tag.codice) }}">È rientrato: rimettilo in stock</a></p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1249,7 +1249,8 @@ def registra_arrivo(mov, utente, lat=None, lon=None, altrove_id=None, note="", f
 
 
 def _segna_consegnato(v, sede=None):
-    """Auto consegnata al cliente: va in archivio e l'adesivo si stacca e torna disponibile."""
+    """Auto consegnata al cliente: va in archivio. L'adesivo resta attaccato (ultimo_veicolo_id)
+    e legato a quel telaio: non torna mai disponibile per un altro veicolo."""
     v.stato, v.consegnato_at = "consegnato", adesso()
     if sede is not None:
         v.sede = sede

@@ -40,6 +40,15 @@
   <small class="tenue">Apposta in automatico sui DDT come firma del mittente.</small>
   {{ campo_timbro(a.timbro) }}
   </fieldset>
+  <fieldset class="gruppo-campi" id="post-vendita">
+  <legend>Post vendita</legend>
+  <p class="tenue piccolo">L'adesivo resta sul veicolo: dopo la consegna, il cliente che inquadra il QR vede questi contatti. Compila solo quelli che usi; se sono tutti vuoti la concessionaria non compare.</p>
+  <label class="campo"><span>Nome da mostrare <span class="tenue">(facoltativo)</span></span><input name="pv_nome" value="{{ pv.nome }}" maxlength="200" placeholder="{{ g.utente.organizzazione.nome }}"></label>
+  <label class="campo"><span>Telefono dell'officina</span><input type="tel" name="pv_telefono" value="{{ pv.telefono }}" maxlength="30" placeholder="Es. 0422 123456"></label>
+  <label class="campo"><span>WhatsApp</span><input type="tel" name="pv_whatsapp" value="{{ pv.whatsapp }}" maxlength="30" placeholder="Es. 333 1234567"></label>
+  <label class="campo"><span>Email</span><input type="email" name="pv_email" value="{{ pv.email }}" maxlength="200" placeholder="Es. officina@azienda.it"></label>
+  <label class="campo"><span>Link per prenotare</span><input name="pv_prenota" value="{{ pv.prenota }}" maxlength="200" inputmode="url" placeholder="Es. www.azienda.it/officina"></label>
+  </fieldset>
   <fieldset class="gruppo-campi">
   <legend>Adesivi NFC</legend>
   <label class="campo"><span>Sigla degli adesivi NFC</span><input name="sigla" value="{{ sigla }}" maxlength="5" minlength="2" pattern="[A-Za-z]{2,5}" autocapitalize="characters" class="input-vin" required>

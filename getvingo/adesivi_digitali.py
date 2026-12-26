@@ -213,7 +213,7 @@ def avviso_copia(v, lat, lon):
 # norma per le bindelle: 56 × 30 mm è la targhetta per chiavi più comune (Kevron ID5), con il cartoncino interno da
 # 37 × 21 mm. Tutto quello che serve sta dentro quei 37 × 21: si usa intera (piegata, plastificata e forata) oppure
 # si taglia sugli angolini e si infila nella targhetta di plastica.
-LARGO, ALTO = 120, 60  # mm: l'etichetta del veicolo
+LARGO, ALTO = 60, 60  # mm: l'etichetta del veicolo, per il montante della porta lato guida
 CHIAVI_LARGO, CHIAVI_ALTO = 56, 30  # mm: una faccia della bindella
 INSERTO_LARGO, INSERTO_ALTO = 37, 21  # mm: il cartoncino delle targhette di plastica
 FORO = 7.5  # mm dal bordo sinistro al centro del foro per l'anello
@@ -263,8 +263,11 @@ def pdf(tags):
         if i % PER_FOGLIO == 0:
             c.setFont("Helvetica", 6.5)
             c.setFillColor(colori["grigio"])
-            c.drawString(mx, 6 * mm, "Stampa al 100% (non adattare alla pagina). Ogni riga è un veicolo: a sinistra "
+            c.drawString(12 * mm, 6 * mm, "Stampa al 100% (non adattare alla pagina). Ogni riga è un veicolo: a sinistra "
                                      "l'etichetta, a destra la bindella delle chiavi da piegare a metà.")
+            c.drawString(12 * mm, altezza - 7 * mm, "Per il personale: pulisci e asciuga il montante della porta lato "
+                                               "guida, attacca l'etichetta senza coprire le targhette della casa, "
+                                               "poi inquadra il QR e il telaio.")
         y = altezza - my - ALTO * mm - (i % PER_FOGLIO) * (ALTO + SPAZIO) * mm
         v = t.veicolo
         _etichetta(c, t, v, mx, y, mm, colori)
@@ -315,52 +318,49 @@ def _sigla_numero(t):
 
 
 def _etichetta(c, t, v, x, y, mm, k):
-    """L'etichetta del veicolo (120 × 60 mm): fascia scura col numero grande (26/12/2026, al posto dell'impronta), al
-    centro marca, modello e telaio, a destra il QR; in basso il codice."""
+    """L'etichetta del veicolo (60 × 60 mm, 26/12/2026: va sul montante della porta lato guida e ci resta anche dopo
+    la consegna). Sopra c'è solo ciò che vale per sempre e che può leggere il cliente: marchio, numero, QR, codice;
+    le istruzioni per il personale stanno sul bordo del foglio, fuori dal taglio."""
     from . import marchio
-    fascia, qr = 42 * mm, 38 * mm
+    fascia, qr = 15 * mm, 32 * mm
+    alto = ALTO * mm
     c.setFillColor(k["asfalto"])
-    c.rect(x, y, fascia, ALTO * mm, stroke=0, fill=1)
+    c.rect(x, y + alto - fascia, LARGO * mm, fascia, stroke=0, fill=1)
     c.setFillColor(k["via"])
-    c.rect(x + fascia, y, 1.2 * mm, ALTO * mm, stroke=0, fill=1)
-    sigla, numero = _sigla_numero(t)
-    c.setFillColor(k["via"])
-    _testo(c, sigla, x + 4 * mm, y + 44 * mm, 34 * mm, "Helvetica-Bold", 13, centro=True)
+    c.rect(x, y + alto - fascia - .9 * mm, LARGO * mm, .9 * mm, stroke=0, fill=1)
+    marchio.logo_pdf(c, x + 4 * mm, y + alto - 10 * mm, 5 * mm, negativo=True)
+    _, numero = _sigla_numero(t)
     c.setFillColor(k["bianco"])
-    _testo(c, numero, x + 3 * mm, y + 28 * mm, 36 * mm, "Helvetica-Bold", 44, 10, centro=True)
-    marchio.logo_pdf(c, x + 6.5 * mm, y + 8 * mm, 6.4 * mm, negativo=True)
-    # centro
-    cx, cl = x + fascia + 5 * mm, (LARGO - 42 - 38 - 5 - 3) * mm
+    _testo(c, numero, x + 32 * mm, y + alto - 11.3 * mm, 25 * mm, "Helvetica-Bold", 30, 10, centro=True)
+    # QR a sinistra, accanto il veicolo (o il motto, se l'etichetta è ancora libera)
+    _qr(c, link_qr(t), x + 1.5 * mm, y + 11.5 * mm, qr)
+    cx, cl = x + 35.5 * mm, 22 * mm
     if v is not None:
-        _logo(c, v.marca or None, cx, y + 38 * mm, cl, 16 * mm)
+        _logo(c, v.marca or None, cx, y + 32 * mm, cl, 9.5 * mm)
         c.setFillColor(k["asfalto"])
-        _testo(c, v.marca or "", cx, y + 31.5 * mm, cl, "Helvetica-Bold", 11, 7)
-        _testo(c, v.modello or "", cx, y + 27 * mm, cl, "Helvetica", 10, 7)
+        _testo(c, v.marca or "", cx, y + 27.5 * mm, cl, "Helvetica-Bold", 9, 6)
+        _testo(c, v.modello or "", cx, y + 23.7 * mm, cl, "Helvetica", 8.5, 6)
         if v.vin:
             c.setFillColor(k["grigio"])
-            c.setFont("Helvetica", 6.5)
-            c.drawString(cx, y + 21.5 * mm, "Telaio, ultime 8")
+            c.setFont("Helvetica", 6)
+            c.drawString(cx, y + 18.6 * mm, "Telaio, ultime 8")
             c.setFillColor(k["asfalto"])
-            _testo(c, v.vin[-8:], cx, y + 16.8 * mm, cl, "Courier-Bold", 13)
+            _testo(c, v.vin[-8:], cx, y + 14.6 * mm, cl, "Courier-Bold", 11)
     else:
         c.setFillColor(k["asfalto"])
-        for n, riga in enumerate(("Attacca,", "inquadra,", "abbina.")):
-            _testo(c, riga, cx, y + (47 - n * 6) * mm, cl, "Helvetica-Bold", 15)
+        for n, riga in enumerate(("Ogni cosa", "ha il suo", "VIN.")):
+            _testo(c, riga, cx, y + (37 - n * 4.6) * mm, cl, "Helvetica-Bold", 11.5)
         c.setFillColor(k["grigio"])
-        for n, riga in enumerate(("1. Attaccala sul veicolo", "2. Inquadra il QR", "3. Inquadra il telaio")):
-            _testo(c, riga, cx, y + (28 - n * 4.2) * mm, cl, "Helvetica", 7.5)
-    # QR
-    qx = x + LARGO * mm - qr - 2 * mm
-    _qr(c, link_qr(t), qx, y + ALTO * mm - qr - 1.5 * mm, qr)
-    c.setFillColor(k["grigio"])
-    _testo(c, "Inquadra con Getvingo", qx, y + 16.5 * mm, qr, "Helvetica", 6.5, centro=True)
-    # codice
-    basso = x + fascia + 5 * mm
-    largo = (LARGO - 42 - 5 - 4) * mm
+        for n, riga in enumerate(("Inquadra il QR:", "dati del veicolo", "e assistenza.")):
+            _testo(c, riga, cx, y + (21.5 - n * 3.2) * mm, cl, "Helvetica", 7)
+    # codice e avviso per chi trova l'adesivo sul veicolo
     c.setFillColor(k["riquadro"])
-    c.roundRect(basso, y + 4 * mm, largo, 9 * mm, 2 * mm, stroke=0, fill=1)
+    c.roundRect(x + 3 * mm, y + 5.3 * mm, (LARGO - 6) * mm, 6.2 * mm, 1.5 * mm, stroke=0, fill=1)
     c.setFillColor(k["asfalto"])
-    _testo(c, codice_completo(t), basso + 2 * mm, y + 7 * mm, largo - 4 * mm, "Courier-Bold", 14, centro=True)
+    _testo(c, codice_completo(t), x + 4 * mm, y + 7.3 * mm, (LARGO - 8) * mm, "Courier-Bold", 10.5, centro=True)
+    c.setFillColor(k["grigio"])
+    _testo(c, "Resta sul veicolo anche dopo la consegna", x + 3 * mm, y + 2.2 * mm, (LARGO - 6) * mm, "Helvetica", 6.5,
+           centro=True)
     _taglio(c, x, y, LARGO * mm, ALTO * mm, k["filo"])
 
 

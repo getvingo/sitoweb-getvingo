@@ -20,18 +20,27 @@
     <h1 class="pub-modello">{{ v.modello or 'Modello non indicato' }}</h1>
     {% if v.versione %}<p class="pub-versione">{{ v.versione }}</p>{% endif %}
     <div class="pub-chip">
-      {% if v.condizione %}<span>{{ v.CONDIZIONI.get(v.condizione, v.condizione) }}</span>{% endif %}
+      {% if v.condizione and not consegnato %}<span>{{ v.CONDIZIONI.get(v.condizione, v.condizione) }}</span>{% endif %}
       <span>{{ v.TIPOLOGIE.get(v.tipologia, 'Vettura') }}</span>
       {% if v.anno %}<span>{{ v.anno }}</span>{% endif %}
     </div>
   </section>
+
+  {# 26/12/2026: dopo la consegna l'adesivo serve al post vendita (contatti scritti dal dealer nei Dati aziendali) #}
+  {% if assistenza %}
+  <h2 class="pub-sezione">Assistenza e tagliandi</h2>
+  <section class="pub-accedi pub-assistenza">
+    <p><b>{{ assistenza.nome }}</b><br>La concessionaria che ti ha consegnato questo veicolo.</p>
+    {% for nome, url, icona in assistenza.azioni %}<a class="btn {{ 'primario' if loop.first }} pieno" href="{{ url }}" {% if url.startswith('http') %}target="_blank" rel="noopener noreferrer"{% endif %}>{{ i(icona, 's') }} {{ nome }}</a>{% endfor %}
+  </section>
+  {% endif %}
 
   <h2 class="pub-sezione">Dati del veicolo</h2>
   <dl class="pub-elenco">
     {% if v.colore %}<div><dt>Colore</dt><dd>{{ v.colore }}</dd></div>{% endif %}
     {% if v.alimentazione %}<div><dt>Alimentazione</dt><dd>{{ v.alimentazione }}</dd></div>{% endif %}
     {% if v.anno %}<div><dt>Anno modello</dt><dd>{{ v.anno }}</dd></div>{% endif %}
-    {% if v.km and v.condizione in v.CON_KM %}<div><dt>Chilometri</dt><dd>{{ v.km_testo }}</dd></div>{% endif %}
+    {% if v.km and v.condizione in v.CON_KM %}<div><dt>{{ 'Chilometri alla consegna' if consegnato else 'Chilometri' }}</dt><dd>{{ v.km_testo }}</dd></div>{% endif %}
     <div><dt>Tipo</dt><dd>{{ v.TIPOLOGIE.get(v.tipologia, 'Vettura') }}</dd></div>
     <div><dt>Telaio</dt><dd class="vin" aria-label="Telaio che finisce con {{ v.vin[-4:] }}">•••••••••••••<b>{{ v.vin[-4:] }}</b></dd></div>
   </dl>
@@ -45,6 +54,11 @@
 
   {% if altra_org %}
   <p class="pub-nota">{{ i('utente', 's') }} Questo veicolo non è gestito dalla tua azienda: vedi solo i dati pubblici.</p>
+  {% elif not g.utente and consegnato %}
+  {# 26/12/2026: l'adesivo resta sul veicolo dopo la consegna, qui di solito guarda il proprietario #}
+  <section class="pub-accedi">
+    <p><b>È il tuo veicolo?</b><br>Lascia l'adesivo al suo posto: è il codice di questo veicolo e vale anche dopo la consegna. Qui non compaiono mai il tuo nome, la targa o dove si trova.</p>
+  </section>
   {% elif not g.utente %}
   <section class="pub-accedi">
     <p><b>Lavori con questo veicolo?</b><br>Accedi per vedere tutto e continuare da qui.</p>
@@ -56,7 +70,7 @@
 
   <footer class="pub-piede">
     <p>Ogni cosa ha il suo VIN.</p>
-    <a href="{{ url_for('auth.privacy') }}">Informativa privacy</a>
+    <a href="{{ url_for('auth.privacy') }}">Informativa privacy</a>{% if consegnato and not g.utente %} · <a href="{{ accedi }}">Accesso per il personale</a>{% endif %}
   </footer>
 </main>
 {% endblock %}

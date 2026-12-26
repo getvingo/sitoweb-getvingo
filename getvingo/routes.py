@@ -1638,6 +1638,14 @@ def _tag_attuale(tag):
     return tag
 
 
+def _consegnato_con(tag):
+    """Il veicolo già consegnato che ha ancora questo adesivo, altrimenti None."""
+    if tag.veicolo_id is not None or not tag.ultimo_veicolo_id:
+        return None
+    v = db.session.get(Veicolo, tag.ultimo_veicolo_id)
+    return v if v is not None and v.stato == "consegnato" else None
+
+
 def _pagina_pubblica(tag, altra_org=False):
     """Tocco senza accesso (29/11/2026, richiesta dell'utente): solo i dati del veicolo, mai la concessionaria,
     la posizione, i DDT, i danni o le persone. Telaio coperto (ultime 4 cifre). Con "Accedi" si torna al tocco."""
@@ -1646,8 +1654,11 @@ def _pagina_pubblica(tag, altra_org=False):
     vid = tag.veicolo_id or tag.ultimo_veicolo_id if tag is not None else None
     if vid:
         v = Veicolo.query.filter_by(id=vid).execution_options(**TUTTE_ORG).first()
+    from . import post_vendita
     torna = request.full_path.rstrip("?")
     return render_template("adesivo_pubblico.html", tag=tag, v=v, altra_org=altra_org,
+                           consegnato=v is not None and v.stato == "consegnato",
+                           assistenza=post_vendita.per_veicolo(v, tag) if not altra_org else None,
                            accedi=url_for("auth.login", next=torna))
 
 
@@ -1712,6 +1723,13 @@ def tap(codice):
         return render_template("errore.html", codice=410, titolo="Codice non più valido",
                                spiegazione=f"Questo codice è stato sostituito dall'etichetta {tag.sostituito_da}: "
                                            "usa quella e butta questo adesivo."), 410
+    # 26/12/2026: l'adesivo resta sul veicolo anche dopo la consegna. Il personale vede che è stato consegnato e può
+    # riprenderlo in stock (permuta); la posizione dell'auto del cliente non si chiede e non si salva.
+    v = _consegnato_con(tag)
+    if v is not None:
+        if not servizi.puo_vedere_veicolo(v, g.utente):
+            return _pagina_pubblica(tag, altra_org=True)
+        return render_template("adesivo_consegnato.html", tag=tag, v=v)
     lat, lon = _coord(usa_tocco=False)  # il tocco rileva sempre una posizione nuova
     if request.method == "POST" and lat is None and current_app.config["DEMO"]:
         lat, lon = _posizione_simulata(tag.veicolo)
@@ -1810,6 +1828,9 @@ def chiavi(testo):
     v = tag.veicolo
     if v is not None and not servizi.puo_vedere_veicolo(v, g.utente):
         abort(403, "Questo veicolo non è in carico alla tua sede.")
+    consegnato = _consegnato_con(tag)
+    if consegnato is not None and servizi.puo_vedere_veicolo(consegnato, g.utente):
+        return render_template("adesivo_consegnato.html", tag=tag, v=consegnato, chiavi=True)
     return render_template("chiavi.html", tag=tag, v=v, impronte_visibili=impronte.VISIBILE)
 
 

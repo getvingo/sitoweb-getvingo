@@ -97,7 +97,7 @@ class TestNavigazioneFase2(Base):
     def test_barra_senza_veicoli_per_stato_e_stati_nello_stock(self):
         home = self.c.get("/").get_data(as_text=True)
         self.assertNotIn('class="bl-stati"', home)
-        self.assertIn("data-apri-palette", home)
+        self.assertNotIn("data-apri-palette", home)  # 26/12/2026: via il pulsante Cerca, resta ⌘K
         self.assertIn('id="palette"', home)
         self.assertIn('id="scorciatoie"', home)
         stock = self.c.get("/stock").get_data(as_text=True)

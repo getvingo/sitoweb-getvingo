@@ -106,6 +106,7 @@ def marchi_auto():
 def azienda():
     """Dati aziendali: ragione sociale, indirizzo, P. IVA e firma del mittente sui DDT; da qui anche
     giorni di chiusura e loghi delle marche (impostazioni della concessionaria)."""
+    from . import post_vendita
     a = Azienda.query.first() or Azienda(ragione_sociale="")
     if request.method == "POST":
         org = g.utente.organizzazione
@@ -124,6 +125,8 @@ def azienda():
                 a.invia_copie_ddt = request.form.get("invia_copie_ddt") == "1"
                 anagrafica.leggi_fiscali(a)
                 anagrafica.leggi_indirizzo(a)
+                if "pv_telefono" in request.form:
+                    post_vendita.salva(org, request.form)
             except servizi.Vietato as e:
                 errore = str(e)
         if errore:
@@ -148,7 +151,7 @@ def azienda():
     chiusure = GiornoChiuso.query.filter(GiornoChiuso.data >= oggi).order_by(GiornoChiuso.data).all()
     marche = {v.marca.strip().lower() for v in Veicolo.query if v.marca and v.marca.strip()}
     org = g.utente.organizzazione
-    return render_template("admin/azienda.html", a=a, chiusure=chiusure, n_marche=len(marche),
+    return render_template("admin/azienda.html", a=a, pv=post_vendita.contatti(org), chiusure=chiusure, n_marche=len(marche),
                            sigla=org.sigla or servizi.genera_sigla(org.nome),
                            adesivi=Tag.query.count())
 

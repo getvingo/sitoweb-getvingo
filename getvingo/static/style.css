@@ -4052,6 +4052,9 @@ body.pagina-pubblica { background: var(--superficie); }
 .pub-accedi { margin-top: 28px; padding: 24px; background: var(--carta); border-radius: 20px; box-shadow: var(--ombra); }
 .pub-accedi p { margin: 0 0 16px; font-size: 15px; color: var(--testo-2); line-height: 1.45; }
 .pub-accedi p b { color: var(--testo); font-size: 17px; }
+.pub-assistenza { margin-top: 0; }
+.pub-assistenza .btn + .btn { margin-top: 8px; }
+.pub-accedi p:last-child { margin-bottom: 0; }
 .pub-nota { display: flex; gap: 8px; align-items: center; margin: 24px 4px 0; font-size: 14px; color: var(--testo-2); }
 .pub-piede { margin-top: 36px; text-align: center; font-size: 13px; color: var(--testo-2); }
 .pub-piede p { margin: 0 0 6px; font-weight: 600; }

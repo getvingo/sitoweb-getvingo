@@ -137,9 +137,8 @@
   {# 23/12/2026, BETA (richiesta di Enrico): il Cerca in cima alla barra è l'assistente, per chiedere qualsiasi cosa o
      farsi preparare un'azione; ⌘G (Ctrl+G) da ogni pagina, ⌘K e "/" aprono lo stesso pannello #}
   <button type="button" class="bl-cerca bl-chiedi-alto bl-solo-pc" data-apri-dialogo="foglio-chiedi" aria-keyshortcuts="Meta+G Control+G">{{ i('brilla', 's') }}<span>Chiedi a Getvingo</span><kbd data-tasto-g>⌘G</kbd></button>
-  {% else %}
-  <button type="button" class="bl-cerca bl-solo-pc" data-apri-palette aria-keyshortcuts="Meta+K Control+K">{{ i('cerca', 's') }}<span>Cerca</span><kbd data-tasto-cmd>⌘K</kbd></button>
   {% endif %}
+  {# 26/12/2026, richiesta dell'utente: tolto il pulsante Cerca dalla barra; la ricerca resta con ⌘K o "/" #}
   <nav class="bl-menu">
     {% if console %}
     {# 08/12/2026, richiesta dell'utente: la console segue il ciclo del dealer (Proposte, Onboarding, In prova, Attivi e
