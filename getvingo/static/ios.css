@@ -3387,7 +3387,6 @@ a.fatt-num.arancio span { color: var(--arancio-testo); }
 /* 24/12/2026 sera: etichette libere da stampare (Veicoli in stock e registro degli adesivi) */
 .azioni-titolo .form-in-riga { display: contents; }
 .adesivi-stampa { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-3); }
-.adesivi-stampa .campo select { min-height: 44px; }
 
 /* 24/12/2026 sera: pagina della bindella delle chiavi (QR /b/): impronta grande e dov'è il veicolo */
 .chiavi-scheda { display: grid; gap: var(--sp-5); max-width: 760px; }
@@ -3405,5 +3404,3 @@ a.fatt-num.arancio span { color: var(--arancio-testo); }
 .chiavi-dove dd { margin: 2px 0 0; font-size: 16px; }
 .chiavi-azioni { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
 @media (max-width: 759px) { .chiavi-azioni .btn { flex: 1 1 0; justify-content: center; } }
-.azioni-titolo .stampa-libere { display: inline-flex; align-items: center; gap: var(--sp-2); }
-.stampa-libere select { min-height: 36px; padding: 0 var(--sp-2); border-radius: 10px; }

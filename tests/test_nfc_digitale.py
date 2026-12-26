@@ -199,6 +199,37 @@ class TestEtichetteLibere(Base):
         self.stampa(2)
         self.assertIn("Stampa etichette", self.c.get("/stock").get_data(as_text=True))
 
+    def test_quante_etichette_lo_decide_getvingo(self):
+        """26/12/2026, richiesta dell'utente: via la scelta 10, 20, 50, 100; una per veicolo senza etichetta, a fogli da 4."""
+        with self.app.app_context():
+            for k in range(5):
+                db.session.add(Veicolo(vin=f"ZFA3120000012345{k}", marca="Fiat", modello="500", sede_id=self.sede))
+            db.session.commit()
+        pagina = self.c.get("/stock").get_data(as_text=True)
+        self.assertIn("Stampa etichette (8)", pagina)
+        self.assertNotIn('name="quante"', pagina)
+        self.assertNotIn('name="quante"', self.entra("admin") or self.c.get("/admin/tag").get_data(as_text=True))
+        r = self.c.post("/adesivi/etichette-libere.pdf")
+        self.assertTrue(r.data.startswith(b"%PDF"))
+        with self.app.app_context():
+            self.assertEqual(Tag.query.filter_by(origine="stampato").count(), 8)
+        self.assertIn("Stampa etichette (4)", self.c.get("/stock").get_data(as_text=True))  # già coperti: un foglio
+
+    def test_foglio_una_riga_per_veicolo(self):
+        from io import BytesIO
+        from pypdf import PdfReader
+        r = self.c.post("/adesivi/etichette-libere.pdf", data={"quante": "5"})
+        self.assertEqual(len(PdfReader(BytesIO(r.data)).pages), 2)  # 4 righe per foglio
+
+    def test_nuovo_veicolo_da_computer_carica_il_file(self):
+        """26/12/2026, richiesta dell'utente: Carica sta dentro Nuovo veicolo; la foto resta solo dal telefono."""
+        self.entra("admin")
+        pagina = self.c.get("/stock").get_data(as_text=True)
+        self.assertRegex(pagina, r'solo-computer" href="/stock/fatturati"[^>]*>\+ Nuovo veicolo')
+        self.assertRegex(pagina, r'solo-telefono" href="/piazzale/nuova"[^>]*>\+ Nuovo veicolo')
+        self.assertEqual(pagina.count('href="/stock/fatturati"'), pagina.count('solo-computer" href="/stock/fatturati"')
+                         + pagina[pagina.index('id="palette-azioni"'):].count('href="/stock/fatturati"'))
+
     def abbina(self, nuovo=True):
         """Veicolo in stock col codice digitale, poi un'etichetta libera abbinata col QR e il telaio (con la posizione)."""
         if nuovo:

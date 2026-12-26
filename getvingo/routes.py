@@ -1468,7 +1468,7 @@ def piazzale():
     da_localizzare = [x for x in da_localizzare if x["voci"]]
     return render_template("piazzale.html", gruppi=gruppi, da_localizzare=da_localizzare, n_attesa=len(attesa), totale=len(risultati), f=f, marche=marche, n_marche=n_marche,
                            opzioni=_filtri_veicoli(stock, f), auto=auto, piazzali=piazzali,
-                           senza_posizione=senza_posizione,
+                           senza_posizione=senza_posizione, n_etichette=adesivi_digitali.quante_servono(),
                            filtri_attivi=[k for k in CHIAVI_FILTRO if f[k]])
 
 
@@ -1833,7 +1833,7 @@ def riconosci():
 @bp.route("/adesivi/stampa.pdf")
 @solo_interni
 def stampa_adesivi():
-    """21/12/2026: adesivi da stampare (A4, 10 per foglio) con impronta, QR e codice. ?veicolo=1&veicolo=2…, oppure
+    """21/12/2026: adesivi da stampare (A4, una riga per veicolo) con impronta, QR e codice. ?veicolo=1&veicolo=2…, oppure
     senza veicoli tutti quelli in stock."""
     from . import adesivi_digitali
     ids = request.args.getlist("veicolo", type=int)
@@ -1861,7 +1861,9 @@ def stampa_etichette_libere():
     e impronta. Si attaccano in piazzale e si abbinano inquadrando il QR e poi la targhetta del telaio."""
     if g.utente.venditore:
         abort(403)
-    tags = adesivi_digitali.crea_etichette_libere(request.form.get("quante", type=int) or 10, g.utente)
+    # 26/12/2026: niente più scelta 10, 20, 50…: quante ne servono per i veicoli ancora senza etichetta
+    tags = adesivi_digitali.crea_etichette_libere(
+        request.form.get("quante", type=int) or adesivi_digitali.quante_servono(), g.utente)
     db.session.commit()
     return Response(adesivi_digitali.pdf(tags), mimetype="application/pdf",
                     headers={"Content-Disposition": f"inline; filename=etichette-{tags[0].codice}.pdf"})

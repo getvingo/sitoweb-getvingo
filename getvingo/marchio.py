@@ -121,9 +121,9 @@ def impronta_pdf(c, x, y, lato, nero=False):
             c.roundRect(cx, cy, CELLA * u, CELLA * u, RAGGIO * u, stroke=0, fill=1)
 
 
-def logo_pdf(c, x, y, altezza, nero=False):
+def logo_pdf(c, x, y, altezza, nero=False, negativo=False):
     """Logo positivo (lettere asfalto, punto e trattini verde via scuro) alto `altezza` punti,
-    angolo in basso a sinistra in (x, y). Restituisce la larghezza disegnata."""
+    angolo in basso a sinistra in (x, y). Restituisce la larghezza disegnata. negativo: per i fondi scuri."""
     from reportlab.lib.colors import HexColor
     vx, vy, vw, vh = LOGO_VIEWBOX
     s = altezza / vh
@@ -132,7 +132,7 @@ def logo_pdf(c, x, y, altezza, nero=False):
         return x + (px - vx) * s, y + altezza - (py - vy) * s
 
     c.saveState()
-    c.setFillColor(HexColor("#000000" if nero else ASFALTO))
+    c.setFillColor(HexColor("#FFFFFF" if negativo else "#000000" if nero else ASFALTO))
     p = c.beginPath()
     for tr in tracciati_logo():
         x0 = y0 = 0
@@ -151,7 +151,7 @@ def logo_pdf(c, x, y, altezza, nero=False):
                 x0, y0 = ex, ey
         p.close()
     c.drawPath(p, stroke=0, fill=1, fillMode=1)  # FILL_NON_ZERO, come l SVG
-    verde = HexColor("#000000" if nero else VERDE_VIA_SCURO)
+    verde = HexColor(VERDE_VIA if negativo else "#000000" if nero else VERDE_VIA_SCURO)
     cx, cy, r, sp = ANELLO
     c.setStrokeColor(verde)
     c.setStrokeAlpha(.45)

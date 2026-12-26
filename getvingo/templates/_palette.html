@@ -6,7 +6,7 @@
   {% for gruppo, voci in nuovo_console() %}{% for n, u, ic, sotto in voci %}{% set _ = azioni.append({'titolo': ('Nuovo ' if n not in ('Nota', 'Comunicazione', 'Analisi per proposta') else ('Nuova ' if n != 'Analisi per proposta' else '')) ~ (n|lower if n not in ('Analisi per proposta',) else n), 'url': u, 'sotto': gruppo ~ ' · ' ~ sotto}) %}{% endfor %}{% endfor %}
   {% for k, n, u in [('profilo', 'Il mio profilo', url_for('piattaforma.profilo')), ('sicurezza', 'Sicurezza', url_for('piattaforma.sicurezza'))] %}{% set _ = azioni.append({'titolo': n, 'url': u, 'sotto': 'Impostazioni'}) %}{% endfor %}
 {% elif g.utente.interno %}
-  {% if not g.utente.venditore %}{% set _ = azioni.append({'titolo': 'Nuovo veicolo', 'url': url_for('main.nuova_auto'), 'sotto': 'Azione'}) %}{% endif %}
+  {% if g.utente.puo('modificare_auto') %}{% set _ = azioni.append({'titolo': 'Nuovo veicolo', 'url': url_for('main.carica_fatturate'), 'sotto': 'Azione'}) %}{% endif %}
   {% if funzione('ddt_multiplo') and not g.utente.venditore %}{% set _ = azioni.append({'titolo': 'DDT multiplo', 'url': url_for('main.ddt_multiplo'), 'sotto': 'Azione'}) %}{% endif %}
   {% set _ = azioni.append({'titolo': 'Il mio profilo', 'url': url_for('main.profilo'), 'sotto': 'Profilo'}) %}
   {% if g.utente.ruolo == 'admin' and not g.utente.organizzazione.piattaforma %}

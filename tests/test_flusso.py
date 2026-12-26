@@ -4168,8 +4168,24 @@ class TestImpronteDeiBeni(Base):
             db.session.commit()
             self.assertEqual(altra.impronta, primi[3])
             vid = nuova.id
-        pagina = self.c.get(f"/veicolo/{vid}").get_data(as_text=True)
-        self.assertIn(f'aria-label="Impronta Getvingo n. {primi[1] + 1}"', pagina)
+        # 24/12/2026 sera: sulla pagina l'impronta compare solo dopo il primo abbinamento con la posizione
+        segno = f'aria-label="Impronta Getvingo n. {primi[1] + 1}"'
+        self.assertNotIn(segno, self.c.get(f"/veicolo/{vid}").get_data(as_text=True))
+        with self.app.app_context():
+            from getvingo.models import Evento
+            tag = Tag.query.filter_by(veicolo_id=vid).first()
+            if tag is None:  # l'adesivo già pronto della base di prova
+                tag = Tag.query.filter_by(codice="ABCD2345").one()
+                tag.veicolo_id = vid
+            tag.origine = "digitale"
+            db.session.add(Evento(veicolo_id=vid, tipo="abbinamento", lat=45.0, lon=12.0))
+            db.session.commit()
+            tid = tag.id
+        self.assertNotIn(segno, self.c.get(f"/veicolo/{vid}").get_data(as_text=True))  # solo codice digitale: no
+        with self.app.app_context():
+            db.session.get(Tag, tid).origine = "stampato"
+            db.session.commit()
+        self.assertIn(segno, self.c.get(f"/veicolo/{vid}").get_data(as_text=True))
 
     def test_auto_gia_caricate_ricevono_impronta_in_ordine(self):
         from getvingo import impronte as I
