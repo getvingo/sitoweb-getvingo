@@ -1792,10 +1792,11 @@ def chiavi(testo):
         nuovo = Tag.query.filter_by(codice=tag.sostituito_da).first()
         if nuovo is not None:
             return redirect(url_for("main.chiavi", testo=adesivi_digitali.codice_completo(nuovo)))
+    from . import impronte
     v = tag.veicolo
     if v is not None and not servizi.puo_vedere_veicolo(v, g.utente):
         abort(403, "Questo veicolo non è in carico alla tua sede.")
-    return render_template("chiavi.html", tag=tag, v=v)
+    return render_template("chiavi.html", tag=tag, v=v, impronte_visibili=impronte.VISIBILE)
 
 
 @bp.route("/riconosci", methods=["GET", "POST"])
@@ -1833,7 +1834,7 @@ def riconosci():
 @bp.route("/adesivi/stampa.pdf")
 @solo_interni
 def stampa_adesivi():
-    """21/12/2026: adesivi da stampare (A4, una riga per veicolo) con impronta, QR e codice. ?veicolo=1&veicolo=2…, oppure
+    """21/12/2026: adesivi da stampare (A4, una riga per veicolo) con numero, QR e codice. ?veicolo=1&veicolo=2…, oppure
     senza veicoli tutti quelli in stock."""
     from . import adesivi_digitali
     ids = request.args.getlist("veicolo", type=int)
@@ -1842,8 +1843,8 @@ def stampa_adesivi():
         q = q.filter(Veicolo.id.in_(ids))
     veicoli = q.order_by(Veicolo.marca, Veicolo.modello, Veicolo.id).all()
     # 24/12/2026 sera, richiesta dell'utente: gli adesivi si stampano prima, liberi, e si abbinano col telaio. Qui si
-    # ristampano (etichetta + bindella) solo i veicoli già abbinati: prima l'impronta non è ancora del veicolo
-    tags = [v.tag for v in veicoli if v.tag is not None and v.impronta_visibile is not None]
+    # ristampano (etichetta + bindella) solo i veicoli già abbinati
+    tags = [v.tag for v in veicoli if v.etichetta_abbinata]
     if not tags:
         return render_template("errore.html", codice=404, titolo="Nessun adesivo da ristampare",
                                spiegazione="Questi veicoli non hanno ancora un'etichetta abbinata. Stampa le etichette "

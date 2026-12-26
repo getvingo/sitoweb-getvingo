@@ -2,10 +2,10 @@
 {% from "_macro.html" import i, logo_marca, badge_veicolo, dove_scritto %}
 {% block titolo %}Chiavi {{ tag.codice }} · Getvingo{% endblock %}
 {% block contenuto %}
-{# 24/12/2026 sera, richiesta dell'utente: dal QR della bindella delle chiavi si vede dov'è il veicolo, con la stessa
-   impronta dell'etichetta sul veicolo. Niente tocco: la posizione del veicolo non cambia. #}
+{# 24/12/2026 sera, richiesta dell'utente: dal QR della bindella delle chiavi si vede dov'è il veicolo, con lo stesso
+   numero dell'etichetta sul veicolo. Niente tocco: la posizione del veicolo non cambia. #}
 {% set impronta = (v.impronta_visibile if v else none) %}
-{% if impronta is none and tag.impronta is not none and not v %}{% set impronta = tag.impronta %}{% endif %}
+{% if impronte_visibili and impronta is none and tag.impronta is not none and not v %}{% set impronta = tag.impronta %}{% endif %}
 <div class="titolo-pagina"><div><div class="sopratitolo">{{ i('chiave', 's') }} Bindella delle chiavi · {{ tag.codice }}</div>
   <h1>{{ v.descrizione if v else 'Etichetta non ancora abbinata' }}</h1></div></div>
 

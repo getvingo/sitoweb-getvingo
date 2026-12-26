@@ -4185,7 +4185,11 @@ class TestImpronteDeiBeni(Base):
         with self.app.app_context():
             db.session.get(Tag, tid).origine = "stampato"
             db.session.commit()
-        self.assertIn(segno, self.c.get(f"/veicolo/{vid}").get_data(as_text=True))
+        # 26/12/2026: l'impronta è spenta su tutto il portale (impronte.VISIBILE); riaccesa, compare
+        self.assertNotIn(segno, self.c.get(f"/veicolo/{vid}").get_data(as_text=True))
+        from unittest import mock
+        with mock.patch.object(I, "VISIBILE", True):
+            self.assertIn(segno, self.c.get(f"/veicolo/{vid}").get_data(as_text=True))
 
     def test_auto_gia_caricate_ricevono_impronta_in_ordine(self):
         from getvingo import impronte as I

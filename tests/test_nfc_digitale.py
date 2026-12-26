@@ -245,6 +245,11 @@ class TestEtichetteLibere(Base):
     def test_impronta_solo_dopo_il_primo_abbinamento(self):
         """24/12/2026 sera, richiesta dell'utente: finché non c'è il primo abbinamento con la posizione l'impronta non
         compare."""
+        from unittest import mock
+        from getvingo import impronte
+        acceso = mock.patch.object(impronte, "VISIBILE", True)
+        acceso.start()
+        self.addCleanup(acceso.stop)
         self.nuovo()
         with self.app.app_context():
             vid = Veicolo.query.filter_by(vin=VIN).one().id
@@ -255,6 +260,17 @@ class TestEtichetteLibere(Base):
         self.assertIn("Ristampa l'adesivo", self.c.get(f"/veicolo/{vid}").get_data(as_text=True))
         r = self.c.get(f"/adesivi/stampa.pdf?veicolo={vid}")
         self.assertTrue(r.data.startswith(b"%PDF"))
+
+    def test_impronta_tolta_da_tutto(self):
+        """26/12/2026, prova chiesta dall'utente: l'impronta non si vede, ma l'adesivo abbinato si ristampa ancora."""
+        vid, completo = self.abbina()
+        for url in (f"/veicolo/{vid}", f"/veicolo/{vid}/dati", f"/b/{completo}"):
+            pagina = self.c.get(url).get_data(as_text=True)
+            self.assertNotIn("Impronta", pagina)
+            self.assertNotIn('class="impronta"', pagina)
+        self.assertIn("Ristampa l'adesivo", self.c.get(f"/veicolo/{vid}").get_data(as_text=True))
+        with self.app.app_context():
+            self.assertIsNotNone(Veicolo.query.filter_by(vin=VIN).one().impronta)  # il numero resta, si può riaccendere
 
     def test_bindella_delle_chiavi_mostra_dove_si_trova(self):
         vid, completo = self.abbina()

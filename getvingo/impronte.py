@@ -20,6 +20,10 @@ from markupsafe import Markup
 
 from . import marchio as M
 
+# 26/12/2026, prova chiesta dall'utente: l'impronta non si vede più da nessuna parte (faceva il lavoro del numero
+# dell'adesivo). I numeri si assegnano ancora, così con True torna su schede, DDT, pagina pubblica e pagina delle chiavi
+VISIBILE = False
+
 CHIAVE = b"getvingo-impronte-beni-v1"
 TOTALE = 25 * 2 ** 24  # un verde in 25 posizioni, le altre 24 piene o vuote
 BIT, META = 30, 15

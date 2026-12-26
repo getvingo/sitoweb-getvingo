@@ -27,7 +27,7 @@
     <div><dt>Condizione</dt><dd>{{ badge_condizione(v) }}</dd></div>
     {% if v.km is not none %}<div><dt>Km</dt><dd>{{ v.km_testo }}</dd></div>{% endif %}
     {% if v.immatricolata_il %}<div><dt>Immatricolato il</dt><dd>{{ v.immatricolata_il.strftime('%d/%m/%Y') }}</dd></div>{% endif %}
-    <div><dt>Adesivo</dt><dd>{{ v.tag.codice if v.tag else 'nessuno' }}{% if v.tag and v.tag.origine == 'digitale' %} · digitale{% endif %}{% if v.tag and g.utente.interno and v.stato != 'consegnato' and v.impronta_visibile is not none %} · <a href="{{ url_for('main.stampa_adesivi', veicolo=v.id) }}" target="_blank" rel="noopener">Ristampa l'adesivo</a>{% endif %}</dd></div>
+    <div><dt>Adesivo</dt><dd>{{ v.tag.codice if v.tag else 'nessuno' }}{% if v.tag and v.tag.origine == 'digitale' %} · digitale{% endif %}{% if v.tag and g.utente.interno and v.stato != 'consegnato' and v.etichetta_abbinata %} · <a href="{{ url_for('main.stampa_adesivi', veicolo=v.id) }}" target="_blank" rel="noopener">Ristampa l'adesivo</a>{% endif %}</dd></div>
   </dl>
 
   <h2 class="sezione-t">Dove e da quando</h2>

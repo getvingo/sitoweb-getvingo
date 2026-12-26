@@ -4,11 +4,11 @@
   della concessionaria (SIGLA-0001, 0002…, stessa serie degli adesivi fisici, `Tag.origine` = "digitale"). Se un
   giorno torna l'adesivo fisico, si scrive con quel codice: il veicolo non cambia identità.
 - **Riconoscere il veicolo senza NFC**: foto del telaio (pagina Inquadra, stesso lettore di Nuovo veicolo) oppure
-  l'**adesivo stampato** con l'impronta del veicolo, il codice in chiaro e un QR.
+  l'**adesivo stampato** con il numero grande, il codice in chiaro e un QR.
 - **Codice antifalsificazione**: al codice si aggiungono 6 caratteri di controllo calcolati con una chiave segreta
   della concessionaria (HMAC-SHA256, chiave nelle impostazioni del dealer, mai stampata): un codice inventato o
   ricopiato male non vale. QR = https://getvingo.com/q/SIGLA-0042-K7Q4M2, lo legge anche la fotocamera del telefono.
-  Contro le fotocopie: sull'adesivo ci sono l'impronta e le ultime 8 cifre del telaio da confrontare con l'auto, e lo
+  Contro le fotocopie: il telaio mostrato sul telefono si confronta con quello dell'auto, e lo
   stesso codice letto in due posti lontani in pochi minuti fa comparire un avviso (`avviso_copia`).
 - Gli adesivi NFC fisici già attaccati continuano a valere come prima.
 """
@@ -204,7 +204,7 @@ def avviso_copia(v, lat, lon):
         return None
     minuti = max(1, int((adesso() - prima.at).total_seconds() // 60))
     return (f"Attenzione: questo veicolo è stato letto {minuti} minuti fa a {km:.0f} km da qui. Controlla che "
-            "l'impronta e le ultime cifre del telaio sull'adesivo siano quelle dell'auto: potrebbe essere una copia.")
+            "le ultime 8 cifre del telaio sull'auto siano quelle mostrate qui: l'adesivo potrebbe essere una copia.")
 
 
 # --- PDF degli adesivi da stampare ----------------------------------------------------------------------------------
@@ -240,14 +240,14 @@ def quante_servono():
 
 def pdf(tags):
     """Foglio A4, una riga per veicolo: a sinistra l'etichetta da mettere sul veicolo, a destra la sua bindella delle
-    chiavi aperta (sotto il fronte col QR, sopra il retro con l'impronta, capovolto: si piega a metà e le due facce
+    chiavi aperta (sotto il fronte col QR, sopra il retro col numero, capovolto: si piega a metà e le due facce
     combaciano senza stampare fronte-retro)."""
     from reportlab.lib.colors import HexColor
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.units import mm
     from reportlab.pdfgen import canvas
 
-    from . import impronte, marchio
+    from . import marchio
     colori = {"asfalto": HexColor(marchio.ASFALTO), "grigio": HexColor(marchio.GRIGIO_ASFALTO),
               "filo": HexColor(marchio.FILO), "verde": HexColor(marchio.VERDE_VIA_SCURO),
               "via": HexColor(marchio.VERDE_VIA), "riquadro": HexColor(marchio.RIQUADRO), "bianco": HexColor("#FFFFFF")}
@@ -267,10 +267,8 @@ def pdf(tags):
                                      "l'etichetta, a destra la bindella delle chiavi da piegare a metà.")
         y = altezza - my - ALTO * mm - (i % PER_FOGLIO) * (ALTO + SPAZIO) * mm
         v = t.veicolo
-        numero = v.impronta if v is not None and v.impronta is not None else t.impronta
-        celle = impronte.celle(numero) if numero is not None else None
-        _etichetta(c, t, v, celle, mx, y, mm, colori)
-        _bindella(c, t, v, celle, mx + (LARGO + SPAZIO) * mm, y, mm, colori)
+        _etichetta(c, t, v, mx, y, mm, colori)
+        _bindella(c, t, v, mx + (LARGO + SPAZIO) * mm, y, mm, colori)
     if not tags:
         c.setFont("Helvetica", 11)
         c.drawString(20 * mm, altezza - 30 * mm, "Nessun veicolo da stampare.")
@@ -310,23 +308,29 @@ def _testo(c, testo, x, y, largo, font, corpo, minimo=6, centro=False):
     (c.drawCentredString if centro else c.drawString)(x + largo / 2 if centro else x, y, testo)
 
 
-def _etichetta(c, t, v, celle, x, y, mm, k):
-    """L'etichetta del veicolo (120 × 60 mm): fascia scura con l'impronta grande, al centro marca, modello e telaio,
-    a destra il QR; in basso il codice."""
+def _sigla_numero(t):
+    """«SIGLA-0042» → ("SIGLA", "0042"); un codice senza trattino sta tutto nel numero."""
+    sigla, _, numero = t.codice.rpartition("-")
+    return sigla, numero
+
+
+def _etichetta(c, t, v, x, y, mm, k):
+    """L'etichetta del veicolo (120 × 60 mm): fascia scura col numero grande (26/12/2026, al posto dell'impronta), al
+    centro marca, modello e telaio, a destra il QR; in basso il codice."""
     from . import marchio
-    fascia, qr = 42 * mm, 34 * mm
+    fascia, qr = 42 * mm, 38 * mm
     c.setFillColor(k["asfalto"])
     c.rect(x, y, fascia, ALTO * mm, stroke=0, fill=1)
     c.setFillColor(k["via"])
     c.rect(x + fascia, y, 1.2 * mm, ALTO * mm, stroke=0, fill=1)
-    # l'impronta resta sul bianco: gli stessi colori che si vedono sul portale
+    sigla, numero = _sigla_numero(t)
+    c.setFillColor(k["via"])
+    _testo(c, sigla, x + 4 * mm, y + 44 * mm, 34 * mm, "Helvetica-Bold", 13, centro=True)
     c.setFillColor(k["bianco"])
-    c.roundRect(x + 4 * mm, y + 20 * mm, 34 * mm, 34 * mm, 3 * mm, stroke=0, fill=1)
-    if celle is not None:
-        _impronta(c, celle, x + 7.3 * mm, y + 22.9 * mm, 28 * mm, k["asfalto"], k["verde"], k["filo"])
+    _testo(c, numero, x + 3 * mm, y + 28 * mm, 36 * mm, "Helvetica-Bold", 44, 10, centro=True)
     marchio.logo_pdf(c, x + 6.5 * mm, y + 8 * mm, 6.4 * mm, negativo=True)
     # centro
-    cx, cl = x + fascia + 5 * mm, (LARGO - 42 - 34 - 5 - 4 - 1) * mm
+    cx, cl = x + fascia + 5 * mm, (LARGO - 42 - 38 - 5 - 3) * mm
     if v is not None:
         _logo(c, v.marca or None, cx, y + 38 * mm, cl, 16 * mm)
         c.setFillColor(k["asfalto"])
@@ -347,9 +351,9 @@ def _etichetta(c, t, v, celle, x, y, mm, k):
             _testo(c, riga, cx, y + (28 - n * 4.2) * mm, cl, "Helvetica", 7.5)
     # QR
     qx = x + LARGO * mm - qr - 2 * mm
-    _qr(c, link_qr(t), qx, y + ALTO * mm - qr - 3 * mm, qr)
+    _qr(c, link_qr(t), qx, y + ALTO * mm - qr - 1.5 * mm, qr)
     c.setFillColor(k["grigio"])
-    _testo(c, "Inquadra con Getvingo", qx, y + 20 * mm, qr, "Helvetica", 6.5, centro=True)
+    _testo(c, "Inquadra con Getvingo", qx, y + 16.5 * mm, qr, "Helvetica", 6.5, centro=True)
     # codice
     basso = x + fascia + 5 * mm
     largo = (LARGO - 42 - 5 - 4) * mm
@@ -360,9 +364,9 @@ def _etichetta(c, t, v, celle, x, y, mm, k):
     _taglio(c, x, y, LARGO * mm, ALTO * mm, k["filo"])
 
 
-def _bindella(c, t, v, celle, x, y, mm, k):
+def _bindella(c, t, v, x, y, mm, k):
     """La bindella delle chiavi aperta: 56 × 60 mm, piegata a metà 56 × 30. Sotto il fronte (QR: dove si trova il
-    veicolo), sopra il retro (impronta) capovolto, così piegando si legge dritto e il foro combacia."""
+    veicolo), sopra il retro (numero grande) capovolto, così piegando si legge dritto e il foro combacia."""
     _faccia(c, x, y, mm, k, foro_a_destra=False)
     ix, iy = x + (CHIAVI_LARGO - INSERTO_LARGO - 2) * mm, y + (CHIAVI_ALTO - INSERTO_ALTO) / 2 * mm
     _qr(c, link_chiavi(t), ix, iy, INSERTO_ALTO * mm)
@@ -381,15 +385,13 @@ def _bindella(c, t, v, celle, x, y, mm, k):
     c.translate(x + CHIAVI_LARGO * mm, y + 2 * CHIAVI_ALTO * mm)
     c.rotate(180)
     _faccia(c, 0, 0, mm, k, foro_a_destra=True)
-    ix = 2 * mm
-    iy = (CHIAVI_ALTO - INSERTO_ALTO) / 2 * mm
-    if celle is not None:
-        _impronta(c, celle, ix + 1 * mm, iy + 1.2 * mm, 19 * mm, k["asfalto"], k["verde"], k["filo"])
-    _logo(c, None, tx - x - (CHIAVI_LARGO - INSERTO_LARGO - 4) * mm, iy + 11 * mm, tl, 5 * mm)
+    ix, iy = 2 * mm, (CHIAVI_ALTO - INSERTO_ALTO) / 2 * mm
+    sigla, numero = _sigla_numero(t)
     c.setFillColor(k["asfalto"])
-    codice = t.codice.rsplit("-", 1)
-    for n, pezzo in enumerate(codice):
-        _testo(c, pezzo, ix + INSERTO_ALTO * mm, iy + (6.8 - n * 3.8) * mm, tl, "Courier-Bold", 9, 5, centro=True)
+    _testo(c, numero, ix + 1 * mm, iy + 6 * mm, (INSERTO_LARGO - 2) * mm, "Helvetica-Bold", 38, 8, centro=True)
+    c.setFillColor(k["grigio"])
+    _testo(c, sigla, ix + 2 * mm, iy + 1.6 * mm, 15 * mm, "Helvetica-Bold", 8, 5)
+    _logo(c, None, ix + (INSERTO_LARGO - 17) * mm, iy + .8 * mm, 15 * mm, 4 * mm)
     c.restoreState()
     # taglio attorno e piega a metà
     _taglio(c, x, y, CHIAVI_LARGO * mm, 2 * CHIAVI_ALTO * mm, k["filo"])
@@ -453,19 +455,3 @@ def _logo(c, marca, x, y, largo, alto):
     except Exception:  # noqa: BLE001 - un logo rovinato non deve impedire di stampare gli adesivi
         current_app.logger.warning("Logo non disegnato sull'adesivo: %s", percorso, exc_info=True)
         return False
-
-
-def _impronta(c, celle, x, y, lato, scuro, verde, filo):
-    passo = lato / 5
-    cella = passo * .86
-    for k, s in enumerate(celle):
-        r, col = divmod(k, 5)
-        cx, cy = x + col * passo, y + lato - (r + 1) * passo
-        if s == ".":
-            c.setStrokeColor(filo)
-            c.setLineWidth(.5)
-            c.setFillColorRGB(1, 1, 1)
-            c.roundRect(cx, cy, cella, cella, cella * .18, stroke=1, fill=1)
-        else:
-            c.setFillColor(verde if s == "v" else scuro)
-            c.roundRect(cx, cy, cella, cella, cella * .18, stroke=0, fill=1)

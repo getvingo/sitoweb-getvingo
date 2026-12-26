@@ -2976,9 +2976,6 @@ dialog.fatt-foglio[open] { display: flex; flex-direction: column; }
 .fatt-anag .dati-testa h3 { margin: 0; font-size: 22px; }
 .fatt-anag .sezione-t { margin: var(--sp-2) 0 0; font-size: 15px; }
 .fatt-anag .dati-righe { margin: 0; }
-.fatt-impronta { display: grid; justify-items: center; gap: var(--sp-1); min-width: 96px; max-width: 128px; padding: var(--sp-2); border: 1.5px dashed var(--ios-separatore-forte);
-  border-radius: var(--ios-r-comando); color: var(--ios-testo-2); text-align: center; }
-.fatt-impronta small { font-size: 12px; line-height: 1.2; }
 .fatt-dal-file { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--ios-testo-2); }
 .fatt-anag-manca { margin: 0; padding: var(--sp-3) var(--sp-4); border-radius: var(--ios-r-comando); background: var(--arancio-tenue); color: var(--arancio-testo); font-size: 13px; }
 
@@ -2997,7 +2994,6 @@ dialog.fatt-foglio[open] { display: flex; flex-direction: column; }
   dialog.fatt-foglio { width: 100vw; max-height: 92vh; }
   .fatt-foglio-testa, .fatt-foglio-corpo, .fatt-foglio-piede { padding-left: var(--sp-5) !important; padding-right: var(--sp-5) !important; }
   .fatt-anag .dati-testa { grid-template-columns: 48px 1fr; }
-  .fatt-impronta { display: none; }
   .fatt-anag .dati-righe > div { grid-template-columns: 112px 1fr; }
 }
 

@@ -615,13 +615,17 @@ class Veicolo(PerOrganizzazione, db.Model):
                 .order_by(Evento.at.desc(), Evento.id.desc()).first())
 
     @property
+    def etichetta_abbinata(self):
+        """L'adesivo (etichetta stampata o NFC, non il codice digitale) è stato abbinato sul veicolo, con la posizione."""
+        return bool(self.tag is not None and self.tag.origine != "digitale" and _memo(self, "abbinato", _carica_abbinati))
+
+    @property
     def impronta_visibile(self):
         """24/12/2026 sera, richiesta dell'utente: l'impronta del veicolo compare solo dopo il primo abbinamento con la
         posizione (etichetta stampata prima o adesivo NFC inquadrati sul veicolo), mai col solo codice digitale dato
         all'ingresso: prima l'impronta non è ancora attaccata a niente."""
-        if self.impronta is None or self.tag is None or self.tag.origine == "digitale":
-            return None
-        return self.impronta if _memo(self, "abbinato", _carica_abbinati) else None
+        from . import impronte
+        return self.impronta if impronte.VISIBILE and self.etichetta_abbinata else None
 
     @property
     def danni_aperti(self):

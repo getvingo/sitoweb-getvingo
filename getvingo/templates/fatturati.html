@@ -72,7 +72,6 @@
       <div><small>{{ d.marca }}{% if d.anno %} · {{ d.anno }}{% endif %}</small><h3>{{ d.modello or '—' }}</h3>
         {% if d.versione %}<div class="tenue">{{ d.versione }}</div>{% endif %}
         <div class="dati-stato"><span class="pillola-stato"><i aria-hidden="true"></i>{{ 'In arrivo dal costruttore' if v.attesa == 'arrivo' else 'In sede' }}</span></div></div>
-      <div class="fatt-impronta" title="L'impronta si assegna all'importazione">{{ i('brilla', 's') }}<small>impronta all'importazione</small></div>
     </div>
     {% if v.parti %}
     <div class="fatt-parti" aria-label="Allestimento in ordine fisso">
@@ -115,7 +114,7 @@
 {% if voci is not defined %}
 {# ---------------------------------------------------------------- passo 1: i file #}
 <div class="titolo-pagina"><div><h1>Carica i veicoli dal gestionale</h1>
-  <p class="descrizione-pagina">Carica l'export dello stock del gestionale: un file dei veicoli nuovi, uno degli usati e importati, o tutti e due. Prima vedi l'anteprima riga per riga, poi importi solo i veicoli che spunti. Ogni veicolo prende il codice adesivo digitale, l'impronta e il codice antifalsificazione da stampare.</p></div></div>
+  <p class="descrizione-pagina">Carica l'export dello stock del gestionale: un file dei veicoli nuovi, uno degli usati e importati, o tutti e due. Prima vedi l'anteprima riga per riga, poi importi solo i veicoli che spunti. Ogni veicolo prende il codice adesivo digitale e il codice antifalsificazione da stampare.</p></div></div>
 {{ passi(1) }}
 
 <form method="post" enctype="multipart/form-data" class="fatt-carica" data-una-volta id="fatt-carica">

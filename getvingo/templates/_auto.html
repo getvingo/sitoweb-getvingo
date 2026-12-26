@@ -17,8 +17,8 @@
     <div class="carta-auto-stato">{% if con_stato %}{{ badge_veicolo(v) }}{% endif %}
       {# 24/12/2026, richiesta dell'utente: "Stampa l'adesivo" in alto accanto a "Modifica dati", non più dentro il dato #}
       {# 24/12/2026 sera: gli adesivi si stampano prima, liberi; qui si ristampano (etichetta + bindella) solo dopo il
-         primo abbinamento, quando l'impronta è del veicolo #}
-      {% set ristampa = v.tag and g.utente.interno and v.stato != 'consegnato' and v.impronta_visibile is not none %}
+         primo abbinamento #}
+      {% set ristampa = v.tag and g.utente.interno and v.stato != 'consegnato' and v.etichetta_abbinata %}
       {% if modificabile or ristampa %}<div class="carta-auto-azioni">
         {% if ristampa %}<a class="btn piccolo modifica-auto" href="{{ url_for('main.stampa_adesivi', veicolo=v.id) }}" target="_blank" rel="noopener">{{ i('qr', 's') }} Ristampa l'adesivo</a>{% endif %}
         {% if modificabile %}<a class="btn piccolo modifica-auto" href="{{ url_for('main.modifica_auto', veicolo_id=v.id) }}">{{ i('matita', 's') }} Modifica dati</a>{% endif %}
