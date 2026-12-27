@@ -22,7 +22,7 @@
   {% if g.utente.interno and not v.condizione %}
   <form method="post" action="{{ url_for('main.modifica_dati_auto', veicolo_id=v.id) }}" class="azioni condizione-mancante" style="margin:0 0 var(--sp-3)" data-una-volta>
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <span class="piccolo" style="font-weight:650">Nuova, usata o importata? <span class="tenue" style="font-weight:500">(si indica una volta sola; km per usate e importate)</span></span>
+    <span class="piccolo" style="font-weight:600">Nuova, usata o importata? <span class="tenue" >(si indica una volta sola; km per usate e importate)</span></span>
     <input name="km" inputmode="numeric" maxlength="9" autocomplete="off" placeholder="Km" aria-label="Km" class="km-breve">
     <button class="btn piccolo" name="condizione" value="nuovo">Nuova</button>
     <button class="btn piccolo" name="condizione" value="usato">Usata</button>
@@ -223,7 +223,7 @@
     <input type="hidden" name="a_sede_id" value="{{ v.consegna_sede_id }}">
     <input type="hidden" name="causale" value="Trasferimento interno">
     <input type="hidden" name="lavorazione" value="Nessuna (solo trasferimento)">
-    <p class="avviso info" style="font-weight:500;margin-bottom:var(--sp-3)">{{ i('doc') }}<span><b>Ultimo DDT:</b> porta l'auto da {{ v.sede.nome }} a {{ v.consegna_sede.nome }}. All'arrivo potrai segnarla consegnata.</span></p>
+    <p class="avviso info" style="margin-bottom:var(--sp-3)">{{ i('doc') }}<span><b>Ultimo DDT:</b> porta l'auto da {{ v.sede.nome }} a {{ v.consegna_sede.nome }}. All'arrivo potrai segnarla consegnata.</span></p>
     <div class="griglia-2">
       <label class="campo"><span>Chi sposta il mezzo</span><input name="conducente" list="nomi-utenti" maxlength="120" required value="{{ valori.conducente or '' }}" placeholder="Nome e cognome">
         <datalist id="nomi-utenti">{% for n in nomi_utenti %}<option value="{{ n }}">{% endfor %}</datalist></label>
@@ -236,7 +236,7 @@
   {% elif nella_sede and not v.targa %}
   <form method="post" action="{{ url_for('main.modifica_dati_auto', veicolo_id=v.id) }}" class="targa-consegna" data-una-volta>
     {{ csrf_input() }}<input type="hidden" name="torna" value="{{ url_for('main.veicolo', veicolo_id=v.id) }}#consegna">
-    <p class="avviso info" style="font-weight:500">{{ i('attenzione') }}<span><b>Inserisci la targa:</b> senza targa l'auto non si consegna al cliente. Si inserisce una volta sola.</span></p>
+    <p class="avviso info" >{{ i('attenzione') }}<span><b>Inserisci la targa:</b> senza targa l'auto non si consegna al cliente. Si inserisce una volta sola.</span></p>
     <div class="azioni" style="align-items:flex-end">
       <label class="campo" style="margin:0;flex:1;max-width:260px"><span>Targa</span>
         <input name="targa" required autocapitalize="characters" class="vin" maxlength="12" placeholder="Es. GH123AB"></label>
@@ -245,7 +245,7 @@
   </form>
   {% elif puo_consegnare %}
   <form method="post" action="{{ url_for('main.consegna', veicolo_id=v.id) }}" data-una-volta data-gps-obbligatorio style="margin-top:var(--sp-4)"
-        onsubmit="return !!this.dataset.posizione || confirm('Confermi che {{ v.descrizione }} è stata consegnata al cliente? Passerà in archivio “Consegnate”.')">
+        data-conferma="Confermi che {{ v.descrizione }} è stata consegnata al cliente? Passerà in archivio “Consegnate”." data-conferma-salvo="posizione">
     {{ csrf_input() }}<input type="hidden" name="lat"><input type="hidden" name="lon">
     <p class="avviso errore" data-gps-errore hidden></p>
     <button class="btn primario pieno">{{ i('archivio') }} Consegnata al cliente</button>
@@ -365,7 +365,7 @@
   <p style="margin:0"><b>Trasferimento a {{ dealer_usc.nome }}</b></p>
   <p class="tenue piccolo" style="margin:0">DDT <a href="{{ url_for('main.ddt_dettaglio', ddt_id=m_usc.ddt.id) }}">{{ m_usc.ddt.sigla }}</a> in uscita verso {{ m_usc.a_sede.nome }} · {{ 'in viaggio' if m_usc.stato == 'aperto' else 'arrivato' }}. {{ dealer_usc.nome }} riceve i dati dell'auto e l'adesivo; DDT e storico restano a voi.</p>
   <form method="post" action="{{ url_for('main.trasferisci_veicolo', veicolo_id=v.id) }}" data-una-volta
-        onsubmit='return confirm({{ ("Togliere " ~ v.descrizione ~ " dallo stock e trasferirla a " ~ dealer_usc.nome ~ "? Non si può annullare.")|tojson }})'>
+        data-conferma='{{ ("Togliere " ~ v.descrizione ~ " dallo stock e trasferirla a " ~ dealer_usc.nome ~ "? Non si può annullare.") }}'>
     {{ csrf_input() }}<input type="hidden" name="dealer_id" value="{{ dealer_usc.id }}"><input type="hidden" name="conferma" value="1">
     <button class="btn pieno">{{ i('archivio') }} Togli dallo stock e trasferisci</button>
   </form>
@@ -394,7 +394,7 @@
 <details class="ripiega zona-pericolo" style="margin-top:var(--sp-6)">
   <summary>Elimina questa auto</summary>
   <form method="post" action="{{ url_for('main.elimina_veicolo', veicolo_id=v.id) }}" class="scheda" data-una-volta
-        onsubmit="return confirm('Eliminare definitivamente {{ v.descrizione }}?')">
+        data-conferma="Eliminare definitivamente {{ v.descrizione }}?">
     {{ csrf_input() }}
     <p class="tenue piccolo" style="margin-top:0">L'auto sparisce da Getvingo insieme a storico, posizioni e danni{% if v.tag %}; l'adesivo {{ v.tag.codice }} torna libero e si può riabbinare{% endif %}.
       {% if n_ddt %}<b style="color:var(--errore)">Modalità demo: vengono eliminati anche {{ n_ddt }} DDT.</b>{% endif %} Non si può annullare.</p>

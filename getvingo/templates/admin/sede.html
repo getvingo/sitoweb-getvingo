@@ -2,7 +2,7 @@
 {% from "_macro.html" import i, firma_pad, campo_timbro, indietro, campi_indirizzo, campi_fiscali, sede_o_piazzale, sede_partner %}
 {% block titolo %}{{ s.nome }} · Getvingo{% endblock %}
 {% block contenuto %}
-<div class="titolo-pagina"><div>{{ indietro(url_for('admin.sedi', gruppo=gruppo), 'Sedi e piazzali' if gruppo == 'proprie' else 'Destinazioni esterne') }}<div class="sopratitolo">{{ 'Sedi e piazzali' if gruppo == 'proprie' else 'Destinazioni esterne' }}</div><h1>{{ s.nome }}</h1></div></div>
+<div class="titolo-pagina"><div>{{ indietro(url_for('admin.sedi', gruppo=gruppo), 'Sedi e piazzali' if gruppo == 'proprie' else 'Destinazioni esterne') }}<h1>{{ s.nome }}</h1></div></div>
 <form method="post" class="scheda modulo" data-una-volta>
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
   <fieldset class="gruppo-campi">
@@ -70,7 +70,7 @@
   <details class="ripiega">
     <summary>Elimina {{ s.nome }}</summary>
     <form method="post" action="{{ url_for('admin.elimina_sede', sede_id=s.id) }}" class="scheda" data-una-volta
-          onsubmit="return confirm('Eliminare {{ s.nome }} e i suoi account? Non si può annullare.')">
+          data-conferma="Eliminare {{ s.nome }} e i suoi account? Non si può annullare.">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">
       <p class="tenue piccolo" style="margin-top:0">Nessun DDT collegato: {{ s.nome }} sparisce dalle scelte insieme ai suoi account. Non si può annullare.</p>
       <button class="btn pericolo">Elimina {{ s.nome }}</button>

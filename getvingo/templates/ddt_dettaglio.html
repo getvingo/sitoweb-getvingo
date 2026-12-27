@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macro.html" import firma_dal_vivo, i, marchio, badge_condizione, badge_ddt, csrf_input, gps, firma_pad, immagine_firma, giorni, annulla, indietro, azioni_ddt, tratta, scheda_persona %}
+{% from "_macro.html" import firma_dal_vivo, i, marchio, badge_condizione, badge_ddt, csrf_input, gps, firma_pad, immagine_firma, giorni, annulla, indietro, azioni_ddt, tratta, scheda_persona, altre_azioni %}
 {% from "_arrivo.html" import lavorazione_da_indicare, form_arrivo %}
 {% from "_auto.html" import in_viaggio_da, tocchi, stima %}
 {% block titolo %}DDT {{ d.sigla }} · Getvingo{% endblock %}
@@ -42,7 +42,9 @@
     <div class="ddt-testata-nome"><small>Documento di trasporto{% if d.multiplo %} multiplo · {{ d.movimenti|length }} auto{% endif %}{% if d.revisione %} · rev. {{ d.revisione }}{% endif %}</small>
       <h1 class="num">N. {{ d.sigla }}</h1><span>{{ m.causale }}{% if m.con_lavorazione %} · {{ m.lavorazione }}{% endif %}</span></div>
     <div class="ddt-testata-dx">{{ badge_ddt(d) }}
-      <div class="azioni">{{ azioni_ddt(d, piccoli=True) }}{% if puo_modificare %}<a class="btn piccolo" href="{{ url_for('main.ddt_modifica', ddt_id=d.id) }}">{{ i('matita', 's') }} Modifica</a>{% endif %}</div></div>
+      <div class="azioni"><a class="btn piccolo" href="{{ url_for('main.ddt_anteprima', ddt_id=d.id) }}">{{ i('doc', 's') }} Anteprima</a>
+        {% call altre_azioni() %}<button type="button" class="btn piccolo" data-condividi-pdf="{{ url_for('main.ddt_pdf', ddt_id=d.id) }}"
+          data-nome="DDT_{{ d.numero }}_{{ d.anno }}.pdf" data-titolo="DDT n. {{ d.sigla }} · {{ m.veicolo.descrizione }}">{{ i('invia', 's') }} Condividi</button>{% if puo_modificare %}<a class="btn piccolo" href="{{ url_for('main.ddt_modifica', ddt_id=d.id) }}">{{ i('matita', 's') }} Modifica</a>{% endif %}{% endcall %}</div></div>
     {# 16/11/2026: impronta dell'auto in alto a destra, come nell'intestazione dell'auto (non nel DDT multiplo) #}
     {% if not d.multiplo and m.veicolo and m.veicolo.impronta_visibile is not none %}<div class="testa-impronta">{{ m.veicolo.impronta_visibile|impronta(72, riquadro=True, titolo='Impronta di questa auto') }}</div>{% endif %}
   </div>
@@ -253,7 +255,7 @@
 <details class="ripiega zona-pericolo" style="margin-top:var(--sp-6)">
   <summary>Elimina questo DDT</summary>
   <form method="post" action="{{ url_for('main.ddt_annulla', ddt_id=d.id) }}" class="scheda" data-una-volta
-        onsubmit="return confirm('Eliminare il DDT {{ d.sigla }}? Sparisce del tutto, anche dall\'archivio, e non si può recuperare.')">
+        data-conferma="Eliminare il DDT {{ d.sigla }}? Sparisce del tutto, anche dall'archivio, e non si può recuperare.">
     {{ csrf_input() }}
     <p class="tenue piccolo" style="margin-top:0">Il DDT sparisce del tutto, anche dall'archivio dei PDF, e non si può recuperare. Il numero {{ d.sigla }} resta saltato nella numerazione.
       {% if m.stato == 'aperto' %}{{ 'Le auto torneranno' if d.multiplo else "L'auto tornerà" }} “in sede” presso {{ m.da_sede.nome if m.da_sede else 'la sede di partenza' }}.{% endif %}</p>

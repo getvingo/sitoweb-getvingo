@@ -24,7 +24,7 @@
     {% endif %}
     {% if quale == 'beta' %}<a class="btn" href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='funzioni') }}">{{ i('gestione', 's') }} Accendi o spegni funzioni</a>{% endif %}
     <form method="post" action="{{ url_for('piattaforma.prova_ripristina') }}" data-una-volta
-          onsubmit="return confirm('Riportare la demo come appena creata? Veicoli, DDT e adesivi della demo si cancellano (resta una copia di sicurezza) e si ricaricano i veicoli di prova in ogni stato. Il pacchetto resta.')">
+          data-conferma="Riportare la demo come appena creata? Veicoli, DDT e adesivi della demo si cancellano (resta una copia di sicurezza) e si ricaricano i veicoli di prova in ogni stato. Il pacchetto resta.">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">{% if quale == 'dealer' %}<input type="hidden" name="quale" value="dealer">{% endif %}
       <button class="btn">{{ i('freccia-su', 's') }} Ripristina la demo</button></form>
   </div>
@@ -92,7 +92,7 @@
     <div class="ios-riga">
       <span class="ios-testo"><b>Togli tutti i veicoli</b><small>Demo vuota: via veicoli, DDT e adesivi (resta una copia di sicurezza). Restano persone, sedi e partner.</small></span>
       <form method="post" action="{{ url_for('piattaforma.prova_veicoli') }}" data-una-volta
-            onsubmit="return confirm('Svuotare la Demo Getvingo? Tutti i veicoli, i DDT e gli adesivi della demo si cancellano (resta una copia di sicurezza).')">
+            data-conferma="Svuotare la Demo Getvingo? Tutti i veicoli, i DDT e gli adesivi della demo si cancellano (resta una copia di sicurezza).">
         <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="togli">
         <button class="btn"{{ ' disabled' if not n.get(demo.id, {}).get('auto', 0) }}>{{ i('x', 's') }} Svuota</button></form>
     </div>
@@ -118,7 +118,7 @@
   <div class="ios-riga">
     <span class="ios-avatar">{{ o.nome|iniziali }}</span>
     <span class="ios-testo"><b>{{ o.nome }}</b><small>{{ n.get(o.id, {}).get('auto', 0) }} veicoli</small></span>
-    <form method="post" action="{{ url_for('piattaforma.segna_prova', org_id=o.id) }}" onsubmit="return confirm({{ ('Riportare ' ~ o.nome ~ ' tra i dealer clienti? Conterà in incassi e analisi.')|tojson }})"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <form method="post" action="{{ url_for('piattaforma.segna_prova', org_id=o.id) }}" data-conferma="{{ ('Riportare ' ~ o.nome ~ ' tra i dealer clienti? Conterà in incassi e analisi.') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
       <button class="btn piccolo">Riporta tra i clienti</button></form>
     <form method="post" action="{{ url_for('piattaforma.entra', org_id=o.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
       <button class="btn piccolo primario">{{ i('freccia', 's') }} Entra</button></form>

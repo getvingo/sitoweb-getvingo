@@ -9,8 +9,7 @@
 <header class="cs-cliente-testa">
   <span class="ios-avatar grande">{{ (s.nome or 'P')|iniziali }}</span>
   <div class="cs-cliente-titolo">
-    <div class="sopratitolo">{{ org.nome }} · Partner lavorazioni</div>
-    <h1>{{ 'Nuovo partner lavorazioni' if nuovo else s.nome }}</h1>
+    <h1>{{ 'Nuovo partner lavorazioni' if nuovo else s.nome }}</h1><p class="sotto-titolo">{{ org.nome }} · Partner lavorazioni</p>
     {% if not nuovo %}<p>{{ sede_tipi.get(s.tipo, s.tipo).split(' (')[0] }}{{ ' · ' ~ s.dove if s.dove }} · {{ account|selectattr('attivo')|list|length }} account attivi{% if not s.attiva %} · <span class="ios-badge grigio">Disattivato</span>{% endif %}</p>{% endif %}
   </div>
 </header>

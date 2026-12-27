@@ -111,8 +111,8 @@
    poi un solo elenco di lavorazioni filtrato per stato: Nei tempi · In ritardo · Completate. #}
 {% set qui = url_for('main.home', stato=stato or none) %}
 <div class="titolo-pagina"><div>
-  <div class="sopratitolo">{{ sede.nome }} · per {{ g.utente.organizzazione.nome }}</div><h1>Lavorazioni</h1>
-</div>{% if g.utente.puo('emettere_ddt') %}<a class="btn piccolo primario" href="{{ url_for('main.ddt_nuovo') }}">{{ i('doc', 's') }} Nuovo DDT</a>{% endif %}</div>
+  <h1>Lavorazioni</h1><p class="sotto-titolo">{{ sede.nome }} · per {{ g.utente.organizzazione.nome }}</p>
+</div>{% if g.utente.puo('emettere_ddt') %}<a class="btn primario" href="{{ url_for('main.ddt_nuovo') }}">{{ i('doc', 's') }} Nuovo DDT</a>{% endif %}</div>
 
 {% if not sede.firma %}
 <a class="avviso errore" href="{{ url_for('main.mia_firma') }}">{{ i('matita') }}<span>Imposta la firma di {{ sede.nome }}: verrà apposta in automatico su ogni ricezione e rientro. Tocca qui.</span></a>

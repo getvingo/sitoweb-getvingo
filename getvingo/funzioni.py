@@ -854,7 +854,7 @@ def attivita_per_mansione(org, ruolo):
 
 # (chiave, nome, endpoint dell'elenco, icona, endpoint che accendono la voce): come la barra laterale di base.html
 PAGINE = [
-    ("home", "Panoramica", "main.home", "home", ("main.home", "main.calendario_completo")),
+    ("home", "Home", "main.home", "home", ("main.home", "main.calendario_completo")),
     ("stock", "Veicoli in stock", "main.piazzale", "auto",
      ("main.piazzale", "main.situazione_piazzale", "main.cerca", "main.veicolo", "main.nuova_auto",
       "main.modifica_auto")),
@@ -966,7 +966,7 @@ def imposta_pagina_mansione(org, ruolo, chiave, visibile, chi):
         testo = f"{NOMI_PAGINE[chiave]} nascosta dal menu"
         if ingresso == chiave:
             ingresso = "home"
-            testo += ", si entra dalla Panoramica"
+            testo += ", si entra dalla Home"
     _salva_pagine(org, ruolo, ingresso, nascoste, chi, testo)
     return True
 

@@ -73,7 +73,7 @@
     <span style="flex:1"><b>Catalogo dei componenti</b><br><span class="tenue piccolo">Colori, vetro, pulsanti, campi ed elenchi del portale in un'unica pagina, per controllarli in chiaro e in scuro.</span></span>{{ i('chevron', 's') }}</a>
   <div class="azioni" style="gap:var(--sp-2)">
     <form method="post" action="{{ url_for('admin.carica_prova') }}" data-una-volta
-          onsubmit="return confirm('Aggiungere una trentina di veicoli di prova in tutti gli stati? Si tolgono con Svuota per un nuovo test.')">
+          data-conferma="Aggiungere una trentina di veicoli di prova in tutti gli stati? Si tolgono con Svuota per un nuovo test.">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">
       <button class="btn">{{ i('auto', 's') }} Carica veicoli di prova</button></form>
     <a class="btn" style="color:var(--danno-scuro)" href="{{ url_for('admin.svuota') }}">{{ i('attenzione', 's') }} Svuota per un nuovo test</a>

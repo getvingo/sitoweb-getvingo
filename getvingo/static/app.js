@@ -596,6 +596,47 @@ window.getvingoScriviPrecisione = function (form, p) {
     });
   });
 
+  // Finestra di conferma unica: [data-conferma="Domanda? Cosa succede."] su un modulo, un pulsante o un collegamento.
+  // Il pulsante della finestra porta il nome dell'azione; rosso se cancella, toglie o sospende qualcosa.
+  (function () {
+    function chiedi(testo, nome, poi) {
+      if (!window.HTMLDialogElement || !document.createElement('dialog').showModal) { if (window.confirm(testo)) poi(); return; }
+      var taglio = testo.indexOf('? '), d = document.createElement('dialog');
+      d.className = 'foglio conferma'; d.setAttribute('aria-labelledby', 'conferma-t');
+      d.innerHTML = '<h2 id="conferma-t"></h2><p></p><div class="conferma-azioni"><button type="button" class="btn" value="no">Annulla</button><button type="button" class="btn" value="si"></button></div>';
+      d.querySelector('h2').textContent = taglio < 0 ? testo : testo.slice(0, taglio + 1);
+      var p = d.querySelector('p'); p.textContent = taglio < 0 ? '' : testo.slice(taglio + 2); p.hidden = taglio < 0;
+      var si = d.querySelector('[value=si]'), no = d.querySelector('[value=no]');
+      si.textContent = nome || 'Conferma';
+      si.classList.add(/^(elimin|togli|svuot|cancell|sospend|spegn|annull)/i.test(testo) ? 'pericolo' : 'primario');
+      no.textContent = /^annulla/i.test(si.textContent) ? 'Indietro' : 'Annulla';
+      si.addEventListener('click', function () { d.close(); poi(); });
+      no.addEventListener('click', function () { d.close(); });
+      d.addEventListener('close', function () { d.remove(); });
+      document.body.appendChild(d); d.showModal(); no.focus();
+    }
+    function nomeDi(el) {
+      var t = el ? (el.textContent || '').replace(/\s+/g, ' ').trim() : '';
+      return t.length > 1 && t.length < 34 ? t : (el && el.getAttribute('aria-label')) || '';
+    }
+    document.addEventListener('submit', function (e) {
+      var f = e.target, b = e.submitter, chi = b && b.dataset.conferma ? b : f;
+      if (f.dataset.confermato) { delete f.dataset.confermato; return; }
+      if (!chi.dataset.conferma || (chi.dataset.confermaSalvo && f.dataset[chi.dataset.confermaSalvo])) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      chiedi(chi.dataset.conferma, nomeDi(b), function () {
+        f.dataset.confermato = '1';
+        if (f.requestSubmit) f.requestSubmit(b || undefined); else if (b) b.click(); else f.submit();
+      });
+    }, true);
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('a[data-conferma]');
+      if (!a) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      chiedi(a.dataset.conferma, nomeDi(a), function () { location.href = a.href; });
+    }, true);
+  })();
+
   // Evita doppio invio (doppio DDT) se si tocca due volte il bottone
   // (non si disabilita il bottone: il suo name/value, es. "predisponi", deve arrivare al server)
   document.querySelectorAll('form[data-una-volta]').forEach(function (f) {
@@ -1549,7 +1590,7 @@ window.getvingoScriviPrecisione = function (form, p) {
   (function ricorda() {
     var h1 = document.querySelector('main h1');
     if (!h1 || document.querySelector('form.accesso')) return;
-    var sopra = document.querySelector('main .sopratitolo');
+    var sopra = document.querySelector('main .sotto-titolo');
     var voce = { titolo: h1.textContent.replace(/\s+/g, ' ').trim(), url: location.pathname + location.search,
                  sotto: sopra ? sopra.textContent.replace(/\s+/g, ' ').trim() : '' };
     try {

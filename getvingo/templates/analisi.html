@@ -1,19 +1,16 @@
 {% extends "base.html" %}
-{% from "_macro.html" import i %}
+{% from "_macro.html" import i, altre_azioni %}
 {% block titolo %}Statistiche · Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block classe_pagina %}pagina-analisi{% endblock %}
 {% block contenuto %}
 <div class="titolo-pagina"><div><h1>Statistiche</h1>
-  <p class="descrizione-pagina">I numeri di tutto il lavoro: movimentazioni, stock, consegne, preparazioni, lavorazioni e partner, persone, danni e tempi di ogni fase. Il periodo vale per tutto tranne lo stock, che è quello di adesso.</p></div></div>
-{% if funzione('file') %}
-{# 03/12/2026: generazione file (pacchetto più completo): lo stock di adesso, DDT e consegne del periodo scelto #}
-{% set q = {'periodo': per.chiave, 'dal': per.dal_txt, 'al': per.al_txt} if per.chiave == 'pers' else {'periodo': per.chiave} %}
-<div class="esporta-file"><span class="tenue piccolo">{{ i('carica', 's') }} Scarica in Excel:</span>
-  <a class="btn piccolo" href="{{ url_for('main.esporta', cosa='veicoli') }}">Veicoli in stock</a>
-  <a class="btn piccolo" href="{{ url_for('main.esporta', cosa='ddt', **q) }}">DDT · {{ per.testo|lower }}</a>
-  <a class="btn piccolo" href="{{ url_for('main.esporta', cosa='consegnate', **q) }}">Auto consegnate · {{ per.testo|lower }}</a>
-</div>
-{% endif %}
+  <p class="descrizione-pagina">I numeri di tutto il lavoro: movimentazioni, stock, consegne, preparazioni, lavorazioni e partner, persone, danni e tempi di ogni fase. Il periodo vale per tutto tranne lo stock, che è quello di adesso.</p></div>
+  {% if funzione('file') %}{% set q = {'periodo': per.chiave, 'dal': per.dal_txt, 'al': per.al_txt} if per.chiave == 'pers' else {'periodo': per.chiave} %}<div class="azioni-titolo">{% call altre_azioni('Scarica in Excel') %}
+    <a class="btn piccolo" href="{{ url_for('main.esporta', cosa='veicoli') }}">{{ i('scarica', 's') }} Excel: Veicoli in stock</a>
+    <a class="btn piccolo" href="{{ url_for('main.esporta', cosa='ddt', **q) }}">{{ i('scarica', 's') }} Excel: DDT · {{ per.testo|lower }}</a>
+    <a class="btn piccolo" href="{{ url_for('main.esporta', cosa='consegnate', **q) }}">{{ i('scarica', 's') }} Excel: Auto consegnate · {{ per.testo|lower }}</a>
+  {% endcall %}</div>{% endif %}</div>
+
 {% set base_periodo = url_for('main.analisi') %}{% include "_analisi_corpo.html" %}
 {% endblock %}

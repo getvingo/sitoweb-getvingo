@@ -3,7 +3,7 @@
 {% block titolo %}Nuova concessionaria · Console Getvingo{% endblock %}
 {% block contenuto %}
 {{ indietro(url_for('piattaforma.clienti'), 'Dealer') }}
-<div class="titolo-pagina"><div><div class="sopratitolo">Console Getvingo</div><h1>Nuova concessionaria</h1>
+<div class="titolo-pagina"><div><h1>Nuova concessionaria</h1>
   <p class="descrizione-pagina">Nasce un cliente con dati completamente separati dagli altri. Il suo amministratore riceve un invito per scegliere la password e poi crea da solo sedi, partner, utenti e adesivi.</p></div></div>
 <form method="post" class="scheda modulo" data-una-volta>
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">

@@ -13,7 +13,7 @@
     {% if v.venditore_id is none %}
     <form method="post" action="{{ url_for('main.prendi_vettura', veicolo_id=v.id) }}">{{ csrf_input() }}<button class="btn piccolo primario">{{ i('check', 's') }} È mia</button></form>
     {% elif v.venditore_id == g.utente.id %}
-    <form method="post" action="{{ url_for('main.prendi_vettura', veicolo_id=v.id) }}" onsubmit="return confirm('Lasci libera {{ v.descrizione }}? Potrà prenderla un altro venditore.')">{{ csrf_input() }}
+    <form method="post" action="{{ url_for('main.prendi_vettura', veicolo_id=v.id) }}" data-conferma="Lasci libera {{ v.descrizione }}? Potrà prenderla un altro venditore.">{{ csrf_input() }}
       <input type="hidden" name="azione" value="lascia"><button class="btn piccolo">Lasciala libera</button></form>
     {% else %}<span class="badge">Di {{ v.venditore.nome if v.venditore else 'un altro venditore' }}</span>
     {% endif %}</div>

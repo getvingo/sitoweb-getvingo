@@ -29,7 +29,6 @@
 
 {% block contenuto %}
 <div class="titolo-pagina"><div>
-  <div class="sopratitolo">{{ g.utente.nome }} · venditore</div>
   <h1>{{ 'I miei veicoli' if vista == 'mie' else 'Veicoli liberi' }}</h1>
   <p class="descrizione-pagina">{{ 'I veicoli abbinati a te: a che punto sono, quando saranno pronti e quando si consegnano.' if vista == 'mie' else 'I veicoli che nessun venditore ha ancora preso: con “È mia” passano tra i tuoi.' }}</p>
 </div></div>

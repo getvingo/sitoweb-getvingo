@@ -23,7 +23,7 @@
         <select name="metodo" aria-label="Metodo" class="cs-corto-sel">{% for m in metodi %}<option>{{ m }}</option>{% endfor %}</select>
         <button class="btn piccolo primario" name="azione" value="pagato">{{ i('check', 's') }} Pagato</button>
         {% endif %}
-        <button class="btn piccolo" name="azione" value="elimina" onclick="return confirm('Eliminare questo pagamento?')" aria-label="Elimina">{{ i('x', 's') }}</button>
+        <button class="btn piccolo" name="azione" value="elimina" data-conferma="Eliminare questo pagamento?" aria-label="Elimina">{{ i('x', 's') }}</button>
       </form>
     </td>
   </tr>

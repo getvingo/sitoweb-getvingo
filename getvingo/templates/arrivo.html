@@ -26,8 +26,7 @@
 </div>
 {% else %}
 <div class="titolo-pagina"><div>
-  <div class="sopratitolo">{{ i('camion', 's') }} In viaggio · DDT n. {{ d.sigla }}{% if d.revisione %} · rev. {{ d.revisione }}{% endif %}</div>
-  <h1>{{ m.veicolo.descrizione }}{{ condizione(m.veicolo) }}</h1>
+  <h1>{{ m.veicolo.descrizione }}{{ condizione(m.veicolo) }}</h1><p class="sotto-titolo">{{ i('camion', 's') }} In viaggio · DDT n. {{ d.sigla }}{% if d.revisione %} · rev. {{ d.revisione }}{% endif %}</p>
   <div class="tenue">{{ m.veicolo.vin|vin }}{% if m.veicolo.targa %} · <span class="targa">{{ m.veicolo.targa }}</span>{% endif %}</div>
 </div>{{ marchio(m.veicolo) }}</div>
 

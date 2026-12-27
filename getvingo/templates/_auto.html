@@ -1,4 +1,4 @@
-{% from "_macro.html" import tratta, i, badge_ddt, badge_veicolo, badge_condizione, marchio, durata, azioni_ddt, dove_scritto, avviso_fuori_posto, metri, indirizzo_posizione %}
+{% from "_macro.html" import tratta, i, badge_ddt, badge_veicolo, badge_condizione, marchio, durata, azioni_ddt, dove_scritto, avviso_fuori_posto, metri, indirizzo_posizione, altre_azioni %}
 
 {# Carta dell'auto: si riconosce a colpo d'occhio (logo, modello, versione, colore, targa, adesivo, telaio).
    Il bordo luminoso in alto ha il colore della fase in cui si trova l'auto. #}
@@ -20,8 +20,8 @@
          primo abbinamento #}
       {% set ristampa = v.tag and g.utente.interno and v.stato != 'consegnato' and v.etichetta_abbinata %}
       {% if modificabile or ristampa %}<div class="carta-auto-azioni">
-        {% if ristampa %}<a class="btn piccolo modifica-auto" href="{{ url_for('main.stampa_adesivi', veicolo=v.id) }}" target="_blank" rel="noopener">{{ i('qr', 's') }} Ristampa l'adesivo</a>{% endif %}
         {% if modificabile %}<a class="btn piccolo modifica-auto" href="{{ url_for('main.modifica_auto', veicolo_id=v.id) }}">{{ i('matita', 's') }} Modifica dati</a>{% endif %}
+        {% if ristampa %}{% call altre_azioni() %}<a class="btn piccolo modifica-auto" href="{{ url_for('main.stampa_adesivi', veicolo=v.id) }}" target="_blank" rel="noopener">{{ i('qr', 's') }} Ristampa l'adesivo</a>{% endcall %}{% endif %}
       </div>{% endif %}</div>
     {# 15/11/2026: impronta del bene in alto a destra dell'intestazione (fondo scuro → nel riquadro chiaro) #}
     {% if v.impronta_visibile is not none %}<div class="testa-impronta">{{ v.impronta_visibile|impronta(72, riquadro=True, titolo='Impronta di questa auto') }}</div>{% endif %}

@@ -3,7 +3,7 @@
 {% block titolo %}Firma dell'azienda · Getvingo{% endblock %}
 {% block contenuto %}
 {{ indietro(url_for('main.profilo'), 'Il mio profilo') }}
-<div class="titolo-pagina"><div><div class="sopratitolo">Il mio profilo · La tua azienda</div><h1>Firma di {{ sede.nome }}</h1></div></div>
+<div class="titolo-pagina"><div><h1>Firma di {{ sede.nome }}</h1></div></div>
 <p class="tenue">Timbro e firma del legale rappresentante di {{ sede.nome }}: sui DDT come firma del mittente quando l'auto parte da voi. Il timbro da solo va sotto le firme fatte col dito da chi guida o riceve per {{ sede.nome }}.</p>
 <form method="post" class="scheda modulo" data-una-volta>
   {{ csrf_input() }}

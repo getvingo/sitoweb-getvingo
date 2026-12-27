@@ -4,7 +4,7 @@
 {% block head %}{% if puo_posizione %}<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">{% endif %}{% endblock %}
 {% block contenuto %}
 {{ indietro(url_for('main.veicolo', veicolo_id=v.id), v.descrizione) }}
-<div class="titolo-pagina"><div><div class="sopratitolo">{{ v.descrizione }}</div><h1>Modifica dati dell'auto</h1></div></div>
+<div class="titolo-pagina"><div><h1>Modifica dati dell'auto</h1><p class="sotto-titolo">{{ v.descrizione }}</p></div></div>
 <p class="tenue">Gli stessi dati dell'ingresso in stock.{% if not puo_posizione %} Dove si trova l'auto non si cambia da qui: si sposta con un DDT.{% endif %}</p>
 
 <form method="post" data-una-volta data-dati-auto>

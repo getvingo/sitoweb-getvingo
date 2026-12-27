@@ -196,7 +196,7 @@
 {# Correzione dell'admin, nel punto esatto in cui sta l'elemento da correggere #}
 {% macro annulla(azione, etichetta, torna) %}{% if azione %}
 <form method="post" action="{{ url_for('main.ripristina_azione', azione_id=azione.id) }}" class="annulla" data-una-volta
-      onsubmit="return confirm('{{ etichetta }}? ({{ azione.nome }} di {{ azione.utente.nome }}, {{ azione.at|data }})')">
+      data-conferma="{{ etichetta }}? ({{ azione.nome }} di {{ azione.utente.nome }}, {{ azione.at|data }})">
   <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="torna" value="{{ torna }}">
   <button class="btn-link">{{ i('ritiro', 's') }} {{ etichetta }}</button>
 </form>
@@ -235,7 +235,7 @@
 {% macro calendario_mese(c, url_prec, url_succ, tipi) %}
 <div class="calendario-testa">
   <a class="btn piccolo" href="{{ url_prec }}" aria-label="Mese precedente">‹</a>
-  <h3>{{ c.titolo }} <span class="tenue piccolo" style="font-weight:500">· {{ c.totale }} {{ 'evento' if c.totale == 1 else 'eventi' }}</span></h3>
+  <h3>{{ c.titolo }} <span class="tenue piccolo">· {{ c.totale }} {{ 'evento' if c.totale == 1 else 'eventi' }}</span></h3>
   <a class="btn piccolo" href="{{ url_succ }}" aria-label="Mese successivo">›</a>
 </div>
 <div class="calendario">
@@ -272,6 +272,9 @@
   </div>
 </nav>
 {% endmacro %}
+
+{# Menu con tre puntini delle testate: tutte le azioni oltre a quella principale (regole/pagine.txt, sezione 3) #}
+{% macro altre_azioni(etichetta='Altre azioni') %}<details class="cs-altro"><summary class="btn" aria-label="{{ etichetta }}" title="{{ etichetta }}">•••</summary><div class="cs-altro-menu">{{ caller() }}</div></details>{% endmacro %}
 
 {# Freccia "Indietro": torna alla pagina precedente del portale; se si arriva da fuori, va a "dove" #}
 {# 29/11/2026, richiesta dell'utente: il ritorno è sempre un pulsante (mai un testo cliccabile), uguale in tutte le pagine #}

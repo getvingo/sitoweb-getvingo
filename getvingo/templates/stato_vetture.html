@@ -9,7 +9,7 @@
 {% block contenuto %}
 {# Pagine dedicate della barra laterale (22/11/2026, routes.stato_vetture, dashboard.in_viaggio / da_ritirare / consegnate) #}
 <div class="y-home">
-<div class="titolo-pagina"><div><div class="sopratitolo">Veicoli per stato</div><h1>{{ titolo }}</h1><p class="descrizione-pagina">{{ descrizione }}</p></div></div>
+<div class="titolo-pagina"><div><h1>{{ titolo }}</h1><p class="descrizione-pagina">{{ descrizione }}</p></div></div>
 
 {% macro vettura(v) %}{{ auto_in_riga(v) }}{% endmacro %}
 

@@ -10,8 +10,7 @@
 <header class="cs-cliente-testa">
   <span class="ios-avatar grande">{{ u.nome|iniziali }}</span>
   <div class="cs-cliente-titolo">
-    <div class="sopratitolo">{{ org.nome }} · Account</div>
-    <h1>{{ u.nome }}</h1>
+    <h1>{{ u.nome }}</h1><p class="sotto-titolo">{{ org.nome }} · Account</p>
     <p>{{ m.nome }}
       {% if u.qualifica %} · {{ u.qualifica }}{% endif %}{% if u.ruolo == 'fornitore' and u.sede %} · {{ u.sede.nome }}{% elif u.sede_lavoro %} · {{ u.sede_lavoro.nome }}{% endif %} ·
       {% if not u.attivo %}<span class="ios-badge grigio">Disattivato</span>{% elif u.invito_in_attesa %}<span class="ios-badge arancio">Invito in attesa</span>{% else %}<span class="tenue">ultimo accesso {{ u.ultimo_accesso_at|da_quanto if u.ultimo_accesso_at else 'mai' }}</span>{% endif %}</p>
@@ -29,7 +28,7 @@
     <form method="post" action="{{ url_for('piattaforma.utente_voce', org_id=org.id, utente_id=u.id) }}" class="cs-tutte">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">
       <button class="btn piccolo" name="azione" value="tutte_si">Accendi tutto</button>
-      <button class="btn piccolo" name="azione" value="tutte_no" onclick='return confirm({{ ("Spegnere tutte le funzioni e le autorizzazioni per " ~ u.nome ~ "?")|tojson }})'>Spegni tutto</button></form>
+      <button class="btn piccolo" name="azione" value="tutte_no" data-conferma='{{ ("Spegnere tutte le funzioni e le autorizzazioni per " ~ u.nome ~ "?") }}'>Spegni tutto</button></form>
     {% endif %}
     {% if n_misura %}
     <form method="post" action="{{ url_for('piattaforma.utente_voce', org_id=org.id, utente_id=u.id) }}">
@@ -122,7 +121,7 @@
   <section class="scheda cs-foglio-corpo" id="sposta">
     <h3>Sposta in un altro gruppo</h3>
     <p class="ios-nota">Oggi: {% if u.ruolo == 'fornitore' %}partner lavorazioni{% if u.sede %} · {{ u.sede.nome }}{% endif %}{% else %}dipendente di {{ org.nome }}{% endif %}. Storico e DDT restano a suo nome.</p>
-    <form method="post" class="modulo" onsubmit="return confirm('Spostare {{ u.nome }} nel gruppo scelto?')">
+    <form method="post" class="modulo" data-conferma="Spostare {{ u.nome }} nel gruppo scelto?">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="sposta">
       <div class="campi-2">
         <label class="campo largo"><span>Gruppo</span>

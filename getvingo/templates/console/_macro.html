@@ -39,7 +39,7 @@
 
 {% macro testa(sopra, titolo, descrizione='') %}
 <div class="titolo-pagina">
-  <div><div class="sopratitolo">{{ sopra }}</div><h1>{{ titolo }}</h1>
+  <div><h1>{{ titolo }}</h1>
     {% if descrizione %}<p class="descrizione-pagina">{{ descrizione }}</p>{% endif %}</div>
   {{ caller() if caller }}
 </div>

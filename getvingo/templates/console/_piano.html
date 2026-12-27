@@ -60,7 +60,7 @@
       </div>
     </div>
     <div class="cs-azioni-campi">
-      {% if p %}<button class="btn" name="azione" value="elimina" onclick="return confirm('Eliminare il pacchetto {{ p.nome }}? I clienti che lo hanno tengono prezzo e funzioni.')">Elimina</button>{% endif %}
+      {% if p %}<button class="btn" name="azione" value="elimina" data-conferma="Eliminare il pacchetto {{ p.nome }}? I clienti che lo hanno tengono prezzo e funzioni.">Elimina</button>{% endif %}
       <button class="btn primario">Salva il pacchetto</button>
     </div>
   </form>

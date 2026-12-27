@@ -4,8 +4,7 @@
 {% block contenuto %}
 {# 22/12/2026, richiesta di Enrico: il link appena creato, da copiare o mandare su WhatsApp #}
 {{ indietro(torna) }}
-<div class="titolo-pagina"><div><div class="sopratitolo">{{ nome_ruolo(inv.ruolo) }}{{ ' · ' ~ inv.sede.nome if inv.sede }}</div>
-  <h1>Link d'invito{{ ' per ' ~ inv.nota if inv.nota }}</h1></div></div>
+<div class="titolo-pagina"><div><h1>Link d'invito{{ ' per ' ~ inv.nota if inv.nota }}</h1><p class="sotto-titolo">{{ nome_ruolo(inv.ruolo) }}{{ ' · ' ~ inv.sede.nome if inv.sede }}</p></div></div>
 
 <div class="scheda link-invito">
   <span class="etichetta">Link d'invito · {{ nome_ruolo(inv.ruolo) }}</span>

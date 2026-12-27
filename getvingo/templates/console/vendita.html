@@ -9,8 +9,7 @@
 <header class="cs-cliente-testa">
   <span class="ios-avatar grande">{{ p.nome|iniziali }}</span>
   <div class="cs-cliente-titolo">
-    <div class="sopratitolo">Acquisizione · {{ tipi.get(p.tipo_cliente or 'concessionaria') }}{{ ' · ' ~ p.comune if p.comune }}{{ ' (' ~ p.provincia ~ ')' if p.provincia }}</div>
-    <h1>{{ p.nome }}</h1>
+    <h1>{{ p.nome }}</h1><p class="sotto-titolo">Acquisizione · {{ tipi.get(p.tipo_cliente or 'concessionaria') }}{{ ' · ' ~ p.comune if p.comune }}{{ ' (' ~ p.provincia ~ ')' if p.provincia }}</p>
     <p>{% if p.marchi %}<span class="tenue">{{ p.marchi }}</span>{% endif %}
       {% if p.concorrente %}<span class="tenue">· oggi usa {{ p.concorrente }}</span>{% endif %}</p>
   </div>
@@ -22,7 +21,7 @@
         <a class="btn piccolo" href="{{ url_for('piattaforma.report_dealer', pid=p.id) }}" target="_blank" rel="noopener">{{ i('doc', 's') }} Report per il dealer</a>
         <a class="btn piccolo" href="{{ url_for('piattaforma.analisi_proposta', pid=p.id) }}">{{ i('barre', 's') }} Analisi per proposta</a>
         <form method="post" action="{{ url_for('piattaforma.vendita_elimina', pid=p.id) }}"
-              onsubmit="return confirm({{ ('Eliminare la trattativa con ' ~ p.nome ~ '? Si cancellano qualifica, analisi e note. Non si può annullare.')|tojson }})">
+              data-conferma="{{ ('Eliminare la trattativa con ' ~ p.nome ~ '? Si cancellano qualifica, analisi e note. Non si può annullare.') }}">
           <input type="hidden" name="csrf" value="{{ csrf_token() }}">
           <button class="btn piccolo pericolo-testo">{{ i('x', 's') }} Elimina la trattativa</button>
         </form>

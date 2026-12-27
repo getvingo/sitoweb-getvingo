@@ -5,8 +5,7 @@
 {% block titolo %}Regolarizza lo spostamento · {{ v.descrizione }} · Getvingo{% endblock %}
 {% block contenuto %}
 {{ indietro(url_for('main.veicolo', veicolo_id=v.id), v.descrizione) }}
-<div class="titolo-pagina"><div><div class="sopratitolo">{{ v.descrizione }} · …{{ v.vin[-8:] }}{% if v.targa %} · {{ v.targa }}{% endif %}</div>
-  <h1>Regolarizza lo spostamento</h1></div></div>
+<div class="titolo-pagina"><div><h1>Regolarizza lo spostamento</h1><p class="sotto-titolo">{{ v.descrizione }} · …{{ v.vin[-8:] }}{% if v.targa %} · {{ v.targa }}{% endif %}</p></div></div>
 
 <div class="avviso-fuori-posto" role="status">{{ i('attenzione', 's') }}<span><b>Spostata senza DDT</b> · doveva essere a
   <b>{{ v.sede.nome }}</b>, ma {% if v.posizione_at %}il {{ v.posizione_at|data('%d/%m alle %H:%M') }}{% endif %}{% if chi %} {{ chi.nome }} l'ha trovata{% else %} è stata trovata{% endif %}

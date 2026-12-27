@@ -5,7 +5,7 @@
 {% block titolo %}Predisponi DDT da ritirare · Getvingo{% endblock %}
 {% block contenuto %}
 {{ indietro(url_for('main.veicolo', veicolo_id=v.id), v.descrizione) }}
-<div class="titolo-pagina"><div><div class="sopratitolo">{{ v.descrizione }} · …{{ v.vin[-8:] }}</div><h1>Predisponi DDT da ritirare</h1></div></div>
+<div class="titolo-pagina"><div><h1>Predisponi DDT da ritirare</h1><p class="sotto-titolo">{{ v.descrizione }} · …{{ v.vin[-8:] }}</p></div></div>
 <section class="partenza-fissa">
   <span class="tondo-piccolo">{{ i('sede', 's') }}</span>
   <div><small>Partenza · non modificabile</small><b>{{ v.sede.nome if v.sede else '—' }}</b></div>

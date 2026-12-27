@@ -13,8 +13,7 @@
 <header class="cs-cliente-testa">
   <span class="ios-avatar grande">{{ org.nome|iniziali }}</span>
   <div class="cs-cliente-titolo">
-    <div class="sopratitolo">{% if org.numero %}Dealer n. {{ org.numero }}{% elif org.demo_getvingo or org.demo_scade %}Demo{% else %}Dealer di prova{% endif %} · cliente dal {{ (org.contratto_dal or org.creata_at)|data('%d/%m/%Y') if (org.contratto_dal or org.creata_at) else '—' }}</div>
-    <h1>{{ org.nome }}</h1>
+    <h1>{{ org.nome }}</h1><p class="sotto-titolo">{% if org.numero %}Dealer n. {{ org.numero }}{% elif org.demo_getvingo or org.demo_scade %}Demo{% else %}Dealer di prova{% endif %} · cliente dal {{ (org.contratto_dal or org.creata_at)|data('%d/%m/%Y') if (org.contratto_dal or org.creata_at) else '—' }}</p>
     {# 16/12/2026: una riga di segni dello stesso tipo (fase, salute, pacchetto); niente più "Attiva" accanto alla fase #}
     <p class="cs-segni">
       {% if org.demo_getvingo %}<span class="ios-badge blu">Demo GETVINGO</span>{% elif org.prova %}<span class="ios-badge blu">{{ 'Demo temporanea' if org.demo_scade else 'Di prova' }}</span>{% endif %}
@@ -88,7 +87,7 @@
       {% if not org.piano and not org.per_auto_cent and not org.canone_cent %}<p class="cs-manca">Manca il prezzo: <a href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='prezzo') }}">scegli il pacchetto ›</a></p>{% endif %}
     </div>
     <form method="post" action="{{ url_for('piattaforma.cliente_attiva', org_id=org.id) }}" data-una-volta
-          onsubmit="return confirm('Attivare {{ org.nome|e }}? Da questo mese parte la fatturazione.')">
+          data-conferma="Attivare {{ org.nome|e }}? Da questo mese parte la fatturazione.">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">
       <button class="btn primario" {{ 'disabled' if manca_fatt }}>{{ i('check', 's') }} Attiva il dealer</button></form>
   </div>
@@ -173,12 +172,12 @@
       <button class="btn piccolo">Demo {{ 'valida' if org.demo_valida else 'scaduta' }} fino al {{ org.demo_scade.strftime('%d/%m') }} · proroga</button></form>
     {% elif org.prova %}
     <form method="post" action="{{ url_for('piattaforma.segna_prova', org_id=org.id) }}" class="cs-in-riga"
-          onsubmit="return confirm('Riportare {{ org.nome }} tra i clienti veri? Entra in incassi e analisi.')">
+          data-conferma="Riportare {{ org.nome }} tra i clienti veri? Entra in incassi e analisi.">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">
       <button class="btn piccolo">Riporta tra i clienti veri</button></form>
     {% endif %}
     <form method="post" action="{{ url_for('piattaforma.cambia_stato', org_id=org.id) }}"
-          onsubmit="return confirm('{{ ('Sospendere ' ~ org.nome ~ '? Nessuno dei suoi utenti potrà più entrare finché non la riattivi. I dati restano.') if org.attiva else ('Riattivare ' ~ org.nome ~ '?') }}')">
+          data-conferma="{{ ('Sospendere ' ~ org.nome ~ '? Nessuno dei suoi utenti potrà più entrare finché non la riattivi. I dati restano.') if org.attiva else ('Riattivare ' ~ org.nome ~ '?') }}">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">
       <button class="btn piccolo {{ 'pericolo' if org.attiva }}">{{ 'Sospendi l\'accesso' if org.attiva else 'Riattiva l\'accesso' }}</button></form>
   </div>
@@ -403,7 +402,7 @@
           </form>
           {% if ruolo != 'admin' and compresa %}
           <form method="post" action="{{ url_for('piattaforma.tipologia', org_id=org.id, ruolo=ruolo) }}"
-                onsubmit="return confirm({{ ('Togliere la tipologia ' ~ mm.nome ~ ' a ' ~ org.nome ~ '? Non potrà più creare questi account.')|tojson }})">
+                data-conferma="{{ ('Togliere la tipologia ' ~ mm.nome ~ ' a ' ~ org.nome ~ '? Non potrà più creare questi account.') }}">
             <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="togli">
             <button class="rosso">{{ i('x', 's') }} Togli la tipologia</button></form>
           {% elif ruolo != 'admin' and not mm.extra %}
@@ -492,7 +491,7 @@
           </form>
           {% if compresa %}
           <form method="post" action="{{ url_for('piattaforma.tipologia', org_id=org.id, ruolo=ruolo) }}"
-                onsubmit="return confirm({{ ('Togliere la tipologia ' ~ mm.nome ~ ' a ' ~ org.nome ~ '?')|tojson }})">
+                data-conferma="{{ ('Togliere la tipologia ' ~ mm.nome ~ ' a ' ~ org.nome ~ '?') }}">
             <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="togli">
             <button class="rosso">{{ i('x', 's') }} Togli la tipologia</button></form>
           {% endif %}
@@ -572,9 +571,9 @@
   <div><h2>Funzioni di tutto il dealer</h2>
     <p><span data-conta="{{ org.id }}"><b>{{ stato_f.values()|select|list|length }}</b> di {{ totale }} funzioni accese</span></p></div>
   <div class="ff-tutte">
-    <form method="post" action="{{ url_for('piattaforma.funzioni_salva', org_id=org.id) }}" onsubmit="return confirm('Accendere tutte le funzioni per {{ org.nome }}?')">
+    <form method="post" action="{{ url_for('piattaforma.funzioni_salva', org_id=org.id) }}" data-conferma="Accendere tutte le funzioni per {{ org.nome }}?">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="tutte" value="accendi"><button class="btn piccolo">Accendi tutte</button></form>
-    <form method="post" action="{{ url_for('piattaforma.funzioni_salva', org_id=org.id) }}" onsubmit="return confirm('Spegnere tutte le funzioni per {{ org.nome }}? Restano le basi: stock, tocco NFC e DDT.')">
+    <form method="post" action="{{ url_for('piattaforma.funzioni_salva', org_id=org.id) }}" data-conferma="Spegnere tutte le funzioni per {{ org.nome }}? Restano le basi: stock, tocco NFC e DDT.">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="tutte" value="spegni"><button class="btn piccolo">Spegni tutte</button></form>
   </div>
 </div>
@@ -677,7 +676,7 @@
     <div class="cs-azioni-sez">
       {% if ha_prezzo %}
       <form method="post" action="{{ url_for('piattaforma.prezzo_salva', org_id=org.id) }}"
-            onsubmit="return confirm('Cancellare il prezzo di {{ org.nome|e }}? Pacchetto, prezzi, sconto e attivazione tornano vuoti; da questo mese non si creano più rate finché non ne metti uno. Pagamenti e fatture restano.')">
+            data-conferma="Cancellare il prezzo di {{ org.nome|e }}? Pacchetto, prezzi, sconto e attivazione tornano vuoti; da questo mese non si creano più rate finché non ne metti uno. Pagamenti e fatture restano.">
         <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="cancella">
         <button class="btn piccolo pericolo-testo">{{ i('x', 's') }} Cancella il prezzo</button></form>
       {% endif %}
@@ -698,7 +697,7 @@
     <details class="cs-ripiega" {{ 'open' if not ha_prezzo }}>
       <summary><b>{{ 'Cambia pacchetto' if org.piano else 'Applica un pacchetto' }}</b><span class="tenue">prezzo, limiti e funzioni del pacchetto</span></summary>
       <form method="post" action="{{ url_for('piattaforma.prezzo_salva', org_id=org.id) }}" class="cs-pacchetti-scelta"
-            onsubmit="return confirm('Applicare il pacchetto? Prezzo, limiti e funzioni prendono quelli del pacchetto.')">
+            data-conferma="Applicare il pacchetto? Prezzo, limiti e funzioni prendono quelli del pacchetto.">
         <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="piano">
         {% for p in piani %}
         <label class="cs-tipo-opz"><input type="radio" name="piano_id" value="{{ p.id }}" {{ 'checked' if (org.piano or '').startswith(p.nome) or (not org.piano and loop.first) }}>
@@ -769,7 +768,7 @@
         <span class="ios-testo"><b>{{ ('Fattura ' ~ fa.numero) if fa.numero else fa.nome_file }}{% if fa.importo_cent %} · {{ fa.importo_cent|euro }}{% endif %}</b>
           <small>{{ fa.data.strftime('%d/%m/%Y') if fa.data }}{{ ' · ' ~ fa.descrizione if fa.descrizione }}{{ ' · pagamento ' ~ fa.pagamento.descrizione if fa.pagamento }} · {{ fa.nome_file }}</small></span>
         <a class="btn piccolo" href="{{ url_for('piattaforma.fattura_scarica', fid=fa.id) }}" target="_blank" rel="noopener">Apri</a>
-        <form method="post" action="{{ url_for('piattaforma.fattura_elimina', fid=fa.id) }}" onsubmit="return confirm('Eliminare questa fattura?')">
+        <form method="post" action="{{ url_for('piattaforma.fattura_elimina', fid=fa.id) }}" data-conferma="Eliminare questa fattura?">
           <input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn piccolo" aria-label="Elimina">{{ i('x', 's') }}</button></form>
       </li>
       {% endfor %}

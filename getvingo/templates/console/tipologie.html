@@ -85,7 +85,7 @@
           <label class="spunta"><input type="checkbox" name="applica" value="1" {{ 'checked' if accesa[k] }}> Vale anche per i dealer che l'hanno già acceso{% if accesa[k] %} ({{ accesa[k]|length }}){% endif %}</label>{% endif %}
           <div class="modulo-piede"><button class="btn primario">{{ i('check', 's') }} Salva</button></div>
         </form>
-        <form method="post" onsubmit="return confirm('Togliere il ruolo {{ v.nome }}? I dealer che l\'hanno acceso lo tengono.')" class="cs-ruolo-togli">
+        <form method="post" data-conferma="Togliere il ruolo {{ v.nome }}? I dealer che l'hanno acceso lo tengono." class="cs-ruolo-togli">
           <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="togli"><input type="hidden" name="chiave" value="{{ k }}">
           <button class="btn piccolo">Togli il ruolo</button>
         </form>

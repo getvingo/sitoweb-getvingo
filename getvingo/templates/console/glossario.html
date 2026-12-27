@@ -27,7 +27,7 @@
       <input name="nome_{{ r }}" value="{{ attuali[r] if attuali[r] != base_nome else '' }}" placeholder="{{ base_nome }}" maxlength="40"></label>
     {% endfor %}
     <div class="cs-azioni-campi">
-      <button class="btn" name="azione" value="proposta" onclick="return confirm('Usare i nomi proposti in tutto il portale? (Consegnatore, Ufficio logistica, Responsabile vendite…)')">Usa i nomi proposti</button>
+      <button class="btn" name="azione" value="proposta" data-conferma="Usare i nomi proposti in tutto il portale? (Consegnatore, Ufficio logistica, Responsabile vendite…)">Usa i nomi proposti</button>
       <button class="btn primario">Salva</button>
     </div>
   </form>

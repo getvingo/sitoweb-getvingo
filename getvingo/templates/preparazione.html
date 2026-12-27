@@ -6,7 +6,7 @@
 {# Elimina la preparazione: solo amministratore (14/11/2026) #}
 {% macro elimina_prep(p, torna=none) %}{% if g.utente.ruolo == 'admin' %}
 <form method="post" action="{{ url_for('main.elimina_preparazione', prep_id=p.id) }}" class="annulla" data-una-volta
-      onsubmit="return confirm('Eliminare la preparazione di {{ p.veicolo.descrizione }}? L\'auto torna in sede e le attività fatte si perdono.')">
+      data-conferma="Eliminare la preparazione di {{ p.veicolo.descrizione }}? L'auto torna in sede e le attività fatte si perdono.">
   {{ csrf_input() }}<input type="hidden" name="torna" value="{{ torna or url_for('main.preparazione') }}">
   <button class="btn-link testo-pericolo">{{ i('attenzione', 's') }} Elimina la preparazione</button>
 </form>{% endif %}{% endmacro %}
@@ -45,7 +45,7 @@
 {% block contenuto %}
 <div class="titolo-pagina"><div><h1>Preparazioni</h1>
   <p class="descrizione-pagina">Auto vendute da preparare per la consegna: controllo rientro, preparazione, lavaggio, pronta. Ogni attività si conferma dal telefono, toccando l'adesivo dell'auto.</p></div>
-  {% if da_preparare %}<button type="button" class="btn piccolo primario" data-apri="pannello-prepara" aria-expanded="false">{{ i('brilla', 's') }} Metti in preparazione</button>{% endif %}</div>
+  {% if da_preparare %}<button type="button" class="btn primario" data-apri="pannello-prepara" aria-expanded="false">{{ i('brilla', 's') }} Metti in preparazione</button>{% endif %}</div>
 
 {% if da_preparare %}
 <section class="scheda pannello" id="pannello-prepara" hidden>

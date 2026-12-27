@@ -3,8 +3,7 @@
 {% block titolo %}{{ 'Invito' if scopo == 'invito' else 'Nuova password' }} · {{ u.nome }} · Getvingo{% endblock %}
 {% block contenuto %}
 {{ indietro(torna) }}
-<div class="titolo-pagina"><div><div class="sopratitolo">{{ u.email }}</div>
-  <h1>{{ 'Invito per ' ~ u.nome if scopo == 'invito' else 'Nuova password per ' ~ u.nome }}</h1></div></div>
+<div class="titolo-pagina"><div><h1>{{ 'Invito per ' ~ u.nome if scopo == 'invito' else 'Nuova password per ' ~ u.nome }}</h1><p class="sotto-titolo">{{ u.email }}</p></div></div>
 
 {% if inviata %}
 <div class="avviso ok" role="status" data-vibra="ok">{{ i('check') }}<span>Email mandata a <b>{{ u.email }}</b>.
