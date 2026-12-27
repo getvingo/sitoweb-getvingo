@@ -118,6 +118,11 @@ class TestAccessi(DueDealer):
         vero, finto = min(tempo("admin@t.it") for _ in range(3)), min(tempo("nessuno@t.it") for _ in range(3))
         self.assertLess(abs(vero - finto), max(vero, finto) * 0.6)
 
+    def test_console_due_passaggi_facoltativi_per_ora(self):
+        self.app.config["GESTORI"] = "admin@t.it"
+        self.assertFalse(self.app.config["CONSOLE_2FA_OBBLIGATORIA"])
+        self.assertNotIn("/sicurezza", self.c.get("/piattaforma/").headers.get("Location", ""))
+
     def test_console_solo_con_due_passaggi(self):
         self.app.config.update(GESTORI="admin@t.it", CONSOLE_2FA_OBBLIGATORIA=True)
         r = self.c.get("/piattaforma/")
