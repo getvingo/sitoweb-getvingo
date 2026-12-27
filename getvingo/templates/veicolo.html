@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% from "_macro.html" import firma_dal_vivo, i, durata, badge_veicolo, csrf_input, gps, campi_movimento, firma_pad, giorni, riepilogo_lavorazione, tappe_preparazione, annulla, targa, posizione_info, indietro, scegli_slot, scelta_orario_prep %}
+{% from "_macro.html" import firma_dal_vivo, i, durata, badge_veicolo, csrf_input, gps, campi_movimento, firma_pad, giorni, riepilogo_lavorazione, tappe_preparazione, annulla, targa, posizione_info, indietro, altre_azioni, scegli_slot, scelta_orario_prep %}
 {% from "_danno.html" import scheda_danno %}
-{% from "_auto.html" import carta_auto, info_auto, ddt_mini, in_viaggio_da, avanzamento_prep, avanzamento_lavoro, sollecito_lavoro, cambia_stima, rientro_lavoro, storico_solleciti %}
+{% from "_auto.html" import carta_auto, info_auto, azione_auto, ddt_mini, in_viaggio_da, avanzamento_prep, avanzamento_lavoro, sollecito_lavoro, cambia_stima, rientro_lavoro, storico_solleciti %}
 {% block head %}<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">{% endblock %}
 {% block titolo %}{{ v.descrizione }} · Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
@@ -18,7 +18,8 @@
    la striscia "dove si trova", stessa altezza, una accanto all'altra (Predisponi DDT · Metti in preparazione ·
    Segnala danno); il modulo scelto si apre sotto la barra a tutta larghezza. Prima erano sparse fra le due colonne. #}
 {% set con_emissione = puo_emettere and not predisposto %}
-{% set btn_danno = v.stato not in ('consegnato', 'in_viaggio') %}
+{% set in_arrivo = atteso_in_arrivo(v) %}
+{% set btn_danno = v.stato not in ('consegnato', 'in_viaggio') and not in_arrivo %}
   {% if g.utente.interno and not v.condizione %}
   <form method="post" action="{{ url_for('main.modifica_dati_auto', veicolo_id=v.id) }}" class="azioni condizione-mancante" style="margin:0 0 var(--sp-3)" data-una-volta>
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
@@ -29,13 +30,28 @@
     <button class="btn piccolo" name="condizione" value="importato">Importata</button>
   </form>
   {% endif %}
+{# 27/12/2026, richiesta di Enrico: i dati si leggono sul fondo grigio qui sopra, le azioni sono carte bianche con icona #}
+{% set segna_usato = puo_consegnare and v.senza_consegna %}
+{% if in_arrivo %}
+<div class="cosa-fare-testa"><h2>Cosa fare</h2></div>
+<p class="avviso info">{{ i('camion') }}<span>Quando arriva in piazzale, inquadra l'etichetta e poi il telaio: entra in stock. Intanto puoi indicare venditore, cliente e note.</span></p>
+{% elif v.stato != 'consegnato' %}
+<div class="cosa-fare-testa"><h2>Cosa fare</h2>
+  {% if g.utente.interno and simili %}<a class="chip barra-auto-simili" href="{{ url_for('main.cerca', marca=v.marca, modello=v.modello) }}">{{ i('simili') }} {{ simili }} {{ 'simile' if simili == 1 else 'simili' }}</a>{% endif %}
+  {% if segna_usato %}{% call altre_azioni() %}
+  <form method="post" action="{{ url_for('main.consegna', veicolo_id=v.id) }}" data-una-volta data-gps-obbligatorio
+        data-conferma="Confermi che {{ v.descrizione }} è uscito dallo stock perché consegnato al cliente? Passerà in archivio “Consegnate”." data-conferma-salvo="posizione">
+    {{ csrf_input() }}<input type="hidden" name="lat"><input type="hidden" name="lon">
+    <p class="avviso errore" data-gps-errore hidden></p>
+    <button class="btn">{{ i('archivio', 's') }} Segna consegnato</button>
+  </form>{% endcall %}{% endif %}</div>
+{% endif %}
 <section class="barra-auto" aria-label="Azioni sull'auto">
   <div class="barra-auto-pulsanti">
-    {% if con_emissione and v.sede and v.sede.esterna and not g.utente.interno %}<a class="btn primario" href="{{ url_for('main.sposta', veicolo_id=v.id) }}">{{ i('ritiro') }} Crea DDT di rientro</a>{% endif %}
-    {% if con_emissione and puo_predisporre %}<button type="button" class="btn btn-predisponi" data-pannello="predisponi" aria-expanded="false" aria-controls="predisponi">{{ i('orologio') }} Predisponi DDT da ritirare</button>{% endif %}
-    {% if con_emissione and puo_preparare and funzione('preparazione') %}<button type="button" class="btn btn-prepara" data-pannello="prepara" aria-expanded="false" aria-controls="prepara">{{ i('brilla') }} Metti in preparazione</button>{% endif %}
-    {% if btn_danno and funzione('danni') %}<a class="btn btn-danno" href="{{ url_for('main.nuovo_danno', veicolo_id=v.id) }}">{{ i('attenzione') }} Segnala danno</a>{% endif %}
-    {% if g.utente.interno and simili %}<a class="chip barra-auto-simili" href="{{ url_for('main.cerca', marca=v.marca, modello=v.modello) }}">{{ i('simili') }} {{ simili }} {{ 'simile' if simili == 1 else 'simili' }}</a>{% endif %}
+    {% if con_emissione and v.sede and v.sede.esterna and not g.utente.interno %}{{ azione_auto('ritiro', 'Crea DDT di rientro', 'Riporta il veicolo in concessionaria', 'ritiro', url_for('main.sposta', veicolo_id=v.id)) }}{% endif %}
+    {% if con_emissione and puo_predisporre %}{{ azione_auto('orologio', 'Predisponi DDT da ritirare', 'Lo spostamento, già pronto per chi ritira', 'ritiro', pannello='predisponi') }}{% endif %}
+    {% if con_emissione and puo_preparare and funzione('preparazione') %}{{ azione_auto('brilla', 'Metti in preparazione', 'Controllo, preparazione e lavaggio', 'prep', pannello='prepara') }}{% endif %}
+    {% if btn_danno and funzione('danni') %}{{ azione_auto('attenzione', 'Segnala danno', 'Zona, descrizione e foto', 'danno', url_for('main.nuovo_danno', veicolo_id=v.id)) }}{% endif %}
   </div>
   {% if con_emissione and puo_predisporre %}
   <div class="pannello-azione" id="predisponi" hidden>
@@ -167,19 +183,19 @@
   </div>
   {% if p.fasi %}<div class="blocco-azioni">{{ annulla(annullabile(v.id, 'preparazione_fase', prep_id=p.id), 'Annulla “' ~ p.fasi_fatte[-1].nome ~ '”', url_for('main.veicolo', veicolo_id=v.id)) }}</div>{% endif %}
 </section>
-{% elif (v.da_consegnare or v.fase == 'consegnato') and ultima_prep %}
+{% elif (v.da_consegnare or v.fase == 'consegnato' or (v.senza_consegna and v.fase == 'in_sede')) and ultima_prep %}
 <div class="scheda tempi-auto" style="margin-bottom:var(--sp-3)">
   <h3>{{ i('cronometro', 's') }} {{ 'Tempi della preparazione' if not ultima_prep.riepilogo.esterni is not none else 'Tempi di lavorazione e preparazione' }}</h3>
   {{ riepilogo_lavorazione(ultima_prep) }}
   {{ tappe_preparazione(ultima_prep) }}
   {% if v.stato == 'consegnato' %}{{ annulla(annullabile(v.id, 'consegna'), 'Annulla consegna', url_for('main.veicolo', veicolo_id=v.id)) }}
-  {% elif v.fase == 'pronta' %}{{ annulla(annullabile(v.id, 'preparazione_fase', prep_id=ultima_prep.id), 'Annulla “Pronta”', url_for('main.veicolo', veicolo_id=v.id)) }}{% endif %}
+  {% elif v.fase in ('pronta', 'in_sede') %}{{ annulla(annullabile(v.id, 'preparazione_fase', prep_id=ultima_prep.id), 'Annulla “Pronta”', url_for('main.veicolo', veicolo_id=v.id)) }}{% endif %}
 </div>
 {% endif %}
 
 {# ---- Auto pronta: 1) dove e quando  2) ultimo DDT se è altrove  3) targa  4) consegnata.
    Resta qui anche durante l'ultimo viaggio: esce solo con la conferma della consegna ---- #}
-{% if (v.da_consegnare or consegna_diretta) and g.utente.interno %}
+{% if (v.da_consegnare or consegna_diretta) and g.utente.interno and not in_arrivo %}
 {% set nella_sede = consegna_diretta or (v.consegna_sede and v.sede_id == v.consegna_sede_id) %}
 <section class="scheda consegna" id="consegna">
   <h3>{{ i('bandiera', 's') }} Consegna al cliente</h3>

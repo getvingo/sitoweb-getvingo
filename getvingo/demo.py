@@ -178,9 +178,16 @@ def _popola(treviso, villorba, carrozzeria, officina, detailing, proprio, estern
         passi(prep, 4, ogni_ore=4)
         return prep
 
+    def sede_consegna(v, sede):
+        """L'usato non ha il percorso di consegna (Veicolo.senza_consegna): la sede si scrive e basta, il giorno dopo."""
+        if v.senza_consegna:
+            v.consegna_sede, v.consegna_sede_id = sede, sede.id
+        else:
+            servizi.imposta_consegna(v, utenti["ufficio"], sede)
+
     def consegnata(v, sede, quando):
         pronta_diretta(v, (adesso() - quando).days + 2)
-        servizi.imposta_consegna(v, utenti["ufficio"], sede)
+        sede_consegna(v, sede)
         if not v.targa:  # senza targa non si consegna: la si mette all'immatricolazione
             v.targa = "GV" + v.vin[-3:] + "EM"
         servizi.consegna_al_cliente(v, utenti["ufficio"], v.sede.lat, v.sede.lon)
@@ -272,7 +279,7 @@ def _popola(treviso, villorba, carrozzeria, officina, detailing, proprio, estern
     pronta_diretta(renegade, 4)
     servizi.imposta_consegna(renegade, utenti["ufficio"], villorba)                          # serve l'ultimo DDT
     pronta_diretta(classe_a, 3)
-    servizi.imposta_consegna(classe_a, utenti["ufficio"], treviso)
+    sede_consegna(classe_a, treviso)
     # 23/11/2026: consegne al cliente fissate nel calendario delle consegne
     from datetime import datetime as _dt, time as _ora
     classe_a.cliente_nome, classe_a.venditore_id = "Marco Ferri", utenti["venditore"].id
@@ -364,7 +371,7 @@ def _popola(treviso, villorba, carrozzeria, officina, detailing, proprio, estern
     # consegne al cliente: fissate nei prossimi giorni, una da confermare, una non ancora pronta
     for v, giorni, ora_, cliente in ((mg4, 3, time(11, 0), "Sara Zanin"), (golf_var, 0, None, "Paolo Dal Bo")):
         pronta_diretta(v, 2)
-        servizi.imposta_consegna(v, utenti["ufficio"], treviso)
+        sede_consegna(v, treviso)
         v.cliente_nome, v.venditore_id = cliente, utenti["venditore"].id
         v.consegna_prevista_at = (datetime.combine(servizi.giorno_lavorativo(giorni), ora_) if ora_
                                   else _indietro(hours=2).replace(minute=0, second=0, microsecond=0))  # da confermare
@@ -401,7 +408,7 @@ def _popola(treviso, villorba, carrozzeria, officina, detailing, proprio, estern
         lavoro(auto(vin, marca, modello, colore, treviso), fornitore, utenti[chi], tipo, note, 0, stima)
     # una consegna anche il quarto giorno lavorativo
     pronta_diretta(x1, 1)
-    servizi.imposta_consegna(x1, utenti["ufficio"], treviso)
+    sede_consegna(x1, treviso)
     x1.cliente_nome, x1.consegna_prevista_at = "Studio Pellizzari", datetime.combine(servizi.giorno_lavorativo(4), time(10, 30))
 
     # ------------------------------------------------------------- IN VIAGGIO

@@ -3497,8 +3497,7 @@ class TestQui(Base):
         self.entra("carr")  # l'auto è da loro
         pagina = self.c.get(f"/veicolo/{vid}").get_data(as_text=True)
         self.assertNotIn("Portami qui", pagina)
-        self.assertNotIn("Dove si trova", pagina)
-        self.assertIn("<b>Qui</b>", pagina)
+        self.assertIn("<b>Qui</b>", pagina)  # 27/12/2026: "Dove si trova" è il titolo del riquadro, per tutti
         # la concessionaria dopo un tocco sul posto vede "Qui"
         self.entra("ufficio")
         self.c.post("/t/ABCD2345", data={"lat": "45.1", "lon": "12.1"})

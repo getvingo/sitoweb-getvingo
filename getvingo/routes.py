@@ -17,6 +17,7 @@ from . import adesivi_digitali
 from . import copie
 from . import ddt as ddt_pdf_mod
 from . import ia
+from . import in_arrivo
 from . import marchi
 from . import uniforma
 from . import funzioni
@@ -403,7 +404,7 @@ def _da_fare_per_te(quante=5):
 
 FASCE_DA_FARE = (("adesso", "Adesso", "attenzione"), ("oggi", "Oggi", "orologio"), ("prossimi", "Prossimi giorni", "bandiera"))
 REPARTI_DA_FARE = {"posizione": ("Senza DDT", "pin"), "viaggi": ("Viaggio", "camion"), "ritiri": ("Ritiro", "ritiro"), "lavorazioni": ("Lavorazione", "chiave"),
-                   "preparazione": ("Preparazione", "brilla"), "consegna": ("Consegna", "bandiera")}
+                   "preparazione": ("Preparazione", "brilla"), "consegna": ("Consegna", "bandiera"), "arrivo": ("In arrivo", "camion")}
 
 
 def _da_fare_home(gruppi, attivi, per_veicolo=False, ids=None):
@@ -439,6 +440,8 @@ def _da_fare_home(gruppi, attivi, per_veicolo=False, ids=None):
             voci[v.id] = x
 
     ora = adesso()
+    if in_arrivo.accesa():  # 27/12/2026, Beta: veicoli attesi e non arrivati, o spariti dal file del gestionale
+        in_arrivo.da_fare(aggiungi)
     # 13/12/2026, richiesta dell'utente: auto trovata lontana dal suo luogo (spostata senza DDT). Prima di tutto,
     # perché finché non è regolarizzata quel telaio non può avere DDT; è "mia" per chi ha toccato l'adesivo per ultimo
     for v in attivi:
@@ -538,7 +541,7 @@ def _da_fare_home(gruppi, attivi, per_veicolo=False, ids=None):
                      "Pronta: fissa giorno e ora della consegna" + (f" con {v.cliente_nome}" if v.cliente_nome else " con il cliente")
                      + (f" · poi va portata a {v.consegna_sede.nome}" if v.consegna_sede and v.sede_id != v.consegna_sede_id else ""),
                      da_fissare, ("Fissa la consegna", da_fissare), ruoli=ruoli_cons, permesso="fissare_consegne")
-        elif not q and v.preparazione_attiva is not None and (v.cliente_nome or v.venditore_id):
+        elif not q and not v.senza_consegna and v.preparazione_attiva is not None and (v.cliente_nome or v.venditore_id):
             aggiungi("consegna", "prossimi", "Consegna da fissare", v,
                      f"In preparazione, {_quando_pronta(v)}" + (f" · cliente {v.cliente_nome}" if v.cliente_nome else ""),
                      da_fissare, ("Fissa la consegna", da_fissare), ruoli=ruoli_cons, permesso="fissare_consegne")
@@ -597,6 +600,8 @@ def _spiega(x):
     adesso, perché conta e cosa fare, passo per passo. Ricavata dallo stato attuale dell'auto."""
     v, et, rep = x["v"], x["etichetta"], x["reparto"]
     fatti, passi, perche = [], [], ""
+    if rep == "arrivo":
+        return in_arrivo.spiega(x)
     if rep == "posizione":
         chi = v.chi_lha_trovata
         fatti = [("Dove dovrebbe essere", v.sede.nome if v.sede else "—"),
@@ -1244,7 +1249,8 @@ def preparazione():
         stato_prep = None
     solo_ritardo = stato_prep == "ritardo"
     da_preparare = [v for v in Veicolo.query.filter_by(stato="in_sede").order_by(Veicolo.marca, Veicolo.modello)
-                    if v.fase == "in_sede" and v.sede and v.sede.tipo == "propria" and v.movimento_predisposto is None]
+                    if v.fase == "in_sede" and v.sede and v.sede.tipo == "propria" and v.movimento_predisposto is None
+                    and not in_arrivo.atteso(v)]
     modo = "calendario" if request.args.get("modo") == "calendario" and funzioni.accesa("calendario") else "elenco"
     if modo != "calendario":
         calendario = None
@@ -1474,7 +1480,9 @@ def piazzale():
     marche, n_marche = dashboard.stock_per_marca(stock, quante=12)
     # 23/12/2026, richiesta dell'utente: i veicoli caricati dal gestionale e non ancora localizzati stanno a parte,
     # finché qualcuno non li trova la prima volta (servizi.localizza): non sono ancora in stock né sulla mappa
-    attesa = (Veicolo.query.filter(Veicolo.stato != "consegnato", Veicolo.attesa.in_(tuple(Veicolo.ATTESE)))
+    # 27/12/2026, Beta: quelli in arrivo hanno la loro lista (in_arrivo.py)
+    attese = [k for k in Veicolo.ATTESE if not (k == "arrivo" and in_arrivo.accesa())]
+    attesa = (Veicolo.query.filter(Veicolo.stato != "consegnato", Veicolo.attesa.in_(attese))
               .order_by(Veicolo.marca, Veicolo.modello).all())
     da_localizzare = [{"chiave": k, "titolo": t, "voci": [v for v in attesa if v.attesa == k]}
                       for k, t in Veicolo.ATTESE.items()]
@@ -1914,7 +1922,7 @@ def tocco_scelta(veicolo_id):
                  key=lambda d: d.emesso_at, reverse=True)
     prep = v.preparazione_attiva
     fatto = request.args.get("fatto", type=int)  # passo appena chiuso: la grafica lo anima
-    if prep is None and fatto is not None and v.fase == "pronta":
+    if prep is None and fatto is not None and v.fase in ("pronta", "in_sede"):
         prep = v.ultima_preparazione  # ultimo passo appena fatto: si mostra il 100%
     puo_spostare = servizi.puo_emettere(v, g.utente) or servizi.puo_emettere_ultimo_ddt(v, g.utente)
     lat, lon = _posizione_tocco()
@@ -1936,7 +1944,7 @@ def tocco_scelta(veicolo_id):
                            lavorazioni=Movimento.LAVORAZIONI[1:],
                            ritiro=ritiro, distanza_ritiro=distanza_ritiro, raggio=servizi.RAGGIO_ARRIVO_M,
                            fine_lavori=fine_lavori, **(_chi_riporta(v.sede) if fine_lavori else {}),
-                           puo_consegnare=servizi.puo_consegnare(v, g.utente),
+                           puo_consegnare=servizi.puo_consegnare(v, g.utente) and not v.senza_consegna,
                            puo_predisporre=servizi.puo_predisporre(v, g.utente) and not ritiro,
                            dopo_tocco=lat is not None,
                            no_preparazione=servizi.motivo_no_preparazione(v, g.utente))
@@ -2424,11 +2432,12 @@ def carica_fatturate():
         voci = fatturate.prepara(righe, sedi, scelte)
         conta = Counter(v["esito"] for v in voci)
         mancano = fatturate.non_nel_file(righe)
+        arrivi = in_arrivo.tutti().count() if in_arrivo.accesa() else 0  # un file nuovo li aggiorna
         codice = (fatturate.salva_anteprima({"righe": righe, "scelte": scelte, "nomi": nomi or {},
                                              "colonne": colonne or {}, "file": file or []})
-                  if conta["entra"] + conta["scegli"] or mancano else "")
+                  if conta["entra"] + conta["scegli"] or mancano or arrivi else "")
         return pagina(voci=voci, conta=conta, codice=codice, colonne=colonne or {}, nomi=nomi or {}, scelte=scelte,
-                      scegliere=fatturate.da_scegliere(voci), non_nel_file=mancano,
+                      scegliere=fatturate.da_scegliere(voci), non_nel_file=mancano, solo_aggiorna=bool(arrivi),
                       dubbi=fatturate.dubbi_raggruppati(voci), **altro)
 
     if request.form.get("azione") in ("conferma", "riprendi"):
@@ -2460,6 +2469,8 @@ def carica_fatturate():
         # 23/12/2026, richiesta dell'utente: si importano solo i veicoli spuntati nell'anteprima
         scelti = {solo} if solo else (set(request.form.getlist("vin")) if request.form.get("con_spunte") else None)
         voci, conta, consegnati = fatturate.applica(salvato["righe"], sedi, g.utente, scelte, consegne, scelti)
+        aggiornati, spariti = (in_arrivo.aggiorna_dal_file(salvato["righe"], sedi) if in_arrivo.accesa() and not solo
+                               else (0, 0))
         if conta["entra"] or consegnati:  # 24/12/2026: nell'archivio, con data, ora, chi e i file
             fatturate.archivia(salvato, g.utente, voci, consegnati, solo=bool(solo))
         db.session.commit()
@@ -2477,7 +2488,9 @@ def carica_fatturate():
                 flash("Questo veicolo non si può importare: controlla il motivo nell'anteprima.", "errore")
             return anteprima(salvato["righe"], scelte, **resto)
         flash(f"{n} {'veicolo importato' if n == 1 else 'veicoli importati'}"
-              + (", in stock nella loro sede con la posizione da aggiornare" if n else "")
+              + (", in stock nella loro sede con la posizione da aggiornare" if n and not in_arrivo.accesa() else "")
+              + (f", {aggiornati} in arrivo aggiornati" if aggiornati else "")
+              + (f", {spariti} in arrivo da verificare perché non più nel file" if spariti else "")
               + (f", {len(consegnati)} segnati consegnati" if consegnati else "") + ".", "ok")
         # 24/12/2026: se ne restano da importare (senza spunta), si può tornare all'anteprima per loro
         # 24/12/2026 sera: anche quelli senza sede scelta (prima restavano fuori e si doveva ricaricare il file)
@@ -3906,6 +3919,8 @@ def _quando_pronta(v):
     """Per chi vende: a che punto è l'auto e quando sarà pronta, senza i dettagli delle movimentazioni."""
     if v.stato == "consegnato":
         return f"consegnata il {v.consegnato_at:%d/%m}" if v.consegnato_at else "consegnata"
+    if in_arrivo.atteso(v):
+        return "in arrivo" + (f", previsto il {v.arrivo_previsto_il:%d/%m}" if v.arrivo_previsto_il else ", giorno da indicare")
     if v.fase == "pronta" or v.verso_consegna:
         return "pronta per la consegna"
     prep = v.preparazione_attiva
@@ -3931,7 +3946,7 @@ def consegne():
                .order_by(Veicolo.consegna_prevista_at) if g.utente.vede_auto(v) and (not g.utente.venditore or v.venditore_id == g.utente.id)]
     per_giorno = [(d, [v for v in fissate if v.consegna_prevista_at.date() == d]) for d in giorni]
     candidati = [v for v in Veicolo.query.filter(Veicolo.in_stock, Veicolo.consegna_prevista_at.is_(None))
-                 if (v.da_consegnare or v.preparazione_attiva is not None)
+                 if (v.da_consegnare or v.preparazione_attiva is not None) and not v.senza_consegna
                  and (not g.utente.venditore or v.venditore_id == g.utente.id)]
     candidati.sort(key=lambda v: (not v.da_consegnare, v.preparazione_attiva.pronta_entro_at if v.preparazione_attiva and v.preparazione_attiva.pronta_entro_at else adesso() + timedelta(days=999)))
     prossime = [v for v in Veicolo.query.filter(Veicolo.in_stock, Veicolo.consegna_prevista_at >= adesso())

@@ -99,8 +99,8 @@ def situazione(sede):
                  .order_by(Movimento.partenza_at.desc()).all())
     in_partenza = _movimenti(Movimento.da_sede_id == sede.id, Movimento.stato == "predisposto").order_by(
         Movimento.ritiro_entro_at).all()
-    costruttore = Veicolo.query.filter(Veicolo.stato != "consegnato", Veicolo.attesa == "arrivo",
-                                       Veicolo.sede_id == sede.id).count()
+    attesi = Veicolo.query.filter(Veicolo.stato != "consegnato", Veicolo.attesa == "arrivo", Veicolo.sede_id == sede.id).all()
+    giorni_attesi = [v.arrivo_previsto_il for v in attesi if v.arrivo_previsto_il]
     # sulla mappa solo chi ha la sua posizione: gli altri finirebbero tutti sullo stesso punto
     con_posizione = [v for v in qui if v.lat is not None and not v.fuori_posto]
 
@@ -113,7 +113,8 @@ def situazione(sede):
         "pct": round(100 * n / posti) if posti else None,
         "disponibili": sum(1 for r in righe if r["disponibile"]),
         "media": round(sum(giorni) / n) if n else 0, "vecchi": sum(1 for x in giorni if x >= VECCHIO),
-        "in_arrivo": in_arrivo, "in_partenza": in_partenza, "costruttore": costruttore,
+        "in_arrivo": in_arrivo, "in_partenza": in_partenza, "costruttore": len(attesi),
+        "primo_arrivo": min(giorni_attesi) if giorni_attesi else None,
         "stato": _conteggio(Counter(Veicolo.FASI[v.fase] for v in qui)),
         "eta": _conteggio(fasce, FASCE),
         # 26/12/2026, richiesta dell'utente: sempre tutte e quattro, anche a zero (gli importati non si vedevano)

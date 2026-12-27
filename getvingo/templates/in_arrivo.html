@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{# Veicoli assegnati dalla casa madre e non ancora in piazzale (27/12/2026, in_arrivo.py): solo nella Beta #}
+{% from "_macro.html" import i, csrf_input, pillole, auto_in_riga, indietro %}
+{% block titolo %}In arrivo · Getvingo{% endblock %}
+{% block larghezza %}largo{% endblock %}
+{% block contenuto %}
+<div class="titolo-pagina"><div>{{ indietro(url_for('main.piazzale'), 'Veicoli in stock') }}<h1>In arrivo</h1></div>
+  {% if scrive and funzione('file') %}<div class="azioni-titolo solo-computer"><a class="btn primario" href="{{ url_for('main.carica_fatturate') }}">Carica dal gestionale</a></div>{% endif %}</div>
+{% if totale %}
+{{ pillole([
+  ('', 'Tutti', url_for('arrivi.lista'), totale, 'camion'),
+  ('ritardo', 'Non ancora arrivati', url_for('arrivi.lista', mostra='ritardo'), conta['ritardo'], 'attenzione'),
+  ('verificare', 'Non più nel file', url_for('arrivi.lista', mostra='verificare'), conta['verificare'], 'doc'),
+  ('senza-giorno', 'Senza giorno', url_for('arrivi.lista', mostra='senza-giorno'), conta['senza-giorno'], 'orologio'),
+  ('miei', 'I miei', url_for('arrivi.lista', mostra='miei'), conta['miei'], ''),
+], filtro) }}
+{% endif %}
+{% if veicoli %}
+<form method="post" action="{{ url_for('arrivi.aggiorna') }}" id="arrivi">
+  {{ csrf_input() }}<input type="hidden" name="mostra" value="{{ filtro }}">
+  {% if scrive %}
+  <div class="scheda arrivi-barra solo-computer" data-barra>
+    <b data-conta aria-live="polite">Spunta i veicoli da aggiornare</b>
+    <label class="campo"><span>Sede prevista</span><select name="sede_id"><option value="">Lascia com'è</option>{% for s in sedi %}<option value="{{ s.id }}">{{ s.nome }}</option>{% endfor %}</select></label>
+    <label class="campo"><span>Arrivo previsto</span><input type="date" name="giorno"></label>
+    <button class="btn">{{ i('check', 's') }} Aggiorna i veicoli</button>
+  </div>
+  {% endif %}
+  <section class="y-box"><div class="y-scorre"><table class="y-tab y-elenco fase-in-viaggio arrivi-tabella">
+    <thead><tr>{% if scrive %}<th class="arrivi-spunta"><input type="checkbox" data-tutti aria-label="Spunta tutti"></th>{% endif %}<th>Veicolo</th><th>Sede prevista</th><th>Arrivo previsto</th><th>Venditore e cliente</th><th><span class="nascosto">Azioni</span></th></tr></thead>
+    <tbody>
+    {% for v in veicoli %}
+    <tr>
+      {% if scrive %}<td class="arrivi-spunta"><input type="checkbox" name="veicolo" value="{{ v.id }}" aria-label="Spunta {{ v.descrizione }} {{ v.vin[-8:] }}"></td>{% endif %}
+      <td>{{ auto_in_riga(v) }}</td>
+      <td>{% if v.sede %}{{ v.sede.nome }}{% else %}<span class="solo-computer">—</span>{% endif %}</td>
+      <td>{% if v.arrivo_previsto_il %}{{ v.arrivo_previsto_il.strftime('%d/%m/%Y') }}{% else %}<span class="solo-computer">—</span>{% endif %}{% if v.arrivo_da_verificare %}<small><span class="y-etichetta y-et-oggi">Non più nel file</span></small>{% elif in_ritardo(v) %}<small><span class="y-etichetta y-et-adesso">Non ancora arrivato</span></small>{% endif %}</td>
+      <td>{% if v.venditore %}{{ v.venditore.nome }}{% else %}<span class="solo-computer">—</span>{% endif %}{% if v.cliente_nome %}<small>{{ v.cliente_nome }}</small>{% endif %}</td>
+      <td class="y-azione">{% if v.arrivo_da_verificare and scrive %}<button class="btn piccolo" name="resta" value="{{ v.id }}">Resta in arrivo</button>{% endif %}
+        <a class="btn piccolo" href="{{ url_for('main.veicolo', veicolo_id=v.id) }}">Apri la scheda</a></td>
+    </tr>
+    {% endfor %}
+    </tbody></table></div></section>
+</form>
+{% elif totale %}
+<div class="vuoto">Nessun veicolo con questo filtro.<br><a class="btn" href="{{ url_for('arrivi.lista') }}">Togli il filtro</a></div>
+{% else %}
+<div class="vuoto">{{ i('camion') }}Nessun veicolo in arrivo. Compaiono qui quando il file del gestionale li segna assegnati o viaggianti.</div>
+{% endif %}
+{% endblock %}
+{% block script %}
+<script>
+  (function () {
+    var f = document.getElementById('arrivi'), barra = f && f.querySelector('[data-barra]');
+    if (!barra) return;
+    var righe = [].slice.call(f.querySelectorAll('[name=veicolo]')), tutti = f.querySelector('[data-tutti]');
+    function conta() {
+      var n = righe.filter(function (x) { return x.checked; }).length;
+      barra.querySelector('[data-conta]').textContent = n ? n + (n === 1 ? ' veicolo spuntato' : ' veicoli spuntati') : 'Spunta i veicoli da aggiornare';
+      barra.querySelector('button').disabled = !n;
+      tutti.checked = n === righe.length; tutti.indeterminate = n > 0 && n < righe.length;
+    }
+    tutti.addEventListener('change', function () { righe.forEach(function (x) { x.checked = tutti.checked; }); conta(); });
+    f.addEventListener('change', conta); conta();
+  })();
+</script>
+{% endblock %}

@@ -10,6 +10,7 @@
   <div class="dove-auto">
     <span class="tondo-piccolo">{{ i('pin', 's') }}</span>
     <div>{% if v.stato == 'in_viaggio' and mov %}<b>In viaggio verso {{ mov.a_sede.nome }}</b><small>DDT {{ mov.ddt.sigla }}</small>
+      {% elif atteso_in_arrivo(v) %}<b>Non ancora arrivato</b><small>{{ 'atteso a ' ~ v.sede.nome if v.sede else 'sede da indicare' }}{% if v.arrivo_previsto_il %} il {{ v.arrivo_previsto_il.strftime('%d/%m') }}{% endif %}</small>
       {% elif v.stato == 'consegnato' %}<b>Consegnata</b><small>{{ v.consegnato_at|data('%d/%m/%Y') }}</small>
       {% else %}<b>{{ v.sede.nome if v.sede else 'Luogo non indicato' }}</b>{% set ds = dove_scritto(v)|trim %}{% if ds %}<small>{{ ds }}</small>{% endif %}{% if pos %}<small>posizione aggiornata {{ pos.at|da_quanto }}</small>{% endif %}{% endif %}</div>
   </div>
@@ -46,8 +47,12 @@
   {% elif mov %}
   <a class="btn pieno" href="{{ url_for('main.ddt_anteprima', ddt_id=mov.ddt.id) }}">{{ i('doc') }} Vedi il DDT</a>
   {% endif %}
-  {% if v.stato != 'consegnato' %}
-  <p class="istruzione">{{ i('qr', 's') }} Per spostarla, prepararla o consegnarla: inquadra l'adesivo sul montante della porta.</p>
+  {% if atteso_in_arrivo(v) %}
+  <h2 class="sezione-t">Cosa fare</h2>
+  <p class="istruzione">{{ i('qr', 's') }} Quando arriva, inquadra l'etichetta e poi il telaio: entra in stock.</p>
+  {% elif v.stato != 'consegnato' %}
+  <h2 class="sezione-t">Cosa fare</h2>
+  <p class="istruzione">{{ i('qr', 's') }} {{ 'Per spostarla o prepararla' if v.senza_consegna else 'Per spostarla, prepararla o consegnarla' }}: inquadra l'adesivo sul montante della porta.</p>
   {# 11/12/2026: il DDT da ritirare si predispone da ovunque, anche dal telefono #}
   {% if puo_predisporre %}<a class="btn pieno btn-predisponi" href="{{ url_for('main.predisponi', veicolo_id=v.id, torna=request.path) }}">{{ i('orologio') }} Predisponi DDT da ritirare</a>{% endif %}
   {% if funzione('danni') %}<a class="btn pieno btn-danno-larga" href="{{ url_for('main.nuovo_danno', veicolo_id=v.id) }}">{{ i('attenzione') }} Segnala un danno</a>{% endif %}

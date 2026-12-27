@@ -2851,7 +2851,7 @@ details.filtri-stock:has(.filtri-n) > summary { border-color: var(--segnale); }
 /* lo stato di dettaglio nella carta ripeteva quello del riquadro sotto (giorni, passo, consegna): qui basta lo stato */
 .solo-computer .scheda-auto-testa .carta-auto-stato .dettaglio-stato { display: none; }
 /* con la lavorazione aperta "arrivata il … con DDT" lo dice la linea del tempo */
-.solo-computer:has(.blocco-lavoro) .info-striscia > div:nth-child(2) { display: none; }
+.solo-computer:has(.blocco-lavoro) .info-striscia > div:nth-of-type(2) { display: none; }
 @media (min-width: 1100px) {
   .scheda-colonna { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 0 24px; align-items: start; }
   .scheda-colonna .col-sotto { position: sticky; top: 16px; }
@@ -2908,7 +2908,11 @@ details.filtri-stock:has(.filtri-n) > summary { border-color: var(--segnale); }
 
 /* ---- Intestazione dell'anagrafica (14/11/2026 sera): piano scuro con nome e stato, piano chiaro con i dati ---- */
 .carta-auto.anagrafica { padding: 0; }
-.anagrafica .carta-auto-testa { padding: 24px 24px; gap: 20px; align-items: center; border-bottom: 1px solid var(--bordo); }
+/* 27/12/2026, richiesta di Enrico: i dati (solo da leggere) su fondo grigio, le azioni su carte bianche */
+:is(.carta-auto.anagrafica, .scheda-auto-testa .info-striscia) { background: var(--ios-riempimento-3); }
+.dati-titolo { margin: 0; font-size: var(--ios-t-corpo); font-weight: 600; line-height: 24px; }
+.anagrafica > .dati-titolo { padding: var(--sp-4) var(--sp-6) 0; }
+.anagrafica .carta-auto-testa { background: var(--carta); padding: 24px 24px; gap: 20px; align-items: center; border-bottom: 1px solid var(--bordo); }
 .anagrafica .logo-marca { width: 72px; height: 72px; border-radius: var(--ios-r-carta); background: #fff; border: 1px solid var(--bordo); }
 .anagrafica .logo-marca img { width: 54px; height: 54px; }
 .anagrafica .carta-auto-nome b { font-size: var(--ios-t-1); letter-spacing: -.01em; }
@@ -2937,7 +2941,7 @@ details.filtri-stock:has(.filtri-n) > summary { border-color: var(--segnale); }
 .ddt-telaio-griglia { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
 .ddt-telaio-griglia .ddt-mini { display: block; width: auto; margin: 0; }
 .anagrafica-dati .badge.nuovo { background: var(--segnale-tenue); color: var(--segnale); }
-.anagrafica-dati .badge.usato { background: var(--superficie); color: var(--testo); }
+.anagrafica-dati .badge.usato { background: var(--carta); color: var(--testo); }
 .passi-nomi { align-items: start; } .passi-nomi li { align-content: start; } .passi-nomi small { min-height: 1.3em; }
 .lavoro-numeri { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
 /* ---- In preparazione: sotto, DDT a sinistra e lavorazione completata a destra (14/11/2026 sera) ---- */
@@ -3669,7 +3673,7 @@ input, select, textarea, .campo input, .campo select, .campo textarea, .stato-vo
 .y-tipo .icona { width: 14px; height: 14px; }
 /* tema scuro: tinta più presente e testo schiarito, come le pillole di stato */
 [data-tema="scuro"] .y-tipo { background: color-mix(in srgb, var(--t) 30%, var(--carta)); color: color-mix(in srgb, var(--t) 40%, #fff); }
-.y-tipo-viaggi { --t: var(--st-viaggio); } .y-tipo-ritiri { --t: var(--st-ritiro-pieno); } .y-tipo-lavorazioni { --t: var(--st-lavoro-pieno); }
+.y-tipo-viaggi, .y-tipo-arrivo { --t: var(--st-viaggio); } .y-tipo-ritiri { --t: var(--st-ritiro-pieno); } .y-tipo-lavorazioni { --t: var(--st-lavoro-pieno); }
 .y-tipo-preparazione { --t: var(--st-prep-pieno); } .y-tipo-consegna { --t: var(--st-pronta-pieno); } .y-tipo-danno { --t: var(--danno); }
 .y-fare td small { display: block; }
 /* agenda: orario e sotto cosa indica */
@@ -3831,11 +3835,21 @@ input[name=codice]:not([type=checkbox]), .na-vin input:not([type=checkbox]) { fo
 .etichette-auto .km-lista { font-size: var(--ios-t-didascalia); font-weight: 600; color: var(--testo-2); line-height: 18px; }
 /* Scheda auto (23/11/2026): una sola barra di azioni sotto "dove si trova", pulsanti della stessa altezza */
 .barra-auto { margin: 0 0 16px; }
-.barra-auto-pulsanti { display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch; }
-.barra-auto-pulsanti > .btn { flex: 1 1 210px; justify-content: center; min-height: 48px; }
-.barra-auto-pulsanti > .barra-auto-simili { flex: none; align-self: center; }
-.barra-auto .btn-predisponi.aperto { background: var(--st-ritiro-pieno); border-color: var(--st-ritiro-pieno); color: #fff; }
-.barra-auto .btn-prepara.aperto { background: var(--prep); border-color: var(--prep); color: #fff; }
+.cosa-fare-testa { display: flex; align-items: center; gap: var(--sp-3); margin: var(--sp-6) 0 var(--sp-3); }
+.cosa-fare-testa h2 { margin: 0 auto 0 0; font-size: var(--ios-t-3); font-weight: 600; }
+.barra-auto-pulsanti { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); }
+.azione-auto { display: flex; align-items: center; gap: var(--sp-3); min-height: 72px; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--bordo);
+  border-radius: var(--ios-r-carta); background: var(--carta); color: var(--testo); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.azione-auto:hover { background: var(--ios-riempimento-3); }
+.azione-auto.aperto { border: 1.5px solid var(--segnale); }
+.azione-icona { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--ios-r-comando);
+  color: var(--tono); background: color-mix(in srgb, var(--tono) 13%, transparent); }
+.azione-testo { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.azione-testo b { font-size: var(--ios-t-sotto); font-weight: 600; line-height: 20px; }
+.azione-testo small { font-size: var(--ios-t-nota); line-height: 18px; color: var(--testo-2); }
+.azione-auto > .icona { flex: none; color: var(--testo-2); }
+.azione-auto.aperto > .icona { transform: rotate(90deg); }
+.tono-ritiro { --tono: var(--st-ritiro); } .tono-prep { --tono: var(--st-prep); } .tono-danno { --tono: var(--danno); }
 .pannello-azione { margin-top: 12px; }
 .pannello-azione > .scheda { margin: 0; }
 

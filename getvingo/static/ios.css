@@ -1317,7 +1317,7 @@ input[type=search]:focus, .ricerca input:focus, .trova input:focus, .y-cerca inp
 }
 /* Scheda auto da computer: se la colonna principale non ha niente (auto ferma senza DDT, lavori o preparazione) non resta un buco */
 .scheda-colonna .col-principale:not(:has(*))::before {
-  content: "Nessun DDT su questo telaio. Per spostarla emetti un DDT dal tocco dell'adesivo o predisponi un DDT da ritirare; per prepararla usa Metti in preparazione.";
+  content: "Nessun DDT su questo telaio. Quando il veicolo si sposta, i suoi documenti compaiono qui.";
   display: block; padding: var(--sp-5, 20px); border-radius: var(--ios-r-carta); background: var(--ios-superficie);
   color: var(--ios-testo-2); font-size: var(--ios-t-sotto); line-height: 1.5; }
 /* Console: numeri delle carte dei dealer a 4 colonne solo se ci stanno (prima "DDT 30 gg" andava a capo), tabella della fee compatta */
@@ -1697,6 +1697,12 @@ dialog.cs-foglio-account .foglio-testa p { margin: var(--sp-1) 0 0; }
   .y-elenco tbody tr:not(.y-fascia) > td:first-child { }
   .y-elenco tbody tr[data-href]:hover > td { background: var(--ios-riempimento, rgba(127,127,127,.08)); }
   .y-elenco td.y-azione { text-align: right; white-space: nowrap; width: 1%; }
+  /* In arrivo (Beta): barra per sede e giorno dei veicoli spuntati */
+  .arrivi-barra { display: flex; align-items: flex-end; gap: var(--sp-4); margin-bottom: var(--sp-4); }
+  .arrivi-barra > b { flex: 1; align-self: center; font-size: var(--ios-t-sotto); font-weight: 600; }
+  .arrivi-barra .campo { width: 220px; margin: 0; }
+  .arrivi-spunta { width: 1%; }
+  .arrivi-tabella thead :is(tr, th) { background: none; }
 }
 @media (max-width: 1023px) {
   .y-scorre:has(> .y-elenco) { overflow: visible; }
@@ -1704,6 +1710,7 @@ dialog.cs-foglio-account .foglio-testa p { margin: var(--sp-1) 0 0; }
   .y-elenco thead { display: none; }
   .y-elenco tbody { display: block; }
   .y-elenco tbody tr { display: flex; flex-direction: column; gap: 6px; padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--ios-separatore); }
+  .y-elenco tbody:first-of-type tr:first-child { border-top: 0; }
   .y-elenco tbody tr.y-fascia { box-shadow: none; padding-bottom: 0; }
   .y-elenco tbody tr > td { display: block; padding: 0 !important; border: 0 !important; width: auto !important; min-width: 0; }
   .y-elenco tbody tr > td:empty { display: none; }
@@ -2195,7 +2202,7 @@ html.no-vetro :is(.testata, .nav-basso, .barra-laterale, .ios-toast, .cs-schede,
 .stato-stock .n { min-width: 24px; padding: 2px 8px; border-radius: var(--ios-r-pillola); background: var(--ios-riempimento);
   font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; }
 .stato-stock .bl-pallino { width: 8px; height: 8px; border-radius: 50%; background: var(--ios-testo-2); flex: none; }
-.stato-stock.st-in_viaggio .bl-pallino { background: var(--st-viaggio); } .stato-stock.st-lavorazione .bl-pallino { background: var(--st-lavoro); }
+.stato-stock:is(.st-in_viaggio, .st-in_arrivo) .bl-pallino { background: var(--st-viaggio); } .stato-stock.st-lavorazione .bl-pallino { background: var(--st-lavoro); }
 .stato-stock.st-da_ritirare .bl-pallino { background: var(--st-ritiro); } .stato-stock.st-preparazione .bl-pallino { background: var(--st-prep); }
 .stato-stock.st-pronta .bl-pallino { background: var(--st-pronta); } .stato-stock.st-consegnato .bl-pallino { background: var(--st-consegnata, #64748B); }
 /* "+ Nuovo" in cima alla barra della console */
@@ -3113,6 +3120,7 @@ a.badge[data-apri-scegli] { text-decoration: none; cursor: pointer; }
 @media (max-width: 759px) {
   .anagrafica-dati { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: var(--sp-2) var(--sp-5) var(--sp-4); }
   .anagrafica-dati > div { border-left: 1px solid var(--bordo); padding: var(--sp-3) 0 var(--sp-3) var(--sp-4) !important; }
+  .anagrafica > .dati-titolo { padding-inline: var(--sp-5); }
   /* il telaio (17 caratteri) prende tutta la riga, gli altri dati vanno a coppie */
   .anagrafica-dati > div.dato-telaio { grid-column: 1 / -1; }
   .anagrafica-dati > div:nth-child(3n+1) { border-left: 1px solid var(--bordo); padding-left: var(--sp-4) !important; }
@@ -3485,10 +3493,10 @@ main.pannello-app :is(.metodo, .documento, .cal-giorno, .analisi-eroe) { box-sha
   .scheda-auto-testa { display: grid; gap: var(--sp-4); margin-bottom: var(--sp-4); }
   .scheda-auto-testa > * { margin: 0 !important; }
   .scheda-auto-testa .info-striscia { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; align-items: start; padding: var(--sp-4) var(--sp-6); }
+  .scheda-auto-testa .info-striscia > .dati-titolo { grid-column: 1 / -1; margin-bottom: var(--sp-2); }
   .scheda-auto-testa .info-striscia > div { align-items: flex-start; gap: var(--sp-2); padding-right: var(--sp-5); line-height: 20px; }
-  .scheda-auto-testa .info-striscia > div + div { padding-left: var(--sp-5); }
+  .scheda-auto-testa .info-striscia > div ~ div { padding-left: var(--sp-5); }
   .scheda-auto-testa .info-striscia .icona { flex: none; margin: 2px 0 0; }
-  .barra-auto-pulsanti > .btn { flex: 0 1 auto; padding-inline: var(--sp-5); }
   .scheda-colonna :is(.col-principale, .col-sotto) > :is(.consegna, :first-child) { margin-top: 0 !important; }
 }
 /* ingressi e uscite del piazzale: chiusa, si apre con il pulsante */

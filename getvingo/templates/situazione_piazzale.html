@@ -80,7 +80,7 @@
   <div class="scheda"><h3>In arrivo qui · {{ s.in_arrivo|length + s.costruttore }}</h3>
     {% if s.in_arrivo %}<ul class="pz-viaggi">{% for m in s.in_arrivo[:6] %}{{ viaggio(m, 'qui') }}{% endfor %}</ul>{% endif %}
     {% if s.in_arrivo|length > 6 %}<p class="tenue piccolo">e altri {{ s.in_arrivo|length - 6 }}</p>{% endif %}
-    {% if s.costruttore %}<p class="tenue piccolo">{{ s.costruttore }} in arrivo dal costruttore</p>{% endif %}
+    {% if s.costruttore %}<p class="tenue piccolo">{% if beta() %}<a href="{{ url_for('arrivi.lista') }}">{{ s.costruttore }} dalla casa madre</a>{% if s.primo_arrivo %}, il primo il {{ s.primo_arrivo.strftime('%d/%m') }}{% endif %}{% else %}{{ s.costruttore }} in arrivo dal costruttore{% endif %}</p>{% endif %}
     {% if not s.in_arrivo and not s.costruttore %}<p class="tenue piccolo">Nessun veicolo in arrivo.</p>{% endif %}</div>
   <div class="scheda"><h3>In partenza da qui · {{ s.in_partenza|length }}</h3>
     {% if s.in_partenza %}<ul class="pz-viaggi">{% for m in s.in_partenza[:6] %}{{ viaggio(m, 'via') }}{% endfor %}</ul>

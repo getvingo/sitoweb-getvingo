@@ -78,6 +78,14 @@ def _stati():
     return [s for s in STATI if s[0] != "preparazione" or funzioni.accesa("preparazione")]
 
 
+def _con_arrivi(righe):
+    """27/12/2026, Beta: "In arrivo" accanto a "In viaggio"."""
+    from . import in_arrivo
+    if in_arrivo.accesa():
+        righe.insert(1, {"chiave": "in_arrivo", "nome": "In arrivo", "nota": "assegnati e non ancora in piazzale",
+                         "n": in_arrivo.tutti().count(), "url": url_for("arrivi.lista")})
+
+
 def stati_vetture():
     """Barra laterale (ogni pagina da computer): vetture per stato + consegnate oggi e nel mese.
     Conteggi veloci: niente calcolo della fase auto per auto su tutto lo stock."""
@@ -107,6 +115,7 @@ def stati_vetture():
     dove = {"in_viaggio": url_for("main.stato_vetture", chiave="in-viaggio"), "lavorazione": url_for("main.lavorazioni"),
             "da_ritirare": url_for("main.stato_vetture", chiave="da-ritirare"), "preparazione": url_for("main.preparazione")}
     righe = [{"chiave": k, "nome": n, "nota": nota, "n": conta[k], "url": dove[k]} for k, n, nota, f in _stati()]
+    _con_arrivi(righe)
     if funzioni.accesa("consegne"):  # 13/12/2026, richiesta dell'utente: senza calendario consegne non si vede
         righe.append({"chiave": "consegnato", "nome": "Consegnate", "nota": "calendario delle consegne", "n": None,
                       "url": url_for("main.stato_vetture", chiave="consegnate")})
@@ -120,6 +129,7 @@ def _stati_venditore():
     fasi = [v.fase for v in mie]
     torna = url_for("main.home")
     righe = [{"chiave": k, "nome": n, "nota": nota, "n": fasi.count(f), "url": torna} for k, n, nota, f in _stati()]
+    _con_arrivi(righe)
     righe.append({"chiave": "pronta", "nome": "Pronte", "nota": "pronte per la consegna",
                   "n": sum(1 for v in mie if v.da_consegnare), "url": torna})
     inizio_mese = datetime(adesso().year, adesso().month, 1)

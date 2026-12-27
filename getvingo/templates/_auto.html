@@ -21,14 +21,15 @@
     {# 15/11/2026: impronta del bene in alto a destra dell'intestazione (fondo scuro → nel riquadro chiaro) #}
     {% if v.impronta_visibile is not none %}<div class="testa-impronta">{{ v.impronta_visibile|impronta(72, riquadro=True, titolo='Impronta di questa auto') }}</div>{% endif %}
   </div>
+  <h2 class="dati-titolo">Dati del veicolo</h2>
   <dl class="anagrafica-dati">
     <div class="dato-telaio"><dt>Telaio</dt><dd>{{ v.vin|vin }}</dd></div>
     <div><dt>Targa</dt><dd>{% if v.targa %}<span class="targa">{{ v.targa }}</span>{% else %}<span class="tenue">Senza targa</span>{% endif %}</dd></div>
     <div><dt>Colore</dt><dd>{{ v.colore or '—' }}</dd></div>
     {# 24/12/2026, richiesta dell'utente: alimentazione e mese di immatricolazione (12/2026), non più l'anno #}
-    <div><dt>Alimentazione · immatricolazione</dt><dd class="dato-due"><span>{{ v.alimentazione or '—' }}</span>{% if v.immatricolata_il %}<span>{{ v.immatricolata_il.strftime('%m/%Y') }}</span>{% else %}<span class="tenue">non immatricolato</span>{% endif %}</dd></div>
+    <div><dt>Alimentazione · immatricolazione</dt><dd class="dato-due"><span>{{ v.alimentazione or '—' }}</span>{% if v.immatricolata_il %}<span>{{ v.immatricolata_il.strftime('%m/%Y') }}</span>{% else %}<span class="tenue">{{ 'data da indicare' if v.targa else 'non immatricolato' }}</span>{% endif %}</dd></div>
     <div><dt>Condizione</dt><dd>{{ badge_condizione(v) or '—' }}{% if v.km is not none %}<span class="km-auto">{{ v.km_testo }}</span>{% endif %}</dd></div>
-    {% if v.attesa and v.stato != 'consegnato' %}<div><dt>Stock</dt><dd><span class="badge predisposto">{{ v.ATTESE[v.attesa] }}</span> <span class="tenue">entra in stock alla prima posizione</span></dd></div>{% endif %}
+    {% if v.attesa and v.stato != 'consegnato' and not atteso_in_arrivo(v) %}<div><dt>Stock</dt><dd><span class="badge predisposto">{{ v.ATTESE[v.attesa] }}</span> <span class="tenue">entra in stock alla prima posizione</span></dd></div>{% endif %}
     <div><dt>Adesivo</dt><dd class="dato-adesivo">{% if v.tag %}{{ i('nfc' if v.tag.origine != 'digitale' else 'qr', 's') }}<span class="codice-adesivo">{{ v.tag.codice }}</span><span class="badge-adesivo">{{ 'digitale' if v.tag.origine == 'digitale' else 'NFC' }}</span>{% else %}<span class="tenue">non abbinato</span>{% endif %}</dd></div>
   </dl>
 </section>
@@ -39,15 +40,27 @@
 {# 13/11/2026 notte: una sola striscia "dove · da quando · posizione" al posto di tre riquadri #}
 {% set pos = v.ultima_posizione %}{% set arrivo = v.ultimo_arrivo %}{% set mov = v.movimento_aperto %}
 {{ avviso_fuori_posto(v) }}
-<section class="info-striscia">
+<section class="info-striscia" aria-label="Dove si trova">
+  <h2 class="dati-titolo">Dove si trova</h2>
+  {% if atteso_in_arrivo(v) %}
+  <div>{{ i('camion', 's') }}<span><b>Non ancora arrivato</b></span></div>
+  <div>{{ i('pin', 's') }}<span>{% if v.sede %}atteso a <b>{{ v.sede.nome }}</b>{% else %}sede da indicare{% endif %}</span></div>
+  <div>{{ i('orologio', 's') }}<span>{% if v.arrivo_previsto_il %}previsto il <b>{{ v.arrivo_previsto_il.strftime('%d/%m/%Y') }}</b>{% else %}giorno da indicare{% endif %}</span></div>
+  {% else %}
   <div>{{ i('pin', 's') }}<span>{% if stai_qui(v) %}<b>Qui</b> · {{ 'da voi' if not g.utente.interno else 'vicino a te' }} · {{ v.sede.nome }}
     {% elif v.stato == 'in_viaggio' and mov %}<b>In viaggio verso {{ mov.a_sede.nome }}</b> · da {{ in_viaggio_da(mov) }}
     {% elif v.stato == 'consegnato' %}<b>Consegnata</b> il {{ v.consegnato_at|data('%d/%m/%Y') }}{{ ' · ' ~ v.sede.nome if v.sede }}
     {% else %}<b>{{ v.sede.nome if v.sede else '—' }}</b>{% set ds = dove_scritto(v)|trim %}{% if ds %} · {{ ds }}{% endif %}{% endif %}</span></div>
   <div>{{ i('bandiera', 's') }}<span>{% if v.stato == 'in_sede' and arrivo and arrivo.arrivo_at and v.sede and arrivo.sede_arrivo_effettiva.id == v.sede.id %}arrivata il <b>{{ arrivo.arrivo_at|data('%d/%m/%Y') }}</b> {% if arrivo.ddt %}con DDT {{ arrivo.ddt.sigla }}{% else %}senza DDT{% endif %}{% else %}in stock dal <b>{{ v.creato_at|data('%d/%m/%Y') }}</b>{% endif %}</span></div>
   <div>{{ i('orologio', 's') }}<span>posizione {% if pos %}aggiornata il <b>{{ pos.at|data('%d/%m %H:%M') }}</b>{{ ' da ' ~ pos.utente.nome if pos.utente }}{{ ', ' ~ pos.come if pos.come }}{% else %}non ancora rilevata{% endif %}</span></div>
+  {% endif %}
 </section>
 {% endmacro %}
+
+{# Un'azione della scheda (27/12/2026): icona nel colore dello stato in cui porta il veicolo, nome e una riga che la spiega.
+   Apre una pagina (url) o un modulo sotto la barra (pannello) #}
+{% macro azione_auto(icona, nome, spiega, tono, url=none, pannello=none) %}<{% if url %}a href="{{ url }}"{% else %}button type="button" data-pannello="{{ pannello }}" aria-expanded="false" aria-controls="{{ pannello }}"{% endif %} class="azione-auto tono-{{ tono }}">
+  <span class="azione-icona" aria-hidden="true">{{ i(icona) }}</span><span class="azione-testo"><b>{{ nome }}</b><small>{{ spiega }}</small></span>{{ i('chevron', 's') }}</{{ 'a' if url else 'button' }}>{% endmacro %}
 
 {# "In viaggio da …": parte dal valore calcolato dal server e avanza da solo nella pagina #}
 {% macro in_viaggio_da(m) %}<span data-in-viaggio="{{ secondi_da(m.partenza_at) }}">{{ m.partenza_at|da_quanto|replace(' fa', '') }}</span>{% endmacro %}
@@ -119,7 +132,8 @@
 
 {# Sotto l'etichetta di stato: il dettaglio della fase, toccabile (porta dove si segue quella fase) #}
 {% macro dettaglio_stato(v, collegato=True) %}{% set f = v.fase %}{% set tag = 'a' if collegato else 'span' %}
-{% if f == 'preparazione' and v.preparazione_attiva %}{% set p = v.preparazione_attiva %}
+{% if atteso_in_arrivo(v) %}<span class="dettaglio-stato">{{ i('orologio', 's') }} {{ 'previsto il ' ~ v.arrivo_previsto_il.strftime('%d/%m') if v.arrivo_previsto_il else 'giorno da indicare' }}</span>
+{% elif f == 'preparazione' and v.preparazione_attiva %}{% set p = v.preparazione_attiva %}
 <{{ tag }} class="dettaglio-stato" {% if collegato %}href="{{ url_for('main.veicolo', veicolo_id=v.id) }}#preparazione"{% endif %}>
   <span class="mini-anello" style="--p:{{ p.avanzamento }}"></span>{{ p.avanzamento }}% · attività {{ p.fasi|length + 1 }} di {{ p.FASI|length }}</{{ tag }}>
 {% elif f in ('lavorazione', 'da_ritirare') and v.arrivo_qui %}{% set m = v.arrivo_qui %}

@@ -18,7 +18,7 @@
     {% else %}<span class="badge">Di {{ v.venditore.nome if v.venditore else 'un altro venditore' }}</span>
     {% endif %}</div>
   <dl class="vend-dati">
-    <div><dt>Consegna</dt><dd>{% if v.consegna_prevista_at %}<b>{{ v.consegna_prevista_at|data('%d/%m/%Y alle %H:%M') }}</b> · {{ v.consegna_sede.nome if v.consegna_sede }}{% else %}da fissare <span class="tenue">(la fissa l'ufficio consegne)</span>{% endif %}</dd></div>
+    {% if not v.senza_consegna and not atteso_in_arrivo(v) %}<div><dt>Consegna</dt><dd>{% if v.consegna_prevista_at %}<b>{{ v.consegna_prevista_at|data('%d/%m/%Y alle %H:%M') }}</b> · {{ v.consegna_sede.nome if v.consegna_sede }}{% else %}da fissare <span class="tenue">(la fissa l'ufficio consegne)</span>{% endif %}</dd></div>{% endif %}
     {% if v.danni_aperti %}<div><dt>Danni</dt><dd>{% for d in v.danni_aperti %}<a class="badge danno con-icona lampeggia" href="{{ url_for('main.danno', danno_id=d.id) }}">{{ i('attenzione', 's') }}{{ d.zona }}</a> {% endfor %}<span class="tenue">da verificare prima della consegna</span></dd></div>{% endif %}
   </dl>
 </section>
@@ -41,6 +41,6 @@
 <div class="azioni">
   <a class="btn" href="{{ url_for('main.dati_auto', veicolo_id=v.id) }}">{{ i('doc', 's') }} Tutti i dati dell'auto</a>
   {% if funzione('trova_auto') %}<a class="btn solo-telefono" href="{{ url_for('main.trova', veicolo_id=v.id) }}" data-portami data-lat="{{ v.lat }}" data-lon="{{ v.lon }}">{{ i('pin', 's') }} Trova l'auto</a>{% endif %}
-  {% if funzione('danni') %}<a class="btn btn-danno-riga" href="{{ url_for('main.nuovo_danno', veicolo_id=v.id) }}">{{ i('attenzione', 's') }} Segnala un danno</a>{% endif %}
+  {% if funzione('danni') and not atteso_in_arrivo(v) %}<a class="btn btn-danno-riga" href="{{ url_for('main.nuovo_danno', veicolo_id=v.id) }}">{{ i('attenzione', 's') }} Segnala un danno</a>{% endif %}
 </div>
 {% endblock %}

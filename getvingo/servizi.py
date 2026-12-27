@@ -156,21 +156,31 @@ def registra_evento(veicolo, tipo, utente, lat, lon, ddt=None, precisione=None):
         veicolo.lat, veicolo.lon, veicolo.posizione_at = lat, lon, adesso()
         veicolo.posizione_da_aggiornare = False
         if veicolo.attesa:
-            localizza(veicolo)
+            localizza(veicolo, utente)
 
 
-def localizza(veicolo):
+def localizza(veicolo, utente=None):
     """23/12/2026, richiesta dell'utente: un veicolo caricato dal file del gestionale entra davvero in stock alla prima
     posizione rilevata (tocco, foto del telaio, QR). Da lì conta per la fee: l'ingresso in stock è adesso.
     Quello in arrivo dal costruttore prende la sede più vicina entro il raggio d'arrivo; lontano da ogni sede resta
     in arrivo (per esempio letto sulla bisarca)."""
+    from . import in_arrivo
+    lista_arrivi = in_arrivo.atteso(veicolo)
+    if lista_arrivi and utente is not None and utente.venditore:
+        return False  # 27/12/2026: l'arrivo lo confermano tutte le mansioni tranne il Venditore
     if veicolo.attesa == "arrivo" or veicolo.sede_id is None:
         vicine = [x for d, x in luoghi_vicini(veicolo) if x.tipo == "propria"]
+        prevista = veicolo.sede  # la sede prevista non è tra i "luoghi vicini", che escludono quella già scritta
+        if (prevista is not None and prevista.lat is not None and veicolo.lat is not None
+                and distanza_m(veicolo.lat, veicolo.lon, prevista.lat, prevista.lon) <= RAGGIO_ARRIVO_M):
+            vicine = [prevista]
         if not vicine:
             return False
         veicolo.sede, veicolo.sede_id = vicine[0], vicine[0].id
     veicolo.attesa = ""
     veicolo.creato_at = adesso()
+    if lista_arrivi:
+        in_arrivo.arrivato(veicolo)
     return True
 
 
@@ -268,7 +278,8 @@ def puo_emettere(veicolo, utente):
     """La bolla di partenza la emette un account del luogo da cui l'auto parte; dal fornitore anche il
     personale della concessionaria, ma solo sul posto (rientro_sul_posto, controllato all'emissione). Un'auto in preparazione non si sposta; una
     pronta si sposta solo con l'ultimo DDT verso la sede di consegna (vedi puo_emettere_ultimo_ddt)."""
-    return (veicolo.stato == "in_sede" and veicolo.movimento_predisposto is None
+    from . import in_arrivo
+    return (veicolo.stato == "in_sede" and veicolo.movimento_predisposto is None and not in_arrivo.atteso(veicolo)
             and veicolo.fase not in ("preparazione", "pronta")
             and puo_emettere_dal_luogo(veicolo, utente) and not veicolo.fuori_posto)
 
@@ -1335,13 +1346,23 @@ def consegna_diretta(v):
     """12/12/2026 (dealer senza preparazione nel pacchetto, es. Autosile): un'auto ferma in una sede della
     concessionaria si consegna da lì, senza preparazione né sede di consegna da indicare."""
     return (v.stato == "in_sede" and v.sede is not None and v.sede.tipo == "propria" and v.fase == "in_sede"
-            and v.movimento_predisposto is None and not preparazione_attiva(v))
+            and v.movimento_predisposto is None and not preparazione_attiva(v) and not v.senza_consegna)
+
+
+def usato_da_consegnare(v):
+    """27/12/2026: l'usato non ha la sezione consegna; quando esce davvero si segna dal menu della scheda, dalla sede
+    della concessionaria in cui si trova."""
+    return (v.senza_consegna and v.stato == "in_sede" and v.sede is not None and v.sede.tipo == "propria"
+            and v.fase == "in_sede" and v.movimento_predisposto is None)
 
 
 def puo_consegnare(v, utente):
     """Si consegna un'auto pronta, già arrivata nella sede di consegna indicata, senza danni aperti."""
+    from . import in_arrivo
+    if in_arrivo.atteso(v):
+        return False
     return (utente.interno and utente.puo("consegnare") and v.stato == "in_sede" and v.fase in ("pronta", "in_sede") and not v.danni_aperti
-            and (consegna_diretta(v) or (v.consegna_sede_id is not None and v.sede_id == v.consegna_sede_id)))
+            and (consegna_diretta(v) or usato_da_consegnare(v) or (v.consegna_sede_id is not None and v.sede_id == v.consegna_sede_id)))
 
 
 def imposta_consegna(v, utente, sede):
@@ -1379,7 +1400,7 @@ def consegna_al_cliente(v, utente, lat=None, lon=None):
     controlla_targa_consegna(v)
     if v.danni_aperti:
         raise Vietato("L'auto ha un danno da verificare: risolvilo prima della consegna.")
-    if consegna_diretta(v):  # senza preparazione: si consegna dalla sede in cui si trova
+    if consegna_diretta(v) or usato_da_consegnare(v):  # si consegna dalla sede in cui si trova
         v.consegna_sede, v.consegna_sede_id = v.sede, v.sede_id
     if v.consegna_sede_id is None:
         raise Vietato("Indica prima in quale sede verrà consegnata.")
@@ -2054,6 +2075,9 @@ def ultimo_vettore_id(utente):
 
 def segnala_danno(veicolo, utente, zona, descrizione, foto, movimento=None):
     """foto: nomi dei file già salvati nella cartella foto."""
+    from . import in_arrivo
+    if in_arrivo.atteso(veicolo):
+        raise Vietato(in_arrivo.ANCORA_NO)
     if not utente.interno and not utente.puo("segnalare_danni"):
         raise Vietato("Il dealer non ti ha dato l'autorizzazione a segnalare i danni.")
     if zona not in Danno.ZONE:
@@ -2249,6 +2273,9 @@ def motivo_no_preparazione(v, utente):
         return "Solo la concessionaria può mettere un'auto in preparazione."
     if utente.ruolo == "venditore":
         return "La preparazione la gestiscono preparatore e ufficio."
+    from . import in_arrivo
+    if in_arrivo.atteso(v):
+        return in_arrivo.ANCORA_NO
     if v.stato != "in_sede" or v.sede is None or v.sede.tipo != "propria":
         return "L'auto deve trovarsi in una sede della concessionaria."
     if v.fase in ("preparazione", "pronta"):

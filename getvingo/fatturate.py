@@ -61,6 +61,9 @@ COLONNE = {
     # 24/12/2026: nel file dei nuovi «Linea» è un codice (00, 01): il testo sta in «Descr. Linea» (NORMALE, Prodotto KM0)
     "linea": ("descrlinea", "descrizionelinea", "deslinea", "linea", "lineaveicolo", "tipolinea", "lineavendita"),
     "ritirato_il": ("dataritiro", "dataentrata", "dataingresso", "dataarrivo"),
+    # 27/12/2026: giorno in cui un veicolo in arrivo dovrebbe essere in piazzale (in_arrivo.py)
+    "arrivo_previsto": ("dataprevistaarrivo", "dataarrivoprevista", "dataarrivoprevisto", "arrivoprevisto",
+                        "dataprevistaconsegna", "dataconsegnaprevista", "eta"),
     "fattura": ("numerofattura", "nfattura", "nrfattura", "fattura", "numerodocumento", "ndocumento", "ndoc"),
 }
 # 23/12/2026: niente anno tra gli obbligatori (il gestionale non ha l'anno modello: si prende dalla data di
@@ -298,7 +301,9 @@ def viaggiante(r):
     colonna Status, nel file dei nuovi un veicolo senza ubicazione è ancora in viaggio dal costruttore."""
     stato = _chiave(r.get("status"))
     if stato:
-        return "viagg" in stato or "transit" in stato or "inarrivo" in stato
+        from . import in_arrivo  # 27/12/2026: "assegnato" = dalla casa madre al dealer, non ancora arrivato (Beta)
+        return ("viagg" in stato or "transit" in stato or "inarrivo" in stato
+                or ("assegnat" in stato and in_arrivo.accesa()))
     return r.get("_file") == "nuovi" and not (r.get("sede") or "").strip()
 
 
@@ -407,6 +412,7 @@ def prepara(righe, sedi, scelte=None):
     non entrano mai), "scegli" (nuovo, ubicazione da scegliere), "gia" (già in Getvingo:
     resta com'è, 23/12/2026 scelta dell'utente), "salta" (con il motivo).
     scelte = {chiave_ubicazione: sede_id} decise nell'anteprima per le ubicazioni che Getvingo non riconosce."""
+    from . import in_arrivo
     scelte = scelte or {}
     per_id = {s.id: s for s in sedi}
     viste, uscita = set(), []
@@ -501,6 +507,10 @@ def prepara(righe, sedi, scelte=None):
             voce["esito"] = "entra"
             if viaggiante(r):
                 voce["attesa"] = "arrivo"
+                if in_arrivo.accesa():  # sede e giorno previsti, se il file li ha
+                    sede, giorno = in_arrivo.dal_file(r, sedi)
+                    voce["sede"], voce["sede_id"] = (sede.nome, sede.id) if sede else ("", None)
+                    voce["arrivo_previsto"] = giorno.isoformat() if giorno else ""
                 continue
             # 24/12/2026, richiesta dell'utente: ogni veicolo importato per la prima volta entra subito in stock
             # nella sua sede con la posizione da aggiornare, che l'ubicazione del file sia l'indirizzo di un piazzale,
@@ -545,7 +555,8 @@ def non_nel_file(righe):
         return []
     fuori = (Veicolo.query.filter(Veicolo.stato != "consegnato", Veicolo.condizione.in_(sorted(condizioni)))
              .order_by(Veicolo.marca, Veicolo.modello).all())
-    return [v for v in fuori if v.vin not in vins]
+    from . import in_arrivo  # 27/12/2026: chi deve ancora arrivare non è "consegnato": si verifica nella sua lista
+    return [v for v in fuori if v.vin not in vins and not in_arrivo.atteso(v)]
 
 
 def _dati(r, esistente, condizione_base):
@@ -799,6 +810,7 @@ def applica(righe, sedi, utente, scelte=None, consegne=None, scelti=None):
         v.immatricolata_il = date.fromisoformat(imm) if imm else None
         v.stato, v.consegnato_at, v.sede_id, v.attesa = "in_sede", None, voce["sede_id"], voce["attesa"]
         v.posizione_da_aggiornare = bool(voce.get("diretto"))
+        v.arrivo_previsto_il = data_di(voce.get("arrivo_previsto"))
         # 24/12/2026, richiesta dell'utente: in stock dal giorno del ritiro scritto nel file (colonna Data Ritiro)
         dal = voce.get("in_stock_dal")
         v.creato_at = datetime.combine(date.fromisoformat(dal), datetime.min.time()).replace(hour=12) if dal else adesso()

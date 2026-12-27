@@ -23,7 +23,7 @@
 
 {# dove andrà il veicolo: in stock subito (indirizzo di un piazzale), da localizzare, in arrivo, sede da scegliere #}
 {% macro destinazione(v) %}
-  {% if v.attesa == 'arrivo' %}<span class="fatt-dest in_viaggio"><span class="pillola-stato"><i aria-hidden="true"></i>In arrivo dal costruttore</span></span>
+  {% if v.attesa == 'arrivo' %}<span class="fatt-dest in_viaggio"><span class="pillola-stato"><i aria-hidden="true"></i>In arrivo{{ '' if beta() else ' dal costruttore' }}</span>{% if v.sede or v.arrivo_previsto %}<small>{{ [v.sede, 'il ' ~ v.arrivo_previsto[8:10] ~ '/' ~ v.arrivo_previsto[5:7] if v.arrivo_previsto else '']|select|join(' · ') }}</small>{% endif %}</span>
   {% elif v.esito == 'scegli' %}<span class="fatt-dest"><a class="badge predisposto" href="#fatt-scegli" data-apri-scegli>Scegli la sede</a><small>{{ '«' ~ v.ubicazione ~ '»' if v.ubicazione else 'senza ubicazione' }}</small></span>
   {% elif v.diretto %}<span class="fatt-dest in_sede"><span class="pillola-stato"><i aria-hidden="true"></i>In stock · {{ v.sede }}</span>{{ badge_posizione_da_aggiornare() }}{% if v.in_stock_dal %}<small>dal {{ v.in_stock_dal[8:10] }}/{{ v.in_stock_dal[5:7] }}/{{ v.in_stock_dal[:4] }}</small>{% endif %}</span>
   {% else %}<span class="fatt-dest"><span class="badge pronta">Da localizzare</span><small>{{ i('pin', 's') }} {{ v.sede }}</small></span>{% endif %}
@@ -97,7 +97,7 @@
     <h4 class="sezione-t">Dove e da quando</h4>
     <dl class="dati-righe">
       <div><dt>Dove si trova</dt><dd>
-        {% if v.attesa == 'arrivo' %}in arrivo dal costruttore<small class="fatt-dal-file">prende la sede alla prima posizione rilevata</small>
+        {% if v.attesa == 'arrivo' %}{% if v.sede %}in arrivo a {{ v.sede }}{% else %}in arrivo dal costruttore{% endif %}<small class="fatt-dal-file">prende la sede alla prima posizione rilevata</small>
         {% elif v.esito == 'scegli' %}<span class="fatt-manca">da scegliere</span>{% if v.ubicazione %}<small class="fatt-dal-file">nel file: «{{ v.ubicazione }}»</small>{% endif %}
         {% else %}{{ v.sede }}{% if v.diretto %} · {{ badge_posizione_da_aggiornare() }}{% endif %}{% if v.ubicazione and v.ubicazione|lower != v.sede|lower %}<small class="fatt-dal-file">nel file: «{{ v.ubicazione }}»</small>{% endif %}{% endif %}</dd></div>
       <div><dt>In stock dal</dt><dd>{% if v.attesa == 'arrivo' %}<span class="tenue">dalla prima posizione rilevata</span>{% elif v.in_stock_dal %}{{ v.in_stock_dal[8:10] }}/{{ v.in_stock_dal[5:7] }}/{{ v.in_stock_dal[:4] }}<small class="fatt-dal-file">data di ritiro nel file</small>{% else %}giorno dell'importazione{% endif %}</dd></div>
@@ -404,10 +404,10 @@
     <button class="btn">{{ i('indietro', 's') }} Torna all'anteprima per {{ 'questo' if rimasti == 1 else 'questi' }}</button></form>
   {% endif %}
   <div class="modulo-piede"><a class="btn" href="{{ url_for('main.carica_fatturate') }}">Carica altri file</a>
-    <a class="btn primario" href="{{ url_for('main.piazzale') }}{{ '#da-localizzare' if in_arrivo }}">Vai a Veicoli in stock</a></div>
+    <a class="btn primario" href="{{ url_for('main.piazzale') }}{{ '#da-localizzare' if in_arrivo and not beta() }}">Vai a Veicoli in stock</a></div>
 {% elif codice %}
   <div class="modulo-piede fatt-piede"><a class="btn" href="{{ url_for('main.carica_fatturate') }}">Annulla</a>
-    <button class="btn primario" data-importa>{{ i('check') }} Importa{% if da_importare %} i <span data-spunte-n>{{ da_importare|length }}</span> {{ 'veicolo' if da_importare|length == 1 else 'veicoli' }} spuntati{% endif %}</button></div>
+    <button class="btn primario" data-importa>{{ i('check') }} Importa{% if not da_importare and solo_aggiorna %} e aggiorna i veicoli in arrivo{% endif %}{% if da_importare %} i <span data-spunte-n>{{ da_importare|length }}</span> {{ 'veicolo' if da_importare|length == 1 else 'veicoli' }} spuntati{% endif %}</button></div>
 </form>
 {% else %}
   <div class="modulo-piede"><a class="btn primario" href="{{ url_for('main.carica_fatturate') }}">Carica altri file</a></div>

@@ -509,6 +509,9 @@ class Veicolo(PerOrganizzazione, db.Model):
     # Finché non ha la prima posizione (tocco, foto del telaio, QR) sta in "Da localizzare", non in stock e non conta
     # per la fee (servizi.localizza). Vuoto = veicolo normale.
     attesa = db.Column(db.String(12), default="")
+    # 27/12/2026: veicoli "In arrivo" (in_arrivo.py): giorno previsto e "non più nel file del gestionale"
+    arrivo_previsto_il = db.Column(db.Date)
+    arrivo_da_verificare = db.Column(db.Boolean, default=False)
     # 24/12/2026, richiesta dell'utente: importato dal gestionale direttamente in un piazzale perché l'ubicazione del
     # file è il suo indirizzo. È in stock lì, ma non ha ancora una posizione sua: si spegne al primo tocco, QR o foto
     # del telaio (servizi.registra_evento).
@@ -595,7 +598,7 @@ class Veicolo(PerOrganizzazione, db.Model):
         """12/12/2026, richiesta dell'utente: metri tra l'ultima posizione rilevata (GPS) e il luogo indicato, se l'auto
         è ferma e oltre FUORI_POSTO_M: è stata spostata senza DDT. None se è dove deve essere (o non si sa)."""
         s = self.sede
-        if self.stato != "in_sede" or s is None or None in (self.lat, self.lon, s.lat, s.lon):
+        if self.stato != "in_sede" or self.attesa == "arrivo" or s is None or None in (self.lat, self.lon, s.lat, s.lon):
             return None
         from .servizi import distanza_m
         d = distanza_m(self.lat, self.lon, s.lat, s.lon)
@@ -638,6 +641,12 @@ class Veicolo(PerOrganizzazione, db.Model):
         return _memo(self, "prep", _carica_preparazioni)[1]
 
     @property
+    def senza_consegna(self):
+        """27/12/2026, richiesta di Enrico: un usato è già targato e non per forza venduto, quindi non ha il percorso
+        "Consegna al cliente". Resta solo se il giorno è già stato fissato con il cliente (calendario Consegne)."""
+        return self.condizione == "usato" and self.consegna_prevista_at is None
+
+    @property
     def fase(self):
         """Fase del ciclo vista dalla concessionaria:
         consegnato · in_viaggio · lavorazione · da_ritirare · preparazione · pronta · in_sede"""
@@ -650,7 +659,7 @@ class Veicolo(PerOrganizzazione, db.Model):
         if self.preparazione_attiva:
             return "preparazione"
         prep = self.ultima_preparazione
-        if prep and prep.completata_at:
+        if prep and prep.completata_at and not self.senza_consegna:  # l'usato preparato torna disponibile in sede
             return "pronta"
         return "in_sede"
 
@@ -700,6 +709,10 @@ class Veicolo(PerOrganizzazione, db.Model):
     def stato_per(self, utente):
         """(chiave css, etichetta) dal punto di vista di chi guarda: per un fornitore
         l'auto che ha in officina è "in sede", per la concessionaria è "in lavorazione"."""
+        if self.attesa == "arrivo":
+            from . import in_arrivo
+            if in_arrivo.atteso(self):
+                return "in_viaggio", "In arrivo"
         fase = self.fase
         if utente is not None and not utente.interno and self.sede is not None \
                 and self.sede.id in utente.sedi_ids \

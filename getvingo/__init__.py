@@ -149,9 +149,11 @@ def create_app(config=None):
                 db.session.rollback()
 
 
-    from . import admin, archivio, auth, filtri, piattaforma, routes
+    from . import admin, archivio, auth, filtri, in_arrivo, piattaforma, routes
     app.register_blueprint(auth.bp)
     app.register_blueprint(routes.bp)
+    app.register_blueprint(in_arrivo.bp)
+    app.jinja_env.globals["atteso_in_arrivo"] = in_arrivo.atteso
     app.register_blueprint(admin.bp)
 
     # pagine d'errore in italiano: chi non può aprire una pagina capisce perché e torna alla sua home
