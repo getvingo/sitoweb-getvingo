@@ -2116,7 +2116,7 @@ class TestNuovoUsato(Base):
         with self.app.app_context():
             vid = Veicolo.query.one().id
         self.assertIn("badge usato", self.c.get("/stock").get_data(as_text=True))          # al posto di "In sede"
-        self.assertIn('badge usato', self.c.get(f"/veicolo/{vid}").get_data(as_text=True))  # nella carta dell'auto
+        self.assertRegex(self.c.get(f"/veicolo/{vid}").get_data(as_text=True), r"Condizione</dt>\s*<dd><b>Usato</b>")  # nella carta dell'auto
         self.parti(vid, "Carrozzeria B")
         d = self.ddt()
         self.assertIn('class="condizione usato"', self.c.get(f"/ddt/{d}").get_data(as_text=True))

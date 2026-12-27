@@ -433,7 +433,8 @@ class TestLineaRitiroMotoModelliColori(TestCaricaFatturati):
             db.session.commit()
             vid = v.id
         scheda = self.c.get(f"/veicolo/{vid}").get_data(as_text=True)
-        self.assertIn("Alimentazione · immatricolazione", scheda)
+        self.assertIn("Alimentazione</dt>", scheda)
+        self.assertIn("Immatricolazione</dt>", scheda)
         self.assertIn("12/2026", scheda)
         self.assertIn('class="carta-auto-azioni"', scheda)
         self.assertNotIn("Immatricolato il", scheda)

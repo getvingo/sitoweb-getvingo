@@ -1,6 +1,7 @@
 """14/12/2026: rifacimento Liquid Glass fase 1 (accesso, Richiedi una demo, catalogo dei componenti, Veicoli in stock)."""
 from getvingo import auth
-from getvingo.models import Prospect
+from getvingo import db
+from getvingo.models import Prospect, Veicolo
 
 from tests.test_flusso import Base
 
@@ -90,6 +91,21 @@ class TestStockTelaioSottoIlNome(Base):
         pagina = self.c.get("/stock").get_data(as_text=True)
         self.assertIn('class="vin vin-in-auto"', pagina)
         self.assertIn("…AW000123", pagina)
+
+    def test_targa_e_telaio_staccati(self):
+        """27/12/2026: nella carta la targa è un riquadro suo, non più attaccata al telaio con un punto."""
+        self.abbina()
+        with self.app.app_context():
+            v = Veicolo.query.first()
+            v.targa, v.posizione_da_aggiornare = "GH482KL", True
+            db.session.commit()
+            vid = v.id
+        pagina = self.c.get("/stock").get_data(as_text=True)
+        self.assertIn('<small class="identita-auto"><span class="targa-chip">GH482KL</span><span class="vin vin-in-auto">', pagina)
+        self.assertNotIn("GH482KL ·", pagina)
+        scheda = self.c.get(f"/veicolo/{vid}").get_data(as_text=True)
+        self.assertIn('class="auto-identita"', scheda)
+        self.assertIn('<span class="da-fare-ora">Da aggiornare</span>', scheda)
 
 
 class TestNavigazioneFase2(Base):

@@ -1,6 +1,6 @@
 {# Scheda dell'auto dal telefono (12/11/2026 sera): solo dove si trova, come trovarla in piazzale e il danno.
    Spostare, preparare, consegnare: si fa inquadrando l'adesivo sull'auto. Il resto è sul computer. #}
-{% from "_macro.html" import i, dove_scritto %}
+{% from "_macro.html" import i, segno_posizione %}
 {% from "_auto.html" import auto_breve, storico_solleciti %}
 {% set pos = v.ultima_posizione %}{% set mov = v.movimento_aperto %}
 <div class="tocco">
@@ -12,7 +12,7 @@
     <div>{% if v.stato == 'in_viaggio' and mov %}<b>In viaggio verso {{ mov.a_sede.nome }}</b><small>DDT {{ mov.ddt.sigla }}</small>
       {% elif atteso_in_arrivo(v) %}<b>Non ancora arrivato</b><small>{{ 'atteso a ' ~ v.sede.nome if v.sede else 'sede da indicare' }}{% if v.arrivo_previsto_il %} il {{ v.arrivo_previsto_il.strftime('%d/%m') }}{% endif %}</small>
       {% elif v.stato == 'consegnato' %}<b>Consegnata</b><small>{{ v.consegnato_at|data('%d/%m/%Y') }}</small>
-      {% else %}<b>{{ v.sede.nome if v.sede else 'Luogo non indicato' }}</b>{% set ds = dove_scritto(v)|trim %}{% if ds %}<small>{{ ds }}</small>{% endif %}{% if pos %}<small>posizione aggiornata {{ pos.at|da_quanto }}</small>{% endif %}{% endif %}</div>
+      {% else %}<b>{{ v.sede.nome if v.sede else 'Luogo non indicato' }}</b>{% if v.sede and v.sede.dove %}<small>{{ v.sede.dove }}</small>{% endif %}{% set segno = segno_posizione(v)|trim %}{% if segno %}<span class="dove-segno">{{ segno }}</span>{% endif %}{% if pos %}<small>posizione aggiornata {{ pos.at|da_quanto }}</small>{% endif %}{% endif %}</div>
   </div>
   {# 14/11/2026 sera: dal telefono la fase in breve, con la stessa grafica del computer (linea del tempo, attività) #}
   {% if v.stato == 'in_sede' and v.sede and v.sede.esterna and ultimo and ultimo.con_lavorazione and ultimo.arrivo_at %}

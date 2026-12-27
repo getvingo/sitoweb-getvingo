@@ -1317,6 +1317,7 @@ input[type=search]:focus, .ricerca input:focus, .trova input:focus, .y-cerca inp
 }
 /* Scheda auto da computer: se la colonna principale non ha niente (auto ferma senza DDT, lavori o preparazione) non resta un buco */
 .scheda-colonna .col-principale:not(:has(*))::before {
+  border: 1px solid var(--bordo);
   content: "Nessun DDT su questo telaio. Quando il veicolo si sposta, i suoi documenti compaiono qui.";
   display: block; padding: var(--sp-5, 20px); border-radius: var(--ios-r-carta); background: var(--ios-superficie);
   color: var(--ios-testo-2); font-size: var(--ios-t-sotto); line-height: 1.5; }
@@ -1652,7 +1653,6 @@ dialog.cs-foglio-account .foglio-testa p { margin: var(--sp-1) 0 0; }
 .stock-elenco .tabella-stock thead th:first-child { padding-left: calc(var(--sp-4) + 4px) !important; border-top-left-radius: var(--ios-r-comando); }
 .stock-elenco .tabella-stock thead th:last-child { text-align: center; padding-right: var(--sp-4) !important; border-top-right-radius: var(--ios-r-comando); }
 .stock-elenco .tabella-stock .riga-stock > td { padding-left: var(--sp-4) !important; padding-right: var(--sp-4) !important; }
-.stock-elenco .tabella-stock .riga-stock > td.cella-mappa { padding-right: var(--sp-4) !important; text-align: center; }
 .stock-elenco .tabella-stock .riga-gruppo th { padding: var(--sp-5) var(--sp-4) var(--sp-2) !important; }
 .stock-elenco .tabella-stock .c-da { width: 104px; }
 .stock-elenco .tabella-stock .c-mappa { width: 72px; }
@@ -1685,7 +1685,7 @@ dialog.cs-foglio-account .foglio-testa p { margin: var(--sp-1) 0 0; }
 .auto-in-riga { gap: var(--sp-3); }
 .auto-in-riga .logo-marca { flex: none; }
 .auto-in-riga b { font-size: var(--ios-t-sotto); font-weight: 600; color: var(--testo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.auto-in-riga small.etichette-auto { display: flex !important; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+.auto-in-riga small.etichette-auto { display: flex !important; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); margin-top: 4px; }
 .auto-in-riga .vin { color: var(--testo-2); font-size: var(--ios-t-didascalia); }
 @media (min-width: 1024px) {
   .y-scorre:has(> .y-elenco) { overflow-x: visible; }
@@ -2779,7 +2779,7 @@ main.pannello-app :is(.scelta, [aria-selected="true"]):is(.voce, .trk-carta, .ri
   .stock-layout .stock-elenco .riga-stock > td { display: block; padding: 0 !important; border: 0 !important; background: none !important; min-width: 0; }
   .stock-layout .stock-elenco .riga-stock > td.cella-telaio { display: none; }
   .stock-layout .stock-elenco .riga-stock > td.cella-auto { grid-area: auto; }
-  .stock-layout .stock-elenco .riga-stock > td.cella-mappa { grid-area: mappa; }
+  .stock-layout .stock-elenco .riga-stock > td.cella-mappa { grid-area: mappa; width: auto; text-align: right; }
   .stock-layout .stock-elenco .riga-stock > td.cella-stato { grid-area: stato; }
   .stock-layout .stock-elenco .riga-stock > td.cella-da { grid-area: da; font-size: var(--ios-t-didascalia); color: var(--ios-testo-2); text-align: right; }
   .stock-layout .stock-elenco .vin-in-auto { display: inline; font-size: var(--ios-t-didascalia); color: var(--ios-testo-2); white-space: nowrap; }
@@ -3015,7 +3015,6 @@ dialog.fatt-foglio[open] { display: flex; flex-direction: column; }
 :where([data-tema="scuro"]) .badge.km0 { color: var(--notte, #000); }
 .carta-auto .badge.km0 { background: #fff; color: var(--st-pronta, #0A8F5A); }
 .condizione.km0 { color: var(--st-pronta, #0A8F5A); border-color: transparent; background: var(--st-pronta-tenue, rgba(10,143,90,.12)); }
-.anagrafica-dati .badge.km0 { background: color-mix(in srgb, var(--st-pronta, #0A8F5A) 14%, transparent); color: var(--st-pronta, #0A8F5A); }
 .interruttore-riga { display: flex; align-items: center; gap: var(--sp-3); min-height: 44px; cursor: pointer; }
 .interruttore-riga[hidden] { display: none; }
 .fatt-nuovo-modello { display: inline-flex; align-items: center; gap: 4px; padding: 0 var(--sp-2); border-radius: var(--ios-r-pillola);
@@ -3103,30 +3102,42 @@ a.badge[data-apri-scegli] { text-decoration: none; cursor: pointer; }
   .fatt-sedi > summary { flex-wrap: nowrap; align-items: flex-start; }
 }
 
-/* 24/12/2026, richiesta dell'utente: dati della scheda del veicolo più ariosi (3 colonne su due righe invece di 6
-   strette), adesivo su una riga, "Stampa l'adesivo" in alto accanto a "Modifica dati" */
-.anagrafica-dati { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; padding: var(--sp-2) var(--sp-6) var(--sp-4); }
-.anagrafica-dati > div { padding: var(--sp-3) var(--sp-5) !important; border-left: 1px solid var(--bordo); gap: var(--sp-1); }
-.anagrafica-dati > div:nth-child(3n+1) { border-left: 0; padding-left: 0 !important; }
-.anagrafica-dati > div:nth-child(n+4) { border-top: 1px solid var(--bordo); }
-.anagrafica-dati dd { flex-wrap: wrap; row-gap: 2px; }
-.anagrafica-dati .dato-due span + span::before { content: "·"; margin-right: 6px; color: var(--ios-testo-2); font-weight: 400; }
-.anagrafica-dati .dato-adesivo { flex-wrap: nowrap; }
-.anagrafica-dati .codice-adesivo { font-family: var(--mono); font-size: var(--ios-t-sotto); white-space: nowrap; }
-.anagrafica-dati .badge-adesivo { padding: 0 var(--sp-2); border-radius: var(--ios-r-pillola); background: var(--ios-riempimento-3);
-  color: var(--ios-testo-2); font-size: var(--ios-t-didascalia); font-weight: 600; line-height: 20px; white-space: nowrap; }
+/* Scheda del veicolo, dati da leggere (27/12/2026): celle tutte uguali su tre colonne, icona a sinistra, etichetta e
+   valore dallo stesso bordo. Le usano "Dati del veicolo" e "Dove si trova" */
+.anagrafica-dati { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-5) var(--sp-3); margin: 0; padding: var(--sp-4) 0 var(--sp-5); }  /* icone in colonna con quelle di "Cosa fare" */
+.anagrafica-dati > div { position: relative; min-width: 0; min-height: 40px; padding: 0 var(--sp-3) 0 calc(var(--sp-4) + 52px); }
+.anagrafica-dati .dato-icona { position: absolute; left: var(--sp-4); top: 0; display: grid; place-items: center; width: 40px; height: 40px;
+  border: 1px solid var(--bordo); border-radius: var(--ios-r-comando); background: var(--carta); color: var(--segnale); }
+.anagrafica-dati dt { font-size: var(--ios-t-nota); font-weight: 400; line-height: 18px; color: var(--ios-testo-2); }
+.anagrafica-dati dd { margin: 2px 0 0; font-size: var(--ios-t-sotto); line-height: 20px; color: var(--ios-testo); overflow-wrap: anywhere; }
+.anagrafica-dati dd b { font-weight: 600; }
+.anagrafica-dati dd small { display: block; margin-top: 2px; font-size: var(--ios-t-nota); line-height: 18px; color: var(--ios-testo-2); }
+.anagrafica-dati dd .da-fare-ora { color: var(--arancio-testo, #9A5B00); }
+/* targa e telaio sotto il nome: si leggono per primi */
+.auto-identita { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-4); margin-top: var(--sp-2); }
+.carta-auto-nome .auto-identita .targa-chip { color: var(--testo); font-size: var(--ios-t-sotto); line-height: 24px; padding: 0 var(--sp-2); }
+.auto-identita .auto-telaio { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.auto-identita .vin { color: var(--ios-testo-2); font-size: var(--ios-t-sotto); }
+.auto-identita .vin b { color: var(--ios-testo); font-size: inherit; letter-spacing: inherit; }
+.auto-identita .trk-copia { margin: calc(-1 * var(--sp-2)) 0; }
+.dove-auto .dove-segno { display: block; margin-top: var(--sp-2); }
+/* mappa nella scheda: una carta come le note accanto. Senza documenti a sinistra la mappa prende quel posto */
+.scheda-mappa > h2 { display: flex; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-3); font-size: var(--ios-t-corpo); font-weight: 600; line-height: 24px; }
+.scheda-mappa .portami { margin-top: var(--sp-3); }
+.scheda-colonna .col-sotto > * { margin: 0 0 var(--sp-3); }
+@media (min-width: 1100px) {
+  .scheda-colonna:has(.scheda-mappa):not(:has(> .col-principale > *)) .col-sotto { display: contents; }
+  .scheda-colonna:has(.scheda-mappa):not(:has(> .col-principale > *)) .col-sotto > * { grid-column: 3; margin: 0; }
+  .scheda-colonna:has(.scheda-mappa):not(:has(> .col-principale > *)) .col-sotto > .scheda-mappa { grid-column: 1 / span 2; grid-row: 1 / span 2; }
+  .scheda-colonna:has(.scheda-mappa):not(:has(> .col-principale > *)) > .col-principale { grid-column: 1 / -1; grid-row: 4; }
+  .scheda-colonna:has(.scheda-mappa):not(:has(> .col-principale > *)) .scheda-mappa #mappa { height: 400px; }
+}
 .carta-auto-azioni { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); }
 .carta-auto-azioni .btn { white-space: nowrap; }
 @media (max-width: 759px) {
-  .anagrafica-dati { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: var(--sp-2) var(--sp-5) var(--sp-4); }
-  .anagrafica-dati > div { border-left: 1px solid var(--bordo); padding: var(--sp-3) 0 var(--sp-3) var(--sp-4) !important; }
-  .anagrafica > .dati-titolo { padding-inline: var(--sp-5); }
-  /* il telaio (17 caratteri) prende tutta la riga, gli altri dati vanno a coppie */
-  .anagrafica-dati > div.dato-telaio { grid-column: 1 / -1; }
-  .anagrafica-dati > div:nth-child(3n+1) { border-left: 1px solid var(--bordo); padding-left: var(--sp-4) !important; }
-  .anagrafica-dati > div.dato-telaio, .anagrafica-dati > div:nth-child(2n) { border-left: 0; padding-left: 0 !important; }
-  .anagrafica-dati > div:nth-child(n+2) { border-top: 1px solid var(--bordo); }
-  .anagrafica-dati .dato-adesivo { flex-wrap: wrap; }
+  .anagrafica-dati { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .anagrafica-dati > div { padding: 0 0 0 calc(var(--sp-4) + 40px); }
+  .anagrafica-dati .dato-icona { width: 32px; height: 32px; }
   .carta-auto-azioni { justify-content: flex-start; }
 }
 
@@ -3481,22 +3492,9 @@ a.fatt-num.arancio span { color: var(--arancio-testo); }
 /* ============ 22. 27/12/2026, controllo degli allineamenti (richiesta di Enrico) ============ */
 /* un filo solo: chi ha già il bordo da 1 px non prende anche l'ombra-filo */
 main.pannello-app :is(.metodo, .documento, .cal-giorno, .analisi-eroe) { box-shadow: none; }
-/* intestazione del veicolo: tutti i dati con lo stesso testo, sulla stessa linea e dallo stesso bordo sinistro */
-.anagrafica-dati dd, .anagrafica-dati .dato-telaio dd, .anagrafica-dati :is(.targa, .codice-adesivo, .km-auto) { font-size: var(--ios-t-sotto); }
-.anagrafica-dati dd { min-height: 28px; align-items: center; line-height: 20px; column-gap: var(--sp-2); }
-.anagrafica-dati dt { line-height: 18px; }
-.anagrafica-dati dd :is(.targa, .km-auto, .badge, .vin) { margin: 0; }
-.anagrafica-dati .km-auto { display: inline; font-weight: 600; color: var(--ios-testo); }
-.anagrafica-dati dd .tenue { font-weight: 400; }
-.anagrafica-dati .dato-due span + span::before { margin-right: var(--sp-2); }
 @media (min-width: 1024px) {
   .scheda-auto-testa { display: grid; gap: var(--sp-4); margin-bottom: var(--sp-4); }
   .scheda-auto-testa > * { margin: 0 !important; }
-  .scheda-auto-testa .info-striscia { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; align-items: start; padding: var(--sp-4) var(--sp-6); }
-  .scheda-auto-testa .info-striscia > .dati-titolo { grid-column: 1 / -1; margin-bottom: var(--sp-2); }
-  .scheda-auto-testa .info-striscia > div { align-items: flex-start; gap: var(--sp-2); padding-right: var(--sp-5); line-height: 20px; }
-  .scheda-auto-testa .info-striscia > div ~ div { padding-left: var(--sp-5); }
-  .scheda-auto-testa .info-striscia .icona { flex: none; margin: 2px 0 0; }
   .scheda-colonna :is(.col-principale, .col-sotto) > :is(.consegna, :first-child) { margin-top: 0 !important; }
 }
 /* ingressi e uscite del piazzale: chiusa, si apre con il pulsante */

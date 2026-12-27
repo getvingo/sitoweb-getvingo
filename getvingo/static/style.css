@@ -1713,6 +1713,7 @@ input.campo-errore { border-color: var(--errore) !important; box-shadow: 0 0 0 3
 .note-interne { margin-bottom: 16px; }
 .note-interne > summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
 .note-interne > summary::-webkit-details-marker { display: none; }
+.note-interne > summary .tenue { font-weight: 400; }
 .note-interne[open] > summary { margin-bottom: 12px; }
 .note-riassunto { width: 100%; font-weight: 600; color: var(--segnale); font-size: var(--ios-t-sotto); }
 .note-interne textarea { width: 100%; }
@@ -2567,11 +2568,7 @@ body.con-trova .nav-basso, body.con-trova .testata { display: none; }
 .tabella-danni .c-auto { width: 27%; } .tabella-danni .c-danno { width: 25%; } .tabella-danni .c-dove { width: 25%; }
 .tabella-danni .c-stato { width: 16%; } .tabella-danni .c-azione { width: 7%; }
 /* ---- Scheda auto compatta (13/11/2026 notte) ---- */
-.info-striscia { display: flex; flex-wrap: wrap; gap: 6px 24px; align-items: center; background: var(--carta); border: 1px solid var(--bordo);
-  border-radius: var(--r); padding: 12px 16px; margin: 12px 0 0; font-size: var(--ios-t-sotto); color: var(--testo-2); }
-.info-striscia > div { display: flex; align-items: center; gap: 7px; min-width: 0; }
-.info-striscia .icona { color: var(--segnale); }
-.info-striscia b { color: var(--testo); }
+.info-striscia { background: var(--carta); border: 1px solid var(--bordo); border-radius: var(--ios-r-carta); margin: 12px 0 0; }
 .blocco-fase { background: var(--carta); border: 1px solid var(--bordo); border-radius: var(--r);
   padding: 12px 16px; margin: 0 0 12px; display: grid; gap: 8px; }
 .blocco-fase.lavoro-corso, .blocco-fase.prep-tempo { --fase: var(--in-tempo); }
@@ -2614,7 +2611,7 @@ a.auto-breve-link::after { content: "Dati ›"; position: absolute; right: 12px;
 .targa-chip { display: inline-block; font-family: var(--mono); font-weight: 600; font-size: var(--ios-t-nota); letter-spacing: .05em; line-height: 20px;
   padding: 0 7px; border-radius: var(--ios-r-xs); background: var(--superficie); border: 1px solid var(--bordo-forte); color: var(--testo); white-space: nowrap; }
 .cella-telaio .targa-chip { margin-bottom: 3px; }
-.cella-auto small .targa-chip { font-size: var(--ios-t-didascalia); line-height: 17px; padding: 0 5px; margin-right: 4px; }
+.cella-auto small .targa-chip { font-size: var(--ios-t-didascalia); line-height: 18px; padding: 0 6px; }
 /* ---- Panoramica a righe (14/11/2026): numeri a pillole, avviso danni in una riga, "Da fare" come le altre tabelle ---- */
 .numeri-riga { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 16px; }
 .numero-voce { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px 0 6px; border-radius: var(--r-pillola);
@@ -2732,6 +2729,7 @@ details.filtri-stock > summary .icona { color: var(--segnale); }
 .tabella-stock .c-auto { width: 31%; } .tabella-stock .c-telaio { width: 12%; } .tabella-stock .c-stato { width: 42%; } .tabella-stock .c-da { width: 9%; }
 .stato-in-linea { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .stato-in-linea .badge { margin: 0; }
+.tabella-stock .stato-in-linea a.badge { padding: 2px 10px; line-height: 18px; }
 .tabella-stock .cella-stato small { font-weight: 600; }
 .riga-stock:not(.in_sede) .cella-stato small:not(.testo-ritardo) { color: color-mix(in srgb, var(--fase) 75%, var(--testo)); }
 .cella-auto small { margin-top: 4px; }
@@ -2850,13 +2848,11 @@ details.filtri-stock:has(.filtri-n) > summary { border-color: var(--segnale); }
 /* ---- Scheda auto da computer (14/11/2026 sera): due colonne, niente doppioni, grafica della lavorazione ---- */
 /* lo stato di dettaglio nella carta ripeteva quello del riquadro sotto (giorni, passo, consegna): qui basta lo stato */
 .solo-computer .scheda-auto-testa .carta-auto-stato .dettaglio-stato { display: none; }
-/* con la lavorazione aperta "arrivata il … con DDT" lo dice la linea del tempo */
-.solo-computer:has(.blocco-lavoro) .info-striscia > div:nth-of-type(2) { display: none; }
 @media (min-width: 1100px) {
-  .scheda-colonna { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 0 24px; align-items: start; }
+  .scheda-colonna { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); align-items: start; }  /* le stesse tre colonne delle azioni sopra */
+  .scheda-colonna .col-principale { grid-column: span 2; }
   .scheda-colonna .col-sotto { position: sticky; top: 16px; }
-  .col-sotto > h2:first-of-type { margin-top: 0; }
-  .col-sotto #mappa { height: 240px; }
+  .col-sotto #mappa { height: 260px; }
   .col-sotto .ddt-mini { display: block; width: auto; margin-right: 0; }
   .col-sotto .btn-danno { min-height: var(--alt-normale); }
   .col-principale > :last-child { margin-bottom: 0; }
@@ -2911,24 +2907,13 @@ details.filtri-stock:has(.filtri-n) > summary { border-color: var(--segnale); }
 /* 27/12/2026, richiesta di Enrico: i dati (solo da leggere) su fondo grigio, le azioni su carte bianche */
 :is(.carta-auto.anagrafica, .scheda-auto-testa .info-striscia) { background: var(--ios-riempimento-3); }
 .dati-titolo { margin: 0; font-size: var(--ios-t-corpo); font-weight: 600; line-height: 24px; }
-.anagrafica > .dati-titolo { padding: var(--sp-4) var(--sp-6) 0; }
-.anagrafica .carta-auto-testa { background: var(--carta); padding: 24px 24px; gap: 20px; align-items: center; border-bottom: 1px solid var(--bordo); }
+:is(.anagrafica, .info-striscia) > .dati-titolo { padding: var(--sp-4) var(--sp-4) 0; }
+.anagrafica .carta-auto-testa { background: var(--carta); padding: var(--sp-5) var(--sp-4); gap: 20px; align-items: center; border-bottom: 1px solid var(--bordo); }
 .anagrafica .logo-marca { width: 72px; height: 72px; border-radius: var(--ios-r-carta); background: #fff; border: 1px solid var(--bordo); }
 .anagrafica .logo-marca img { width: 54px; height: 54px; }
+.anagrafica .carta-auto-nome { flex: 1 1 200px; }
 .anagrafica .carta-auto-nome b { font-size: var(--ios-t-1); letter-spacing: -.01em; }
 .anagrafica .carta-auto-stato { margin-left: auto; align-self: center; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
-.anagrafica-dati { margin: 0; padding: 16px 24px 20px; display: grid; grid-template-columns: 1.6fr repeat(5, minmax(0, 1fr)); gap: 12px 20px; }
-.anagrafica-dati > div { min-width: 0; display: grid; gap: 4px; align-content: start; }
-.anagrafica-dati > div + div { border-left: 1px solid var(--bordo); padding-left: 20px; }
-.anagrafica-dati dt { font-size: var(--ios-t-didascalia); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--testo-2); }
-.anagrafica-dati dd { margin: 0; font-size: var(--ios-t-sotto); font-weight: 600; display: flex; align-items: center; gap: 6px; min-width: 0; }
-.anagrafica-dati dd .icona { color: var(--segnale); flex: none; }
-.anagrafica-dati .dato-telaio dd { font-size: var(--ios-t-corpo); }
-.anagrafica-dati .dato-telaio .vin b { color: var(--segnale); }
-.anagrafica-dati .targa { background: #fff; color: #111; border: 1px solid #111; border-radius: var(--ios-r-xs); padding: 1px 8px; font-family: var(--mono); font-size: var(--ios-t-sotto); }
-.anagrafica-dati .badge { margin: 0; }
-@media (max-width: 1240px) { .anagrafica-dati { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .anagrafica-dati > div:nth-child(3n+1) { border-left: 0; padding-left: 0; } }
 /* preparazione con la stessa grafica della lavorazione */
 .blocco-prep { gap: 16px; }
 .blocco-prep .pillola-stato.in-attesa { --c: var(--danno); background: var(--danno-tenue); color: var(--danno-scuro); }
@@ -3095,7 +3080,8 @@ details.filtri-stock:has(.filtri-n) > summary { border-color: var(--segnale); }
 .anagrafica .testa-impronta .impronta { width: 72px; height: 72px; border-radius: var(--ios-r-carta); border: 1px solid var(--bordo); }
 .dati-testa .testa-impronta { margin-left: auto; }
 .dati-testa .testa-impronta .impronta { width: 56px; height: 56px; border-radius: var(--r-s); }
-@media (max-width: 480px) { .anagrafica .carta-auto-testa .testa-impronta { position: absolute; top: 22px; right: 24px; } }
+@media (max-width: 480px) { .anagrafica .carta-auto-stato { margin-left: 0; align-items: flex-start; }
+  .anagrafica .carta-auto-testa .testa-impronta { position: absolute; top: 22px; right: 24px; } }
 .dati-testa:has(.testa-impronta) { grid-template-columns: 56px 1fr auto; }
 
 /* Catalogo delle vetture (Gestione, 15/11/2026) */
@@ -3822,13 +3808,15 @@ input[name=codice]:not([type=checkbox]), .na-vin input:not([type=checkbox]) { fo
 @keyframes na-km-lampo { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .na-km.lampeggia { animation: none; } }
 .carta-auto .badge.importato { background: #fff; color: #1F4AA8; }
-.anagrafica-dati .badge.importato { background: #E6EDFA; color: #1F4AA8; }
 :where([data-tema="scuro"]) .badge.importato { background: #9DB7F0; color: var(--notte); }
 .condizione.importato { color: #1F4AA8; border-color: transparent; background: #E6EDFA; }
 .km-auto { display: block; white-space: nowrap; margin-top: 4px; font-size: var(--ios-t-nota); font-weight: 600; color: var(--testo-2); }
 .km-breve { width: 110px; min-height: 36px; padding: 4px 12px; border: 1px solid var(--bordo-forte); border-radius: var(--r-s); font: inherit; }
 /* etichette sotto il nome nella lista: su più righe, mai tagliate ("Comme…"); Commerciale come le altre pillole */
-.cella-auto small.etichette-auto { display: flex; flex-wrap: wrap; gap: 4px; white-space: normal; overflow: visible; margin-top: 3px; }
+.cella-auto small:is(.etichette-auto, .identita-auto) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); white-space: normal; overflow: visible; margin-top: var(--sp-2); }
+.cella-auto .sotto-nome { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); margin-top: var(--sp-1); }
+.cella-auto .sotto-nome > small:is(.etichette-auto, .identita-auto) { margin: 0; }
+.cella-auto small.identita-auto { column-gap: var(--sp-4); }
 .etichette-auto .badge { font-size: var(--ios-t-didascalia); padding: 1px 7px; line-height: 16px; }
 .etichette-auto .badge .icona { width: 12px; height: 12px; }
 .etichette-auto .badge-comm { margin-left: 0; border-radius: var(--r-pillola); padding: 1px 7px; line-height: 16px; vertical-align: 0; }

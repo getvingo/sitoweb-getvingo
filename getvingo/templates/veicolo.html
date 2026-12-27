@@ -343,7 +343,7 @@
 <div class="col-sotto">
 
 {% if g.utente.interno %}
-<details class="scheda note-interne" id="note-interne" {{ 'open' if v.cliente_nome or v.venditore_id or v.note_interne or v.venduta_il }}>
+<details class="scheda note-interne" id="note-interne" {{ 'open' if v.cliente_nome or v.venditore_id or v.note_interne or v.venduta_il or (not storico and g.utente.puo('note_interne')) }}>
   <summary>{{ i('matita', 's') }} Note interne <span class="tenue piccolo">Solo per la concessionaria, non vanno sul DDT</span>
     {% set parti_nota = [v.cliente_nome or '', ('venditore ' ~ v.venditore.nome) if v.venditore else '', ('venduta il ' ~ v.venduta_il.strftime('%d/%m/%Y')) if v.venduta_il else '']|select|list %}
     {% if parti_nota %}<span class="note-riassunto">{{ parti_nota|join(' · ') }}</span>{% endif %}</summary>
@@ -366,9 +366,11 @@
 {% endif %}
 
 {% if v.lat is not none and v.stato != 'consegnato' %}
+<section class="scheda scheda-mappa">
 <h2>{{ i('pin') }} Sulla mappa</h2>
 <div id="mappa" data-lat="{{ v.lat }}" data-lon="{{ v.lon }}"></div>
 {% if v.sede and v.sede.esterna and v.stato == 'in_sede' and not stai_qui(v) %}<a class="btn pieno portami" href="https://www.google.com/maps/dir/?api=1&destination={{ v.lat }},{{ v.lon }}" target="_blank" rel="noopener" data-portami data-trova="{{ url_for('main.trova', veicolo_id=v.id) if funzione('trova_auto') else '' }}" data-lat="{{ v.lat }}" data-lon="{{ v.lon }}">{{ i('pin') }} <span>Portami qui <span class="tenue piccolo portami-dove">Navigazione verso {{ v.sede.nome }}</span></span></a>{% endif %}
+</section>
 {% endif %}
 
 
