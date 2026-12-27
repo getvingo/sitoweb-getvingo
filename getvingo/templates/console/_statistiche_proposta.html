@@ -136,4 +136,4 @@
   {% else %}<p class="tenue">Ancora nessun dealer cliente di questa dimensione: il confronto comparirà con i primi.</p>{% endif %}
 </section>
 
-<p class="tenue piccolo tr-ipotesi spiega">Come sono calcolati: le volte al mese vengono dai numeri del dealer{{ ' (dove manca un numero, un valore proposto segnato "stima")' if st.proposti }}, 21 giorni lavorativi al mese; i minuti di oggi e con Getvingo sono scritti sotto ogni attività; {{ st.dati.costo_ora|round|int }} € per un'ora di lavoro. Il primo anno conta l'avvio e gli adesivi iniziali. Sono stime prudenti, non un impegno.</p>
+<p class="tenue piccolo tr-ipotesi spiega">Stime prudenti, non un impegno: volte al mese × minuti risparmiati × {{ st.dati.costo_ora|round|int }} € l'ora{{ ' (i numeri mancanti sono stimati)' if st.proposti }}. Il primo anno comprende avvio e adesivi.</p>

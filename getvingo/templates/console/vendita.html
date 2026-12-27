@@ -91,7 +91,7 @@
 <div class="cs-due">
   <section class="scheda">
     <h2>Demo con i suoi dati</h2>
-    <p class="tenue spiega">In un minuto nasce un portale di prova con il nome di <b>{{ p.nome }}</b>, le sue sedi{% if p.sedi_nomi %} ({{ p.sedi_nomi.splitlines()|select|join(', ') }}){% endif %} e veicoli dei suoi marchi{% if p.marchi %} ({{ p.marchi }}){% endif %}{{ ', quasi tutti usati' if p.tipo_cliente == 'rivenditore' }}, in ogni stato: in sede, in viaggio con il DDT, dal partner, in preparazione, pronti per la consegna.</p>
+    <p class="tenue spiega">Crea un portale di prova per <b>{{ p.nome }}</b>, con le sue sedi e veicoli{% if p.marchi %} {{ p.marchi }}{% endif %} in ogni stato.</p>
     <form method="post" data-una-volta><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="demo">
       <button class="btn {{ '' if demo else 'primario' }} pieno">{{ i('brilla', 's') }} {{ 'Crea una nuova demo' if demo else 'Crea la demo adesso' }}</button></form>
   </section>
@@ -133,7 +133,7 @@
       <div class="cs-num"><span class="cs-num-e">Canone Getvingo</span><b class="cs-num-v" data-r="canone">{{ val.canone }} €</b><small class="cs-num-n">al mese · pacchetto scelto sotto</small></div>
       <div class="cs-num verde"><span class="cs-num-e">Gli resta in tasca</span><b class="cs-num-v" data-r="netto">{{ val.netto }} €</b><small class="cs-num-n">al mese · <span data-r="volte">{{ val.volte or '—' }}</span>× il canone</small></div>
     </div>
-    <p class="tenue piccolo spiega">Stima: DDT compilati a mano evitati + ricerche in piazzale evitate (21 giorni lavorativi al mese). Non conta il valore di sapere sempre a che punto sono i partner e le preparazioni, né gli errori sui documenti.</p>
+    <p class="tenue piccolo spiega">DDT a mano e ricerche in piazzale evitati, su 21 giorni lavorativi al mese.</p>
   </section>
 </div>
 

@@ -29,7 +29,7 @@
   {% if raccolta %}
   <div class="raccolta-nfc attiva" id="raccolta">
     <span class="tondo">{{ i('nfc') }}</span>
-    <div><b>Inquadra o tocca l'adesivo di ogni auto</b>
+    <div><b>Inquadra l'adesivo di ogni auto</b>
       <span>Ogni auto riconosciuta si aggiunge qui. <a href="{{ url_for('main.riconosci') }}">Inquadra il veicolo ›</a> <span id="nfc-stato"></span></span></div>
     <button type="submit" class="btn piccolo" formaction="{{ url_for('main.ddt_multiplo_raccolta') }}" formnovalidate data-senza-firma name="azione" value="ferma">Fine</button>
   </div>

@@ -4,7 +4,7 @@
 {% block contenuto %}
 {# Correzione una tantum: le auto già presenti con le stesse regole del salvataggio (uniforma.py) #}
 <div class="titolo-pagina"><div>{{ indietro(url_for('admin.indice'), 'Gestione') }}<h1>Uniforma i dati delle auto</h1>
-  <p class="descrizione-pagina">Marca, modello, versione e colore delle auto già presenti, corretti con le stesse regole usate quando si salva un'auto. Controlla l'elenco: si applica solo con il pulsante in fondo.</p></div></div>
+  <p class="descrizione-pagina">Corregge marca, modello, versione e colore già scritti. Niente cambia finché non premi il pulsante in fondo.</p></div></div>
 {{ nav_operativita('uniforma') }}
 {% if elenco %}
 <p><b>{{ elenco|length }} {{ 'correzione' if elenco|length == 1 else 'correzioni' }}</b> su {{ elenco|map(attribute='0')|unique|list|length }} auto.</p>

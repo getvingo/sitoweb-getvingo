@@ -15,7 +15,7 @@
 {% endmacro %}
 {% block contenuto %}
 <div class="titolo-pagina"><div>{{ indietro(url_for('admin.indice'), 'Gestione') }}<h1>{{ titolo }}</h1>
-  <p class="descrizione-pagina">{{ descrizione }} L'indirizzo si verifica sulla mappa: dice sempre dov'è il luogo e serve a chiudere i DDT all'arrivo.</p></div></div>
+  <p class="descrizione-pagina">{{ descrizione }} La posizione sulla mappa serve a confermare gli arrivi.</p></div></div>
 {{ nav_operativita(('esterne' if gruppo == 'esterne' else 'sedi')) }}
 
 

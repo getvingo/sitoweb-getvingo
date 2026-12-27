@@ -1,5 +1,6 @@
 """Logica dei movimenti e dei DDT, condivisa tra scheda veicolo, pagina DDT e fornitori."""
 from collections import Counter
+import re
 import base64
 import binascii
 import math
@@ -10,7 +11,7 @@ from sqlalchemy import func, or_
 
 from flask import g
 
-from .models import (Azienda, Azione, Danno, DannoFoto, Ddt, DdtRevisione, Evento, GiornoChiuso, Movimento, Organizzazione,
+from .models import (Azienda, Azione, Danno, DannoFoto, Ddt, DdtRevisione, Evento, GiornoChiuso, Movimento, Organizzazione, TrasferimentoDealer,
                      Preparazione, PreparazioneFase, Sede, Sollecito, Tag, Utente, Veicolo, Vettore, adesso, db)
 
 PREFISSO_FIRMA = "data:image/png;base64,"
@@ -73,11 +74,40 @@ SERVE_FIRMA_CONDUCENTE = "Serve la firma del conducente: firma col dito per part
 SERVE_FIRMA_DESTINATARIO = "Serve la firma del destinatario: firma col dito per chiudere il DDT."
 
 
+class scrittore_csv:
+    """csv.writer con il punto e virgola che non fa partire formule in Excel: un testo che comincia con = + - @ (es. il
+    nome di un cliente scritto da altri) prende davanti un apostrofo e resta testo. I numeri restano numeri."""
+    def __init__(self, dove):
+        import csv
+        self._w = csv.writer(dove, delimiter=";")
+
+    @staticmethod
+    def _cella(x):
+        if isinstance(x, str) and x[:1] in ("=", "+", "-", "@", "\t", "\r") and not re.fullmatch(r"[+-]?[\d.,]+", x):
+            return "'" + x
+        return x
+
+    def writerow(self, riga):
+        self._w.writerow([self._cella(x) for x in riga])
+
+    def writerows(self, righe):
+        for riga in righe:
+            self.writerow(riga)
+
+
+def strumenti_di_prova(org=None):
+    """Firme facoltative, veicoli di prova e Svuota: solo nelle demo e nei dealer di test. In un dealer vero
+    cancellerebbero DDT emessi o toglierebbero le firme (regole intoccabili 2 e 3)."""
+    from flask import current_app
+    org = org or (db.session.get(Organizzazione, g.org_id) if g.get("org_id") else None)
+    return bool(current_app.config["DEMO"] or (org and (org.prova or org.demo_getvingo or org.demo_scade)))
+
+
 def firme_facoltative():
     """True se la concessionaria ha acceso "Firme facoltative per i test" (Gestione): si parte e si chiude anche
     senza firma col dito e senza timbro e sigla del vettore."""
     org = db.session.get(Organizzazione, g.org_id) if g.get("org_id") else None
-    return bool(org and org.firme_facoltative)
+    return bool(org and org.firme_facoltative and strumenti_di_prova(org))
 
 
 def firma_vettore(vt):
@@ -183,7 +213,7 @@ def controlla_sul_posto(sede, lat, lon):
         raise Vietato(f"{sede.nome} non ha la posizione sulla mappa: il DDT di rientro lo crea {sede.nome} "
                       "con il suo account, oppure un amministratore completa la posizione in Gestione.")
     if lat is None or lon is None:
-        raise Vietato(f"Tocca l'adesivo NFC dell'auto da {sede.nome}: il DDT di rientro si crea "
+        raise Vietato(f"Inquadra l'adesivo dell'auto da {sede.nome}: il DDT di rientro si crea "
                       f"solo entro {RAGGIO_ARRIVO_M} m dal partner.")
     metri = distanza_m(lat, lon, sede.lat, sede.lon)
     if metri > RAGGIO_ARRIVO_M:
@@ -224,7 +254,7 @@ def controlla_meta(utente, a_sede_id):
 
 # 13/12/2026, richiesta dell'utente: un'auto spostata senza DDT non riparte finché lo spostamento non è regolarizzato
 FUORI_POSTO_BLOCCA = ("{auto} risulta spostata senza DDT: l'ultima posizione rilevata è a {dist} da {luogo}. Prima "
-                      "regolarizza lo spostamento (DDT a posteriori) o tocca l'adesivo dove si trova davvero.")
+                      "regolarizza lo spostamento (DDT a posteriori) o inquadra l'adesivo dove si trova davvero.")
 
 
 def controlla_non_fuori_posto(veicolo):
@@ -367,7 +397,7 @@ def controlla_un_viaggio_alla_volta(utente, mezzo, ddt_id=None):
     if mezzo != GUIDATA or utente is None:
         return
     with db.session.no_autoflush:
-        q = Movimento.query.filter(Movimento.stato == "aperto", Movimento.partenza_utente_id == utente.id,
+        q = Movimento.query.filter(Movimento.valido(), Movimento.stato == "aperto", Movimento.partenza_utente_id == utente.id,
                                    Movimento.mezzo == GUIDATA)
         if ddt_id:
             q = q.filter(Movimento.ddt_id != ddt_id)
@@ -621,54 +651,23 @@ def _piva_pulita(piva):
     return piva[2:] if piva.startswith("IT") and len(piva) == 13 else piva
 
 
-def cerca_dealer(testo):
-    """Dealer Getvingo per nome (22/11/2026, al posto della sigla): almeno 3 lettere, solo concessionarie attive
-    e mai la propria. Lista vuota = "Nessun risultato trovato" (il dealer non usa Getvingo)."""
-    testo = " ".join((testo or "").split())
-    if len(testo) < 3:
-        return []
-    simili = "%" + testo.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-    return (Organizzazione.query.filter(Organizzazione.attiva.is_(True), Organizzazione.id != g.org_id,
-                                        Organizzazione.piattaforma.isnot(True),
-                                        Organizzazione.nome.ilike(simili, escape="\\"))
-            .order_by(Organizzazione.nome).limit(8).all())
-
-
-def dealer_per_id(org_id):
-    """Il dealer scelto dall'elenco della ricerca."""
-    try:
-        org = db.session.get(Organizzazione, int(org_id))
-    except (TypeError, ValueError):
-        org = None
-    if org is None or not org.attiva:
-        raise Vietato("Nessun risultato trovato: il dealer non è configurato in Getvingo.")
-    if org.id == g.org_id:
-        raise Vietato("È la tua concessionaria: scegli un altro dealer.")
-    return org
-
-
 def dealer_della_sede(sede):
-    """Il dealer Getvingo dietro una destinazione esterna di tipo concessionario o rivenditore: stessa P. IVA
-    dei suoi Dati aziendali o, se manca, stesso nome. None se quel luogo non usa Getvingo."""
+    """Il dealer Getvingo dietro una destinazione esterna di tipo concessionario o rivenditore: solo con la stessa
+    P. IVA dei suoi Dati aziendali. Il nome non basta: basterebbe inventare un luogo per scoprire chi usa Getvingo."""
     if sede is None or sede.tipo not in Sede.COMMERCIO:
         return None
-    tutte = {"tutte_le_organizzazioni": True}
-    piva, nome = _piva_pulita(sede.piva), (sede.nome or "").strip().casefold()
-    per_nome = None
-    for a in Azienda.query.filter(Azienda.org_id != g.org_id).execution_options(**tutte).all():
-        org = db.session.get(Organizzazione, a.org_id)
-        if org is None or not org.attiva:
-            continue
-        if piva and _piva_pulita(a.piva) == piva:
-            return org
-        if nome and nome in ((a.ragione_sociale or "").strip().casefold(), (org.nome or "").strip().casefold()):
-            per_nome = per_nome or org
-    return per_nome
+    piva = _piva_pulita(sede.piva)
+    if len(piva) < 8 or not piva.strip("0"):
+        return None
+    trovati = {a.org_id for a in Azienda.query.filter(Azienda.org_id != g.org_id)
+               .execution_options(tutte_le_organizzazioni=True) if _piva_pulita(a.piva) == piva}
+    dealer = [o for o in (db.session.get(Organizzazione, x) for x in trovati) if o and o.attiva and not o.piattaforma]
+    return dealer[0] if len(dealer) == 1 else None
 
 
 def ddt_uscita_dealer(v):
     """(movimento, dealer) se l'ultimo DDT dell'auto, in viaggio o arrivato, va verso un dealer Getvingo;
-    altrimenti (None, None). È il DDT in uscita che sblocca "Togli dallo stock e trasferisci"."""
+    altrimenti (None, None). È il DDT in uscita che sblocca "Proponi il trasferimento"."""
     m = v.movimento_aperto or v.ultimo_arrivo
     if m is None or m.ddt is None:
         return None, None
@@ -676,25 +675,100 @@ def ddt_uscita_dealer(v):
     return (m, dealer) if dealer else (None, None)
 
 
-def trasferisci_veicolo(v, org, utente):
-    """Auto venduta a un altro dealer Getvingo (21/11/2026; dal 22/11/2026 solo dopo il DDT in uscita verso di lui,
-    in viaggio o già arrivato, `ddt_uscita_dealer`). Il dealer riceve i dati dell'auto (non DDT né storico,
-    che restano qui) in stock nella sua sede legale; l'adesivo resta lo stesso ma prende un codice con la sua sigla
-    (il link vecchio scritto sopra continua a portare lì). Qui l'auto va in archivio come consegnata."""
-    if utente.ruolo != "admin":
-        raise Vietato("Solo un amministratore può trasferire un'auto a un altro dealer.")
-    m, dealer = ddt_uscita_dealer(v)
-    if dealer is None or dealer.id != org.id:
-        raise Vietato(f"Prima serve il DDT in uscita verso {org.nome}: poi l'auto si toglie dallo stock.")
-    if v.movimento_predisposto:
-        raise Vietato("L'auto ha un DDT da ritirare: prima va preso in carico o annullato.")
-    if v.preparazione_attiva:
-        raise Vietato("L'auto è in preparazione: prima va finita o eliminata la preparazione.")
+def _controlla_trasferibile(v):
+    """Il dealer che riceve, se il veicolo si può trasferire adesso; altrimenti Vietato."""
     if v.trasferita_a:
-        raise Vietato(f"L'auto è già stata trasferita a {v.trasferita_a}.")
+        raise Vietato(f"Il veicolo è già stato trasferito a {v.trasferita_a}.")
+    m, dealer = ddt_uscita_dealer(v)
+    if dealer is None:
+        raise Vietato("Prima serve il DDT in uscita verso l'altro dealer, con la sua P. IVA tra le Destinazioni esterne.")
+    if v.movimento_predisposto:
+        raise Vietato("Il veicolo ha un DDT da ritirare: prima va preso in carico o annullato.")
+    if v.preparazione_attiva:
+        raise Vietato("Il veicolo è in preparazione: prima va finita o eliminata.")
+    return dealer
+
+
+def proposta_aperta(v):
+    """La proposta di trasferimento in attesa per questo veicolo (del proprio dealer), o None."""
+    return TrasferimentoDealer.query.filter_by(da_org_id=v.org_id, veicolo_id=v.id, stato="attesa").first()
+
+
+def proponi_trasferimento(v, utente):
+    """Veicolo venduto a un altro dealer Getvingo, dopo il DDT in uscita verso di lui: gli si propone di prenderlo.
+    Chi propone non viene a sapere niente dello stock dell'altro."""
+    if utente.ruolo != "admin":
+        raise Vietato("Solo un amministratore può trasferire un veicolo a un altro dealer.")
+    dealer = _controlla_trasferibile(v)
+    if proposta_aperta(v):
+        raise Vietato("La proposta è già stata inviata: aspetta la risposta o ritirala.")
+    p = TrasferimentoDealer(da_org_id=v.org_id, a_org_id=dealer.id, da_nome=organizzazione_attiva().nome,
+                            a_nome=dealer.nome, veicolo_id=v.id, veicolo=v.descrizione[:300], marca=v.marca or "",
+                            vin=v.vin, creato_da_id=utente.id)
+    db.session.add(p)
+    return p
+
+
+def ritira_trasferimento(v, utente):
+    if utente.ruolo != "admin":
+        raise Vietato("Solo un amministratore può ritirare la proposta.")
+    p = proposta_aperta(v)
+    if p is None:
+        raise Vietato("Non c'è una proposta in attesa per questo veicolo.")
+    p.stato, p.deciso_at, p.deciso_da = "ritirato", adesso(), utente.nome
+
+
+def trasferimenti_in_arrivo():
+    """Proposte in attesa di risposta per il proprio dealer (solo per l'amministratore)."""
+    if g.get("utente") is None or g.utente.ruolo != "admin" or not g.get("org_id"):
+        return []
+    return (TrasferimentoDealer.query.filter_by(a_org_id=g.org_id, stato="attesa")
+            .order_by(TrasferimentoDealer.creato_at).all())
+
+
+def trasferimento_in_arrivo(proposta_id):
+    return next((p for p in trasferimenti_in_arrivo() if p.id == proposta_id), None)
+
+
+def rifiuta_trasferimento(p, utente):
+    p.stato, p.deciso_at, p.deciso_da = "rifiutato", adesso(), utente.nome
+
+
+def accetta_trasferimento(p, utente):
+    """L'amministratore di chi riceve accetta: il veicolo passa nel suo stock e va in archivio dall'altra parte."""
+    if utente.ruolo != "admin" or p.a_org_id != g.org_id or p.stato != "attesa":
+        raise Vietato("Questa proposta non è più in attesa.")
+    if Veicolo.query.filter_by(vin=p.vin).first():
+        raise Vietato("Avete già un veicolo con questo telaio: controllatelo prima di accettare.")
     tutte = {"tutte_le_organizzazioni": True}
-    if Veicolo.query.filter_by(org_id=org.id, vin=v.vin).execution_options(**tutte).first():
-        raise Vietato(f"{org.nome} ha già un'auto con questo telaio.")
+    mia, non_pronto = g.org_id, f"Il veicolo non è più pronto per il trasferimento: sentite {p.da_nome}."
+    v = Veicolo.query.filter_by(id=p.veicolo_id, org_id=p.da_org_id).execution_options(**tutte).first()
+    chi = Utente.query.filter_by(id=p.creato_da_id, org_id=p.da_org_id).execution_options(**tutte).first()
+    if v is None or chi is None or v.vin != p.vin:
+        raise Vietato(non_pronto)
+    org = db.session.get(Organizzazione, mia)
+    # il resto riguarda il veicolo di chi lo manda: si lavora per un momento dalla sua parte
+    g.org_id = p.da_org_id
+    try:
+        try:
+            dealer = _controlla_trasferibile(v)
+        except Vietato:
+            raise Vietato(non_pronto)
+        if dealer.id != mia:
+            raise Vietato(non_pronto)
+        nuovo = _trasferisci(v, org, chi)
+        p.stato, p.deciso_at, p.deciso_da = "accettato", adesso(), utente.nome
+        db.session.flush()
+    finally:
+        g.org_id = mia
+    return nuovo
+
+
+def _trasferisci(v, org, utente):
+    """Il dealer riceve i dati del veicolo (non DDT né storico, che restano qui) in stock nella sua sede legale;
+    l'adesivo resta lo stesso ma prende un codice con la sua sigla (il link vecchio continua a portare lì). Qui il
+    veicolo va in archivio come consegnato."""
+    tutte = {"tutte_le_organizzazioni": True}
     sede = (Sede.query.filter_by(org_id=org.id, tipo="propria", attiva=True).execution_options(**tutte)
             .order_by(Sede.sede_legale.desc(), Sede.id).first())
     nuova = Veicolo(org_id=org.id, sede=sede, stato="in_sede", note_interne=f"Arrivata da {organizzazione_attiva().nome}.",
@@ -807,7 +881,7 @@ def destinazioni_ordinate(veicolo, utente):
     storia = (db.session.query(Movimento.a_sede_id, Veicolo.marca, Veicolo.modello, Veicolo.tipologia,
                                Movimento.partenza_utente_id)
               .join(Veicolo, Movimento.veicolo_id == Veicolo.id)
-              .filter(Movimento.veicolo_id != veicolo.id).all())
+              .filter(Movimento.valido(), Movimento.veicolo_id != veicolo.id).all())
     def k(t):
         return (t or "").strip().lower()
     simili, stesso_tipo, altro_tipo, mie = Counter(), Counter(), Counter(), Counter()
@@ -1120,7 +1194,7 @@ def puo_vedere_veicolo(veicolo, utente):
         return False
     if veicolo.sede is not None and veicolo.sede.id in utente.sedi_ids and veicolo.stato == "in_sede":
         return True
-    return any(m.ddt and puo_vedere(m.ddt, utente) and m.stato != "chiuso" for m in veicolo.movimenti)
+    return any(m.ddt and not m.ddt.annullato_at and puo_vedere(m.ddt, utente) and m.stato != "chiuso" for m in veicolo.movimenti)
 
 
 def puo_vedere(ddt, utente):
@@ -1181,11 +1255,6 @@ def modifica_ddt(ddt, nuovi, utente, assegnato=None):
     for m in ddt.movimenti or [mov]:
         db.session.expire(m, ["a_sede", "vettore"])
     _fissa_controparti(ddt)
-    if utente.ruolo == "admin":
-        # l'amministratore corregge senza lasciare traccia: niente revisione, l'archivio tiene solo la versione nuova
-        from . import archivio
-        archivio.dimentica(ddt)
-        return None
     ddt.revisione += 1
     rev = DdtRevisione(ddt=ddt, numero=ddt.revisione, utente_id=utente.id, modifiche=cambi)
     db.session.add(rev)
@@ -1396,47 +1465,17 @@ def predisponi_rientro(mov, utente, chi_riporta=""):
 
 
 def annulla_ddt(ddt, utente, motivo):
-    """'Cancellazione' riservata all'admin: il DDT sparisce dagli elenchi ma resta
-    in archivio (numero non riutilizzabile). Se l'auto era in viaggio torna all'origine."""
+    """Annullamento, solo admin: il DDT resta in archivio con scritto Annullato, chi e perché; il numero non si riusa.
+    Se il veicolo era in viaggio torna all'origine. È definitivo: per correggere si emette un DDT nuovo."""
     if utente.ruolo != "admin":
-        raise Vietato("Solo un amministratore può cancellare un DDT.")
+        raise Vietato("Solo un amministratore può annullare un DDT.")
     if ddt.annullato_at:
-        raise Vietato("DDT già cancellato.")
+        raise Vietato("DDT già annullato.")
     if not (motivo or "").strip():
-        raise Vietato("Indica il motivo della cancellazione.")
+        raise Vietato("Scrivi il motivo: resta sul DDT annullato.")
     _annulla(ddt, utente, motivo)
     for m in ddt.movimenti or [ddt.movimento]:
         registra_azione("annullamento", utente, m.veicolo, ddt)
-
-
-def elimina_ddt(ddt, utente):
-    """Eliminazione vera, solo admin, motivo non richiesto: il DDT sparisce dal database e dall'archivio
-    come se non fosse mai stato emesso (scelta della concessionaria; la numerazione può avere un buco).
-    Se l'auto era in viaggio torna "in sede" nel luogo di partenza."""
-    from . import archivio
-    from .models import Sollecito
-    if utente.ruolo != "admin":
-        raise Vietato("Solo un amministratore può eliminare un DDT.")
-    movimenti = list(ddt.movimenti or [ddt.movimento])
-    for m in movimenti:
-        if m.stato == "aperto":
-            m.veicolo.stato, m.veicolo.sede = "in_sede", m.da_sede
-    archivio.dimentica(ddt)
-    for r in list(ddt.revisioni):
-        db.session.delete(r)
-    Azione.query.filter_by(ddt_id=ddt.id).delete()
-    Evento.query.filter_by(ddt_id=ddt.id).update({"ddt_id": None})
-    ids = [m.id for m in movimenti]
-    Sollecito.query.filter(Sollecito.movimento_id.in_(ids)).delete(synchronize_session=False)
-    Preparazione.query.filter(Preparazione.movimento_id.in_(ids)).update({"movimento_id": None}, synchronize_session=False)
-    Danno.query.filter(Danno.movimento_id.in_(ids)).update({"movimento_id": None}, synchronize_session=False)
-    for m in movimenti:
-        m.ddt_id = None
-    db.session.flush()
-    db.session.delete(ddt)
-    db.session.flush()
-    for m in movimenti:
-        db.session.delete(m)
 
 
 def puo_correggere_posizione(v, utente):
@@ -1800,7 +1839,7 @@ def fini_lavori_della_sede(sede_id):
     tiene l'orario calcolato, le altre slittano alla mezz'ora lavorativa successiva libera."""
     from sqlalchemy import func as _f
     movimenti = (Movimento.query.join(Veicolo, Movimento.veicolo_id == Veicolo.id)
-                 .filter(Veicolo.sede_id == sede_id, Movimento.stato == "chiuso", Movimento.arrivo_at.isnot(None),
+                 .filter(Movimento.valido(), Veicolo.sede_id == sede_id, Movimento.stato == "chiuso", Movimento.arrivo_at.isnot(None),
                          Movimento.lavorazione_completata_at.is_(None),
                          _f.coalesce(Movimento.arrivo_sede_id, Movimento.a_sede_id) == sede_id)
                  .order_by(Movimento.arrivo_at, Movimento.id).all())
@@ -2068,7 +2107,8 @@ def _gruppo(azione):
 
 def _ultima_su_veicolo(azione):
     ultima = (Azione.query.filter(Azione.veicolo_id == azione.veicolo_id, Azione.ripristinata_at.is_(None),
-                                  Azione.tipo.notin_(AZIONI_DANNO))
+                                  Azione.tipo.notin_(AZIONI_DANNO + ("annullamento",)),
+                                  or_(Azione.ddt_id.is_(None), Azione.ddt.has(Ddt.annullato_at.is_(None))))
               .order_by(Azione.id.desc()).first())
     return ultima is not None and ultima.id == azione.id
 
@@ -2100,6 +2140,8 @@ def puo_ripristinare(azione, utente):
         return True
     if utente.ruolo != "admin" or azione.ripristinata_at:
         return False
+    if azione.tipo == "annullamento" or (azione.ddt is not None and azione.ddt.annullato_at):
+        return False  # un DDT annullato resta annullato
     if azione.tipo in AZIONI_DANNO:
         return True
     return all(_ultima_su_veicolo(a) for a in _gruppo(azione))
@@ -2132,12 +2174,6 @@ def ripristina(azione, utente):
         m = _movimento_di(d, azione.veicolo_id)
         if m is not None:
             azione.veicolo.stato, azione.veicolo.sede = "in_sede", m.da_sede
-    elif azione.tipo == "annullamento":
-        d.annullato_at = d.annullato_da_id = None
-        d.motivo_annullamento = ""
-        for m in d.movimenti or [d.movimento]:
-            if m.stato == "aperto":
-                m.veicolo.stato, m.veicolo.sede = "in_viaggio", None
     else:
         for a in gruppo:
             _ripristina_su_veicolo(a, utente, motivo)
@@ -2416,7 +2452,7 @@ def sposta_account(u, org, sede, chiave):
             Utente.supporto.isnot(True), Utente.eliminato.isnot(True)).execution_options(
             tutte_le_organizzazioni=True).count() == 0:
         raise Vietato("È l'unico amministratore attivo del dealer: prima nominane un altro.")
-    ritiri = Movimento.query.filter_by(assegnato_a_id=u.id, stato="predisposto").execution_options(
+    ritiri = Movimento.query.filter_by(assegnato_a_id=u.id, stato="predisposto").filter(Movimento.valido()).execution_options(
         tutte_le_organizzazioni=True).count()
     if ritiri:
         raise Vietato(f"Ha {ritiri} ritir{'o' if ritiri == 1 else 'i'} da fare assegnat{'o' if ritiri == 1 else 'i'}: "

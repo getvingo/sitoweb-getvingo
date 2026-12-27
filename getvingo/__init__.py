@@ -76,6 +76,8 @@ def create_app(config=None):
                       PERMANENT_SESSION_LIFETIME=timedelta(days=30))
     if config:
         app.config.update(config)
+    # console Getvingo solo con la verifica in due passaggi (nei test e nella demo sul computer non si chiede)
+    app.config.setdefault("CONSOLE_2FA_OBBLIGATORIA", not (app.config.get("TESTING") or app.config["DEMO"]))
     # nei test niente download dei loghi da internet
     app.config.setdefault("MARCHI_SCARICA", not app.config.get("TESTING"))
     if "SECRET_KEY" not in (config or {}):

@@ -754,6 +754,12 @@ class Tag(PerOrganizzazione, db.Model):
 
 
 class Movimento(PerOrganizzazione, db.Model):
+    @classmethod
+    def valido(cls):
+        """Filtro: movimenti senza DDT o con un DDT non annullato. Dal 27/12/2026 i DDT annullati restano nel database:
+        chi conta o cerca movimenti direttamente deve escluderli."""
+        return ~cls.ddt.has(Ddt.annullato_at.isnot(None))
+
     CAUSALI = [
         "Trasferimento interno",  # tra sedi e piazzali della concessionaria (23/11/2026, prima "Spostamento")
         "Invio lavorazione",     # verso carrozzeria, officina, altro fornitore
@@ -1223,7 +1229,7 @@ class Azione(PerOrganizzazione, db.Model):
         "lavorazione_completata": "Lavorazione completata",
         "preparazione_fase": "Attività di preparazione",
         "consegna": "Consegna al cliente",
-        "annullamento": "DDT cancellato",
+        "annullamento": "DDT annullato",
         "danno": "Danno segnalato",
         "danno_risolto": "Danno risolto",
     }
@@ -1618,6 +1624,35 @@ class AzioneGestore(db.Model):
 
     cliente = db.relationship("Organizzazione")
 
+
+
+class TrasferimentoDealer(db.Model):
+    """27/12/2026: proposta di passare un veicolo a un altro dealer Getvingo. Il veicolo entra nel suo stock solo se
+    accetta. Sta tra due aziende, quindi non ha il filtro automatico: si legge solo da servizi (…_trasferimento), che
+    controlla sempre da quale lato si guarda."""
+    __tablename__ = "trasferimento_dealer"
+    STATI = {"attesa": "In attesa", "accettato": "Accettato", "rifiutato": "Rifiutato", "ritirato": "Ritirato"}
+    id = db.Column(db.Integer, primary_key=True)
+    da_org_id = db.Column(db.Integer, nullable=False, index=True)
+    a_org_id = db.Column(db.Integer, nullable=False, index=True)
+    da_nome = db.Column(db.String(200), nullable=False)
+    a_nome = db.Column(db.String(200), nullable=False)
+    veicolo_id = db.Column(db.Integer, nullable=False, index=True)   # del dealer che lo propone
+    veicolo = db.Column(db.String(300), default="")                  # descrizione al momento della proposta
+    marca = db.Column(db.String(60), default="")
+    vin = db.Column(db.String(17), default="")
+    stato = db.Column(db.String(12), nullable=False, default="attesa")
+    creato_at = db.Column(db.DateTime, nullable=False, default=adesso)
+    creato_da_id = db.Column(db.Integer, nullable=False)
+    deciso_at = db.Column(db.DateTime)
+    deciso_da = db.Column(db.String(200), default="")
+
+
+class SessioneChiusa(db.Model):
+    """Sessioni terminate con "Esci": una copia del cookie non riapre più l'accesso. Si tiene solo l'impronta."""
+    __tablename__ = "sessione_chiusa"
+    impronta = db.Column(db.String(64), primary_key=True)
+    at = db.Column(db.DateTime, nullable=False, default=adesso, index=True)
 
 
 class InvitoLink(PerOrganizzazione, db.Model):

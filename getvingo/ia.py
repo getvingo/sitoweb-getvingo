@@ -149,7 +149,7 @@ SISTEMA_CHAT = (
     "- Per dire dove si trova un veicolo indica il luogo; se è in viaggio, verso dove e con quale DDT.\n"
     "- Se la domanda è su come si fa una cosa nel portale, spiegalo in 2-3 passi con i nomi delle voci di menu: "
     "Home, Veicoli in stock, Lavorazioni, Preparazioni, DDT, Danni, Consegne, Statistiche, Gestione (solo "
-    "amministratore). Un veicolo si sposta toccando l'adesivo NFC o con «Inquadra il veicolo», poi «Dove la porti?».\n"
+    "amministratore). Un veicolo si sposta inquadrando l'adesivo o con «Inquadra il veicolo», poi «Dove la porti?».\n"
     "- Non parlare di prezzi di Getvingo, di altri dealer o di dati che non sono negli strumenti."
 )
 

@@ -10,7 +10,7 @@
 {% set mesi = ['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'] %}
 {% set gb = ['lun','mar','mer','gio','ven','sab','dom'] %}
 <section class="y-box cal-partner">
-  <div class="y-box-testa"><div><h2>Calendario della settimana</h2><span>Auto in arrivo, lavori da finire e ritiri, da oggi ai prossimi 6 giorni · gli altri giorni scorrendo di lato</span></div>
+  <div class="y-box-testa"><div><h2>Calendario della settimana</h2><span>Arrivi, lavori da finire e ritiri di questa settimana.</span></div>
     <div class="y-frecce"><a href="{{ url_for('main.home', dal=(primo - timedelta(days=7)).isoformat(), stato=stato or none) }}" aria-label="Settimana precedente">‹</a>
       <b>{{ primo.day }}{{ ' ' ~ mesi[primo.month - 1] if primo.month != ultimo.month }}–{{ ultimo.day }} {{ mesi[ultimo.month - 1] }}</b>
       <a href="{{ url_for('main.home', dal=(primo + timedelta(days=7)).isoformat(), stato=stato or none) }}" aria-label="Settimana successiva">›</a></div></div>
@@ -84,7 +84,7 @@
   <div class="per-te">
     {% for m in da_prendere %}
     <a class="per-te-voce da_ritirare" href="{{ url_for('main.ddt_dettaglio', ddt_id=m.ddt_id) }}"><span class="per-te-barra" aria-hidden="true"></span>
-      <span><b>{{ m.veicolo.descrizione }}</b><small>DDT {{ m.ddt.sigla }} · da {{ m.da_sede.nome if m.da_sede else '—' }} · {{ m.assegnato_a.nome }} entro {{ m.ritiro_entro_at|data('%d/%m %H:%M') }}{{ ' · in ritardo' if m.oltre_orario }} · sul posto tocca l'adesivo</small></span>{{ i('chevron', 's') }}</a>
+      <span><b>{{ m.veicolo.descrizione }}</b><small>DDT {{ m.ddt.sigla }} · da {{ m.da_sede.nome if m.da_sede else '—' }} · {{ m.assegnato_a.nome }} entro {{ m.ritiro_entro_at|data('%d/%m %H:%M') }}{{ ' · in ritardo' if m.oltre_orario }} · sul posto inquadra l'adesivo</small></span>{{ i('chevron', 's') }}</a>
     {% endfor %}
   </div>
   {% endif %}
@@ -93,7 +93,7 @@
     {% for v, m in in_corso_tel %}
     <a class="per-te-voce {{ 'ritardo' if m.giorni_ritardo else 'lavorazione' }}" href="{{ url_for('main.tocco_scelta', veicolo_id=v.id) }}"><span class="per-te-barra" aria-hidden="true"></span>
       <span><b>{{ v.descrizione }} · {{ m.lavorazione }}</b>
-        <small>{% if m.giorni_ritardo %}<span class="testo-ritardo">in ritardo di {{ m.giorni_ritardo }} {{ 'giorno' if m.giorni_ritardo == 1 else 'giorni' }}</span>{% else %}da finire entro il {{ m.lavorazione_prevista_at|data('%d/%m %H:%M') }}{% endif %} · finito? tocca l'adesivo</small></span>{{ i('chevron', 's') }}</a>
+        <small>{% if m.giorni_ritardo %}<span class="testo-ritardo">in ritardo di {{ m.giorni_ritardo }} {{ 'giorno' if m.giorni_ritardo == 1 else 'giorni' }}</span>{% else %}da finire entro il {{ m.lavorazione_prevista_at|data('%d/%m %H:%M') }}{% endif %} · finito? inquadra l'adesivo</small></span>{{ i('chevron', 's') }}</a>
     {% else %}<p class="vuoto-telefono">Nessuna auto in lavorazione.</p>{% endfor %}
   </div>
   <h2 class="sezione-t">Pronte · {{ pronte_tel|length }}</h2>
@@ -184,7 +184,7 @@
             </select>
             <small>Solo questa persona potrà prenderla in carico, qui da voi (entro 200 m)</small></label>
           <button class="btn primario pieno">{{ i('doc') }} Prepara il DDT di rientro</button>
-          <p class="tenue piccolo" style="margin:var(--sp-2) 0 0">Il DDT nasce subito con vettore e conducente scelti; chi la riporta tocca l'adesivo, firma e parte.</p>
+          <p class="tenue piccolo" style="margin:var(--sp-2) 0 0">Il DDT nasce subito con vettore e conducente scelti; chi la riporta inquadra l'adesivo, firma e parte.</p>
         </form>
       </details>
       {% endif %}
@@ -199,7 +199,7 @@
           <input type="hidden" name="torna" value="{{ url_for('main.home') }}">
           <label class="campo"><span>Note per la concessionaria <span class="tenue">(facoltative)</span></span><input name="note" maxlength="300" placeholder="Es. sostituito paraurti, verniciato"></label>
           <label class="spunta"><input type="checkbox" name="rientro" value="1" checked>
-            <span>Prepara subito il DDT di rientro: chi la riporta tocca l'adesivo, firma e parte.</span></label>
+            <span>Prepara subito il DDT di rientro: chi la riporta inquadra l'adesivo, firma e parte.</span></label>
           <label class="campo"><span>Chi riporta l'auto?</span>
             <select name="chi_riporta" required>
               <option value="">Scegli la persona…</option>

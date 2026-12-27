@@ -26,11 +26,12 @@ def chiave(marca):
 
 
 # dove cercare un logo, in ordine di precedenza: (fonte, base, sottocartella)
-FONTI = (("caricato", "instance", "marchi/ufficiali"),   # file ufficiale caricato in Gestione
+FONTI = (("caricato", "instance", "marchi/ufficiali/org-{org}"),   # caricato in Gestione: vale solo per quel dealer
+         ("comune", "instance", "marchi/ufficiali"),   # caricati prima del 27/12/2026, quando erano in comune
          ("sito", "static", "marchi/ufficiali"),          # preso dal sito ufficiale della casa
          ("incluso", "static", "marchi"),                 # Simple Icons / catalogo, incluso nel portale
          ("scaricato", "instance", "marchi"))             # scaricato in automatico per una marca nuova
-NOMI_FONTE = {"caricato": "Ufficiale · caricato in Gestione", "sito": "Ufficiale · dal sito della casa",
+NOMI_FONTE = {"caricato": "Ufficiale · caricato in Gestione", "comune": "Ufficiale · di Getvingo", "sito": "Ufficiale · dal sito della casa",
               "incluso": "Non ufficiale · catalogo aperto", "scaricato": "Non ufficiale · scaricato in automatico"}
 ESTENSIONI_TUTTE = ("svg", "png", "webp", "jpg")
 
@@ -38,6 +39,19 @@ ESTENSIONI_TUTTE = ("svg", "png", "webp", "jpg")
 def _cartella(base, sotto):
     radice = current_app.instance_path if base == "instance" else os.path.join(current_app.root_path, "static")
     return os.path.join(radice, *sotto.split("/"))
+
+
+def _fonti():
+    """FONTI con la cartella del dealer attivo; senza dealer (pagine pubbliche, comandi) solo quelle di tutti."""
+    org = g.get("org_id")
+    return [(f, base, sotto.format(org=org)) for f, base, sotto in FONTI if org or "{org}" not in sotto]
+
+
+def svg_sicuro(dati):
+    """No codice, collegamenti esterni, entità e <image>: quest'ultimo può bloccare svglib (GHSA-cmj4-5g24-pp37)."""
+    testo = dati.decode("utf-8", errors="ignore").lower()
+    return "<svg" in testo and not re.search(
+        r"<script|\son\w+\s*=|javascript:|<foreignobject|href\s*=\s*[\"']https?:|<!entity|<!doctype[^>]*\[|<([\w.-]+:)?image\b", testo)
 
 
 def _cartelle():
@@ -60,12 +74,12 @@ def trova(marca):
 
 
 def _trova(k):
-    for fonte, base, sotto in FONTI:
+    for fonte, base, sotto in _fonti():
         for est in ESTENSIONI_TUTTE:
             if os.path.exists(os.path.join(_cartella(base, sotto), f"{k}.{est}")):
                 if base == "static":
                     return fonte, url_for("static", filename=f"{sotto}/{k}.{est}")
-                nome = f"ufficiali/{k}.{est}" if sotto.endswith("ufficiali") else f"{k}.{est}"
+                nome = f"{sotto[len('marchi/'):]}/{k}.{est}" if sotto != "marchi" else f"{k}.{est}"
                 return fonte, url_for("main.logo_marca", nome=nome)
     return None, None
 
@@ -75,7 +89,7 @@ def file(marca):
     k = chiave(marca)
     if not k:
         return None
-    for _fonte, base, sotto in FONTI:
+    for _fonte, base, sotto in _fonti():
         for est in ESTENSIONI_TUTTE:
             p = os.path.join(_cartella(base, sotto), f"{k}.{est}")
             if os.path.exists(p):
@@ -99,13 +113,12 @@ def salva_ufficiale(marca, dati, nome_file):
     if len(dati) > 1_000_000:
         raise ValueError("Il file è troppo grande (massimo 1 MB).")
     if est == "svg":
-        testo = dati.decode("utf-8", errors="ignore").lower()
-        if "<svg" not in testo or re.search(r"<script|\son\w+\s*=|javascript:|<foreignobject|href\s*=\s*[\"']https?:", testo):
+        if not svg_sicuro(dati):
             raise ValueError("Il file SVG non è valido o contiene codice: usa il file originale della casa.")
     elif est not in firme or not dati.startswith(firme[est]):
         raise ValueError("Formato non supportato: carica un file SVG, PNG, WebP o JPG.")
     rimuovi_ufficiale(marca)
-    cartella = _cartella("instance", "marchi/ufficiali")
+    cartella = _cartella("instance", f"marchi/ufficiali/org-{int(g.org_id)}")
     os.makedirs(cartella, exist_ok=True)
     with open(os.path.join(cartella, f"{k}.{est}"), "wb") as f:
         f.write(dati)
@@ -114,7 +127,7 @@ def salva_ufficiale(marca, dati, nome_file):
 def rimuovi_ufficiale(marca):
     k = chiave(marca)
     for est in ESTENSIONI_TUTTE:
-        percorso = os.path.join(_cartella("instance", "marchi/ufficiali"), f"{k}.{est}")
+        percorso = os.path.join(_cartella("instance", f"marchi/ufficiali/org-{int(g.org_id)}"), f"{k}.{est}")
         if os.path.exists(percorso):
             os.remove(percorso)
 
@@ -123,7 +136,7 @@ def _scarica(indirizzo):
     try:
         with urllib.request.urlopen(urllib.request.Request(indirizzo, headers={"User-Agent": "Getvingo"}), timeout=4) as r:
             dati = r.read(300_000)
-        return dati if dati.startswith((b"<svg", b"\x89PNG")) else None
+        return dati if dati.startswith(b"\x89PNG") or (dati.startswith(b"<svg") and svg_sicuro(dati)) else None
     except Exception:
         return None
 

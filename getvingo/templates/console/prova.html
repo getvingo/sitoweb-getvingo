@@ -28,7 +28,7 @@
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">{% if quale == 'dealer' %}<input type="hidden" name="quale" value="dealer">{% endif %}
       <button class="btn">{{ i('freccia-su', 's') }} Ripristina la demo</button></form>
   </div>
-  <p class="ios-nota spiega">Il pacchetto cambia subito funzioni, mansioni e limiti, come per un dealer vero. Ripristina toglie quello che hai fatto nelle prove e ricarica una trentina di veicoli in ogni stato, con DDT, lavorazioni, preparazioni, danni e consegne.</p>
+  <p class="ios-nota spiega">Il pacchetto cambia subito funzioni e limiti. Ripristina cancella le prove e ricarica circa 30 veicoli.</p>
 </section>
 <section class="scheda" id="vedi-come-{{ quale }}">
   <div class="y-box-testa"><div><h2>Vedi come</h2><span class="dato">un'utenza di prova per ogni mansione · dentro la demo passi dall'una all'altra dalla barra in alto</span></div></div>
@@ -46,12 +46,12 @@
 {# 03/12/2026 sera, richiesta dell'utente: una sola demo, per provare nuove funzioni e visualizzazioni senza entrare in un
    cliente vero. Le demo per i possibili clienti stanno in Acquisizione → Demo per i clienti. #}
 {% if scheda == 'test' %}
-{{ testa('Demo Getvingo', 'Dealer di test', 'Dealer usati per i test interni (es. il dealer Getvingo): non sono clienti e non fanno statistica. Si entra senza chiedere il consenso.') }}
+{{ testa('Demo Getvingo', 'Dealer di test', 'Dealer per le nostre prove: non sono clienti e non entrano nei conti.') }}
 {{ sottomenu('demo', 'test') }}
 {% elif scheda == 'dealer' %}
 {# 15/12/2026, richiesta dell'utente: due demo che girano insieme. Qui lo stato attuale come lo vede un dealer, col suo
    pacchetto e senza strumenti per i test; nella Demo Getvingo si provano le funzioni nuove. #}
-{{ testa('Demo Getvingo', 'Versione attuale', 'Il portale com\'è pubblicato oggi per tutti i dealer, col pacchetto scelto: stesse funzioni, firme obbligatorie, niente strumenti per i test. Le funzioni nuove si provano nella Beta. Non entra in incassi, canoni e analisi.') }}
+{{ testa('Demo Getvingo', 'Versione attuale', 'Il portale come lo vedono oggi i dealer, con il pacchetto scelto.') }}
 {{ sottomenu('demo', 'dealer') }}
 {% if dealer %}
 {{ pannello(dealer, 'dealer', utenze_dealer) }}
@@ -66,7 +66,7 @@
 </section>
 {% endif %}
 {% else %}
-{{ testa('Demo Getvingo', 'Beta · funzioni nuove', 'Il dealer di prova dove si accendono le funzioni nuove prima di pubblicarle per tutti: si provano qui, poi si decide. Firme facoltative e strumenti per i test. Non entra in incassi, canoni e analisi.') }}
+{{ testa('Demo Getvingo', 'Beta · funzioni nuove', 'Qui si provano le funzioni nuove prima di darle a tutti i dealer.') }}
 {{ sottomenu('demo', 'getvingo') }}
 
 {% if demo %}
@@ -129,6 +129,6 @@
 <div class="ios-vuoto">{{ i('auto') }}<b>Nessun dealer di test</b><span>Un dealer con "getvingo" nel nome finisce qui da solo; uno vero non si segna di prova.</span></div>
 {% endif %}
 {% else %}
-<p class="ios-nota spiega">Le demo per i possibili clienti, con nome, sedi e marchi loro, sono a parte: voce Demo per i clienti nella barra.</p>
+<p class="ios-nota spiega">Le demo con il nome del cliente sono in Demo per i clienti.</p>
 {% endif %}
 {% endblock %}

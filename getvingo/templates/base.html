@@ -95,7 +95,7 @@
 {% set ep = request.endpoint or '' %}
 {# Pagine che dal telefono non servono (12/11/2026 sera): il quadro completo si guarda dal computer #}
 {% set solo_pc = g.utente and not g.utente.venditore and (ep in ('main.piazzale', 'main.situazione_piazzale', 'main.lavorazioni', 'main.preparazione', 'main.archivio_ddt', 'main.danni',
-                  'main.analisi', 'main.nuova_auto', 'main.modifica_auto', 'main.cerca_avanzata', 'main.trasferisci_veicolo')
+                  'main.analisi', 'main.modifica_auto', 'main.cerca_avanzata', 'main.trasferisci_veicolo')
                   or (ep.startswith('admin.') and ep not in ('admin.utenti', 'admin.aziende', 'admin.scrivi_adesivi', 'admin.adesivi_iphone', 'admin.gruppo_concessionaria',
                                                             'admin.gruppo_fornitore', 'admin.utente'))
                   ) and not ep.startswith('piattaforma.') or console_solo_pc(ep) %}
@@ -136,7 +136,7 @@
   {% if chiedi_in_barra() %}
   {# 23/12/2026, BETA (richiesta di Enrico): il Cerca in cima alla barra è l'assistente, per chiedere qualsiasi cosa o
      farsi preparare un'azione; ⌘G (Ctrl+G) da ogni pagina, ⌘K e "/" aprono lo stesso pannello #}
-  <button type="button" class="bl-cerca bl-chiedi-alto bl-solo-pc" data-apri-dialogo="foglio-chiedi" aria-keyshortcuts="Meta+G Control+G">{{ i('brilla', 's') }}<span>Chiedi a Getvingo</span><kbd data-tasto-g>⌘G</kbd></button>
+  <button type="button" class="bl-cerca bl-chiedi-alto bl-solo-pc" data-apri-dialogo="foglio-chiedi" aria-keyshortcuts="Meta+G Control+G">{{ i('chat', 's') }}<span>Chiedi a Getvingo</span><kbd data-tasto-g>⌘G</kbd></button>
   {% endif %}
   {# 26/12/2026, richiesta dell'utente: tolto il pulsante Cerca dalla barra; la ricerca resta con ⌘K o "/" #}
   <nav class="bl-menu">
@@ -381,7 +381,7 @@
       <p>Dal telefono trovi i dealer, i loro account, le proposte e le rate.</p>
       <a class="btn primario" href="{{ url_for('piattaforma.indice') }}">{{ i('home', 's') }} Panoramica</a>
       {% else %}
-      <p>Dal telefono tocca l'adesivo di un'auto oppure cercala.</p>
+      <p>Dal telefono inquadra l'adesivo di un'auto oppure cercala.</p>
       <a class="btn primario" href="{{ url_for('main.home') }}">{{ i('nfc', 's') }} Tocca un'auto</a>
       {% if g.utente.interno %}<a class="btn" href="{{ url_for('main.cerca') }}">{{ i('cerca', 's') }} Cerca un'auto</a>{% endif %}
       {% endif %}

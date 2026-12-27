@@ -86,6 +86,18 @@ class Base(unittest.TestCase):
         self.c = self.app.test_client()
         self.entra("admin")
 
+    def password(self, email, password):
+        """La password la sceglie solo la persona, dal link d'invito: nei test si scrive direttamente."""
+        with self.app.app_context():
+            Utente.query.filter_by(email=email).one().imposta_password(password)
+            db.session.commit()
+
+    def dealer_di_test(self):
+        """Svuota, veicoli di prova e firme facoltative ci sono solo nelle demo e nei dealer di test."""
+        with self.app.app_context():
+            db.session.get(Organizzazione, 1).prova = True
+            db.session.commit()
+
     def entra(self, chi):
         self.c.post("/logout")
         self.c.post("/login", data={"email": f"{chi}@t.it", "password": "pw"})
@@ -442,7 +454,7 @@ class TestSpostamentoColTocco(Base):
         self.c.post(f"/veicolo/{vid}/tocco/passo")
         with self.app.app_context():
             self.assertEqual(fasi(), [])
-        self.assertIn("Tocca l'adesivo NFC per la prossima attività", self.c.get(f"/veicolo/{vid}/tocco").get_data(as_text=True))
+        self.assertIn("Inquadra l'adesivo per la prossima attività", self.c.get(f"/veicolo/{vid}/tocco").get_data(as_text=True))
         self.assertIn(f"/veicolo/{vid}/tocco", self.c.post("/t/ABCD2345", data=POS).headers["Location"])
         pagina = self.c.get(f"/veicolo/{vid}/tocco").get_data(as_text=True)
         self.assertIn("Controllo rientro fatto", pagina)
@@ -635,7 +647,7 @@ class TestLavorazioniEPreparazione(Base):
                                                                  "mezzo": "Carro attrezzi"})
         self.assertIn(f"/arrivo/{rientro_id}", self.c.post("/t/ABCD2345", data=POS).headers["Location"])
         r = self.arrivo(rientro_id)
-        self.assertIn("/preparazione", r.headers["Location"])
+        self.assertIn("/tocco", r.headers["Location"])  # 27/12/2026: dal telefono si apre il veicolo, da computer Preparazioni
         with self.app.app_context():
             self.assertEqual(servizi.presso_fornitori(), [])
             self.assertEqual(db.session.get(Veicolo, vid).fase, "preparazione")
@@ -995,14 +1007,16 @@ class TestRipristino(Base):
             self.assertEqual(self.mov(d).stato, "aperto")
         self.assertEqual(self.c.get("/registro").status_code, 404)  # niente pagina separata
 
-    def test_ddt_eliminato_non_si_ripristina(self):
+    def test_ddt_annullato_non_si_ripristina(self):
         vid = self.abbina()
         self.parti(vid, "Carrozzeria B")
         d = self.ddt()
-        self.c.post(f"/ddt/{d}/annulla")
+        self.c.post(f"/ddt/{d}/annulla", data={"motivo": "errore"})
         with self.app.app_context():
-            self.assertIsNone(db.session.get(Ddt, d))
-            self.assertEqual(Azione.query.filter_by(tipo="annullamento").count(), 0)
+            azione = Azione.query.filter_by(tipo="annullamento").one().id
+        self.c.post(f"/azione/{azione}/ripristina")
+        with self.app.app_context():
+            self.assertIsNotNone(db.session.get(Ddt, d).annullato_at)
 
 
 
@@ -1076,8 +1090,8 @@ class TestStockEDati(Base):
 class TestGruppiAziende(Base):
     def test_utenti_del_fornitore_condividono_dati_e_firma(self):
         carr = self._id(Sede, nome="Carrozzeria B")
-        self.c.post(f"/admin/aziende/fornitore/{carr}", data={"azione": "utente", "nome": "Sara", "email": "sara@t.it",
-                                                               "password": "Xsegreta1!"})
+        self.c.post(f"/admin/aziende/fornitore/{carr}", data={"azione": "utente", "nome": "Sara", "email": "sara@t.it"})
+        self.password("sara@t.it", "Xsegreta1!")
         with self.app.app_context():
             sara = Utente.query.filter_by(email="sara@t.it").one()
             self.assertEqual((sara.ruolo, sara.sede_id), ("fornitore", carr))
@@ -1155,12 +1169,12 @@ class TestDdtGestione(Base):
             self.assertEqual(documento.revisione, 1)
             campi = {c["campo"]: (c["prima"], c["dopo"]) for c in documento.revisioni[0].modifiche}
             self.assertEqual(campi["Conducente"], ("Mario Rossi", "Luca Bianchi"))
-        # l'admin modifica senza lasciare revisioni
+        # 27/12/2026: anche la modifica dell'amministratore lascia la sua revisione
         self.entra("admin")
         self.c.post(f"/ddt/{d}/modifica", data=dict(dati, conducente="Anna Verdi"))
         with self.app.app_context():
             documento = db.session.get(Ddt, d)
-            self.assertEqual((documento.revisione, len(documento.revisioni)), (1, 1))
+            self.assertEqual((documento.revisione, len(documento.revisioni)), (2, 2))
             self.assertEqual(documento.movimento.conducente, "Anna Verdi")
         self.arrivo(d)
         # 22/11/2026: dopo l'arrivo correggono il DDT solo backoffice, resp. commerciale e admin; consegne e fornitore no
@@ -1171,23 +1185,22 @@ class TestDdtGestione(Base):
         self.entra("carr")
         self.assertEqual(self.c.post(f"/ddt/{d}/modifica", data=dati).status_code, 403)
 
-    def test_eliminazione_solo_admin_senza_motivo_e_senza_traccia(self):
+    def test_annullamento_solo_admin_con_motivo(self):
         vid = self.abbina()
         self.parti(vid, "Carrozzeria B")
         d = self.ddt()
         self.entra("ufficio")
         self.c.post(f"/ddt/{d}/annulla", data={"motivo": "errore"})
         with self.app.app_context():
-            self.assertIsNotNone(db.session.get(Ddt, d))
+            self.assertIsNone(db.session.get(Ddt, d).annullato_at)
         self.entra("admin")
-        self.c.post(f"/ddt/{d}/annulla")  # motivo non richiesto
+        self.c.post(f"/ddt/{d}/annulla", data={"motivo": "errore"})
         with self.app.app_context():
-            self.assertIsNone(db.session.get(Ddt, d))  # sparito del tutto
-            self.assertEqual(Movimento.query.count(), 0)
-            self.assertEqual(DdtArchivio.query.count(), 0)
+            self.assertIsNotNone(db.session.get(Ddt, d).annullato_at)
             self.assertEqual(db.session.get(Veicolo, vid).stato, "in_sede")  # torna all'origine
-        self.c.get("/")  # consuma i messaggi di conferma
-        self.assertNotIn(f'href="/ddt/{d}"', self.c.get("/ddt?stato=annullati").get_data(as_text=True))
+        self.assertIn(f'/ddt/{d}"', self.c.get("/ddt?stato=annullati").get_data(as_text=True))
+        self.c.get("/")
+        self.assertNotIn(f'href="/ddt/{d}"', self.c.get("/ddt").get_data(as_text=True))
 
     def test_filtri_archivio(self):
         vid = self.abbina()
@@ -1304,7 +1317,8 @@ class TestPiuClienti(Base):
         self.assertEqual(self.c.get(f"/ddt/{self.ddt()}").status_code, 404)
         # 29/11/2026: l'adesivo di un'altra concessionaria mostra solo i dati pubblici del veicolo, senza azioni
         pub = self.c.post("/t/ABCD2345", data=POS).get_data(as_text=True)
-        self.assertIn("dati pubblici", pub)
+        self.assertIn("di un’altra azienda", pub)
+        self.assertNotIn("Golf", pub)
         self.assertNotIn("Test S.r.l.", pub)
         self.assertNotIn("Dove la porti", pub)
         html = self.c.get("/stock").get_data(as_text=True)
@@ -1377,14 +1391,12 @@ class TestArchivioDdt(Base):
         for k in chiavi:
             with open(f"{cartella}/{k}", "rb") as f:
                 self.assertTrue(f.read().startswith(b"%PDF"))
-        # l'admin corregge senza traccia: in archivio resta solo la versione nuova, senza revisione
+        # 27/12/2026: anche la correzione dell'admin è una revisione, e le versioni di prima restano in archivio
         self.entra("admin")
         self.c.post(f"/ddt/{d}/modifica", data=self.dati("Carrozzeria B", conducente="Anna Verdi"))
         chiavi_dopo = self.versioni(d)
-        self.assertEqual(len(chiavi_dopo), 1)
-        self.assertIn("-rev1", chiavi_dopo[0])
-        import os
-        self.assertFalse(any(os.path.exists(f"{cartella}/{k}") for k in chiavi))
+        self.assertEqual(chiavi_dopo[:2], chiavi)
+        self.assertIn("-rev2", chiavi_dopo[2])
 
     def test_recupero_dopo_invio_fallito(self):
         class Guasto:
@@ -1499,12 +1511,12 @@ class TestDdtMultiplo(BaseMultiplo):
             self.assertEqual(fatte, [vid])  # solo l'auto scelta
             self.assertIsNotNone(db.session.get(Veicolo, vid).movimento_predisposto)  # rientro pronto
 
-    def test_eliminazione_per_tutte(self):
+    def test_annullamento_per_tutte(self):
         self.emetti()
         d = self.ddt()
-        self.c.post(f"/ddt/{d}/annulla")
+        self.c.post(f"/ddt/{d}/annulla", data={"motivo": "errore"})
         with self.app.app_context():
-            self.assertIsNone(db.session.get(Ddt, d))
+            self.assertIsNotNone(db.session.get(Ddt, d).annullato_at)
             self.assertTrue(all(db.session.get(Veicolo, i).stato == "in_sede" for i in self.ids))
 
     def test_annulla_arrivo_solo_se_ultimo_per_tutte(self):
@@ -2046,15 +2058,15 @@ class TestLoghiUfficiali(Base):
         self.c.post("/admin/marchi", data={"marca": "Volkswagen", "file": (io.BytesIO(svg), "vw.svg")},
                     content_type="multipart/form-data")
         self.assertIn("Ufficiale · caricato in Gestione", self.c.get("/admin/marchi").get_data(as_text=True))
-        self.assertIn("/marchi/ufficiali/volkswagen.svg", self.c.get("/stock").get_data(as_text=True))
-        r = self.c.get("/marchi/ufficiali/volkswagen.svg")
+        self.assertIn("/marchi/ufficiali/org-1/volkswagen.svg", self.c.get("/stock").get_data(as_text=True))
+        r = self.c.get("/marchi/ufficiali/org-1/volkswagen.svg")
         self.assertEqual(r.status_code, 200)
         self.assertIn("default-src 'none'", r.headers["Content-Security-Policy"])
         # un SVG con codice viene rifiutato
         cattivo = b"<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>"
         self.c.post("/admin/marchi", data={"marca": "Volkswagen", "file": (io.BytesIO(cattivo), "x.svg")},
                     content_type="multipart/form-data")
-        self.assertEqual(self.c.get("/marchi/ufficiali/volkswagen.svg").data, svg)
+        self.assertEqual(self.c.get("/marchi/ufficiali/org-1/volkswagen.svg").data, svg)
         self.entra("ufficio")
         self.assertNotEqual(self.c.get("/admin/marchi").status_code, 200)  # solo admin
 
@@ -2677,8 +2689,8 @@ class TestConfigurazioneConcessionaria(Base):
 
     def test_venditore(self):
         self.c.post("/admin/aziende/concessionaria", data={"azione": "utente", "nome": "Giulia Vendite",
-                                                          "email": "giulia@t.it", "ruolo": "venditore",
-                                                          "password": "Xchiave-V12!"})
+                                                          "email": "giulia@t.it", "ruolo": "venditore"})
+        self.password("giulia@t.it", "Xchiave-V12!")
         with self.app.app_context():
             u = Utente.query.filter_by(email="giulia@t.it").one()
             self.assertEqual(u.ruolo, "venditore")
@@ -2872,7 +2884,7 @@ class TestNovitaAdmin(Base):
 
     def test_elimina_utente(self):
         self.c.post("/admin/aziende/concessionaria", data={"azione": "utente", "nome": "Da Togliere",
-                                                          "email": "togli@t.it", "ruolo": "consegne", "password": "Xpassword1!"})
+                                                          "email": "togli@t.it", "ruolo": "consegne"})
         uid = self._id(Utente, email="togli@t.it")
         self.c.post(f"/admin/utenti/{uid}", data={"azione": "elimina"})
         with self.app.app_context():
@@ -2890,7 +2902,7 @@ class TestNovitaAdmin(Base):
             self.assertNotEqual(u.email, "autista@t.it")
         self.assertNotIn("autista@t.it", self.c.get("/admin/aziende/concessionaria").get_data(as_text=True))
         self.c.post("/admin/aziende/concessionaria", data={"azione": "utente", "nome": "Nuovo", "email": "autista@t.it",
-                                                          "ruolo": "consegne", "password": "Xpassword1!"})
+                                                          "ruolo": "consegne"})
         with self.app.app_context():
             self.assertEqual(Utente.query.filter_by(email="autista@t.it").count(), 1)
         # non si elimina sé stessi
@@ -2900,8 +2912,7 @@ class TestNovitaAdmin(Base):
 
     def test_elimina_fornitore(self):
         nuovo = self._sede("Officina Vuota", "officina")
-        self.c.post(f"/admin/aziende/fornitore/{nuovo}", data={"azione": "utente", "nome": "Gino", "email": "gino@t.it",
-                                                              "password": "Xpassword1!"})
+        self.c.post(f"/admin/aziende/fornitore/{nuovo}", data={"azione": "utente", "nome": "Gino", "email": "gino@t.it"})
         self.c.post(f"/admin/aziende/fornitore/{nuovo}", data={"azione": "elimina_fornitore"})
         with self.app.app_context():
             self.assertIsNone(db.session.get(Sede, nuovo))
@@ -2933,16 +2944,6 @@ class TestNovitaAdmin(Base):
         self.assertNotIn("Mario Bianchi", self.c.get(f"/veicolo/{vid}").get_data(as_text=True))
         self.assertEqual(self.c.post(f"/veicolo/{vid}/note", data={"cliente_nome": "x"}).status_code, 403)
 
-    def test_password_generata_una_volta(self):
-        aid = self._id(Utente, email="autista@t.it")
-        t = self.c.post(f"/admin/utenti/{aid}", data={"azione": "genera_password"}).get_data(as_text=True)
-        import re
-        pw = re.search(r'id="pw-generata"[^>]*value="([^"]+)"', t).group(1)
-        self.assertEqual(len(pw), 12)  # 22/12/2026: password generate con le regole di sicurezza
-        altro = self.app.test_client()
-        altro.post("/login", data={"email": "autista@t.it", "password": pw})
-        self.assertEqual(altro.get("/ddt").status_code, 200)
-        self.assertNotIn(pw, self.c.get(f"/admin/utenti/{aid}").get_data(as_text=True))  # non si rilegge
 
     def test_ora_di_roma(self):
         import os, time
@@ -3009,7 +3010,8 @@ class TestNovita1011(TestLavorazioniStimaESolleciti):
         for nome in ("Backoffice", "Venditore", "Consegne", "Preparatore", "Responsabile commerciale"):
             self.assertIn(nome, scheda)
         self.c.post("/admin/aziende/concessionaria", data={"azione": "utente", "nome": "Elena", "email": "elena@t.it",
-                                                          "ruolo": "resp_commerciale", "password": "Xpassword1!"})
+                                                          "ruolo": "resp_commerciale"})
+        self.password("elena@t.it", "Xpassword1!")
         with self.app.app_context():
             self.assertEqual(Utente.query.filter_by(email="elena@t.it").one().ruolo, "resp_commerciale")
         # tutte le mansioni vedono tutto, Gestione resta all'amministratore
@@ -3721,7 +3723,7 @@ class TestRichieste16Novembre(Base):
                         content_type="multipart/form-data", follow_redirects=True).get_data(as_text=True)
         self.assertIn("Loghi caricati: Alfa Romeo, Volkswagen", r)
         self.assertIn("boh.svg", r)
-        self.assertIn("/marchi/ufficiali/alfa-romeo.svg", self.c.get("/admin/catalogo").get_data(as_text=True))
+        self.assertIn("/marchi/ufficiali/org-1/alfa-romeo.svg", self.c.get("/admin/catalogo").get_data(as_text=True))
         r = self.c.post("/admin/marchi", data={"marca": "Volkswagen", "torna": "catalogo",
                                                "file": (io.BytesIO(svg), "vw.svg")}, content_type="multipart/form-data")
         self.assertIn("/admin/catalogo", r.headers["Location"])
@@ -4287,9 +4289,9 @@ class TestPaginaPubblicaAdesivo(Base):
         r = self.c.get("/t/abcd2345")
         self.assertEqual(r.status_code, 200)
         html = r.get_data(as_text=True)
-        for c in ("Golf", "Volkswagen", "1.5 eTSI Life", "Bianco", "Benzina", "2024", "<b>0123</b>", "Accedi"):
-            self.assertIn(c, html)
-        for c in (VIN, "Test S.r.l.", "Sede A", "Carrozzeria B", "DDT", "Mario Rossi", "Dove la porti"):
+        # 27/12/2026: i codici /t/ sono in fila e si indovinano, i dati si vedono solo dal QR stampato (test_sicurezza)
+        self.assertIn("Accedi", html)
+        for c in ("Golf", "Volkswagen", "Bianco", "0123", VIN, "Test S.r.l.", "Sede A", "Carrozzeria B", "DDT", "Mario Rossi", "Dove la porti"):
             self.assertNotIn(c, html)
         self.assertIn("next=/t/abcd2345", html.replace("%2F", "/"))
         # nessuna posizione salvata da chi non ha accesso: il POST torna alla pagina pubblica
@@ -4299,13 +4301,14 @@ class TestPaginaPubblicaAdesivo(Base):
         self.c.post("/logout")
         r = self.c.get("/t?uid=04A23B1C5D6E80")
         self.assertEqual(r.status_code, 200)
-        self.assertIn("non è ancora su un veicolo", r.get_data(as_text=True))
+        self.assertIn("si vedono solo con l’accesso", r.get_data(as_text=True))
         with self.app.app_context():
             self.assertEqual(Tag.query.filter_by(uid="04A23B1C5D6E80").count(), 0)  # niente adesivi registrati
-        self.assertIn("non è ancora su un veicolo", self.c.get("/t/ABCD2345").get_data(as_text=True))
-        self.assertEqual(self.c.get("/t/NONESISTE").status_code, 404)
+        self.assertIn("si vedono solo con l’accesso", self.c.get("/t/ABCD2345").get_data(as_text=True))
+        # 27/12/2026: un codice che non esiste risponde come uno vero, così non si scopre quali esistono
+        self.assertIn("si vedono solo con l’accesso", self.c.get("/t/NONESISTE").get_data(as_text=True))
 
-    def test_auto_consegnata_mostra_ancora_i_dati(self):
+    def test_auto_consegnata_senza_dati_da_t(self):
         vid = self.abbina()
         with self.app.app_context():
             v = db.session.get(Veicolo, vid)
@@ -4314,7 +4317,7 @@ class TestPaginaPubblicaAdesivo(Base):
             v.stato = "consegnato"
             db.session.commit()
         self.c.post("/logout")
-        self.assertIn("Golf", self.c.get("/t/ABCD2345").get_data(as_text=True))
+        self.assertNotIn("Golf", self.c.get("/t/ABCD2345").get_data(as_text=True))
 
     def test_con_accesso_resta_il_tocco_di_sempre(self):
         self.abbina()
@@ -4487,7 +4490,7 @@ class TestRegistroAdesivi(Base):
 
 class TestTrasferimentoDealer(TestPiuClienti):
     """21/11/2026: auto venduta a un altro dealer Getvingo, con i dati e l'adesivo (codice nuovo, link vecchio valido).
-    22/11/2026: il dealer si cerca per nome; l'auto si toglie dallo stock solo dopo il DDT in uscita verso di lui."""
+    22/11/2026: solo dopo il DDT in uscita verso di lui. 27/12/2026: entra nel suo stock solo se accetta."""
     def setUp(self):
         super().setUp()
         with self.app.app_context():
@@ -4506,30 +4509,16 @@ class TestTrasferimentoDealer(TestPiuClienti):
         if arriva:
             self.arrivo(self.ddt())
 
-    def test_ricerca_per_nome(self):
-        self.assertEqual(self.c.get("/api/dealer?q=altra").get_json(), [{"id": self.org2, "nome": "Altra Auto S.p.A."}])
-        self.assertEqual(self.c.get("/api/dealer?q=nessuno").get_json(), [])     # non configurato: nessun risultato
-        self.assertEqual(self.c.get("/api/dealer?q=al").get_json(), [])          # servono 3 lettere
-        self.assertEqual(self.c.get("/api/dealer?q=%25%25%25").get_json(), [])   # % non vale come jolly
-        self.entra("ufficio")
-        self.assertEqual(self.c.get("/api/dealer?q=altra").status_code, 403)
 
-    def test_sotto_segnala_danno_e_pulsante_solo_dopo_il_ddt(self):
+    def test_pulsante_solo_dopo_il_ddt(self):
         vid = self.abbina()
-        html = self.c.get(f"/veicolo/{vid}").get_data(as_text=True)
-        self.assertLess(html.index("Segnala danno</a>"), html.index("Trasferisci a un altro dealer Getvingo"))
-        self.assertIn("Nome della concessionaria", html)
-        self.assertNotIn("Togli dallo stock", html)
-        # scelto il dealer senza DDT: si spiega cosa manca, e il trasferimento è rifiutato
-        r = self.c.post(f"/veicolo/{vid}/trasferisci", data={"dealer_id": self.org2})
-        self.assertIn("Prima serve il DDT in uscita verso Altra Auto S.p.A.", r.get_data(as_text=True))
-        r = self.c.post(f"/veicolo/{vid}/trasferisci", data={"dealer_id": self.org2, "conferma": "1"}, follow_redirects=True)
+        self.assertNotIn("Proponi il trasferimento", self.c.get(f"/veicolo/{vid}").get_data(as_text=True))
+        r = self.c.post(f"/veicolo/{vid}/trasferisci", follow_redirects=True)
         self.assertIn("Prima serve il DDT in uscita", r.get_data(as_text=True))
-        # col DDT in uscita (in viaggio) la scheda mostra il pulsante
         self.uscita(vid)
         html = self.c.get(f"/veicolo/{vid}").get_data(as_text=True)
         self.assertIn("Trasferimento a Altra Auto S.p.A.", html)
-        self.assertIn("Togli dallo stock e trasferisci", html)
+        self.assertIn("Proponi il trasferimento", html)
 
     def test_trasferimento_completo(self):
         vid = self.abbina()
@@ -4537,16 +4526,18 @@ class TestTrasferimentoDealer(TestPiuClienti):
             Tag.query.filter_by(codice="ABCD2345").one().uid = "04A23B1C5D6E80"
             db.session.commit()
         self.uscita(vid, arriva=True)  # Vendita: all'arrivo l'auto è già consegnata, il pulsante resta
-        self.assertIn("Togli dallo stock e trasferisci", self.c.get(f"/veicolo/{vid}").get_data(as_text=True))
-        r = self.c.post(f"/veicolo/{vid}/trasferisci", data={"dealer_id": self.org2})
-        self.assertIn("Trasferire a Altra Auto S.p.A.?", r.get_data(as_text=True))
-        self.assertEqual(self.c.post(f"/veicolo/{vid}/trasferisci", data={"dealer_id": self.org2, "conferma": "1"}).status_code, 302)
+        self.assertIn("Proponi il trasferimento", self.c.get(f"/veicolo/{vid}").get_data(as_text=True))
+        self.c.post(f"/veicolo/{vid}/trasferisci")
+        self.c.post("/logout")
+        self.c.post("/login", data={"email": "admin@altra.it", "password": "Xpassword2!"})
+        self.c.post("/trasferimenti/1", data={"azione": "accetta"})
+        self.entra("admin")
         with self.app.app_context():
             v = db.session.get(Veicolo, vid)
             self.assertEqual((v.stato, v.trasferita_a, v.tag), ("consegnato", "Altra Auto S.p.A.", None))
             vecchio = Tag.query.filter_by(codice="ABCD2345").one()
             self.assertEqual((vecchio.trasferito_a, vecchio.uid), ("Altra Auto S.p.A.", None))
-        self.assertNotIn("Togli dallo stock", self.c.get(f"/veicolo/{vid}").get_data(as_text=True))
+        self.assertNotIn("Proponi il trasferimento", self.c.get(f"/veicolo/{vid}").get_data(as_text=True))
         # da noi l'adesivo dice dove è andato
         self.assertIn("passato a Altra Auto", self.c.post("/t/ABCD2345", data=POS).get_data(as_text=True))
         # l'altro dealer ha l'auto con i dati e l'adesivo con la sua sigla; il link vecchio e il numero di serie portano lì
@@ -4562,17 +4553,13 @@ class TestTrasferimentoDealer(TestPiuClienti):
         self.assertIn(f"/veicolo/{nuova.id}/tocco", r.request.path)
         self.assertTrue(self.c.get("/t?uid=04A23B1C5D6E80").headers["Location"].endswith("/t/ALTRA-0001"))
 
-    def test_rifiuti(self):
+    def test_solo_amministratore(self):
         vid = self.abbina()
-        r = self.c.post(f"/veicolo/{vid}/trasferisci", data={"dealer_id": "1"}, follow_redirects=True)
-        self.assertIn("È la tua concessionaria", r.get_data(as_text=True))
-        r = self.c.post(f"/veicolo/{vid}/trasferisci", data={"dealer_id": "999"}, follow_redirects=True)
-        self.assertIn("Nessun risultato trovato", r.get_data(as_text=True))
         self.uscita(vid)
         self.entra("ufficio")
-        r = self.c.post(f"/veicolo/{vid}/trasferisci", data={"dealer_id": self.org2, "conferma": "1"}, follow_redirects=True)
+        r = self.c.post(f"/veicolo/{vid}/trasferisci", follow_redirects=True)
         self.assertIn("Solo un amministratore", r.get_data(as_text=True))
-        self.assertNotIn("Togli dallo stock", self.c.get(f"/veicolo/{vid}").get_data(as_text=True))
+        self.assertNotIn("Proponi il trasferimento", self.c.get(f"/veicolo/{vid}").get_data(as_text=True))
 
 
 class TestNuovaAutoAPassi(Base):
@@ -4614,6 +4601,7 @@ class TestNuovaAutoAPassi(Base):
 class TestSvuota(TestPiuClienti):
     """22/11/2026: Gestione → Svuota per un nuovo test (solo admin, solo la propria concessionaria, scrivendo SVUOTA)."""
     def test_svuota_solo_la_propria(self):
+        self.dealer_di_test()
         vid = self.abbina()
         self.parti(vid, "Carrozzeria B")
         self.assertIn("Svuota per un nuovo test", self.c.get("/admin/").get_data(as_text=True))
@@ -4717,6 +4705,7 @@ class TestVetturePova(Base):
     """22/11/2026: Gestione → Carica vetture di prova (la simulazione della demo nella concessionaria, senza
     cancellare niente) e Svuota che le toglie con partner, vettore e luoghi "(prova)"."""
     def test_carica_e_svuota(self):
+        self.dealer_di_test()
         vid = self.abbina()  # un'auto vera già presente: resta
         r = self.c.post("/admin/prova", follow_redirects=True)
         self.assertIn("Veicoli di prova caricati", r.get_data(as_text=True))
@@ -4741,6 +4730,7 @@ class TestVetturePova(Base):
 class TestFirmeFacoltative(Base):
     """22/11/2026: Gestione → Firme facoltative per i test: si parte e si chiude senza firma né timbro del vettore."""
     def test_senza_firma_con_interruttore(self):
+        self.dealer_di_test()
         vid = self.abbina()
         with self.app.app_context():
             Vettore.query.filter_by(nome="Vettore X").one().firma = None
@@ -4840,8 +4830,8 @@ class TestUtenzeEOrari(Base):
     def test_permessi_del_venditore(self):
         vid = self.abbina()
         self.c.post("/admin/aziende/concessionaria", data={"azione": "utente", "nome": "Giulia Vendite",
-                                                          "email": "giulia@t.it", "ruolo": "venditore",
-                                                          "password": "Xchiave-V12!"})
+                                                          "email": "giulia@t.it", "ruolo": "venditore"})
+        self.password("giulia@t.it", "Xchiave-V12!")
         self.c.post("/logout")
         self.c.post("/login", data={"email": "giulia@t.it", "password": "Xchiave-V12!"})
         self.assertEqual(self.c.get(f"/veicolo/{vid}").status_code, 200)              # vede
@@ -5081,7 +5071,7 @@ class TestConsoleGetvingo(Base):
         self.assertIn("Piazzalista", self.c.get("/admin/aziende/concessionaria").get_data(as_text=True))
         # backoffice ha già 1 account: il secondo non si crea
         self.c.post("/admin/aziende/concessionaria", data={"azione": "utente", "nome": "Nuovo", "email": "nuovo@t.it",
-                                                          "ruolo": "backoffice", "password": "Xpassword9!"})
+                                                          "ruolo": "backoffice"})
         with self.app.app_context():
             self.assertIsNone(Utente.query.filter_by(email="nuovo@t.it").first())
         # danni spenti solo per il backoffice
@@ -5165,7 +5155,7 @@ class TestConsoleVendite(TestConsoleGetvingo):
         # il dealer non può creare un account di una mansione non compresa
         self.entra("admin")
         self.c.post("/admin/aziende/concessionaria", data={"azione": "utente", "nome": "Uff", "email": "uff2@t.it",
-                                                          "ruolo": "backoffice", "password": "Xpassword9!"})
+                                                          "ruolo": "backoffice"})
         with self.app.app_context():
             self.assertIsNone(Utente.query.filter_by(email="uff2@t.it").first())
 
@@ -5515,7 +5505,7 @@ class TestConsoleRichieste3Dicembre(TestConsoleGetvingo):
         pag = self.c.get("/piattaforma/").get_data(as_text=True)
         self.assertIn("Crea le rate di", pag)
         self.assertIn("senza i dati per fatturare", pag)
-        self.assertIn("Come va</b>: parte da 100", pag)  # legenda della salute
+        self.assertIn("Come va</b>: scende se", pag)  # legenda della salute
 
     def test_demo_getvingo_unica_e_fuori_dalle_statistiche(self):
         from getvingo import console

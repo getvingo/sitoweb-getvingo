@@ -101,7 +101,7 @@
         {% elif v.esito == 'scegli' %}<span class="fatt-manca">da scegliere</span>{% if v.ubicazione %}<small class="fatt-dal-file">nel file: «{{ v.ubicazione }}»</small>{% endif %}
         {% else %}{{ v.sede }}{% if v.diretto %} · {{ badge_posizione_da_aggiornare() }}{% endif %}{% if v.ubicazione and v.ubicazione|lower != v.sede|lower %}<small class="fatt-dal-file">nel file: «{{ v.ubicazione }}»</small>{% endif %}{% endif %}</dd></div>
       <div><dt>In stock dal</dt><dd>{% if v.attesa == 'arrivo' %}<span class="tenue">dalla prima posizione rilevata</span>{% elif v.in_stock_dal %}{{ v.in_stock_dal[8:10] }}/{{ v.in_stock_dal[5:7] }}/{{ v.in_stock_dal[:4] }}<small class="fatt-dal-file">data di ritiro nel file</small>{% else %}giorno dell'importazione{% endif %}</dd></div>
-      <div><dt>Posizione</dt><dd>{% if v.diretto %}quella del piazzale finché qualcuno non tocca l'adesivo o inquadra il telaio{% else %}non ancora rilevata{% endif %}</dd></div>
+      <div><dt>Posizione</dt><dd>{% if v.diretto %}quella del piazzale finché qualcuno non inquadra l'adesivo o il telaio{% else %}non ancora rilevata{% endif %}</dd></div>
     </dl>
     {% if v.mancano %}<p class="fatt-anag-manca">{{ i('attenzione', 's') }} Da completare dopo l'importazione in Modifica dati: <b>{{ v.mancano|join(', ') }}</b></p>{% endif %}
   </div>
@@ -114,7 +114,7 @@
 {% if voci is not defined %}
 {# ---------------------------------------------------------------- passo 1: i file #}
 <div class="titolo-pagina"><div><h1>Carica i veicoli dal gestionale</h1>
-  <p class="descrizione-pagina">Carica l'export dello stock del gestionale: un file dei veicoli nuovi, uno degli usati e importati, o tutti e due. Prima vedi l'anteprima riga per riga, poi importi solo i veicoli che spunti. Ogni veicolo prende il codice adesivo digitale e il codice antifalsificazione da stampare.</p></div></div>
+  <p class="descrizione-pagina">Carica il file del gestionale: nuovi, usati o entrambi. Vedi prima l'anteprima e importi solo i veicoli che scegli.</p></div></div>
 {{ passi(1) }}
 
 <form method="post" enctype="multipart/form-data" class="fatt-carica" data-una-volta id="fatt-carica">
@@ -381,7 +381,7 @@
 <section class="scheda modulo">
   <fieldset class="gruppo-campi">
     <legend>{{ i('attenzione', 's') }} In Getvingo ma non più nel file · {{ non_nel_file|length }}</legend>
-    <p class="spiega">Il gestionale non ha più questi veicoli: se sono stati consegnati, indica la data di consegna e all'importazione escono dallo stock. Senza data restano come sono.</p>
+    <p class="spiega">Non sono più nel gestionale. Se consegnati, scrivi la data; senza data restano in stock.</p>
     <ul class="fatt-elenco">
     {% for v in non_nel_file %}
       <li class="fatt-riga fatt-fuori">
@@ -404,8 +404,6 @@
     <button class="btn">{{ i('indietro', 's') }} Torna all'anteprima per {{ 'questo' if rimasti == 1 else 'questi' }}</button></form>
   {% endif %}
   <div class="modulo-piede"><a class="btn" href="{{ url_for('main.carica_fatturate') }}">Carica altri file</a>
-    {# 24/12/2026 sera: etichette libere (con la bindella delle chiavi), da abbinare quando il veicolo è sul posto #}
-    {% if nuovi %}<form method="post" action="{{ url_for('main.stampa_etichette_libere') }}" target="_blank" class="form-in-riga">{{ csrf_input() }}<input type="hidden" name="quante" value="{{ [nuovi|length, 100]|min }}"><button class="btn" title="Attacca l'etichetta sul veicolo, inquadra il QR e poi il telaio">{{ i('qr', 's') }} Stampa {{ [nuovi|length, 100]|min }} etichette libere</button></form>{% endif %}
     <a class="btn primario" href="{{ url_for('main.piazzale') }}{{ '#da-localizzare' if in_arrivo }}">Vai a Veicoli in stock</a></div>
 {% elif codice %}
   <div class="modulo-piede fatt-piede"><a class="btn" href="{{ url_for('main.carica_fatturate') }}">Annulla</a>

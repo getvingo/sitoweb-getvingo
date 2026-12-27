@@ -65,7 +65,7 @@
       var delta = ((obiettivo - mostrato) % 360 + 540) % 360 - 180;
       mostrato += delta;
       freccia.style.transform = 'rotate(' + mostrato + 'deg)';
-      if (metriOra !== null && metriOra <= VICINO) { dir.textContent = 'Qui vicino: cerca l’adesivo sul parabrezza'; return; }
+      if (metriOra !== null && metriOra <= VICINO) { dir.textContent = 'Qui vicino: cerca l’adesivo sul montante della porta'; return; }
       if (direzione === null) { dir.textContent = 'Senza bussola la freccia indica il nord in alto'; return; }
       var a = ((obiettivo % 360) + 360) % 360;
       dir.textContent = a < 25 || a > 335 ? 'Davanti a te' : a < 70 ? 'Avanti, a destra' : a < 110 ? 'A destra'

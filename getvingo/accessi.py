@@ -77,14 +77,6 @@ def controlla_password(password, conferma=None, email="", nome=""):
     return None
 
 
-def password_generata():
-    """Password sicura leggibile a voce (niente 0/O, 1/l/I) che rispetta le regole: per "Genera una password"."""
-    mai, mi, num, spe = "ABCDEFGHJKLMNPQRSTUVWXYZ", "abcdefghjkmnpqrstuvwxyz", "23456789", "!?#%+@"
-    scelti = [secrets.choice(mai), secrets.choice(mi), secrets.choice(num), secrets.choice(spe)]
-    scelti += [secrets.choice(mai + mi + num) for _ in range(8)]
-    secrets.SystemRandom().shuffle(scelti)
-    return "".join(scelti)
-
 def crea_link(utente, scopo):
     token = _firmatario().dumps({"u": utente.id, "h": _impronta(utente), "s": scopo})
     percorso = url_for("auth.imposta_password", token=token)

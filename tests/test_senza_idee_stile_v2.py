@@ -29,7 +29,7 @@ URL_IDEE = ("/nuove-idee/comando", "/nuove-idee/leggi", "/nuove-idee/cv/X", "/nu
 # pagine principali di ogni mansione (dal menu di base, funzioni.MENU_DI_BASE, più le comuni)
 PAGINE = {
     "admin": ["/", "/stock", "/lavorazioni", "/preparazione", "/ddt", "/danni", "/consegne", "/analisi", "/profilo",
-              "/calendario", "/admin/", "/admin/sedi", "/admin/utenti", "/admin/aziende", "/admin/tag", "/admin/svuota"],
+              "/calendario", "/admin/", "/admin/sedi", "/admin/utenti", "/admin/aziende", "/admin/tag"],
     "ufficio": ["/", "/ddt", "/lavorazioni", "/stock", "/danni", "/preparazione", "/profilo"],
     "autista": ["/", "/ddt", "/preparazione", "/stock", "/profilo", "/miei-ddt"],
     "preparatore": ["/", "/preparazione", "/danni", "/stock", "/profilo"],
@@ -298,6 +298,7 @@ class TestSvuotaSenzaModelliTolti(TestPiuClienti):
     test_email_unica_su_tutto_il_portale = None
 
     def test_svuota_e_veicoli_di_prova(self):
+        self.dealer_di_test()
         vid = self.abbina()
         self.parti(vid, "Carrozzeria B")
         self.assertEqual(self.c.get("/admin/svuota").status_code, 200)
@@ -322,6 +323,7 @@ class TestSvuotaSenzaModelliTolti(TestPiuClienti):
         """Online (Postgres) le tabelle delle idee restano senza modello e rimandano ai veicoli: lo svuotamento deve
         toglierne prima le righe, altrimenti si ferma sulle chiavi esterne (qui con le chiavi esterne accese)."""
         from sqlalchemy import text
+        self.dealer_di_test()
         vid = self.abbina()
         with self.app.app_context():
             db.session.execute(text("CREATE TABLE cornice_vin (id INTEGER PRIMARY KEY, org_id INTEGER NOT NULL "

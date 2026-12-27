@@ -54,7 +54,8 @@ MANSIONI_CONSOLE = {
 AREE_PAGINE = {
     "dealer": ("clienti", "cliente", "cliente_dati", "nuova", "cambia_stato", "rimanda_invito", "utente_attivo",
                "funzioni_pagina", "funzioni_salva", "mansioni_salva", "richiesta_accesso", "richiesta_annulla", "nota",
-               "entra", "mappa", "segna_prova", "tipologie", "tipologia_globale", "cliente_formazione", "utente_voce"),
+               "entra", "mappa", "segna_prova", "tipologie", "tipologia_globale", "cliente_formazione", "utente_voce",
+               "genera_etichette", "ristampa_etichette"),
     "incassi": ("incassi", "incassi_csv", "stock_fee_csv", "pagamento_nuovo", "pagamento_aggiorna", "prezzo_salva", "fattura_carica",
                 "fattura_scarica", "fattura_elimina", "cliente_fatturazione", "cliente_attiva"),
     "analisi": ("analisi",),
@@ -334,7 +335,7 @@ def numeri(dal=None, al=None):
         "prep_30": _per_org(Preparazione.org_id, Preparazione.creata_at >= d30, Preparazione.creata_at < al),
         "danni_30": _per_org(Danno.org_id, Danno.segnalato_at >= d30, Danno.segnalato_at < al),
         "km_30": dict(_tutte(db.session.query(Movimento.org_id, func.coalesce(func.sum(Movimento.stima_viaggio_km), 0))
-                             .filter(Movimento.partenza_at >= d30, Movimento.partenza_at < al).group_by(Movimento.org_id)).all()),
+                             .filter(Movimento.valido(), Movimento.partenza_at >= d30, Movimento.partenza_at < al).group_by(Movimento.org_id)).all()),
         "ultimo": dict(_tutte(db.session.query(Utente.org_id, func.max(Utente.ultimo_accesso_at))
                               .filter(Utente.supporto.isnot(True)).group_by(Utente.org_id)).all()),
     }
@@ -409,7 +410,7 @@ def avvio(org_ids=None):
     tag = _per_org(Tag.org_id)
     auto = _per_org(Veicolo.org_id)
     ddt = _per_org(Ddt.org_id)
-    arrivi = _per_org(Movimento.org_id, Movimento.arrivo_at.isnot(None), Movimento.ddt_id.isnot(None))
+    arrivi = _per_org(Movimento.org_id, Movimento.valido(), Movimento.arrivo_at.isnot(None), Movimento.ddt_id.isnot(None))
     entrati = _per_org(Utente.org_id, Utente.ruolo == "admin", Utente.supporto.isnot(True), Utente.eliminato.isnot(True),
                        Utente.invito_in_attesa.isnot(True))
     out = {}
@@ -1259,7 +1260,7 @@ def funzioni_usate(elenco, dal):
     from . import funzioni as funzioni_mod
     uso = {
         None: _per_org(Ddt.org_id, Ddt.emesso_at >= dal),
-        "lavorazioni": _per_org(Movimento.org_id, Movimento.partenza_at >= dal, Movimento.lavorazione != "",
+        "lavorazioni": _per_org(Movimento.org_id, Movimento.valido(), Movimento.partenza_at >= dal, Movimento.lavorazione != "",
                                 Movimento.lavorazione != Movimento.NESSUNA),
         "preparazione": _per_org(Preparazione.org_id, Preparazione.creata_at >= dal),
         "danni": _per_org(Danno.org_id, Danno.segnalato_at >= dal),

@@ -5,7 +5,7 @@
 {% block classe_pagina %}pagina-analisi{% endblock %}
 {% block contenuto %}
 <div class="titolo-pagina"><div><h1>Statistiche</h1>
-  <p class="descrizione-pagina">I numeri di tutto il lavoro: movimentazioni, stock, consegne, preparazioni, lavorazioni e partner, persone, danni e tempi di ogni fase. Il periodo vale per tutto tranne lo stock, che è quello di adesso.</p></div>
+  <p class="descrizione-pagina">I numeri del periodo scelto. Solo lo stock è quello di adesso.</p></div>
   {% if funzione('file') %}{% set q = {'periodo': per.chiave, 'dal': per.dal_txt, 'al': per.al_txt} if per.chiave == 'pers' else {'periodo': per.chiave} %}<div class="azioni-titolo">{% call altre_azioni('Scarica in Excel') %}
     <a class="btn piccolo" href="{{ url_for('main.esporta', cosa='veicoli') }}">{{ i('scarica', 's') }} Excel: Veicoli in stock</a>
     <a class="btn piccolo" href="{{ url_for('main.esporta', cosa='ddt', **q) }}">{{ i('scarica', 's') }} Excel: DDT · {{ per.testo|lower }}</a>

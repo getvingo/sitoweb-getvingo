@@ -566,7 +566,7 @@ window.getvingoScriviPrecisione = function (form, p) {
       document.addEventListener('keydown', esc);
       titolo.textContent = 'Avvicina il telefono all’adesivo';
       if ('NDEFReader' in window) {
-        testo.textContent = 'Appoggia il retro del telefono sull’adesivo sul parabrezza.';
+        testo.textContent = 'Appoggia il retro del telefono sull’adesivo.';
         var lettore = new NDEFReader();
         lettore.scan(ferma ? { signal: ferma.signal } : {}).then(function () {
           lettore.onreading = function (e) {
@@ -587,10 +587,10 @@ window.getvingoScriviPrecisione = function (form, p) {
             : 'Attiva l’NFC nelle impostazioni del telefono (Connessioni → NFC) e riprova.';
         });
       } else if (IPHONE) {
-        testo.textContent = 'Sblocca l’iPhone e avvicina la parte alta all’adesivo sul parabrezza, poi tocca la notifica che compare in alto.';
+        testo.textContent = 'Sblocca l’iPhone e avvicina la parte alta all’adesivo, poi tocca la notifica che compare in alto.';
         if (navigator.standalone) { nota.hidden = false; nota.textContent = 'La pagina dell’auto si apre in Safari: la prima volta accedi anche lì.'; }
       } else {
-        testo.textContent = 'Con l’NFC acceso, avvicina il telefono all’adesivo sul parabrezza e tocca la notifica.';
+        testo.textContent = 'Con l’NFC acceso, avvicina il telefono all’adesivo e tocca la notifica.';
         nota.hidden = false; nota.textContent = 'Per leggere l’adesivo da qui apri Getvingo con Chrome.';
       }
     });
@@ -1197,6 +1197,7 @@ window.getvingoScriviPrecisione = function (form, p) {
   function titoloVicino(el) {
     // 12/12/2026: il "?" va sempre accanto a un titolo, mai in mezzo all'area. Si cerca, salendo di contenitore in
     // contenitore: un titolo tra i fratelli prima, poi il titolo del contenitore; in fondo il titolo della pagina.
+    var riquadro = el.closest('.y-num'); if (riquadro && riquadro.querySelector('.y-num-t')) return riquadro.querySelector('.y-num-t');
     function tra(n) { return n && (/^H[1-4]$/.test(n.tagName) ? n : (n.tagName === 'SUMMARY' && n.querySelector('h1, h2, h3, h4')) || null); }
     for (var nodo = el, giri = 0; nodo && nodo !== document.body && giri < 6; nodo = nodo.parentElement, giri++) {
       for (var s = nodo.previousElementSibling; s; s = s.previousElementSibling) {

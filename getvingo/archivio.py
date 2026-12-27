@@ -107,14 +107,6 @@ def verifica(riga, dest=None):
     return "integra" if hashlib.sha256(dati).hexdigest() == riga.impronta else "diversa"
 
 
-def dimentica(ddt):
-    """Toglie le copie archiviate del DDT (eliminazione o modifica dell'admin senza traccia)."""
-    dest = destinazione()
-    for riga in list(ddt.archiviazioni):
-        dest.elimina(riga.chiave)
-        db.session.delete(riga)
-
-
 def archivia_tutti(con_errori=False):
     """Recupero: archivia ogni DDT la cui versione attuale non è ancora in archivio."""
     # 08/12/2026: tutte le organizzazioni, ognuna con la sua attiva (anche dal pulsante "Archivia ora" della console)

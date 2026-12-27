@@ -11,7 +11,6 @@ Chi è gestore: le email in GETVINGO_GESTORI (variabile su Render), che devono a
 dedicato della console sta nell'organizzazione interna "Getvingo (console)" (`Organizzazione.piattaforma`) e vede solo
 la console.
 """
-import csv
 import io
 import json
 from datetime import date, datetime, timedelta
@@ -22,7 +21,7 @@ from flask import (Blueprint, Response, abort, current_app, flash, g, redirect, 
                    url_for)
 
 from . import accessi, anagrafica, console, funzioni, migrazioni, posta, servizi, totp, vendite
-from .auth import gestore, login_richiesto
+from .auth import gestore, login_richiesto, nuova_sessione
 from .models import (AccessoSupporto, AzioneGestore, Azienda, Comunicazione, Fattura, NotaCliente, Organizzazione, Pagamento,
                      Movimento, Piano, Prospect, RichiestaAccesso, Sede, Tag, Utente, adesso, assistenza_aperta, db)
 
@@ -134,6 +133,12 @@ def init_app(app):
         ep = request.endpoint or ""
         if ep == "static" or ep.startswith("auth."):
             return None
+        if (app.config["CONSOLE_2FA_OBBLIGATORIA"] and gestore(u) and not u.totp_attivo
+                and ep not in ("piattaforma.sicurezza", "main.logo_marca")):
+            # la console apre tutti i dealer: senza il secondo passaggio si vede solo la pagina per attivarlo
+            if request.method == "GET":
+                flash("Prima di continuare attiva la verifica in due passaggi: protegge i dati di tutti i dealer.", "errore")
+            return redirect(url_for("piattaforma.sicurezza"))
         if u.organizzazione.piattaforma:
             if not gestore(u):
                 session.clear()
@@ -283,7 +288,7 @@ SEZIONE_DI = {
 CONSOLE_SOLO_PC = {"nuova", "mappa", "analisi_proposta", "report_dealer", "piani", "piano", "piano_nuovo",
                    "demo_clienti", "comunicazioni", "sistema", "registro", "glossario", "team", "tipologie",
                    "stock_fee_csv", "incassi_csv"}
-SCHEDE_SOLO_PC = {"prezzo", "rete", "funzioni"}  # schede del dealer che dal telefono non compaiono
+SCHEDE_SOLO_PC = {"prezzo", "rete", "funzioni", "adesivi"}  # schede del dealer che dal telefono non compaiono
 
 
 def console_solo_pc(endpoint, scheda=None):
@@ -653,7 +658,7 @@ def clienti():
 # 12/12/2026 sera, richiesta dell'utente: "Account" riguarda la concessionaria (dati, contratto e limiti, pacchetto,
 # azienda e fatturazione, rete); le persone stanno a parte in "Utenze". La vecchia scheda Rete è dentro Account.
 SCHEDE = [("riepilogo", "Riepilogo", "home"), ("account", "Account", "sede"), ("utenze", "Utenze", "utente"),
-          ("funzioni", "Funzioni", "gestione"),
+          ("funzioni", "Funzioni", "gestione"), ("adesivi", "Adesivi QR", "qr"),
           ("prezzo", "Prezzo", "doc"), ("analisi", "Analisi", "cronometro"), ("assistenza", "Assistenza", "chiave"),
           ("note", "Note", "chat")]  # 12/12/2026: la Rete sta dentro Account
 
@@ -794,6 +799,8 @@ def cliente(org_id):
                    globali_spente={k: v for k, v in funzioni.tipologie_globali().items() if k not in mm},
                    tipologie_globali_n=len(funzioni.tipologie_globali()),
                    conta_ruoli={k: funzioni.posti_mansione(org, k)[0] for k in mm})
+    if scheda == "adesivi":
+        ctx.update(console.con_org(org.id, _stato_etichette))
     if scheda == "funzioni":
         aree = []
         for chiave, area, nome, descrizione, icona, _ in funzioni.CATALOGO:
@@ -2013,9 +2020,7 @@ def _entra_come_supporto(org, utente=None, gestore_u=None):
     if utente is None:
         _avvisa_amministratori(org, gestore_email)
     current_app.logger.warning("Gestore %s entra in %s (id %s) come %s", gestore_email, org.nome, org.id, supporto.nome)
-    session.clear()
-    session.permanent = True
-    session.update(uid=supporto.id, gestore_uid=gestore_id, gestore_ph=gestore_ph)
+    nuova_sessione(uid=supporto.id, gestore_uid=gestore_id, gestore_ph=gestore_ph)
 
 
 @bp.route("/torna", methods=["POST"])
@@ -2025,9 +2030,7 @@ def torna():
     if orig is None:
         return redirect(url_for("main.home"))
     cliente_id = g.utente.org_id if g.get("utente") else None
-    session.clear()
-    session.permanent = True
-    session.update(uid=orig.id, ph=orig.password_hash[-16:])
+    nuova_sessione(uid=orig.id, ph=orig.password_hash[-16:])
     if cliente_id:
         org = db.session.get(Organizzazione, cliente_id)
         if org is not None and org.prova:  # torna da dove si era partiti: demo, demo di un cliente o test
@@ -2367,6 +2370,82 @@ def proroga_demo(org_id):
     return redirect(request.referrer or url_for("piattaforma.demo_clienti"))
 
 
+def _stato_etichette():
+    """Quante etichette servono al dealer attivo e i fogli già generati, un gruppo per ogni stampa."""
+    from . import adesivi_digitali
+    stampate = Tag.query.filter(Tag.origine == adesivi_digitali.STAMPATO).order_by(Tag.id).all()
+    gruppi = {}
+    for t in stampate:
+        # le stampe fatte prima del 27/12/2026 hanno un orario diverso per ogni etichetta: si uniscono per minuto
+        gruppi.setdefault(t.preparato_at and t.preparato_at.replace(second=0, microsecond=0), []).append(t)
+    fogli = [{"at": at, "tags": tt, "libere": sum(1 for t in tt if adesivi_digitali.libera(t))} for at, tt in gruppi.items()]
+    fogli.sort(key=lambda x: x["at"] or datetime.min, reverse=True)
+    return {"servono": adesivi_digitali.quante_servono(), "fogli": fogli, "massimo": adesivi_digitali.MAX_ETICHETTE,
+            "libere": sum(x["libere"] for x in fogli), "stampate": len(stampate)}
+
+
+def _pdf_etichette(org, tags):
+    from . import adesivi_digitali
+    nome = f"etichette-{tags[0].codice}{'-e-altre' if len(tags) > 1 else ''}.pdf"
+    return Response(console.con_org(org.id, adesivi_digitali.pdf, tags), mimetype="application/pdf",
+                    headers={"Content-Disposition": f"inline; filename={nome}"})
+
+
+@bp.route("/<int:org_id>/adesivi/genera", methods=["POST"])
+@solo_gestore
+def genera_etichette(org_id):
+    """27/12/2026, scelta di Enrico: le etichette col QR le genera solo Getvingo, dalla scheda del dealer. Nascono
+    libere (codice, QR e impronta) e diventano di un veicolo in piazzale, inquadrando il QR e poi il telaio."""
+    from . import adesivi_digitali
+    org = _organizzazione(org_id)
+    quante = request.form.get("quante", type=int)
+    if not quante or not 1 <= quante <= adesivi_digitali.MAX_ETICHETTE:
+        flash(f"Scrivi quante etichette servono, da 1 a {adesivi_digitali.MAX_ETICHETTE}.", "errore")
+        return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="adesivi"))
+
+    def crea():
+        # chi le ha generate resta nel registro della console: nel portale del dealer non compaiono persone di Getvingo
+        tags = adesivi_digitali.crea_etichette_libere(quante)
+        ora = adesso()
+        for t in tags:
+            t.preparato_at = ora  # stessa ora per tutto il foglio: così la stampa resta un gruppo
+        db.session.flush()
+        return tags
+    tags = console.con_org(org.id, crea)
+    console.registra(f"Generate {len(tags)} etichette QR ({tags[0].codice} – {tags[-1].codice})", org.id)
+    risposta = _pdf_etichette(org, tags)  # prima di salvare: la chiave degli adesivi nasce con la prima stampa
+    db.session.commit()
+    return risposta
+
+
+@bp.route("/<int:org_id>/adesivi/ristampa", methods=["POST"])
+@solo_gestore
+def ristampa_etichette(org_id):
+    """Di nuovo le stesse etichette, mai codici nuovi: un foglio intero (dal/al) o una sola rovinata (codice)."""
+    from . import adesivi_digitali
+    org = _organizzazione(org_id)
+    dal, al = request.form.get("dal", type=int), request.form.get("al", type=int)
+    codice = (request.form.get("codice") or "").strip().upper()
+
+    def cerca():
+        q = Tag.query.filter(Tag.origine == adesivi_digitali.STAMPATO, Tag.sostituito_da.is_(None),
+                             Tag.trasferito_at.is_(None))
+        if codice:
+            return q.filter(Tag.codice == (adesivi_digitali.separa(codice)[0] or codice)).all()
+        if dal and al:
+            return q.filter(Tag.id >= dal, Tag.id <= al).order_by(Tag.id).limit(adesivi_digitali.MAX_ETICHETTE).all()
+        return []
+    tags = console.con_org(org.id, cerca)
+    if not tags:
+        flash("Nessuna etichetta stampata con questo codice: controllalo, per esempio "
+              f"{org.sigla or 'SIGLA'}-0042.", "errore")
+        return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="adesivi"))
+    console.registra(f"Ristampate {len(tags)} etichette QR ({tags[0].codice}{' – ' + tags[-1].codice if len(tags) > 1 else ''})", org.id)
+    risposta = _pdf_etichette(org, tags)
+    db.session.commit()
+    return risposta
+
+
 @bp.route("/<int:org_id>/segna-prova", methods=["POST"])
 @solo_gestore
 def segna_prova(org_id):
@@ -2550,7 +2629,7 @@ def stock_fee_csv():
     eu = lambda c: "" if c is None else f"{c / 100:.2f}".replace(".", ",")
     num = lambda x: f"{x:g}".replace(".", ",")
     buf = io.StringIO()
-    w = csv.writer(buf, delimiter=";")
+    w = servizi.scrittore_csv(buf)
     m_c, m_s = f"{MESI_INTERI[dal.month - 1]} {dal.year}", f"{MESI_INTERI[prima.month - 1]} {prima.year}"
     w.writerow(["Dealer", "Pacchetto", "Veicoli in stock oggi", "Minimo del contratto",
                 "Ingressi compresi al mese", f"Media {m_c} (finora)", f"Da fatturare {m_c}", f"Ingressi {m_c}",
@@ -2570,7 +2649,7 @@ def stock_fee_csv():
 def incassi_csv():
     """Per il commercialista: tutti i pagamenti, separati da punto e virgola (si apre con Excel)."""
     buf = io.StringIO()
-    w = csv.writer(buf, delimiter=";")
+    w = servizi.scrittore_csv(buf)
     w.writerow(["Cliente", "Periodo", "Descrizione", "Importo", "Scadenza", "Pagato il", "Metodo", "Fattura", "Note"])
     for p in Pagamento.query.order_by(Pagamento.scadenza):
         w.writerow([p.cliente.nome, p.periodo or "", p.descrizione, f"{p.importo_cent / 100:.2f}".replace(".", ","),

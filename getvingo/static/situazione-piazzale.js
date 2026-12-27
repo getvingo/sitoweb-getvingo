@@ -1,5 +1,13 @@
 // Situazione di un piazzale (26/12/2026): mappa dei mezzi e giorni di ingressi e uscite
 (function () {
+  // ingressi e uscite: chiusi all'apertura, il pulsante mostra il grafico e i giorni (aperti se si è scelto un periodo)
+  var apriMov = document.querySelector('[data-pz-apri]'), aperto = document.getElementById('pz-aperto');
+  if (apriMov && aperto) {
+    var segna = function () { apriMov.setAttribute('aria-expanded', String(!aperto.hidden)); apriMov.textContent = aperto.hidden ? 'Vedi giorno per giorno' : 'Chiudi il dettaglio'; };
+    apriMov.addEventListener('click', function () { aperto.hidden = !aperto.hidden; segna(); });
+    if (/^#g\d{4}-/.test(location.hash)) aperto.hidden = false;
+    segna();
+  }
   // toccando una colonna del grafico si apre il giorno con i suoi DDT
   document.querySelectorAll('[data-pz-giorno]').forEach(function (a) {
     a.addEventListener('click', function () {

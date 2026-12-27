@@ -10,7 +10,7 @@
 {% macro cosa_puo(attuali, spente) %}
 <fieldset class="gruppo-campi cs-permessi"><legend>Cosa può fare</legend>
   <input type="hidden" name="con_permessi" value="1">
-  <p class="tenue piccolo cs-permessi-nota">Sempre, per tutti: vedere le auto, toccare l'adesivo, spostarle con il DDT, confermare gli arrivi, segnalare i danni.</p>
+  <p class="tenue piccolo cs-permessi-nota">Sempre, per tutti: vedere le auto, inquadrare l'adesivo, spostarle con il DDT, confermare gli arrivi, segnalare i danni.</p>
   {% for chiave, nome, descr, funzione in autorizzazioni %}
   <label class="spunta cs-permesso"><input type="checkbox" name="perm_{{ chiave }}" value="1" data-perm="{{ chiave }}" {{ 'checked' if attuali.get(chiave) }}>
     <span><b>{{ nome }}</b><small>{{ descr }}</small></span></label>
@@ -42,7 +42,7 @@
 </div>
 {% endmacro %}
 {% block contenuto %}
-{{ testa('Impostazioni', 'Ruoli e permessi', 'I ruoli che puoi dare agli account dei dealer. Oltre a quelli di Getvingo ne crei quanti vuoi, ognuno con cosa può fare e cosa vede; un dealer li ha quando li accendi dalla sua scheda Utenze.') }}
+{{ testa('Impostazioni', 'Ruoli e permessi', 'I ruoli da dare agli account e cosa può fare ognuno. Un dealer li usa se li accendi nella sua scheda Utenze.') }}
 {{ sottomenu('impostazioni', 'tipologie') }}
 
 <div class="cs-ruoli-azioni"><a class="btn primario" href="#nuovo-ruolo">{{ i('piu', 's') }} Nuovo ruolo</a></div>

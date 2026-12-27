@@ -7,20 +7,14 @@
 {% macro dettaglio_riga(v) %}{% set f = v.fase %}{% if f == 'preparazione' and v.preparazione_attiva %}{% set p = v.preparazione_attiva %}Attività {{ p.fasi|length + 1 }} di {{ p.FASI|length }} · {{ p.prossima_fase }}{% if p.pronta_entro_at and p.pronta_entro_at < adesso() %} · in ritardo{% endif %}{% elif f in ('lavorazione', 'da_ritirare') and v.arrivo_qui %}{% set m = v.arrivo_qui %}{{ v.sede.nome }}{% if m.con_lavorazione %} · {{ m.lavorazione }}{% endif %}{% if f == 'da_ritirare' %} · {{ 'DDT di rientro pronto' if v.movimento_predisposto else 'manca il DDT di rientro' }}{% elif m.giorni_ritardo %} · in ritardo di {{ m.giorni_ritardo }} gg{% endif %}{% elif f == 'in_viaggio' and v.movimento_aperto %}{% set m = v.movimento_aperto %}{{ m.da_sede.nome if m.da_sede else '—' }} → {{ m.a_sede.nome }}{% if v.verso_consegna %} · ultimo DDT, poi consegna{% endif %}{% elif f == 'pronta' %}{% if v.consegna_sede %}Consegna a {{ v.consegna_sede.nome }}{% if v.sede_id != v.consegna_sede_id %} · serve l'ultimo DDT{% endif %}{% else %}Sede di consegna da indicare{% endif %}{% if not v.targa %} · senza targa{% endif %}{% endif %}{% endmacro %}
 {% block contenuto %}
 <div class="titolo-pagina"><div><h1>Veicoli in stock</h1>
-  <p class="descrizione-pagina">Tutte le auto finché non sono consegnate al cliente: in sede, {{ 'in preparazione, pronte, ' if funzione('preparazione') }}dai partner o in viaggio, con la posizione sulla mappa.</p></div>
+  <p class="descrizione-pagina">Tutti i veicoli non ancora consegnati: in sede, dai partner o in viaggio.</p></div>
   <div class="azioni-titolo">
   {# 26/12/2026, richiesta dell'utente: da computer i veicoli nuovi si caricano solo dal file del gestionale (prima un
      pulsante Carica a parte); la foto del telaio resta dal telefono #}
   {% if g.utente.puo('modificare_auto') %}<a class="btn primario solo-computer" href="{{ url_for('main.carica_fatturate') }}" title="Carica il file del gestionale: nuovi, usati e importati">+ Nuovo veicolo</a>{% endif %}
   {% if not g.utente.venditore %}<a class="btn primario solo-telefono" href="{{ url_for('main.nuova_auto') }}">+ Nuovo veicolo</a>{% endif %}
-  {% if (funzione('file') and g.utente.puo('statistiche')) or not g.utente.venditore %}{% call altre_azioni() %}
+  {% if funzione('file') and g.utente.puo('statistiche') %}{% call altre_azioni() %}
   {% if funzione('file') and g.utente.puo('statistiche') %}<a class="btn piccolo" href="{{ url_for('main.esporta', cosa='veicoli') }}" title="Tutti i veicoli in stock in un file che si apre con Excel">{{ i('scarica', 's') }} Scarica in Excel</a>{% endif %}
-  {% if not g.utente.venditore %}
-  {# 24/12/2026 sera, richiesta dell'utente: gli adesivi si stampano tutti prima, liberi (etichetta + bindella delle
-     chiavi), e si abbinano quando arriva il mezzo inquadrando il QR e poi il telaio. 26/12/2026: quante ne servono
-     lo dice Getvingo (veicoli ancora senza etichetta), via la scelta 10, 20, 50, 100 #}
-  <form method="post" action="{{ url_for('main.stampa_etichette_libere') }}" target="_blank" title="Etichette libere, ognuna con la bindella delle sue chiavi: tante quanti sono i veicoli ancora senza etichetta. Diventano di un veicolo quando inquadri il QR e poi il telaio">{{ csrf_input() }}
-    <button class="btn piccolo">{{ i('qr', 's') }} Stampa etichette ({{ n_etichette }})</button></form>{% endif %}
   {% endcall %}{% endif %}</div></div>
 
 {# 14/12/2026, rifacimento fase 2 (menu approvato): i veicoli per stato, prima nella barra laterale, stanno qui in cima #}
@@ -53,7 +47,7 @@
 {% if da_localizzare %}
 <details class="scheda da-localizzare" id="da-localizzare">
   <summary>{{ i('pin', 's') }} <b>Da localizzare</b> <span class="numero-gruppo">· {{ n_attesa }}</span>
-    <span class="spiega">Veicoli caricati dal gestionale che nessuno ha ancora trovato: inquadra il telaio o il QR dell'adesivo per dare la prima posizione. Da quel momento sono in stock e contano nei veicoli in stock.</span></summary>
+    <span class="spiega">Caricati dal gestionale, ma nessuno li ha ancora trovati. Inquadra telaio o adesivo per metterli in stock.</span></summary>
   {% for gr in da_localizzare %}
   <h3 class="da-loc-titolo">{{ i('camion' if gr.chiave == 'arrivo' else 'piazzale', 's') }} {{ gr.titolo }} <span class="numero-gruppo">· {{ gr.voci|length }}</span></h3>
   <ul class="y-elenco da-loc-elenco">
@@ -64,9 +58,7 @@
     {% endfor %}
   </ul>
   {% endfor %}
-  {% if not g.utente.venditore %}<form method="post" action="{{ url_for('main.stampa_etichette_libere') }}" target="_blank">{{ csrf_input() }}
-    <p class="tenue piccolo">Quando arrivano, attacca un'etichetta, inquadra il suo QR e poi il telaio.</p>
-    <button class="btn piccolo">{{ i('qr', 's') }} Stampa etichette ({{ n_etichette }})</button></form>{% endif %}
+  {% if not g.utente.venditore %}<p class="tenue piccolo">Quando arrivano, attacca un'etichetta, inquadra il suo QR e poi il telaio.</p>{% endif %}
 </details>
 {% endif %}
 {% if piazzali %}

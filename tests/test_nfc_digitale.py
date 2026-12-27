@@ -2,6 +2,8 @@
 stampato, foto o scrittura del telaio, codice scritto), adesivi da stampare, copie."""
 from datetime import timedelta
 
+from flask import g
+
 from getvingo import adesivi_digitali, servizi
 from getvingo.models import Evento, Organizzazione, Sede, Tag, Veicolo, adesso, db
 
@@ -80,10 +82,13 @@ class TestNfcDigitale(Base):
         self.nuovo()
         with self.app.app_context():
             vid = Veicolo.query.filter_by(vin=VIN).one().id
-        # 24/12/2026 sera: col solo codice digitale non si stampa (l'impronta non è ancora del veicolo)
-        r = self.c.get(f"/adesivi/stampa.pdf?veicolo={vid}")
-        self.assertEqual(r.status_code, 404)
-        self.assertIn("Nessun adesivo da ristampare", r.get_data(as_text=True))
+        # 27/12/2026, scelta di Enrico: il dealer non genera né ristampa QR, li fa solo Getvingo dalla console
+        self.assertEqual(self.c.get(f"/adesivi/stampa.pdf?veicolo={vid}").status_code, 404)
+        self.assertEqual(self.c.post("/adesivi/etichette-libere.pdf").status_code, 404)
+        for pagina in ("/stock", f"/veicolo/{vid}", f"/veicolo/{vid}/dati"):
+            html = self.c.get(pagina).get_data(as_text=True)
+            self.assertNotIn("Stampa etichette", html)
+            self.assertNotIn("Ristampa", html)
 
     def test_avvio_da_il_codice_ai_veicoli_senza(self):
         with self.app.app_context():
@@ -119,10 +124,10 @@ class TestEtichetteLibere(Base):
         self.sede = self._id(Sede, nome="Sede A")
 
     def stampa(self, quante=10):
-        r = self.c.post("/adesivi/etichette-libere.pdf", data={"quante": str(quante)})
-        self.assertEqual(r.mimetype, "application/pdf")
-        self.assertTrue(r.data.startswith(b"%PDF"))
-        with self.app.app_context():
+        with self.app.test_request_context():
+            g.org_id = 1
+            adesivi_digitali.pdf(adesivi_digitali.crea_etichette_libere(quante))
+            db.session.commit()
             return [t.codice for t in Tag.query.filter_by(origine="stampato").order_by(Tag.id)]
 
     def test_etichette_con_impronta_riservata(self):
@@ -195,31 +200,18 @@ class TestEtichetteLibere(Base):
             self.assertTrue(adesivi_digitali._logo(tela, "Fiat", 0, 0, 70, 70))
             self.assertTrue(adesivi_digitali._logo(tela, None, 0, 0, 70, 70))  # etichetta libera: Getvingo
 
-    def test_registro_e_stock_mostrano_le_etichette(self):
-        self.stampa(2)
-        self.assertIn("Stampa etichette", self.c.get("/stock").get_data(as_text=True))
-
-    def test_quante_etichette_lo_decide_getvingo(self):
-        """26/12/2026, richiesta dell'utente: via la scelta 10, 20, 50, 100; una per veicolo senza etichetta, a fogli da 4."""
+    def test_quante_etichette_propone_getvingo(self):
+        """Una per veicolo senza etichetta, a fogli da 4, tolte quelle già generate."""
         with self.app.app_context():
             for k in range(5):
                 db.session.add(Veicolo(vin=f"ZFA3120000012345{k}", marca="Fiat", modello="500", sede_id=self.sede))
             db.session.commit()
-        pagina = self.c.get("/stock").get_data(as_text=True)
-        self.assertIn("Stampa etichette (8)", pagina)
-        self.assertNotIn('name="quante"', pagina)
-        self.assertNotIn('name="quante"', self.entra("admin") or self.c.get("/admin/tag").get_data(as_text=True))
-        r = self.c.post("/adesivi/etichette-libere.pdf")
-        self.assertTrue(r.data.startswith(b"%PDF"))
+            g.org_id = 1
+            self.assertEqual(adesivi_digitali.quante_servono(), 8)
+        self.stampa(8)
         with self.app.app_context():
-            self.assertEqual(Tag.query.filter_by(origine="stampato").count(), 8)
-        self.assertIn("Stampa etichette (4)", self.c.get("/stock").get_data(as_text=True))  # già coperti: un foglio
-
-    def test_foglio_una_riga_per_veicolo(self):
-        from io import BytesIO
-        from pypdf import PdfReader
-        r = self.c.post("/adesivi/etichette-libere.pdf", data={"quante": "5"})
-        self.assertEqual(len(PdfReader(BytesIO(r.data)).pages), 2)  # 4 righe per foglio
+            g.org_id = 1
+            self.assertEqual(adesivi_digitali.quante_servono(), 4)
 
     def test_nuovo_veicolo_da_computer_carica_il_file(self):
         """26/12/2026, richiesta dell'utente: Carica sta dentro Nuovo veicolo; la foto resta solo dal telefono."""
@@ -257,18 +249,14 @@ class TestEtichetteLibere(Base):
         self.assertNotIn("testa-impronta", self.c.get(f"/veicolo/{vid}/dati").get_data(as_text=True))
         vid, _ = self.abbina(nuovo=False)
         self.assertIn("testa-impronta", self.c.get(f"/veicolo/{vid}").get_data(as_text=True))
-        self.assertIn("Ristampa l'adesivo", self.c.get(f"/veicolo/{vid}").get_data(as_text=True))
-        r = self.c.get(f"/adesivi/stampa.pdf?veicolo={vid}")
-        self.assertTrue(r.data.startswith(b"%PDF"))
 
     def test_impronta_tolta_da_tutto(self):
-        """26/12/2026, prova chiesta dall'utente: l'impronta non si vede, ma l'adesivo abbinato si ristampa ancora."""
+        """26/12/2026, prova chiesta dall'utente: l'impronta non si vede, ma il numero resta."""
         vid, completo = self.abbina()
         for url in (f"/veicolo/{vid}", f"/veicolo/{vid}/dati", f"/b/{completo}"):
             pagina = self.c.get(url).get_data(as_text=True)
             self.assertNotIn("Impronta", pagina)
             self.assertNotIn('class="impronta"', pagina)
-        self.assertIn("Ristampa l'adesivo", self.c.get(f"/veicolo/{vid}").get_data(as_text=True))
         with self.app.app_context():
             self.assertIsNotNone(Veicolo.query.filter_by(vin=VIN).one().impronta)  # il numero resta, si può riaccendere
 

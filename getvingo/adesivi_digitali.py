@@ -438,6 +438,9 @@ def _logo(c, marca, x, y, largo, alto):
         if percorso.endswith(".svg"):
             from reportlab.graphics import renderPDF
             from svglib.svglib import svg2rlg
+            with open(percorso, "rb") as f:
+                if not marchi.svg_sicuro(f.read()):  # file caricati prima del controllo
+                    return False
             d = svg2rlg(percorso)
             if d is None or not d.width or not d.height:
                 return False

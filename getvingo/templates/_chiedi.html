@@ -9,7 +9,7 @@
 {% set ia = ia_disponibile() and (not beta() or chiedi_in_barra()) %}
 <section class="chiedi-gv{{ ' compatta' if compatta }}" data-chiedi{{ ' data-pagine' if beta() }} data-ia="{{ '1' if ia else '' }}" data-cerca="{{ url_for('main.cerca') }}">
   <form class="chiedi-barra" role="search" autocomplete="off">
-    <span class="chiedi-segno" aria-hidden="true">{{ i('brilla') }}</span>
+    <span class="chiedi-segno" aria-hidden="true">{{ i('chat') }}</span>
     <label class="nascosto" for="chiedi-{{ 'tel' if compatta else 'pc' }}">{{ 'Chiedi a Getvingo' if ia else 'Cerca' }}</label>
     <input id="chiedi-{{ 'tel' if compatta else 'pc' }}" type="search" enterkeyhint="search" data-chiedi-testo
            placeholder="{{ ('Chiedi o fai qualcosa: dov\'è la Tiguan, sposta la Golf in carrozzeria…' if beta() else 'Chiedi a Getvingo: dov\'è la Tiguan, cosa è fermo in carrozzeria…') if ia else 'Cerca veicoli, telaio, targa, DDT' }}"

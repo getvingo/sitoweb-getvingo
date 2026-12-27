@@ -6,7 +6,7 @@
 <a class="btn torna-indietro" href="{{ url_for('admin.indice') }}">{{ i('indietro', 's') }} Gestione</a>
 <div class="titolo-pagina">
   <div><h1>Catalogo dei componenti</h1>
-  <p class="descrizione-pagina">Tutti i pezzi del portale in una pagina. Cambia il tema per controllarli in chiaro e in scuro.</p></div>
+  <p class="descrizione-pagina">Tutti i pezzi del portale in una pagina, da controllare in chiaro e in scuro.</p></div>
   <div class="azioni-titolo">
     <div class="ios-segmenti" role="radiogroup" aria-label="Tema">
       <button type="button" role="radio" data-tema-scegli="auto">Automatico</button>
@@ -98,7 +98,7 @@
   <div class="avviso ok" style="margin-top:var(--sp-4)">Salvato.</div>
   <div class="avviso info">Il DDT parte quando confermi.</div>
   <div class="avviso errore">Manca la firma del conducente.</div>
-  <div class="ios-vuoto">{{ i('auto') }}<b>Nessun veicolo</b><span>Tocca l'adesivo di un'auto nuova per metterla in stock.</span></div>
+  <div class="ios-vuoto">{{ i('auto') }}<b>Nessun veicolo</b><span>Inquadra l'adesivo di un'auto nuova per metterla in stock.</span></div>
   <div class="azioni" style="margin-top:var(--sp-4)">
     <button class="btn" type="button" onclick="getvingoAvviso('Notifica di esempio', 'ok')">Mostra una notifica</button>
     <button class="btn" type="button" onclick="getvingoAvviso('Qualcosa non è andato', 'errore')">Notifica di errore</button>

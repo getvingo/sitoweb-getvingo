@@ -4,7 +4,7 @@
 {% block titolo %}Vendite · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
-{% call testa('Acquisizione', 'Nuovi clienti', 'Dalla prima telefonata al dealer attivo: una colonna per passo e su ogni carta la cosa da fare adesso. Tocca il nome per aprire la trattativa o il dealer.') %}
+{% call testa('Acquisizione', 'Nuovi clienti', 'Ogni colonna è un passo. Tocca un nome per aprire la trattativa.') %}
 <div class="azioni-titolo">
   <button type="button" class="btn primario" data-apri-dialogo="foglio-contatto">{{ i('piu', 's') }} Nuovo contatto</button>
   {% call altre_azioni() %}<a class="btn" href="{{ url_for('piattaforma.demo_clienti') }}">{{ i('auto', 's') }} Demo per i clienti{% if demo_attive %} · {{ demo_attive }}{% endif %}</a>{% endcall %}

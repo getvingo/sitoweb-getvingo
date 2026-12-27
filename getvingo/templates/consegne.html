@@ -21,7 +21,7 @@
 {% block contenuto %}
 <div class="titolo-pagina"><div>
   <h1>Consegne</h1>
-  <p class="descrizione-pagina">{{ 'Il calendario delle consegne al cliente finale: si fissano negli orari d’ufficio, una per sede ogni mezz’ora, dopo che l’auto è pronta.' if modifica else 'Le consegne fissate per i tuoi clienti.' }}</p>
+  <p class="descrizione-pagina">{{ 'Gli appuntamenti con i clienti: uno ogni mezz’ora per sede, solo per veicoli pronti.' if modifica else 'Le consegne fissate per i tuoi clienti.' }}</p>
 </div></div>
 <div class="cons-sezioni">
 
@@ -49,7 +49,7 @@
 
 {% if modifica %}
 <section class="y-box" id="da-fissare">
-  <div class="y-box-testa"><div><h2>Da fissare · {{ candidati|length }}</h2><span>Auto pronte o in preparazione senza appuntamento: prima le pronte</span></div></div>
+  <div class="y-box-testa"><div><h2>Da fissare · {{ candidati|length }}</h2><span>Veicoli senza appuntamento, prima quelli già pronti.</span></div></div>
   {% for v in candidati %}
   <div class="cons-riga">
     <div class="y-auto">{{ logo_marca(v.marca, 30) }}<div><b><a class="cons-nome" href="{{ url_for('main.dati_auto', veicolo_id=v.id, torna=request.full_path) }}">{{ v.descrizione }}</a></b>

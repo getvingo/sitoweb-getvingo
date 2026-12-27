@@ -100,7 +100,7 @@ def calcola(periodo="90", dal=None, al=None):
     }
 
     # ---- lavorazioni (dai fornitori)
-    lav_finite = [m for m in Movimento.query.filter(Movimento.lavorazione_completata_at >= dal, Movimento.lavorazione_completata_at < al).all() if m.con_lavorazione]
+    lav_finite = [m for m in Movimento.query.filter(Movimento.valido(), Movimento.lavorazione_completata_at >= dal, Movimento.lavorazione_completata_at < al).all() if m.con_lavorazione]
     per_tipo = defaultdict(lambda: {"n": 0, "giorni": [], "nei_tempi": 0})
     for m in lav_finite:
         r = per_tipo[m.lavorazione]

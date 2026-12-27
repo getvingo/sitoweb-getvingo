@@ -22,7 +22,7 @@ from . import uniforma
 from . import funzioni
 from . import servizi
 from . import vin as vin_mod
-from .auth import login_richiesto, ruolo_richiesto
+from .auth import login_richiesto, nuova_sessione, percorso_interno, ruolo_richiesto
 from .models import (Azione, Danno, DannoFoto, Ddt, ImportazioneGestionale, Movimento, Preparazione, Sede, Sollecito, Tag, Utente,
                      Veicolo, Vettore, adesso, db)
 from .servizi import Vietato
@@ -42,7 +42,8 @@ PAGINE_NON_VENDITORE = {
     "modifica_auto", "abbina_esistente", "partenza", "riposiziona", "ddt_multiplo",
     "ddt_multiplo_raccolta", "api_ddt_multiplo", "ddt_modifica", "ddt_presa_in_carico", "ddt_rinnova", "ddt_arrivo",
     "ddt_lavorazione", "ddt_lavorazione_completata", "ddt_annulla", "danni", "risolvi_danno",
-    "stato_vetture", "analisi", "situazione_piazzale", "trasferisci_veicolo", "elimina_veicolo", "assistente_ddt",
+    "stato_vetture", "analisi", "situazione_piazzale", "trasferisci_veicolo", "trasferimenti", "decidi_trasferimento",
+    "elimina_veicolo", "assistente_ddt",
     "demo_tocco"}
 
 
@@ -325,7 +326,7 @@ def _eventi_calendario(dal, al, tipi=("preparazione", "lavorazione")):
                          "ritardo" if m.giorni_ritardo else "previsto", v,
                          "fine lavori · " + m.sede_arrivo_effettiva.nome + (f" · in ritardo di {m.giorni_ritardo} gg" if m.giorni_ritardo else ""),
                          m.lavorazione_prevista_at.strftime("%H:%M"), url_for("main.veicolo", veicolo_id=v.id))
-        finite = (Movimento.query.filter(Movimento.lavorazione_completata_at.isnot(None),
+        finite = (Movimento.query.filter(Movimento.valido(), Movimento.lavorazione_completata_at.isnot(None),
                                          Movimento.lavorazione_completata_at >= datetime.combine(dal, datetime.min.time()))
                   .all())
         for m in finite:
@@ -388,7 +389,7 @@ def _da_fare_per_te(quante=5):
                      "url": url_for("main.tocco_scelta", veicolo_id=m.veicolo_id)})
     for m in _movimenti("aperto").filter(Movimento.partenza_utente_id == g.utente.id).order_by(Movimento.partenza_at):
         voci.append({"tipo": "in_viaggio", "titolo": "In viaggio con te", "v": m.veicolo,
-                     "testo": f"verso {m.a_sede.nome} · all'arrivo tocca l'adesivo",
+                     "testo": f"verso {m.a_sede.nome} · all'arrivo inquadra l'adesivo",
                      "url": url_for("main.arrivo_da_tap", ddt_id=m.ddt_id)})
     if g.utente.ruolo == "preparatore" and funzioni.del_dealer("preparazione"):
         for prep in (Preparazione.query.filter_by(completata_at=None)
@@ -602,7 +603,7 @@ def _spiega(x):
                  ("Distanza dell'ultima posizione", servizi._distanza_leggibile(v.fuori_posto or 0)),
                  ("Indirizzo rilevato", v.posizione_indirizzo or "in lettura dalla mappa"),
                  ("Rilevata", (_quando(v.posizione_at) + (f" da {chi.nome}" if chi else "")) if v.posizione_at else "—")]
-        passi = ["Se l'auto in realtà è al suo posto (posizione sbagliata): vai lì e tocca l'adesivo, la posizione si corregge da sola.",
+        passi = ["Se l'auto in realtà è al suo posto (posizione sbagliata): vai lì e inquadra l'adesivo, la posizione si corregge da sola.",
                  "Se è stata davvero spostata: premi Regolarizza e indica dove si trova, quando è stata spostata, chi l'ha "
                  "spostata e perché mancava il DDT.",
                  "Si emette un DDT a posteriori (numero e data di oggi, con la data vera dello spostamento): l'auto risulta "
@@ -619,7 +620,7 @@ def _spiega(x):
         if altre:
             fatti.append(("Insieme ad", ", ".join(altre)))
         passi = [f"Chiama {m.conducente or 'chi la sta portando'} e chiedi dove si trova.",
-                 f"Se è già arrivata a {m.a_sede.nome} ma nessuno ha chiuso il DDT: chi è sul posto tocca l'adesivo, "
+                 f"Se è già arrivata a {m.a_sede.nome} ma nessuno ha chiuso il DDT: chi è sul posto inquadra l'adesivo, "
                  "firma e conferma l'arrivo.",
                  "Se c'è stato un problema (guasto, incidente, cambio di programma) scrivilo nel DDT.",
                  "Se il viaggio non è mai partito, l'amministratore annulla la partenza dalla pagina del DDT."]
@@ -631,7 +632,7 @@ def _spiega(x):
                  ("Lavorazione", m.lavorazione or "—")]
         if m.assegnato_a_id == g.utente.id:
             passi = [f"Vai a {m.da_sede.nome if m.da_sede else 'prendere l’auto'}.",
-                     "Tocca l'adesivo sul parabrezza: si apre il ritiro assegnato a te.",
+                     "Inquadra l'adesivo sul montante della porta: si apre il ritiro assegnato a te.",
                      "Firma col dito e scorri per partire: il DDT parte da solo.",
                      f"All'arrivo a {m.a_sede.nome} tocca di nuovo l'adesivo e conferma."]
         else:
@@ -647,9 +648,9 @@ def _spiega(x):
                  ("Finita il", _quando(m.lavorazione_completata_at) if m else "—"),
                  ("Note di fine lavori", (m.lavorazione_note_fine or "—") if m else "—")]
         passi = ["Predisponi il DDT di rientro: destinazione, entro quando e chi la riporta.",
-                 "La persona incaricata va dal partner, tocca l'adesivo, firma e parte.",
+                 "La persona incaricata va dal partner, inquadra l'adesivo, firma e parte.",
                  "All'arrivo in sede l'auto entra da sola in preparazione." if funzioni.del_dealer("preparazione")
-                 else "All'arrivo in sede tocca l'adesivo: l'auto torna in stock."]
+                 else "All'arrivo in sede inquadra l'adesivo: l'auto torna in stock."]
         perche = "Il lavoro è finito: finché non c'è il rientro l'auto resta ferma dal partner."
     elif rep == "preparazione":
         prep = v.preparazione_attiva
@@ -670,7 +671,7 @@ def _spiega(x):
             perche = "Senza orario la preparazione non è in calendario: nessuno sa quando deve essere pronta."
         else:
             passi = ["Senti il preparatore: cosa manca e quando finisce.",
-                     "Ogni attività fatta si segna toccando l'adesivo (un tocco = un'attività).",
+                     "Ogni attività fatta si segna inquadrando l'adesivo (un tocco = un'attività).",
                      "L'orario fissato non si sposta: se la consegna è vicina, avvisa chi la consegna."]
             perche = "La preparazione è oltre l'orario fissato: la consegna al cliente rischia di slittare."
     else:  # consegna
@@ -681,7 +682,7 @@ def _spiega(x):
                  ("Targa", v.targa or "manca"), ("A che punto è", _quando_pronta(v))]
         passi = {
             "Consegna da confermare": ["Verifica con chi era in sede se il cliente ha ritirato l'auto.",
-                                       "Se l'ha ritirata: tocca l'adesivo o apri la consegna e conferma.",
+                                       "Se l'ha ritirata: inquadra l'adesivo o apri la consegna e conferma.",
                                        "Se non è venuto: fissa un nuovo appuntamento in Consegne."],
             "Non ancora pronta": ["Senti il preparatore per sapere quando sarà pronta.",
                                   "Se non ce la fa, sposta l'appuntamento in Consegne e avvisa il cliente."],
@@ -691,7 +692,7 @@ def _spiega(x):
             "Sede da indicare": ["Scegli in quale sede il cliente ritira l'auto.",
                                  "Se è diversa da dove si trova ora, poi si crea l'ultimo DDT."],
             "Da spostare": ["Crea l'ultimo DDT verso la sede di consegna.",
-                            "Chi la porta tocca l'adesivo, firma e parte; all'arrivo conferma."],
+                            "Chi la porta inquadra l'adesivo, firma e parte; all'arrivo conferma."],
             "Senza targa": ["Inserisci la targa appena arriva dall'immatricolazione.",
                             "Senza targa l'auto non si consegna e non parte un DDT verso il cliente."],
         }.get(et, ["Apri la scheda dell'auto e completa la consegna."])
@@ -862,7 +863,6 @@ def analisi():
 def esporta(cosa):
     """Generazione file (03/12/2026, pacchetto più completo): veicoli in stock, DDT e auto consegnate del periodo in
     un file che si apre con Excel (CSV con il punto e virgola). Per amministratore e responsabile commerciale."""
-    import csv
     import io
     serve_permesso("statistiche", "I file li scaricano amministratore e responsabile commerciale.")
     from . import periodo as periodo_mod
@@ -898,7 +898,7 @@ def esporta(cosa):
     else:
         abort(404)
     out = io.StringIO()
-    csv.writer(out, delimiter=";").writerows(righe)
+    servizi.scrittore_csv(out).writerows(righe)
     nome_file = f"getvingo-{nome}-{adesso():%Y%m%d}.csv"
     return Response("\ufeff" + out.getvalue(), mimetype="text/csv",
                     headers={"Content-Disposition": f"attachment; filename={nome_file}"})
@@ -1101,8 +1101,7 @@ def stato_lavorazione(m):
 
 
 def _torna(predefinito):
-    torna = request.form.get("torna", "")
-    return redirect(torna if torna.startswith("/") and not torna.startswith("//") else predefinito)
+    return redirect(percorso_interno(request.form.get("torna")) or predefinito)
 
 
 def _posizione_fine_lavoro(mov):
@@ -1482,7 +1481,7 @@ def piazzale():
     da_localizzare = [x for x in da_localizzare if x["voci"]]
     return render_template("piazzale.html", gruppi=gruppi, da_localizzare=da_localizzare, n_attesa=len(attesa), totale=len(risultati), f=f, marche=marche, n_marche=n_marche,
                            opzioni=_filtri_veicoli(stock, f), auto=auto, piazzali=piazzali,
-                           senza_posizione=senza_posizione, n_etichette=adesivi_digitali.quante_servono(),
+                           senza_posizione=senza_posizione,
                            filtri_attivi=[k for k in CHIAVI_FILTRO if f[k]])
 
 
@@ -1506,7 +1505,7 @@ def avvia_preparazione(veicolo_id):
     except Vietato as e:
         db.session.rollback()
         flash(str(e), "errore")
-    return redirect(request.form.get("torna") or url_for("main.veicolo", veicolo_id=v.id))
+    return redirect(percorso_interno(request.form.get("torna")) or url_for("main.veicolo", veicolo_id=v.id))
 
 
 def _data_ora(campo):
@@ -1530,7 +1529,7 @@ def elimina_preparazione(prep_id):
     except Vietato as e:
         db.session.rollback()
         flash(str(e), "errore")
-    return redirect(request.form.get("torna") or url_for("main.preparazione"))
+    return redirect(percorso_interno(request.form.get("torna")) or url_for("main.preparazione"))
 
 
 @bp.route("/preparazione/<int:prep_id>/scadenza", methods=["POST"])
@@ -1547,7 +1546,7 @@ def scadenza_preparazione(prep_id):
     except Vietato as e:
         db.session.rollback()
         flash(str(e), "errore")
-    return redirect(request.form.get("torna") or url_for("main.preparazione"))
+    return redirect(percorso_interno(request.form.get("torna")) or url_for("main.preparazione"))
 
 
 @bp.route("/veicolo/<int:veicolo_id>/consegna/sede", methods=["POST"])
@@ -1565,7 +1564,7 @@ def sede_consegna(veicolo_id):
     except Vietato as e:
         db.session.rollback()
         flash(str(e), "errore")
-    return redirect(request.form.get("torna") or url_for("main.veicolo", veicolo_id=v.id) + "#consegna")
+    return redirect(percorso_interno(request.form.get("torna")) or url_for("main.veicolo", veicolo_id=v.id) + "#consegna")
 
 
 @bp.route("/veicolo/<int:veicolo_id>/consegna", methods=["POST"])
@@ -1588,7 +1587,7 @@ def consegna(veicolo_id):
     except Vietato as e:
         db.session.rollback()
         flash(str(e), "errore")
-    return redirect(request.form.get("torna") or url_for("main.veicolo", veicolo_id=v.id))
+    return redirect(percorso_interno(request.form.get("torna")) or url_for("main.veicolo", veicolo_id=v.id))
 
 
 # ---------------------------------------------------------------- veicoli
@@ -1646,9 +1645,15 @@ def _consegnato_con(tag):
     return v if v is not None and v.stato == "consegnato" else None
 
 
-def _pagina_pubblica(tag, altra_org=False):
+def _pagina_pubblica(tag, altra_org=False, dati=True):
     """Tocco senza accesso (29/11/2026, richiesta dell'utente): solo i dati del veicolo, mai la concessionaria,
-    la posizione, i DDT, i danni o le persone. Telaio coperto (ultime 4 cifre). Con "Accedi" si torna al tocco."""
+    la posizione, i DDT, i danni o le persone. Telaio coperto (ultime 4 cifre). Con "Accedi" si torna al tocco.
+    27/12/2026: dati=False per i link /t/, che hanno codici in fila e si indovinano: stessa pagina per ogni codice, anche
+    inesistente. I dati si vedono solo dal QR stampato (/q/), che ha il codice di controllo."""
+    if not dati:
+        return render_template("adesivo_pubblico.html", tag=None, v=None, riservato=True, altra_org=altra_org,
+                               consegnato=False, assistenza=None,
+                               accedi=url_for("auth.login", next=request.full_path.rstrip("?")))
     tag = _tag_attuale(tag)
     v = None
     vid = tag.veicolo_id or tag.ultimo_veicolo_id if tag is not None else None
@@ -1676,10 +1681,10 @@ def tap_unico():
     if not uid:  # adesivo scritto senza UID mirror: pagina che lo spiega (non la 404 generica, che confonde)
         return render_template("adesivo_senza_uid.html", link_letto=request.url), 404
     tag = Tag.query.filter_by(uid=uid).execution_options(tutte_le_organizzazioni=True).first()
-    if g.utente is None:  # 29/11/2026: senza accesso si vedono solo i dati del veicolo
-        return _pagina_pubblica(tag)
+    if g.utente is None:
+        return _pagina_pubblica(tag, dati=False)
     if tag is not None and tag.org_id != g.org_id:
-        return _pagina_pubblica(tag, altra_org=True)
+        return _pagina_pubblica(tag, altra_org=True, dati=False)
     if tag is None:
         if not g.utente.interno:
             abort(403, "Adesivo nuovo: lo registra la concessionaria al primo tocco.")
@@ -1699,14 +1704,10 @@ def tap_unico():
 def tap(codice):
     """Punto di ingresso di ogni tocco NFC. Prima si rileva la posizione del telefono (obbligatoria:
     senza non si prosegue) e la si salva sull'auto; poi si va dove serve."""
-    if g.utente is None:  # 29/11/2026: senza accesso si vedono solo i dati del veicolo
+    if g.utente is None:
         if request.method == "POST":
             return redirect(url_for("main.tap", codice=codice))
-        tag = Tag.query.filter_by(codice=codice.upper()).first() \
-            or Tag.query.filter_by(codice_precedente=codice.upper()).first()
-        if tag is None:
-            abort(404, "Adesivo non registrato nel sistema.")
-        return _pagina_pubblica(tag)
+        return _pagina_pubblica(None, dati=False)
     tag = Tag.query.filter_by(codice=codice.upper()).first()
     if tag is None:  # auto arrivata da un altro dealer: sull'adesivo c'è ancora il suo link (21/11/2026)
         nuovo = Tag.query.filter_by(codice_precedente=codice.upper()).first()
@@ -1714,8 +1715,8 @@ def tap(codice):
             return redirect(url_for("main.tap", codice=nuovo.codice), code=307)
         altro = Tag.query.filter(or_(Tag.codice == codice.upper(), Tag.codice_precedente == codice.upper())) \
             .execution_options(**TUTTE_ORG).first()
-        if altro is not None:  # adesivo di un'altra concessionaria: solo i dati del veicolo
-            return _pagina_pubblica(altro, altra_org=True)
+        if altro is not None:  # adesivo di un'altra concessionaria
+            return _pagina_pubblica(altro, altra_org=True, dati=False)
         abort(404, "Adesivo non registrato nel sistema.")
     if tag.trasferito_at:
         abort(403, f"Questo adesivo è passato a {tag.trasferito_a} insieme all'auto.")
@@ -1864,45 +1865,6 @@ def riconosci():
         else:
             errore = "Telaio non valido: servono 17 caratteri (lettere I, O e Q non ammesse)."
     return render_template("riconosci.html", errore=errore)
-
-
-@bp.route("/adesivi/stampa.pdf")
-@solo_interni
-def stampa_adesivi():
-    """21/12/2026: adesivi da stampare (A4, una riga per veicolo) con numero, QR e codice. ?veicolo=1&veicolo=2…, oppure
-    senza veicoli tutti quelli in stock."""
-    from . import adesivi_digitali
-    ids = request.args.getlist("veicolo", type=int)
-    q = Veicolo.query.filter(Veicolo.stato != "consegnato")
-    if ids:
-        q = q.filter(Veicolo.id.in_(ids))
-    veicoli = q.order_by(Veicolo.marca, Veicolo.modello, Veicolo.id).all()
-    # 24/12/2026 sera, richiesta dell'utente: gli adesivi si stampano prima, liberi, e si abbinano col telaio. Qui si
-    # ristampano (etichetta + bindella) solo i veicoli già abbinati
-    tags = [v.tag for v in veicoli if v.etichetta_abbinata]
-    if not tags:
-        return render_template("errore.html", codice=404, titolo="Nessun adesivo da ristampare",
-                               spiegazione="Questi veicoli non hanno ancora un'etichetta abbinata. Stampa le etichette "
-                                           "libere da Veicoli in stock, attaccane una sul veicolo e inquadra il suo QR, "
-                                           "poi il telaio."), 404
-    nome = f"adesivi-{tags[0].codice}.pdf" if len(tags) == 1 else "adesivi-getvingo.pdf"
-    return Response(adesivi_digitali.pdf(tags), mimetype="application/pdf",
-                    headers={"Content-Disposition": f"inline; filename={nome}"})
-
-
-@bp.route("/adesivi/etichette-libere.pdf", methods=["POST"])
-@solo_interni
-def stampa_etichette_libere():
-    """24/12/2026 sera, scelta dell'utente: un foglio di etichette non ancora di nessun veicolo, ognuna con codice, QR
-    e impronta. Si attaccano in piazzale e si abbinano inquadrando il QR e poi la targhetta del telaio."""
-    if g.utente.venditore:
-        abort(403)
-    # 26/12/2026: niente più scelta 10, 20, 50…: quante ne servono per i veicoli ancora senza etichetta
-    tags = adesivi_digitali.crea_etichette_libere(
-        request.form.get("quante", type=int) or adesivi_digitali.quante_servono(), g.utente)
-    db.session.commit()
-    return Response(adesivi_digitali.pdf(tags), mimetype="application/pdf",
-                    headers={"Content-Disposition": f"inline; filename=etichette-{tags[0].codice}.pdf"})
 
 
 @bp.route("/demo/tocco")
@@ -2093,7 +2055,7 @@ def tocco_passo(veicolo_id):
     if prep is None:
         return redirect(url_for("main.tocco_scelta", veicolo_id=v.id))
     if not _tocco_valido(v):
-        flash("Tocca l'adesivo NFC dell'auto: ogni attività della preparazione si conferma con un tocco.", "errore")
+        flash("Inquadra l'adesivo dell'auto: ogni attività della preparazione si conferma con un tocco.", "errore")
         return redirect(url_for("main.tocco_scelta", veicolo_id=v.id))
     prima = prep.avanzamento
     try:
@@ -2165,9 +2127,7 @@ def profilo_guida():
     """Vettore, modalità di trasporto e firma di chi guida: si impostano una volta e valgono per ogni
     partenza col tocco."""
     vettori = Vettore.query.filter_by(attivo=True).order_by(Vettore.nome).all()
-    poi = request.values.get("poi", "")
-    if not poi.startswith("/") or poi.startswith("//"):
-        poi = ""
+    poi = percorso_interno(request.values.get("poi"))
     if request.method == "POST":
         vettore = db.session.get(Vettore, request.form.get("vettore_id", type=int) or 0) \
             or servizi.vettore_predefinito(g.utente)
@@ -2201,7 +2161,7 @@ def _posizione_simulata(v):
 
 
 def _tocco_aggiorna_posizione(v):
-    """Chi tocca l'adesivo aggiorna la posizione se l'auto è sua da gestire (o gli sta arrivando)."""
+    """Chi inquadra l'adesivo aggiorna la posizione se l'auto è sua da gestire (o gli sta arrivando)."""
     if servizi.puo_vedere_veicolo(v, g.utente):
         return True
     m = v.movimento_aperto
@@ -2947,11 +2907,11 @@ def veicolo(veicolo_id):
                        key=lambda u: (u.ruolo != "venditore", u.nome)) if g.utente.interno else []
     simili = Veicolo.query.filter(Veicolo.marca == v.marca, Veicolo.modello == v.modello,
                                   Veicolo.id != v.id, Veicolo.in_stock).count()
-    # 22/11/2026: DDT in uscita verso un dealer Getvingo -> nella scheda "Togli dallo stock e trasferisci"
+    # 22/11/2026: DDT in uscita verso un dealer Getvingo -> nella scheda "Proponi il trasferimento"
     uscita_dealer = (servizi.ddt_uscita_dealer(v) if g.utente.ruolo == "admin" and not v.trasferita_a
                      else (None, None))
     return render_template(
-        "veicolo.html", v=v, mov=mov, lavoro_fatto=_lavoro_fatto(v), uscita_dealer=uscita_dealer, predisposto=v.movimento_predisposto, ultimo=ultimo, venditori=venditori,
+        "veicolo.html", v=v, mov=mov, lavoro_fatto=_lavoro_fatto(v), uscita_dealer=uscita_dealer, proposta=servizi.proposta_aperta(v), predisposto=v.movimento_predisposto, ultimo=ultimo, venditori=venditori,
         slot_prep=_scelta_prep(), slot_auto=servizi.slot_automatico(),
         preparazione=v.preparazione_attiva, ultima_prep=v.ultima_preparazione, simili=simili,
         puo_emettere=servizi.puo_emettere(v, g.utente),
@@ -3080,7 +3040,7 @@ def regolarizza(veicolo_id):
 # "In corso" = tutti tranne gli arrivati (che hanno la loro scheda) e i cancellati
 FILTRI_STATO = {"tutti": "In corso", "predisposto": "Da ritirare", "aperto": "In viaggio",
                 "a_lavorazione": "Arrivati a destinazione", "in_sede": "Arrivati in sede",
-                "chiuso": "Arrivati", "archiviati": "Archiviati", "annullati": "Cancellati"}
+                "chiuso": "Arrivati", "archiviati": "Archiviati", "annullati": "Annullati"}
 # 16/11/2026: i DDT arrivati in tre schede. A destinazione = arrivati da un partner per una lavorazione; in sede =
 # rientrati da un partner in una sede della concessionaria; Arrivati = tutti gli altri (es. auto acquistate che
 # arrivano dall'esterno, trasferimenti tra sedi)
@@ -3352,7 +3312,7 @@ def ddt_multiplo_raccolta():
     _salva_bozza(raccolta=accendi, sede=request.form.get("da_sede_id", type=int) or _bozza_multiplo().get("sede"),
                  auto=request.form.getlist("veicolo", type=int))
     if accendi:
-        flash("Raccolta attiva: tocca l'adesivo sul parabrezza di ogni auto da caricare.", "ok")
+        flash("Raccolta attiva: inquadra l'adesivo sul montante della porta di ogni auto da caricare.", "ok")
     return redirect(url_for("main.ddt_multiplo"))
 
 
@@ -3400,7 +3360,7 @@ def _partenze_partner():
 @login_richiesto
 def ddt_nuovo():
     """16/12/2026, richiesta dell'utente ("creazione nuovo DDT anche per i partner esterni"): il partner sceglie il
-    veicolo che è da lui e poi la destinazione (main.sposta), senza dover toccare l'adesivo. Il personale della
+    veicolo che è da lui e poi la destinazione (main.sposta), senza dover inquadrare l'adesivo. Il personale della
     concessionaria continua a partire dal tocco (scelta del 13/11/2026) o dal DDT multiplo."""
     if g.utente.interno:
         return redirect(url_for("main.ddt_multiplo") if g.utente.puo("ddt_multiplo") else url_for("main.archivio_ddt"))
@@ -3447,7 +3407,7 @@ def _azione_ddt(ddt_id, funzione, messaggio):
     """Esegue un'azione sul DDT gestendo permessi ed errori in modo uniforme."""
     documento = _ddt_visibile(ddt_id)
     if documento.annullato_at:
-        flash("Questo DDT è stato cancellato.", "errore")
+        flash("Questo DDT è annullato.", "errore")
         return _torna_al_ddt(documento)
     try:
         funzione(documento)
@@ -3520,9 +3480,11 @@ def ddt_arrivo(ddt_id):
         _offri_annulla(m.veicolo_id)
     if m.stato == "chiuso" and request.form.get("danno") == "1":
         return redirect(url_for("main.nuovo_danno", veicolo_id=m.veicolo_id, movimento=m.id))
-    # rientro in sede: si va dritti alla preparazione
+    # rientro in sede: si va dritti alla preparazione (dal telefono quella pagina non c'è: si apre il veicolo)
     if m.stato == "chiuso" and m.veicolo.fase == "preparazione" and g.utente.interno:
-        return redirect(url_for("main.preparazione"))
+        if funzioni.da_computer():
+            return redirect(url_for("main.preparazione"))
+        return redirect(url_for("main.tocco_scelta", veicolo_id=m.veicolo_id))
     return risposta
 
 
@@ -3556,18 +3518,17 @@ def ddt_lavorazione_completata(ddt_id):
 @bp.route("/ddt/<int:ddt_id>/annulla", methods=["POST"])
 @login_richiesto
 def ddt_annulla(ddt_id):
-    """L'amministratore elimina il DDT del tutto (motivo facoltativo, non salvato)."""
+    """L'amministratore annulla il DDT: resta in archivio con chi, quando e perché."""
     documento = _ddt_visibile(ddt_id)
-    sigla, veicolo_id = documento.sigla, documento.movimento.veicolo_id
     try:
-        servizi.elimina_ddt(documento, g.utente)
+        servizi.annulla_ddt(documento, g.utente, request.form.get("motivo"))
         db.session.commit()
     except Vietato as e:
         db.session.rollback()
         flash(str(e), "errore")
         return _torna_al_ddt(documento)
-    flash(f"DDT {sigla} eliminato.", "ok")
-    return redirect(url_for("main.veicolo", veicolo_id=veicolo_id))
+    flash(f"DDT {documento.sigla} annullato: resta in archivio, tra gli annullati.", "ok")
+    return _torna_al_ddt(documento)
 
 
 @bp.route("/ddt/<int:ddt_id>/anteprima")
@@ -3661,7 +3622,10 @@ def api_vin_foto():
 @bp.route("/api/assistente/chat", methods=["POST"])
 @solo_interni
 def assistente_chat():
-    dati = request.get_json(silent=True) or {}
+    dati = request.get_json(silent=True)
+    storia = dati.get("messaggi") if isinstance(dati, dict) else None
+    if not isinstance(storia, list) or not all(isinstance(m, dict) for m in storia):
+        return jsonify(errore="Scrivi o di' una domanda."), 400
     # BETA 23/12/2026: nella Beta l'assistente c'è solo col pacchetto Max (o tutto acceso) e prepara anche le azioni
     from . import console
     org = g.utente.organizzazione
@@ -3669,7 +3633,7 @@ def assistente_chat():
     if beta and (org.piano or "").lower() not in ("",) and not (org.piano or "").lower().startswith("max"):
         return jsonify(errore="Chiedi a Getvingo è compreso nel pacchetto Max."), 403
     try:
-        risposta, ids, ddt_ids, azioni = ia.chat(dati.get("messaggi") or [], g.utente, azioni=beta)
+        risposta, ids, ddt_ids, azioni = ia.chat(storia, g.utente, azioni=beta)
     except ia.ErroreIA as e:
         return jsonify(errore=str(e)), 503
     ddt = []
@@ -3781,7 +3745,11 @@ def risolvi_danno(danno_id):
 @bp.route("/marchi/<path:nome>")
 @login_richiesto
 def logo_marca(nome):
-    """Loghi in instance/marchi: caricati in Gestione (ufficiali/) o scaricati per le marche nuove."""
+    """Loghi in instance/marchi: caricati in Gestione (ufficiali/org-N/, solo per quel dealer) o scaricati per le
+    marche nuove."""
+    m = re.match(r"ufficiali/org-(\d+)/", nome)
+    if m and int(m.group(1)) != g.org_id:
+        abort(404)
     risposta = send_from_directory(os.path.join(current_app.instance_path, "marchi"), nome, max_age=86400)
     risposta.headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'"  # SVG inerti
     return risposta
@@ -3824,9 +3792,7 @@ def vedi_come_torna():
     orig = g.get("admin_originale")
     if orig is None:
         return redirect(url_for("main.home"))
-    session.clear()
-    session.permanent = True
-    session.update(uid=orig.id, ph=orig.password_hash[-16:])
+    nuova_sessione(uid=orig.id, ph=orig.password_hash[-16:])
     flash("Sei tornato al tuo account di amministratore.", "ok")
     return redirect(url_for("admin.indice") + "#test")
 
@@ -3855,39 +3821,55 @@ def stato_vetture(chiave):
     abort(404)
 
 
-@bp.route("/api/dealer")
-@solo_interni
-def cerca_dealer():
-    """Ricerca del dealer Getvingo per nome mentre si scrive (22/11/2026, solo amministratore)."""
-    if g.utente.ruolo != "admin":
-        abort(403)
-    return jsonify([{"id": o.id, "nome": o.nome} for o in servizi.cerca_dealer(request.args.get("q"))])
-
-
 @bp.route("/veicolo/<int:veicolo_id>/trasferisci", methods=["POST"])
 @solo_interni
 def trasferisci_veicolo(veicolo_id):
-    """Auto venduta a un altro dealer Getvingo (21/11/2026, solo amministratore; 22/11/2026: il dealer si cerca per
-    nome e l'auto si toglie dallo stock solo dopo il DDT in uscita verso di lui, servizi.trasferisci_veicolo).
-    Senza `conferma` mostra il dealer scelto: il DDT trovato e il pulsante, oppure cosa manca."""
+    """Veicolo venduto a un altro dealer Getvingo (solo amministratore, dopo il DDT in uscita verso di lui): si propone
+    il trasferimento, o si ritira la proposta. Entra nel suo stock solo quando lui accetta (27/12/2026)."""
     v = db.get_or_404(Veicolo, veicolo_id)
     try:
-        if g.utente.ruolo != "admin":
-            raise Vietato("Solo un amministratore può trasferire un'auto a un altro dealer.")
-        org = servizi.dealer_per_id(request.form.get("dealer_id"))
-        if request.form.get("conferma") != "1":
-            m, dealer = servizi.ddt_uscita_dealer(v)
-            return render_template("trasferisci.html", v=v, org=org, tag=servizi.tag_dell_auto(v),
-                                   uscita=m if dealer and dealer.id == org.id else None)
-        servizi.trasferisci_veicolo(v, org, g.utente)
+        if request.form.get("azione") == "ritira":
+            servizi.ritira_trasferimento(v, g.utente)
+            testo = "Proposta ritirata: il veicolo resta nel vostro stock."
+        else:
+            p = servizi.proponi_trasferimento(v, g.utente)
+            testo = f"Proposta inviata a {p.a_nome}: il veicolo resta nel vostro stock finché non l'accetta."
         db.session.commit()
+        flash(testo, "ok")
     except Vietato as e:
         db.session.rollback()
         flash(str(e), "errore")
-        return redirect(url_for("main.veicolo", veicolo_id=veicolo_id) + "#trasferisci")
-    flash(f"{v.descrizione} tolta dallo stock e trasferita a {org.nome}: la trovano nel loro stock, "
-          "con l'adesivo già abbinato.", "ok")
-    return redirect(url_for("main.veicolo", veicolo_id=veicolo_id))
+    return redirect(url_for("main.veicolo", veicolo_id=veicolo_id) + "#trasferisci")
+
+
+@bp.route("/trasferimenti")
+@solo_interni
+def trasferimenti():
+    """Veicoli proposti da altri dealer Getvingo: l'amministratore li accetta o li rifiuta."""
+    if g.utente.ruolo != "admin":
+        abort(403)
+    return render_template("trasferimenti.html", proposte=servizi.trasferimenti_in_arrivo())
+
+
+@bp.route("/trasferimenti/<int:proposta_id>", methods=["POST"])
+@solo_interni
+def decidi_trasferimento(proposta_id):
+    p = servizi.trasferimento_in_arrivo(proposta_id)
+    if p is None:
+        abort(404)
+    try:
+        if request.form.get("azione") == "accetta":
+            nuovo = servizi.accetta_trasferimento(p, g.utente)
+            db.session.commit()
+            flash(f"{nuovo.descrizione} è nel vostro stock, con il suo adesivo.", "ok")
+            return redirect(url_for("main.veicolo", veicolo_id=nuovo.id))
+        servizi.rifiuta_trasferimento(p, g.utente)
+        db.session.commit()
+        flash(f"Proposta di {p.da_nome} rifiutata.", "ok")
+    except Vietato as e:
+        db.session.rollback()
+        flash(str(e), "errore")
+    return redirect(url_for("main.trasferimenti"))
 
 
 # ---------------------------------------------------------------- correzioni dell'admin
@@ -3903,7 +3885,7 @@ def ripristina_azione(azione_id):
     except Vietato as e:
         db.session.rollback()
         flash(str(e), "errore")
-    return redirect(request.form.get("torna") or url_for("main.home"))
+    return redirect(percorso_interno(request.form.get("torna")) or url_for("main.home"))
 
 
 # --------------------------------------------------------------------------------------------------------------
@@ -4024,4 +4006,4 @@ def prendi_vettura(veicolo_id):
         v.venditore_id = g.utente.id
         flash(f"{v.descrizione} ora è tra i tuoi veicoli.", "ok")
     db.session.commit()
-    return redirect(request.form.get("torna") or url_for("main.veicolo", veicolo_id=v.id))
+    return redirect(percorso_interno(request.form.get("torna")) or url_for("main.veicolo", veicolo_id=v.id))

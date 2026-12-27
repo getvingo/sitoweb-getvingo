@@ -9,7 +9,7 @@
 {% from "_auto.html" import auto_breve as _auto_breve %}
 <div class="solo-telefono tocco">
   <div class="tocco-titolo"><small class="sopra">DDT {{ d.sigla }}{% if d.multiplo %} · {{ d.movimenti|length }} auto{% endif %}</small>
-    <h1>{% if d.annullato_at %}DDT cancellato{% elif m.stato == 'predisposto' %}Da ritirare{% if m.ritiro_entro_at %} entro le {{ m.ritiro_entro_at|data('%H:%M del %d/%m') }}{% endif %}{% elif m.stato == 'aperto' %}In viaggio verso {{ m.a_sede.nome }}{% else %}Arrivata a {{ m.sede_arrivo_effettiva.nome }}{% endif %}</h1></div>
+    <h1>{% if d.annullato_at %}DDT annullato{% elif m.stato == 'predisposto' %}Da ritirare{% if m.ritiro_entro_at %} entro le {{ m.ritiro_entro_at|data('%H:%M del %d/%m') }}{% endif %}{% elif m.stato == 'aperto' %}In viaggio verso {{ m.a_sede.nome }}{% else %}Arrivata a {{ m.sede_arrivo_effettiva.nome }}{% endif %}</h1></div>
   {# 14/11/2026 sera: la carta dell'auto si tocca per aprire la sua anagrafica #}
   {% for x in (d.movimenti or [m])[:3] %}{{ _auto_breve(x.veicolo, stato=False, dati=url_for('main.dati_auto', veicolo_id=x.veicolo_id, torna=request.path) if x.veicolo_id in apribili else none) }}{% endfor %}
   {% if (d.movimenti or [m])|length > 3 %}<p class="tenue piccolo">e altre {{ (d.movimenti|length) - 3 }} auto</p>{% endif %}
@@ -25,8 +25,8 @@
     {% if m.con_lavorazione %}<div><dt>Lavorazione</dt><dd>{{ m.lavorazione }}{% if m.lavorazione_note %}<span>{{ m.lavorazione_note }}</span>{% endif %}</dd></div>{% endif %}
     <div><dt>{{ 'Responsabile' if d.multiplo else 'Chi la sposta' }}</dt><dd>{{ m.conducente or (m.assegnato_a.nome if m.assegnato_a else '—') }}</dd></div>
   </dl>
-  {% if m.stato == 'predisposto' and m.assegnato_a %}<p class="istruzione">Lo prende in carico {{ m.assegnato_a.nome }}: tocca l'adesivo sull'auto.</p>{% endif %}
-  {% if m.stato == 'aperto' %}<p class="istruzione">{{ i('nfc', 's') }} All'arrivo tocca l'adesivo sull'auto per chiudere il DDT.</p>{% endif %}
+  {% if m.stato == 'predisposto' and m.assegnato_a %}<p class="istruzione">Lo prende in carico {{ m.assegnato_a.nome }}: inquadra l'adesivo sull'auto.</p>{% endif %}
+  {% if m.stato == 'aperto' %}<p class="istruzione">{{ i('qr', 's') }} All'arrivo inquadra l'adesivo sull'auto per chiudere il DDT.</p>{% endif %}
   <a class="btn primario pieno" href="{{ url_for('main.ddt_anteprima', ddt_id=d.id) }}">{{ i('doc') }} Vedi il DDT</a>
   <button type="button" class="btn pieno" data-condividi-pdf="{{ url_for('main.ddt_pdf', ddt_id=d.id) }}"
           data-nome="DDT_{{ d.numero }}_{{ d.anno }}.pdf" data-titolo="DDT n. {{ d.sigla }} · {{ m.veicolo.descrizione }}">{{ i('invia') }} Condividi</button>
@@ -66,7 +66,7 @@
   per uno spostamento già avvenuto il {{ post.spostata|data('%d/%m/%Y alle %H:%M') if post.spostata else '—' }}, senza DDT{% if post.rilevata_da %} (trovata fuori posto da {{ post.rilevata_da }}){% endif %}. Motivo: “{{ post.motivo }}”.</span></div>
 {% endif %}
 {% if d.annullato_at %}
-<div class="annullato-banda">Cancellato il {{ d.annullato_at|data }} da {{ d.annullato_da.nome }} · “{{ d.motivo_annullamento }}”</div>
+<div class="annullato-banda">Annullato il {{ d.annullato_at|data }} da {{ d.annullato_da.nome }} · “{{ d.motivo_annullamento }}”</div>
 {% endif %}
 
 {% if m.stato == 'predisposto' and not d.annullato_at %}
@@ -168,7 +168,7 @@
   {{ csrf_input() }}<input type="hidden" name="lat"><input type="hidden" name="lon">
   <label class="campo"><span>Note di fine lavorazione <span class="tenue">(facoltative)</span></span><input name="note" maxlength="300" placeholder="Es. sostituito paraurti, pronta al ritiro"></label>
   <label class="spunta"><input type="checkbox" name="rientro" value="1" checked>
-    <span>Prepara subito il DDT di rientro verso <b>{{ m.da_sede.nome if m.da_sede else 'la concessionaria' }}</b> (siete voi il mittente): chi viene a ritirare dovrà solo toccare l'adesivo, firmare e partire.</span></label>
+    <span>Prepara subito il DDT di rientro verso <b>{{ m.da_sede.nome if m.da_sede else 'la concessionaria' }}</b> (siete voi il mittente): chi viene a ritirare dovrà solo inquadrare l'adesivo, firmare e partire.</span></label>
   <p class="avviso errore" data-gps-errore hidden></p>
   <div class="barra-azione">
     <p class="riepilogo">{{ m.lavorazione }} · da {{ m.giorni_lavorazione }} giorni · si conferma vicino all'auto (entro 200 m)</p>
@@ -212,7 +212,7 @@
   <li class="da-fare"><span class="punto"></span><span class="tenue">{{ 'In attesa di ritiro' if m.stato == 'predisposto' else 'In attesa di arrivo a ' ~ m.a_sede.nome }}</span></li>
   {% endif %}
   {% if d.annullato_at %}
-  <li><span class="punto"></span><b>Cancellato da {{ d.annullato_da.nome }}</b><div class="tenue piccolo">{{ d.annullato_at|data }} · {{ d.motivo_annullamento }}</div>
+  <li><span class="punto"></span><b>Annullato da {{ d.annullato_da.nome }}</b><div class="tenue piccolo">{{ d.annullato_at|data }} · {{ d.motivo_annullamento }}</div>
     {{ annulla(annullabile(m.veicolo_id, 'annullamento', d.id), 'Ripristina il DDT', url_for('main.ddt_dettaglio', ddt_id=d.id)) }}</li>
   {% endif %}
 </ul>
@@ -221,9 +221,7 @@
 {% if copie is not none %}
 <details class="ripiega ddt-archivio" id="archivio"{% if copie.verificate %} open{% endif %}>
 <summary>{{ i('archivio', 's') }} Copie in archivio{% if copie.righe %} · {{ copie.righe|length }}{% endif %}</summary>
-<p class="spiega">A ogni cambio del DDT (emissione, firme, arrivo, modifiche, annullamento) si salva una copia PDF fissa,
-  che non si sovrascrive mai, {{ 'su uno spazio esterno (S3/R2)' if copie.dove == 'S3' else 'sul disco del server' }}.
-  "Verifica" rilegge ogni copia e controlla che sia identica a quella salvata (stessa impronta SHA-256).</p>
+<p class="spiega">A ogni modifica si salva una copia PDF che non cambia più. “Verifica” controlla che le copie siano intatte.</p>
 {% if copie.righe %}
 <ul class="ddt-copie">
   {% for x, esito in copie.righe %}
@@ -253,13 +251,14 @@
 
 {% if puo_annullare %}
 <details class="ripiega zona-pericolo" style="margin-top:var(--sp-6)">
-  <summary>Elimina questo DDT</summary>
+  <summary>Annulla questo DDT</summary>
   <form method="post" action="{{ url_for('main.ddt_annulla', ddt_id=d.id) }}" class="scheda" data-una-volta
-        data-conferma="Eliminare il DDT {{ d.sigla }}? Sparisce del tutto, anche dall'archivio, e non si può recuperare.">
+        data-conferma="Annullare il DDT {{ d.sigla }}? Resta in archivio come annullato e non si può riattivare.">
     {{ csrf_input() }}
-    <p class="tenue piccolo" style="margin-top:0">Il DDT sparisce del tutto, anche dall'archivio dei PDF, e non si può recuperare. Il numero {{ d.sigla }} resta saltato nella numerazione.
-      {% if m.stato == 'aperto' %}{{ 'Le auto torneranno' if d.multiplo else "L'auto tornerà" }} “in sede” presso {{ m.da_sede.nome if m.da_sede else 'la sede di partenza' }}.{% endif %}</p>
-    <button class="btn pericolo">Elimina DDT {{ d.sigla }}</button>
+    <p class="tenue piccolo" style="margin-top:0">Il DDT resta in archivio con scritto Annullato, il tuo nome e il motivo. Il numero {{ d.sigla }} non si riusa.
+      {% if m.stato == 'aperto' %}{{ 'I veicoli tornano' if d.multiplo else 'Il veicolo torna' }} “in sede” presso {{ m.da_sede.nome if m.da_sede else 'la sede di partenza' }}.{% endif %}</p>
+    <label class="campo"><span>Motivo</span><input name="motivo" required maxlength="300" placeholder="Es. destinazione sbagliata"></label>
+    <button class="btn pericolo">Annulla DDT {{ d.sigla }}</button>
   </form>
 </details>
 {% endif %}

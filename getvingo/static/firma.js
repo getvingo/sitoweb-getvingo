@@ -107,9 +107,9 @@
 (function () {
   var campi = document.querySelectorAll('input[data-firma-vivo]');
   if (!campi.length) return;
-  var foglio = document.createElement('div');
+  // 27/12/2026: una <dialog>, così sta sopra anche al foglio della partenza (prima finiva dietro e non si poteva firmare)
+  var foglio = document.createElement('dialog');
   foglio.className = 'foglio-firma'; foglio.hidden = true;
-  foglio.setAttribute('role', 'dialog'); foglio.setAttribute('aria-modal', 'true');
   foglio.innerHTML =
     '<div class="foglio-firma-testa"><div><b data-f-titolo></b><small data-f-sotto></small></div>' +
     '<button type="button" class="foglio-firma-chiudi" data-f-annulla aria-label="Annulla">✕</button></div>' +
@@ -170,7 +170,8 @@
     // test (Gestione → Firme facoltative): si può proseguire senza firmare
     foglio.querySelector('[data-f-salta]').hidden = campo.dataset.facoltativa === undefined;
     foglio.querySelector('.foglio-firma-piede').classList.toggle('con-salta', campo.dataset.facoltativa !== undefined);
-    foglio.hidden = false; document.documentElement.classList.add('con-foglio-firma');
+    foglio.hidden = false; if (!foglio.open) { if (foglio.showModal) foglio.showModal(); else foglio.setAttribute('open', ''); }
+    document.documentElement.classList.add('con-foglio-firma');
     // Android/Chrome: schermo intero e orizzontale veri; dove non si può (iPhone) il foglio si ruota da solo (CSS)
     var de = document.documentElement;
     if (VERTICALE.matches && de.requestFullscreen && screen.orientation && screen.orientation.lock) {
@@ -180,7 +181,8 @@
     requestAnimationFrame(dimensiona);
   }
   function chiudi() {
-    foglio.hidden = true; document.documentElement.classList.remove('con-foglio-firma');
+    foglio.hidden = true; if (foglio.close) foglio.close(); else foglio.removeAttribute('open');
+    document.documentElement.classList.remove('con-foglio-firma');
     try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
     if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
   }
@@ -190,7 +192,7 @@
     var form = attuale && attuale.form;
     if (form) { form.dataset.firmaAnnullata = '1'; if (invio) invio.classList.remove('in-corso'); }
   });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !foglio.hidden) foglio.querySelector('[data-f-annulla]').click(); });
+  foglio.addEventListener('cancel', function (e) { e.preventDefault(); foglio.querySelector('[data-f-annulla]').click(); });  // Esc
 
   foglio.querySelector('[data-f-salta]').addEventListener('click', function () {
     if (!attuale) return;

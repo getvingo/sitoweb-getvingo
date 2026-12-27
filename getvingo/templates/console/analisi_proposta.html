@@ -8,7 +8,7 @@
    05/12/2026 sera, richiesta dell'utente ("troppo testo confusionario, allineamenti sbagliati"): modulo a sezioni con
    il titolo a sinistra e i campi su una griglia fissa allineata riga per riga, unità dentro il campo, aiuto solo sul
    campo che si sta compilando, scelta della trattativa nell'intestazione del modulo #}
-{% call testa('Acquisizione', 'Analisi per proposta', 'Scrivi i numeri del dealer e calcola quanto tempo e quanto denaro gli fa risparmiare Getvingo. I dati restano nella sua trattativa.') %}
+{% call testa('Acquisizione', 'Analisi per proposta', 'Scrivi i numeri del dealer e vedi quanto risparmia. Restano nella sua trattativa.') %}
 {% if p %}<div class="azioni-titolo">
   <a class="btn" href="{{ url_for('piattaforma.analisi_proposta') }}">{{ i('piu', 's') }} Nuovo dealer</a>
   <a class="btn" href="{{ url_for('piattaforma.vendita', pid=p.id, fase='proposta') }}">Apri la trattativa {{ i('chevron', 's') }}</a>

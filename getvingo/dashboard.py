@@ -332,7 +332,7 @@ def _attivita_svolta(a):
     dove_da = m.da_sede.nome if m and m.da_sede else ""
     sigla = f" {d.sigla}" if d else ""
     nome = {"partenza": f"DDT{sigla} emesso", "predisposizione": f"DDT{sigla} predisposto",
-            "annullamento": f"DDT{sigla} cancellato", "presa_in_carico": "Ritiro preso in carico",
+            "annullamento": f"DDT{sigla} annullato", "presa_in_carico": "Ritiro preso in carico",
             "lavorazione_completata": "Lavori finiti", "preparazione_fase": "Passo di preparazione chiuso",
             }.get(a.tipo, Azione.NOMI.get(a.tipo, a.tipo))
     luogo = {"partenza": dove_a and f" verso {dove_a}", "arrivo": dove_a and f" a {dove_a}",
@@ -373,7 +373,7 @@ def fornitori_30(ids=None):
             r["ora"] += 1
             if m and m.con_lavorazione and not m.lavorazione_completata_at and m.giorni_ritardo:
                 r["ritardo_ora"] += 1
-    finiti = Movimento.query.filter(Movimento.lavorazione_completata_at >= dal).all()
+    finiti = Movimento.query.filter(Movimento.valido(), Movimento.lavorazione_completata_at >= dal).all()
     for m in finiti:
         if not m.con_lavorazione or not m.lavorazione_prevista_at:
             continue
@@ -411,7 +411,7 @@ def compiti_telefono():
                     "url": url_for("main.tocco_scelta", veicolo_id=m.veicolo_id), "ora": m.ritiro_entro_at})
     for m in base.filter(Movimento.stato == "aperto", Movimento.partenza_utente_id == io).order_by(Movimento.partenza_at):
         out.append({"tipo": "viaggio", "v": m.veicolo, "azione": f"Arriva a {m.a_sede.nome}",
-                    "dove": f"Partita alle {m.partenza_at:%H:%M} da {m.da_sede.nome if m.da_sede else '—'} · all'arrivo tocca l'adesivo",
+                    "dove": f"Partita alle {m.partenza_at:%H:%M} da {m.da_sede.nome if m.da_sede else '—'} · all'arrivo inquadra l'adesivo",
                     "url": url_for("main.arrivo_da_tap", ddt_id=m.ddt_id), "ora": m.partenza_at})
     # 13/12/2026, richiesta dell'utente: auto spostate senza DDT, a chi ha toccato l'adesivo per ultimo (in cima)
     for v in Veicolo.query.filter(Veicolo.stato == "in_sede", Veicolo.lat.isnot(None)).all():

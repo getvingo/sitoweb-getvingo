@@ -19,12 +19,15 @@
 <section class="y-tel solo-telefono">
   {{ tocca_adesivo() }}
   {{ chiedi(compatta=True) }}
+  {% set arrivi_dealer = trasferimenti_in_arrivo() if funzione('trasferimento') else [] %}
+  {% if arrivi_dealer %}<a class="y-tel-voce" href="{{ url_for('main.trasferimenti') }}">{{ i('camion') }}
+    <span class="y-tel-t"><b>Trasferimenti da accettare</b><span>{{ arrivi_dealer|length }} da altri dealer</span></span>{{ i('chevron') }}</a>{% endif %}
   <div class="y-tel-testa"><h1>Da fare per te</h1><span>{{ compiti|length }}</span></div>
   {% for c in compiti %}
   <a class="y-tel-voce y-tel-{{ c.tipo }}" href="{{ c.url }}">{{ logo_marca(c.v.marca, 40) }}
     <span class="y-tel-t"><b>{{ c.azione }}</b><span>{{ c.v.descrizione }}{{ ' · ' ~ c.v.colore|lower if c.v.colore }}</span><small>{{ c.dove }}</small></span>{{ i('chevron') }}</a>
   {% else %}
-  <p class="y-tel-vuoto">Niente da fare per te adesso. Tocca l'adesivo di un'auto per vedere cosa c'è da fare.</p>
+  <p class="y-tel-vuoto">Niente da fare per te adesso. Inquadra l'adesivo di un'auto per vedere cosa c'è da fare.</p>
   {% endfor %}
   {# 23/11/2026: calendario dal telefono, da oggi ai 6 giorni dopo (scorre di lato)
      12/12/2026: solo se il dealer ha i calendari (funzione "calendario") #}
@@ -81,9 +84,16 @@
         {% if r.totale %}<span class="rit-prima" style="flex:{{ r.finite_prima }} 1 0"></span><span class="rit-oggi" style="flex:{{ r.finite_oggi }} 1 0"></span><span class="rit-fin" style="flex:{{ r.finiscono_oggi }} 1 0"></span>{% endif %}</div>
       <div class="y-legenda"><span><i class="rit-prima"></i><b>{{ r.finite_prima }}</b> finiti nei giorni scorsi</span><span><i class="rit-oggi"></i><b>{{ r.finite_oggi }}</b> finiti oggi</span><span><i class="rit-fin"></i><b>{{ r.finiscono_oggi }}</b> finiscono oggi</span>
         {% if r.ritardo %}<span class="y-att">{{ r.ritardo }} in ritardo</span>{% endif %}</div>
-      <p class="spiega">Lavori finiti dai partner con il veicolo ancora da loro, più le lavorazioni che finiscono oggi. Le lavorazioni in ritardo sono in Da fare.</p></div>
+      <p class="spiega">Lavori finiti dai partner, più quelli che finiscono oggi. I ritardi sono in Da fare.</p></div>
   </div>
 
+  {% set arrivi_dealer = trasferimenti_in_arrivo() if funzione('trasferimento') else [] %}
+  {% if arrivi_dealer %}
+  <a class="y-allerta" href="{{ url_for('main.trasferimenti') }}">{{ i('camion') }}
+    <span><b>{{ arrivi_dealer|length }} {{ 'veicolo da accettare' if arrivi_dealer|length == 1 else 'veicoli da accettare' }}</b>
+      <small>{{ arrivi_dealer[0].veicolo }} da {{ arrivi_dealer[0].da_nome }}</small></span>
+    <span class="btn piccolo">Rispondi</span></a>
+  {% endif %}
   {% if danni %}{% set bloccanti = danni|selectattr('veicolo.fase', 'in', ['preparazione', 'pronta'])|list %}{% set primo = bloccanti[0] if bloccanti else danni[0] %}
   <a class="y-allerta" href="{{ url_for('main.danni') }}">{{ i('attenzione') }}
     <span><b>{{ danni|length }} {{ 'danno da verificare' if danni|length == 1 else 'danni da verificare' }}{% if bloccanti %} · {{ 'blocca' if bloccanti|length == 1 else 'bloccano' }} {{ bloccanti|length }} {{ 'consegna' if bloccanti|length == 1 else 'consegne' }}{% endif %}</b>
@@ -146,7 +156,7 @@
   {% if funzione('calendario') %}
   {% set primo, ultimo = calendario[0][0], calendario[-1][0] %}
   <section class="y-box">
-    <div class="y-box-testa"><div><h2>Calendario della settimana</h2><span>Cosa succede nei prossimi giorni: fine lavori dai partner{{ ', preparazioni in sede' if funzione('preparazione') }} e ritiri programmati{{ ' · solo i tuoi' if solo_mie }} · sabato e domenica scorrendo di lato</span></div>
+    <div class="y-box-testa"><div><h2>Calendario della settimana</h2><span>Le scadenze dei prossimi giorni. I ritiri di oggi sono in Movimentazioni di oggi.</span></div>
       <div class="y-frecce">{% if funzione('calendario') %}<a class="btn piccolo" href="{{ url_for('main.calendario_completo') }}">{{ i('orologio', 's') }} Calendario completo</a>{% endif %}<a href="{{ url_for('main.home', dal=(primo - timedelta(days=7)).isoformat(), mie='1' if solo_mie else '0') }}" aria-label="Settimana precedente">‹</a>
         <b>{{ primo.day }}{{ ' ' ~ mesi[primo.month - 1] if primo.month != ultimo.month }}–{{ ultimo.day }} {{ mesi[ultimo.month - 1] }}</b>
         <a href="{{ url_for('main.home', dal=(primo + timedelta(days=7)).isoformat(), mie='1' if solo_mie else '0') }}" aria-label="Settimana successiva">›</a></div></div>
@@ -163,7 +173,7 @@
         {% endfor %}
       </div></div>
       <div class="y-legenda"><span><i class="forn"></i>Fine lavorazione</span>{% if funzione('preparazione') %}<span><i class="prep"></i>Pronto per la consegna</span>{% endif %}<span><i class="p-ritiro"></i>Ritiro programmato</span>{% if g.utente.puo('fissare_consegne') and funzione('consegne') %}<span><i class="p-consegna"></i>Consegna al cliente</span>{% endif %}</div>
-      <p class="spiega"><b>Fine lavorazione</b> = il veicolo sarà pronto dal partner. {% if funzione('preparazione') %}<b>Pronto per la consegna</b> = finita la preparazione in sede.{% endif %} <b>Ritiro programmato</b> = DDT predisposto da ritirare quel giorno (quelli di oggi sono in Movimentazioni di oggi).{% if g.utente.puo('fissare_consegne') and funzione('consegne') %} <b>Consegna al cliente</b> = appuntamento fissato in Consegne.{% endif %}</p>
+      
     </div>
   </section>
   {% endif %}

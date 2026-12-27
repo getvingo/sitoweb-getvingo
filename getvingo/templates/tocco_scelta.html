@@ -124,7 +124,7 @@
     <small class="suggerimento">Attività {{ fatti + 1 }} di {{ totale }} · vale questo tocco</small>
   </form>
   {% else %}
-  <p class="tenue piccolo prep-prossimo"><b>Tocca l'adesivo NFC per la prossima attività</b>: {{ prep.prossima_fase }}</p>
+  <p class="tenue piccolo prep-prossimo"><b>Inquadra l'adesivo per la prossima attività</b>: {{ prep.prossima_fase }}</p>
   {% if config.DEMO and v.tag %}<a class="btn-link piccolo" href="{{ url_for('main.tap', codice=v.tag.codice) }}">Demo: simula il tocco dell'adesivo {{ v.tag.codice }}</a>{% endif %}
   {% endif %}
   {% endif %}
@@ -146,7 +146,7 @@
   <h2 class="sezione-t">Spostata senza DDT</h2>
   <p class="istruzione">Il luogo scritto ({{ v.sede.nome }}) non coincide con dove l'hai trovata: su questo telaio non parte nessun DDT finché lo spostamento non è regolarizzato.</p>
   <a class="btn primario pieno" href="{{ url_for('main.regolarizza', veicolo_id=v.id) }}">{{ i('pin') }} Regolarizza lo spostamento</a>
-  <small class="tenue">Se invece è al suo posto, tocca l'adesivo quando sei lì: la posizione si corregge da sola.</small>
+  <small class="tenue">Se invece è al suo posto, inquadra l'adesivo quando sei lì: la posizione si corregge da sola.</small>
 </section>
 {% elif puo_spostare %}
 <section class="tocco-destinazioni">

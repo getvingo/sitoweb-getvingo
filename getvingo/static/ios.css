@@ -2701,7 +2701,7 @@ html.barra-ridotta .bl-riquadro { display: none; }
    Dentro il pannello le ombre "da carta" dei token diventano il filo: vale per tutte le carte che le usano. */
 main.pannello-app :is(.scheda, .y-box, .y-num, .voce, .vuoto, .ddt-sezione, .calendario, .tabella-stock, .blocco-fase, .blocco-lavoro, .carta-lavoro,
   .scheda-danno, .note-interne, .info-striscia, .oggi-pronte, .ios-gruppo, .carta-auto, .ddt-mini, .trova-voce, .cs-carta, .cs-num, .cs-piano) {
-  box-shadow: 0 0 0 1px var(--bordo) !important; border-color: transparent; }
+  border: 1px solid var(--bordo) !important; box-shadow: none !important; }
 main.pannello-app :is(.scheda, .y-box, .y-num, .voce, .ddt-sezione, .calendario, .tabella-stock, .ios-gruppo) { border-radius: var(--ios-r-carta) !important; }
 /* carta scelta: bordo 1,5 px verde + anello tenue */
 main.pannello-app :is(.scelta, [aria-selected="true"]):is(.voce, .trk-carta, .riga-stock, .scheda) { box-shadow: 0 0 0 1.5px var(--ios-tinta), 0 0 0 5px var(--ios-tinta-tenue) !important; }
@@ -2754,13 +2754,15 @@ main.pannello-app :is(.scelta, [aria-selected="true"]):is(.voce, .trk-carta, .ri
   .stock-layout .stock-mappa { grid-area: mappa; position: sticky; top: var(--sp-6); }
   .stock-layout .stock-elenco { grid-area: elenco; }
   .stock-layout .trk-mappa #mappa-piazzale { height: calc(100vh - 2 * var(--sp-6) - var(--sp-8)); min-height: 520px; }
-  /* l'elenco accanto alla mappa: carte compatte a filo (stesse informazioni della riga) */
-  .stock-layout .stock-elenco .tabella-stock { display: block; background: none !important; box-shadow: none !important; border: 0; }
+}
+/* l'elenco dello stock è fatto di carte a ogni larghezza: su telefono la tabella tagliava i nomi (27/12/2026) */
+  .stock-layout .stock-elenco .tabella-stock { display: block; margin: 0; background: none !important; }
+  main.pannello-app .stock-layout .stock-elenco .tabella-stock { border: 0 !important; border-radius: 0 !important; box-shadow: none !important; overflow: visible; }
   .stock-layout .stock-elenco .tabella-stock :is(colgroup, thead) { display: none; }
   .stock-layout .stock-elenco .tabella-stock tbody { display: flex; flex-direction: column; gap: var(--sp-2); margin-bottom: var(--sp-4); }
   .stock-layout .stock-elenco .tabella-stock tbody[hidden], .stock-layout .stock-elenco .riga-stock[hidden] { display: none; }
   .stock-layout .stock-elenco .riga-gruppo, .stock-layout .stock-elenco .riga-gruppo th { display: block; }
-  .stock-layout .stock-elenco .riga-gruppo th { padding: var(--sp-2) var(--sp-1) 0 !important; border: 0 !important; background: none !important; text-align: left; }
+  .stock-layout .stock-elenco .riga-gruppo th { padding: 0 0 var(--sp-1) !important; border: 0 !important; background: none !important; text-align: left; }
   .stock-layout .stock-elenco .riga-stock { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "auto mappa" "stato da";
     align-items: center; gap: var(--sp-2) var(--sp-3); padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-4); border-radius: var(--ios-r-carta);
     background: var(--ios-superficie); box-shadow: 0 0 0 1px var(--bordo); cursor: pointer;
@@ -2774,7 +2776,6 @@ main.pannello-app :is(.scelta, [aria-selected="true"]):is(.voce, .trk-carta, .ri
   .stock-layout .stock-elenco .riga-stock > td.cella-stato { grid-area: stato; }
   .stock-layout .stock-elenco .riga-stock > td.cella-da { grid-area: da; font-size: var(--ios-t-didascalia); color: var(--ios-testo-2); text-align: right; }
   .stock-layout .stock-elenco .vin-in-auto { display: inline; font-size: var(--ios-t-didascalia); color: var(--ios-testo-2); white-space: nowrap; }
-}
 @media (max-width: 1099px) {
   .trk-scheda { position: static; width: auto; max-height: none; margin-top: var(--sp-3); box-shadow: 0 0 0 1px var(--bordo); }
   .trk-scheda-testa kbd { display: none; }
@@ -3081,7 +3082,7 @@ a.badge[data-apri-scegli] { text-decoration: none; cursor: pointer; }
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); font-size: var(--ios-t-sotto); }
 .fatt-archivio-veicoli li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .fatt-archivio-veicoli .badge { margin: 0; }
-.fatt-archivio-vuoto { margin: 0; padding: var(--sp-6) var(--sp-4); border: 1px dashed var(--ios-separatore-forte); border-radius: var(--ios-r-carta); }
+.fatt-archivio-vuoto { margin: 0; padding: var(--sp-6) var(--sp-4); border: 1px dashed var(--ios-separatore-forte); border-radius: var(--ios-r-carta); box-shadow: none; }
 @media (max-width: 759px) {
   .fatt-archivio-voce > summary { grid-template-columns: minmax(0, 1fr) auto; padding: var(--sp-3) var(--sp-5); }
   .fatt-archivio-voce > summary > * { grid-column: 1; }
@@ -3214,22 +3215,15 @@ html.barra-ridotta body.con-barra .barra-laterale::after { display: none; }
 html.barra-ridotta body.con-barra .barra-laterale::before { display: none; }
 @media (max-height: 760px) { body.con-barra .barra-laterale::before { display: none; } }
 
-/* ---- 21.2 Titolo della pagina con i due trattini verdi del logo ("getvingo__"): sulla linea di base, subito dopo
-   l'ultima parola e prima del "?" (che app.js attacca all'ultima parola dentro .info-unito). Proporzioni del logo. */
-body.con-barra :is(.titolo-pagina, .y-testa, .y-tel-testa) h1:not(:has(.info-unito))::after,
-body.con-barra :is(.titolo-pagina, .y-testa, .y-tel-testa) h1 .info-unito::after {
-  content: ""; display: inline-block; flex: none; width: 28px; height: 3px; margin-left: var(--sp-1);
-  background: linear-gradient(90deg, var(--ios-tinta) 0 12px, transparent 12px 16px, var(--ios-tinta) 16px 28px); }
-body.con-barra :is(.titolo-pagina, .y-testa, .y-tel-testa) h1 .info-unito { display: inline-flex; align-items: baseline; }
-body.con-barra :is(.titolo-pagina, .y-testa, .y-tel-testa) h1 .info-unito::after { order: 1; }
-body.con-barra :is(.titolo-pagina, .y-testa, .y-tel-testa) h1 .info-unito .info-btn { order: 2; align-self: center; }
+/* ---- 21.2 Titolo della pagina: niente trattini (tolti il 27/12/2026, richiesta di Enrico); solo il "?" sulla stessa linea */
+body.con-barra :is(.titolo-pagina, .y-testa, .y-tel-testa) h1 .info-unito { display: inline-flex; align-items: center; }
 
 /* ---- 21.3 Titoli delle sezioni con il punto verde e l'alone, come il punto della "i" del logo */
 body.con-barra :is(.y-box-testa, .op-blocco-testa, .cs-testa-sez) h2::before {
   content: ""; display: inline-block; flex: none; width: 8px; height: 8px; margin: 0 var(--sp-2) 0 0; border-radius: 50%;
   vertical-align: .14em; background: var(--ios-tinta); box-shadow: 0 0 0 3px var(--ios-tinta-tenue); }
 /* la riga sotto il titolo parte dove parte il testo del titolo (punto 8 px + spazio 12 px) */
-body.con-barra .y-box-testa > div > h2 ~ :is(span, small, p) { padding-left: var(--sp-4); }  /* 23/12/2026: punto più vicino al testo (8 + 8) */
+body.con-barra .y-box-testa > div > h2 ~ :is(span, small, p) { padding-left: var(--sp-6); }
 
 /* ---- 21.4 Voce attiva della barra: oltre all'icona verde, il punto a impulso del logo in fondo alla voce (pulsa due
    volte all'apertura della pagina, poi resta fermo). Con un contatore nella voce basta il contatore. */
@@ -3244,11 +3238,6 @@ html.barra-ridotta .bl-menu a.attivo::after { display: none; }
 
 /* ---- 21.5 Veicoli in stock accanto alla mappa: ogni carta compatta ha il filo a sinistra nel colore del suo stato
    (come le carte del calendario e le righe delle lavorazioni). Numeri delle carte più presenti, cifre allineate. */
-@media (min-width: 1100px) {
-  body.con-barra .stock-layout .stock-elenco .riga-stock { box-shadow: var(--st-sede)), 0 0 0 1px var(--bordo); }
-  body.con-barra .stock-layout .stock-elenco .riga-stock:hover { box-shadow: var(--st-sede)), 0 0 0 1px var(--bordo-forte); }
-  body.con-barra .stock-layout .stock-elenco .riga-stock.scelta { box-shadow: var(--st-sede)), 0 0 0 1.5px var(--ios-tinta), 0 0 0 5px var(--ios-tinta-tenue); }
-}
 body.con-barra .y-num-n { font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 
 /* ---- 21.6 Stati vuoti: al posto dell'icona grigia nel cerchio, la tratta tratteggiata che arriva al pin
@@ -3480,3 +3469,56 @@ a.fatt-num.arancio span { color: var(--arancio-testo); }
 /* targa e telaio cominciano sotto il titolo della colonna */
 .pz-tabella .cella-telaio .vin { padding: 0; border: 0; }
 @media (max-width: 1199px) { .pz-griglia { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ============ 22. 27/12/2026, controllo degli allineamenti (richiesta di Enrico) ============ */
+/* un filo solo: chi ha già il bordo da 1 px non prende anche l'ombra-filo */
+main.pannello-app :is(.metodo, .documento, .cal-giorno, .analisi-eroe) { box-shadow: none; }
+/* intestazione del veicolo: tutti i dati con lo stesso testo, sulla stessa linea e dallo stesso bordo sinistro */
+.anagrafica-dati dd, .anagrafica-dati .dato-telaio dd, .anagrafica-dati :is(.targa, .codice-adesivo, .km-auto) { font-size: var(--ios-t-sotto); }
+.anagrafica-dati dd { min-height: 28px; align-items: center; line-height: 20px; column-gap: var(--sp-2); }
+.anagrafica-dati dt { line-height: 18px; }
+.anagrafica-dati dd :is(.targa, .km-auto, .badge, .vin) { margin: 0; }
+.anagrafica-dati .km-auto { display: inline; font-weight: 600; color: var(--ios-testo); }
+.anagrafica-dati dd .tenue { font-weight: 400; }
+.anagrafica-dati .dato-due span + span::before { margin-right: var(--sp-2); }
+@media (min-width: 1024px) {
+  .scheda-auto-testa { display: grid; gap: var(--sp-4); margin-bottom: var(--sp-4); }
+  .scheda-auto-testa > * { margin: 0 !important; }
+  .scheda-auto-testa .info-striscia { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; align-items: start; padding: var(--sp-4) var(--sp-6); }
+  .scheda-auto-testa .info-striscia > div { align-items: flex-start; gap: var(--sp-2); padding-right: var(--sp-5); line-height: 20px; }
+  .scheda-auto-testa .info-striscia > div + div { padding-left: var(--sp-5); }
+  .scheda-auto-testa .info-striscia .icona { flex: none; margin: 2px 0 0; }
+  .barra-auto-pulsanti > .btn { flex: 0 1 auto; padding-inline: var(--sp-5); }
+  .scheda-colonna :is(.col-principale, .col-sotto) > :is(.consegna, :first-child) { margin-top: 0 !important; }
+}
+/* ingressi e uscite del piazzale: chiusa, si apre con il pulsante */
+.pz-movimenti > .pz-testa { margin-bottom: 0; }
+.pz-movimenti .pz-aperto { margin-top: var(--sp-5); }
+.pz-movimenti .pz-comandi { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.pz-movimenti .pz-comandi .pz-legenda { margin: 0; }
+/* titolo della pagina a metà altezza dei pulsanti accanto; sottotitolo sotto il testo del titolo; icona a metà del titolo */
+@media (min-width: 1024px) {
+  .titolo-pagina { align-items: center; }
+  .titolo-pagina h1 { margin-top: 0; }
+}
+.scheda.tempi-auto > h3 { display: flex; align-items: center; gap: var(--sp-2); }
+.scheda.tempi-auto > h3 .icona { margin: 0; }
+.st-nome { white-space: normal; overflow-wrap: anywhere; }
+.cs-come-si-paga > summary { display: flex; align-items: center; min-height: 44px; margin: calc(-1 * var(--sp-3)) 0; cursor: pointer; }
+@media (max-width: 1023px) { details > summary:not([class*='btn']) { min-height: 44px; align-content: center; } }
+@media (max-width: 1023px) {
+  .pillole-sedi { flex-wrap: nowrap; overflow-x: auto; margin-inline: calc(-1 * var(--sp-4)); padding: 2px var(--sp-4); scrollbar-width: none; }
+  .pillole-sedi a { flex: none; min-height: 44px; }
+  .stock-layout .stock-elenco .riga-stock .cella-auto a { display: block; }
+  .stock-layout .stock-elenco .riga-stock .cella-auto b { white-space: normal; overflow: visible; }
+}
+/* adesivi QR nella console: campo e pulsante sulla stessa riga */
+.cs-riga-campo { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-3); margin: var(--sp-4) 0; }
+.cs-riga-campo .campo { flex: 1 1 160px; max-width: 280px; margin: 0; }
+/* carta del veicolo da telefono: telaio e targa partono dallo stesso bordo del nome */
+.auto-breve-vin { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
+.auto-breve-vin .targa { margin: 0; }
+@media (max-width: 1023px) { .mappa-bloccata::after { top: 10px; bottom: auto; } }
+/* la firma è una finestra sopra a tutto: senza i margini e il bordo di serie delle finestre */
+dialog.foglio-firma { margin: 0; padding: 0; border: 0; max-width: none; max-height: none; color: var(--ios-testo); }
+dialog.foglio-firma:not([hidden]) { display: flex; }

@@ -48,12 +48,12 @@
   <section class="pub-eroe pub-vuoto">
     <span class="pub-onde" aria-hidden="true">{{ i('nfc') }}</span>
     <h1 class="pub-modello">Adesivo Getvingo</h1>
-    <p class="pub-versione">Questo adesivo non è ancora su un veicolo.</p>
+    <p class="pub-versione">{{ 'I dati del veicolo si vedono solo con l’accesso.' if riservato else 'Questo adesivo non è ancora su un veicolo.' }}</p>
   </section>
   {% endif %}
 
   {% if altra_org %}
-  <p class="pub-nota">{{ i('utente', 's') }} Questo veicolo non è gestito dalla tua azienda: vedi solo i dati pubblici.</p>
+  <p class="pub-nota">{{ i('utente', 's') }} {{ 'Questo adesivo è di un’altra azienda.' if riservato else 'Questo veicolo non è gestito dalla tua azienda: vedi solo i dati pubblici.' }}</p>
   {% elif not g.utente and consegnato %}
   {# 26/12/2026: l'adesivo resta sul veicolo dopo la consegna, qui di solito guarda il proprietario #}
   <section class="pub-accedi">

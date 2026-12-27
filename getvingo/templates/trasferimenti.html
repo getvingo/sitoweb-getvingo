@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i, csrf_input, indietro, logo_marca %}
+{% block titolo %}Trasferimenti da altri dealer · Getvingo{% endblock %}
+{% block contenuto %}
+{# 27/12/2026: veicoli proposti da altri dealer Getvingo. Entrano in stock solo se si accettano #}
+<div class="titolo-pagina"><div>{{ indietro(url_for('main.home'), 'Home') }}<h1>Trasferimenti</h1><p class="descrizione-pagina">Veicoli che altri dealer Getvingo vi hanno venduto. Entrano nel vostro stock solo se li accettate.</p></div></div>
+{% for p in proposte %}
+<section class="scheda pila" style="margin-bottom:var(--sp-3)">
+  <div class="riga" style="display:flex;align-items:center;gap:var(--sp-3)">{{ logo_marca(p.marca, 40) }}
+    <div style="min-width:0"><b>{{ p.veicolo }}</b><br><span class="tenue piccolo">Telaio …{{ p.vin[-8:] }} · da {{ p.da_nome }} · {{ p.creato_at|data }}</span></div></div>
+  <div class="azioni">
+    <form method="post" action="{{ url_for('main.decidi_trasferimento', proposta_id=p.id) }}" data-una-volta>
+      {{ csrf_input() }}<input type="hidden" name="azione" value="accetta"><button class="btn primario">{{ i('check', 's') }} Accetta</button></form>
+    <form method="post" action="{{ url_for('main.decidi_trasferimento', proposta_id=p.id) }}" data-una-volta data-conferma="Rifiutare {{ p.veicolo }} da {{ p.da_nome }}? Resta nel loro stock.">
+      {{ csrf_input() }}<input type="hidden" name="azione" value="rifiuta"><button class="btn">Rifiuta</button></form>
+  </div>
+</section>
+{% else %}
+<p class="scheda tenue">Nessun veicolo in attesa. Quando un altro dealer ve ne propone uno, lo trovate qui e nella Home.</p>
+{% endfor %}
+{% endblock %}

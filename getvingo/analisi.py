@@ -59,7 +59,7 @@ def calcola(periodo="90", dal=None, al=None):
     lavori = [m for m in movimenti if m.con_lavorazione and m.lavorazione_completata_at
               and dal <= m.lavorazione_completata_at < al and m.lavorazione_completata_at > m.arrivo_at]
     partenze = {}
-    for m in Movimento.query.filter(Movimento.partenza_at.isnot(None)).all():
+    for m in Movimento.query.filter(Movimento.valido(), Movimento.partenza_at.isnot(None)).all():
         partenze.setdefault((m.veicolo_id, m.da_sede_id), []).append(m.partenza_at)
 
     def attesa_ritiro(m):

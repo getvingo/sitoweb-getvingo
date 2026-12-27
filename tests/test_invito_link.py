@@ -110,7 +110,7 @@ class TestInvitoLinkPartner(Base):
 
 class TestRegolePassword(Base):
     def test_regole(self):
-        from getvingo.accessi import controlla_password, password_generata, regole_mancanti
+        from getvingo.accessi import controlla_password, regole_mancanti
         self.assertEqual(regole_mancanti("Corta1!"), ["lunga"])
         self.assertEqual(regole_mancanti("tuttominuscolo1!"), ["maiuscola"])
         self.assertEqual(regole_mancanti("TUTTOMAIUSCOLO1!"), ["minuscola"])
@@ -119,8 +119,6 @@ class TestRegolePassword(Base):
         self.assertEqual(regole_mancanti("Mario-Treviso1", email="mario@x.it"), ["personale"])
         self.assertIsNone(controlla_password("Buona-Chiave-26", "Buona-Chiave-26", "luca@x.it", "Luca Bianchi"))
         self.assertIn("non coincidono", controlla_password("Buona-Chiave-26", "Altra-Chiave-26"))
-        for _ in range(50):
-            self.assertEqual(regole_mancanti(password_generata()), [])
 
     def test_invito_rifiuta_password_debole(self):
         r = self.c.post("/admin/aziende/concessionaria", data={"azione": "invito_link", "ruolo": "venditore"})

@@ -61,7 +61,7 @@ def per_veicolo(v, tag):
     in stock, venduto a un altro rivenditore o passato a un altro dealer) e solo se il dealer ha scritto un contatto."""
     if v is None or v.stato != "consegnato" or v.trasferita_a:
         return None
-    ultimo = (Movimento.query.filter(Movimento.veicolo_id == v.id, Movimento.stato == "chiuso")
+    ultimo = (Movimento.query.filter(Movimento.valido(), Movimento.veicolo_id == v.id, Movimento.stato == "chiuso")
               .execution_options(tutte_le_organizzazioni=True).order_by(Movimento.arrivo_at.desc(), Movimento.id.desc()).first())
     if ultimo is not None and ultimo.causale == "Vendita":
         return None

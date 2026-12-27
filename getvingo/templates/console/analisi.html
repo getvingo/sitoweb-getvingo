@@ -4,7 +4,7 @@
 {% block titolo %}Analisi e previsioni · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block contenuto %}
-{% call testa('Analisi', 'Analisi e previsioni', 'Getvingo come insieme, ogni dealer a confronto, le zone e le stime per i prossimi 12 mesi. Solo dati di Getvingo e quelli che inserisci tu in Trattative e proposte.') %}
+{% call testa('Analisi', 'Analisi e previsioni', 'I numeri di Getvingo, il confronto tra dealer e le stime dei prossimi 12 mesi.') %}
 {% endcall %}
 {{ sottomenu('analisi', 'analisi') }}
 {{ selettore_periodo(per, fs.base_periodo, 'mese') }}
@@ -49,7 +49,7 @@
 
 <section class="scheda">
   <h2>Previsione dei canoni · prossimi 12 mesi</h2>
-  <p class="tenue piccolo spiega">Clienti di oggi + nuovi clienti in trattativa pesati per la probabilità della fase (contattata 15%, demo 35%, offerta 60%), dal mese del loro prossimo passo. È una stima, non un impegno.</p>
+  <p class="tenue piccolo spiega">Clienti di oggi più le trattative, pesate per la probabilità: contattata 15%, demo 35%, offerta 60%. È una stima.</p>
   {% set massimo = previsioni|map(attribute='totale')|max if previsioni else 0 %}
   {% if not massimo %}<div class="ios-vuoto">{{ i('barre') }}<b>Nessun canone da prevedere</b><span>Compare quando un dealer ha un prezzo o una trattativa ha un canone stimato.</span></div>{% else %}
   <div class="cs-previsione">
@@ -88,7 +88,7 @@
 
 <section class="scheda">
   <h2>Per tipo di dealer</h2>
-  <p class="tenue piccolo spiega">Concessionarie (mandato di marca, nuovo e usato) e rivenditori (usato, spesso multimarca) lavorano in modo diverso: qui si vede quanto usano Getvingo e quanto rendono.</p>
+  <p class="tenue piccolo spiega">Confronta concessionarie e rivenditori: quanto usano Getvingo e quanto rendono.</p>
   <div class="tabella-scorre">
   <table class="cs-tabella">
     <thead><tr><th>Tipo</th><th class="num">Dealer</th><th class="num">Veicoli</th><th class="num">DDT nel periodo</th><th class="num">DDT per veicolo</th><th class="num">Canoni</th><th class="num">Canone medio</th><th class="num">Risparmio stimato nel periodo</th></tr></thead>
@@ -105,7 +105,7 @@
 
 <section class="scheda">
   <div class="cs-testa-sez"><h2>Per zona</h2>{% if puo_console('dealer') %}<a class="btn piccolo" href="{{ url_for('piattaforma.mappa') }}">{{ i('pin', 's') }} Vedi sulla mappa</a>{% endif %}</div>
-  <p class="tenue piccolo spiega">Dealer clienti e numeri di Getvingo per provincia. Trattative e concorrenti per zona stanno in Acquisizione.</p>
+  <p class="tenue piccolo spiega">Dealer clienti per provincia. Le trattative sono in Acquisizione.</p>
   <div class="tabella-scorre">
   <table class="cs-tabella">
     <thead><tr><th>Provincia</th><th class="num">Clienti</th><th class="num">Veicoli</th><th class="num">DDT nel periodo</th><th class="num">Canoni</th></tr></thead>
@@ -123,7 +123,7 @@
 
 <section class="scheda" id="ipotesi">
   <h2>Ipotesi del risparmio stimato</h2>
-  <p class="tenue piccolo spiega">Il risparmio è una stima: DDT emessi × minuti per compilarne uno a mano + tocchi NFC × minuti per trovare l'auto senza Getvingo, per il costo orario. Metti i tuoi valori: valgono per tutte le pagine della console.</p>
+  <p class="tenue piccolo spiega">DDT e ricerche risparmiati × minuti × costo orario. I valori che scrivi valgono per tutta la console.</p>
   <form method="post" class="cs-griglia-campi">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     {% for k, v in ip.items() %}

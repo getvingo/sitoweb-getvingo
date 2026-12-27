@@ -322,7 +322,7 @@ def numeri_del_periodo(utente, dal="", al=""):
     entrati = Veicolo.query.filter(Veicolo.creato_at >= inizio, Veicolo.creato_at <= fine).all()
     consegnati = Veicolo.query.filter(Veicolo.consegnato_at >= inizio, Veicolo.consegnato_at <= fine).all()
     ddt = Ddt.query.filter(Ddt.annullato_at.is_(None), Ddt.emesso_at >= inizio, Ddt.emesso_at <= fine).count()
-    finite = Movimento.query.filter(Movimento.lavorazione_completata_at >= inizio,
+    finite = Movimento.query.filter(Movimento.valido(), Movimento.lavorazione_completata_at >= inizio,
                                     Movimento.lavorazione_completata_at <= fine).all()
     prep = Preparazione.query.filter(Preparazione.completata_at >= inizio, Preparazione.completata_at <= fine).all()
     durate = [(p.completata_at - p.creata_at).total_seconds() / 86400 for p in prep if p.creata_at]
@@ -413,7 +413,6 @@ AZIONI = {
     "modifica_dati": "Modifica i dati del veicolo",
     "trova": "Trova il veicolo nel piazzale (freccia e distanza)",
     "regolarizza": "Regolarizza uno spostamento senza DDT",
-    "stampa_adesivo": "Stampa l'adesivo con QR del veicolo",
     "scheda": "Apri la scheda del veicolo",
     "nuovo_veicolo": "Metti in stock un veicolo nuovo (serve il telaio)",
     "ddt_multiplo": "DDT multiplo (più veicoli insieme)",
@@ -495,8 +494,6 @@ def prepara_azione(utente, azione="", veicolo_id=0, telaio="", pagina=""):
         if not v.fuori_posto:
             return {"errore": "il veicolo non risulta spostato senza DDT"}
         return pronta(f"Regolarizza lo spostamento di {nome}", url_for("main.regolarizza", veicolo_id=v.id))
-    if azione == "stampa_adesivo":
-        return pronta(f"Stampa l'adesivo di {nome}", url_for("main.stampa_adesivi", veicolo=v.id), "PDF A4")
     return {"errore": "azione non disponibile"}
 
 

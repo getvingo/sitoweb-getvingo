@@ -1,5 +1,4 @@
 from collections import Counter
-import csv
 import io
 import re
 import secrets
@@ -9,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 
 from . import accessi, anagrafica, funzioni, posta, servizi, uniforma
 from . import vin as vin_mod
-from .auth import ruolo_richiesto
+from .auth import email_riservata, gestore, nuova_sessione, percorso_interno, ruolo_richiesto
 from datetime import datetime, timedelta
 
 from .models import AccessoSupporto, RichiestaAccesso, Azienda, CatalogoAuto, GiornoChiuso, InvitoLink, Sede, Tag, Utente, Veicolo, Vettore, adesso, db
@@ -97,7 +96,7 @@ def marchi_auto():
         fonte, indirizzo = marchi.trova(marca)
         elenco.append({"marca": marca, "url": indirizzo, "fonte": fonte,
                        "nome_fonte": marchi.NOMI_FONTE.get(fonte, "Nessun logo · si vedono le iniziali"),
-                       "ufficiale": fonte in ("caricato", "sito")})
+                       "ufficiale": fonte in ("caricato", "comune", "sito")})
     return render_template("admin/marchi.html", elenco=elenco)
 
 
@@ -199,7 +198,7 @@ def elimina_chiusura(chiuso_id):
 
 
 GRUPPI_LUOGHI = {
-    "proprie": ("Sedi e piazzali", "I luoghi della concessionaria: sede legale, sedi e piazzali dove stanno le auto.",
+    "proprie": ("Sedi e piazzali", "Dove stanno i tuoi veicoli.",
                 ("propria",)),
     "esterne": ("Destinazioni esterne", "Partner lavorazioni, allestitori, altri concessionari, esposizioni e clienti: dove le auto vanno e da dove tornano.",
                 ("carrozzeria", "officina", "allestitore", "altro", "concessionario", "rivenditore", "esposizione", "cliente")),
@@ -428,7 +427,7 @@ def vettori():
 def attiva(tipo, oggetto_id):
     """Attiva/disattiva sedi e vettori (non si cancellano: sono nei DDT emessi)."""
     modello, campo, pagina = {"sede": (Sede, "attiva", "admin.sedi"),
-                              "vettore": (Vettore, "attivo", "admin.vettori")}[tipo]
+                              "vettore": (Vettore, "attivo", "admin.vettori")}.get(tipo) or abort(404)
     oggetto = db.get_or_404(modello, oggetto_id)
     setattr(oggetto, campo, not getattr(oggetto, campo))
     db.session.commit()
@@ -460,7 +459,7 @@ def assistenza():
             r.stato, r.scade_at = "annullata", adesso()
             db.session.commit()
             flash("Accesso dell'assistenza chiuso.", "ok")
-        return redirect(request.form.get("torna") or url_for("admin.assistenza"))
+        return redirect(percorso_interno(request.form.get("torna")) or url_for("admin.assistenza"))
     if request.method == "POST":
         if g.utente.supporto:
             flash("Il consenso all'assistenza lo decide solo un amministratore della concessionaria.", "errore")
@@ -504,18 +503,13 @@ def _nome_intero():
 
 
 def _crea_utente(ruolo, sede_id=None):
-    """Nuovo utente del gruppo. Senza password riceve l'invito per sceglierla da sé (consigliato):
+    """Nuovo utente del gruppo: riceve l'invito e sceglie la password da sé (nessun altro la conosce):
     ritorna la pagina con l'esito dell'invito; altrimenti None (si torna al gruppo)."""
     email = _testo("email").lower()
-    password = request.form.get("password", "")
     if not (_testo("nome") and email):
         flash("Nome ed email sono obbligatori.", "errore")
         return None
-    problema = accessi.controlla_password(password, email=email, nome=_nome_intero()) if password else None
-    if problema:
-        flash(problema + " Oppure lasciala vuota e mandiamo l'invito.", "errore")
-        return None
-    if Utente.query.filter_by(email=email).execution_options(tutte_le_organizzazioni=True).first():
+    if email_riservata(email) or Utente.query.filter_by(email=email).execution_options(tutte_le_organizzazioni=True).first():
         flash("Email già registrata.", "errore")
         return None
     pieno = funzioni.controlla_posti(g.utente.organizzazione, ruolo)  # 02/12/2026: account per mansione da contratto
@@ -523,15 +517,6 @@ def _crea_utente(ruolo, sede_id=None):
         flash(pieno, "errore")
         return None
     chiave, ruolo = ruolo, funzioni.base_di(ruolo, g.utente.organizzazione) or ruolo
-    if password:
-        u = Utente(email=email, ruolo=ruolo, sede_id=sede_id)
-        u.imposta_nome(_testo("nome"), request.form.get("cognome"))
-        funzioni.applica_tipologia(u, chiave, g.utente.organizzazione)
-        u.imposta_password(password)
-        db.session.add(u)
-        db.session.commit()
-        flash(f"{u.nome} aggiunto: comunicagli tu la password, potrà cambiarla dal suo menu.", "ok")
-        return None
     u = accessi.nuovo_utente_invitato(_nome_intero(), email, ruolo, sede_id)
     u.imposta_nome(_testo("nome"), request.form.get("cognome"))
     funzioni.applica_tipologia(u, chiave, g.utente.organizzazione)
@@ -688,17 +673,11 @@ def utente(utente_id):
     if u.supporto:  # l'accesso del gestore Getvingo non si modifica né si usa dalla concessionaria
         flash("“Supporto Getvingo” è l'accesso del gestore della piattaforma: non si modifica da qui.", "errore")
         return redirect(url_for("admin.gruppo_concessionaria"))
+    if email_riservata(u.email) and u.id != g.utente.id and g.get("gestore_originale") is None and not gestore(g.utente):
+        flash("Questo account è di un gestore Getvingo: non si modifica da qui.", "errore")
+        return redirect(url_for("admin.gruppo_concessionaria"))
     torna = url_for("admin.gruppo_fornitore", sede_id=u.sede_id) if u.ruolo == "fornitore" and u.sede_id \
         else url_for("admin.gruppo_concessionaria")
-    if request.method == "POST" and request.form.get("azione") == "genera_password":
-        if u.id == g.utente.id or not u.attivo:
-            flash("Per il tuo account usa Cambia password; un account disattivato va prima riattivato.", "errore")
-            return redirect(url_for("admin.utente", utente_id=u.id))
-        nuova = accessi.password_generata()  # leggibile a voce e con le regole di sicurezza (22/12/2026)
-        u.imposta_password(nuova)
-        u.invito_in_attesa = False
-        db.session.commit()  # gli altri dispositivi di quell'account si scollegano (impronta cambiata)
-        return render_template("admin/password_generata.html", u=u, password=nuova, torna=torna)
     if request.method == "POST" and request.form.get("azione") == "elimina":
         nome = u.nome
         try:
@@ -737,13 +716,10 @@ def utente(utente_id):
         email = _testo("email").lower()
         if not _testo("nome") or not email:
             flash("Nome ed email sono obbligatori.", "errore")
-        elif Utente.query.filter(Utente.email == email, Utente.id != u.id) \
+        elif (email != u.email and email_riservata(email)) or \
+                Utente.query.filter(Utente.email == email, Utente.id != u.id) \
                 .execution_options(tutte_le_organizzazioni=True).first():
             flash("Email già usata da un altro utente.", "errore")
-        elif request.form.get("password") and accessi.controlla_password(request.form["password"], email=email,
-                                                                         nome=_testo("nome") + " " + _testo("cognome")):
-            flash(accessi.controlla_password(request.form["password"], email=email,
-                                             nome=_testo("nome") + " " + _testo("cognome")), "errore")
         else:
             u.email = email
             u.imposta_nome(_testo("nome"), request.form.get("cognome"))
@@ -761,9 +737,6 @@ def utente(utente_id):
                     u.sede = nuova
             if u.id != g.utente.id:
                 u.attivo = request.form.get("attivo") == "1"
-            if request.form.get("password"):
-                u.imposta_password(request.form["password"])
-                u.invito_in_attesa = False
             db.session.commit()
             flash("Utente aggiornato.", "ok")
             return redirect(torna)
@@ -956,7 +929,7 @@ def catalogo():
     voci = CatalogoAuto.query.order_by(CatalogoAuto.id).all()
     if request.args.get("scarica"):
         out = io.StringIO()
-        w = csv.writer(out, delimiter=";")
+        w = servizi.scrittore_csv(out)
         w.writerow(["marca", "modello", "versione"])
         w.writerows((v.marca, v.modello, v.versione or "") for v in voci)
         return current_app.response_class("\ufeff" + out.getvalue(), mimetype="text/csv", headers={
@@ -973,7 +946,7 @@ def catalogo():
                                            if v.marca and v.marca.strip()}, key=str.lower)
     for marca in marche_loghi:
         fonte, indirizzo = marchi.trova(marca)
-        loghi[marca] = {"url": indirizzo, "fonte": fonte, "ufficiale": fonte in ("caricato", "sito"),
+        loghi[marca] = {"url": indirizzo, "fonte": fonte, "ufficiale": fonte in ("caricato", "comune", "sito"),
                         "nome_fonte": marchi.NOMI_FONTE.get(fonte, "Nessun logo · si vedono le iniziali")}
     return render_template("admin/catalogo.html", albero=albero, n_voci=len(voci), n_correzioni=n_correzioni,
                            loghi=loghi)
@@ -1124,16 +1097,19 @@ def utente_di_prova(ruolo):
 def vedi_come(ruolo):
     """Vedi il portale come una mansione (22/11/2026): entra con un utente di prova di quella mansione (creato la
     prima volta, "(prova)", senza password nota); la barra in alto riporta all'amministratore."""
-    from flask import session
     if ruolo not in Utente.RUOLI or ruolo == "admin":
         abort(404)
     u = utente_di_prova(ruolo)
     db.session.commit()
     admin = g.utente
-    session.clear()
-    session.permanent = True
-    session.update(uid=u.id, ph=u.password_hash[-16:], vedi_admin=admin.id, vedi_admin_ph=admin.password_hash[-16:])
+    nuova_sessione(uid=u.id, ph=u.password_hash[-16:], vedi_admin=admin.id, vedi_admin_ph=admin.password_hash[-16:])
     return redirect(url_for("main.home"))
+
+
+def _solo_prove():
+    """Strumenti che cancellano DDT o tolgono le firme: mai in un dealer vero (servizi.strumenti_di_prova)."""
+    if not servizi.strumenti_di_prova(g.utente.organizzazione):
+        abort(403, "Questo strumento c'è solo nelle demo e nei dealer di test: i DDT emessi non si cancellano.")
 
 
 @bp.route("/firme-facoltative", methods=["POST"])
@@ -1141,6 +1117,7 @@ def vedi_come(ruolo):
 def firme_facoltative():
     """Interruttore per i test (22/11/2026): firme col dito e timbro e sigla del vettore non obbligatorie."""
     from .models import Organizzazione
+    _solo_prove()
     org = db.session.get(Organizzazione, g.org_id)
     org.firme_facoltative = request.form.get("attive") == "1"
     db.session.commit()
@@ -1155,6 +1132,7 @@ def carica_prova():
     """Carica vetture di prova (22/11/2026, prova.carica): la simulazione della demo nella concessionaria, senza
     cancellare niente. Si tolgono con "Svuota per un nuovo test"."""
     from . import prova
+    _solo_prove()
     try:
         n = prova.carica(g.utente)
         db.session.commit()
@@ -1179,6 +1157,7 @@ def svuota():
     Si conferma scrivendo SVUOTA."""
     import os
     from . import svuota as svuota_mod
+    _solo_prove()
     if request.method == "POST":
         if _testo("conferma").upper() != "SVUOTA":
             flash("Niente cancellato: per confermare scrivi SVUOTA.", "errore")

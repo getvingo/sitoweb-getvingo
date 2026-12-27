@@ -1,13 +1,16 @@
+import hashlib
 import os
 import secrets
 import time
+from datetime import timedelta
 from functools import wraps
+from urllib.parse import urlsplit
 
 from flask import (Blueprint, Response, abort, current_app, flash, g, redirect, render_template,
                    request, send_from_directory, session, url_for)
 
 from . import accessi, posta, totp
-from .models import Utente, adesso, assistenza_aperta, db
+from .models import SessioneChiusa, Utente, adesso, assistenza_aperta, db
 
 bp = Blueprint("auth", __name__)
 
@@ -29,13 +32,35 @@ def _fallito(*chiavi):
         _falliti.setdefault(k, []).append(time.time())
 
 
-def gestore(utente):
-    """Gestore della piattaforma Getvingo (crea e sospende le concessionarie): email elencate in
-    GETVINGO_GESTORI, separate da virgola. Si decide da Render, non dal portale."""
+def percorso_interno(dest):
+    """`dest` se è una pagina del portale, altrimenti "": mai rimandi verso altri siti. I browser tolgono tabulazioni e
+    a capo dagli indirizzi e leggono \\ come /, quindi "/<tab>/sito" porterebbe fuori."""
+    dest = dest or ""
+    if not dest.startswith("/") or dest.startswith("//") or "\\" in dest or any(ord(c) < 32 for c in dest):
+        return ""
+    try:
+        parti = urlsplit(dest)
+    except ValueError:
+        return ""
+    return "" if parti.scheme or parti.netloc else dest
+
+
+def _email_gestori():
     elenco = current_app.config.get("GESTORI")
     if elenco is None:
         elenco = os.environ.get("GETVINGO_GESTORI", "")
-    emails = {e.strip().lower() for e in elenco.split(",") if e.strip()}
+    return {e.strip().lower() for e in elenco.split(",") if e.strip()}
+
+
+def email_riservata(email):
+    """Email dei gestori Getvingo: apre la console, quindi nessun dealer può darla a un suo account."""
+    return (email or "").strip().lower() in _email_gestori()
+
+
+def gestore(utente):
+    """Gestore della piattaforma Getvingo (crea e sospende le concessionarie): email elencate in
+    GETVINGO_GESTORI, separate da virgola. Si decide da Render, non dal portale."""
+    emails = _email_gestori()
     if not (utente and utente.attivo) or getattr(utente, "eliminato", False):
         return False
     if utente.email.lower() in emails:
@@ -45,11 +70,36 @@ def gestore(utente):
     return bool(utente.mansione_console and org is not None and org.piattaforma)
 
 
+def _impronta_sessione(sid):
+    return hashlib.sha256(sid.encode()).hexdigest()
+
+
+def nuova_sessione(**dati):
+    """Cambia l'utente della sessione aperta tenendone il codice: "Esci" chiude anche le copie fatte prima."""
+    sid = session.get("sid")
+    session.clear()
+    session.permanent = True
+    session.update(sid=sid or secrets.token_urlsafe(18), **dati)
+
+
+_impronta_finta = []
+
+
+def _consuma_tempo(password):
+    """Email sconosciuta: si fa lo stesso lavoro di una password sbagliata, così il tempo non dice se è registrata."""
+    if not _impronta_finta:
+        finto = Utente()
+        finto.imposta_password(secrets.token_urlsafe(24))
+        _impronta_finta.append(finto.password_hash)
+    Utente(password_hash=_impronta_finta[0]).verifica_password(password)
+
+
 def _entra(u):
     """Apre la sessione: la sessione ricorda l'impronta della password, così cambiandola
     si scollegano gli altri dispositivi."""
     session.clear()
     session.permanent = True
+    session["sid"] = secrets.token_urlsafe(18)
     session["uid"] = u.id
     session["ph"] = u.password_hash[-16:]
     u.ultimo_accesso_at = adesso()
@@ -66,6 +116,12 @@ def init_app(app):
     @app.before_request
     def carica_utente():
         uid = session.get("uid")
+        if uid and session.get("sid"):
+            if db.session.get(SessioneChiusa, _impronta_sessione(session["sid"])) is not None:
+                session.clear()
+                uid = None
+        elif uid:  # sessioni aperte prima di questa versione
+            session["sid"] = secrets.token_urlsafe(18)
         g.org_id = None  # l'utente si cerca tra tutte le organizzazioni
         g.utente = Utente.query.filter_by(id=uid, attivo=True).first() if uid else None
         g.gestore_originale = None
@@ -90,9 +146,7 @@ def init_app(app):
                 g.utente = None
             elif not assistenza_aperta(g.utente.organizzazione):
                 # il cliente ha tolto il consenso: il gestore torna subito al suo account
-                session.clear()
-                session.permanent = True
-                session.update(uid=orig.id, ph=orig.password_hash[-16:])
+                nuova_sessione(uid=orig.id, ph=orig.password_hash[-16:])
                 flash(f"{g.utente.organizzazione.nome} ha tolto il consenso all'assistenza: sei tornato al tuo account.",
                       "errore")
                 g.utente = orig
@@ -203,11 +257,12 @@ def login():
             flash("Troppi tentativi sbagliati: riprova tra 15 minuti.", "errore")
             return render_template("login.html"), 429
         u = Utente.query.filter_by(email=email, attivo=True, supporto=False).first()
-        if u and u.verifica_password(request.form["password"]) and not u.organizzazione.attiva:
+        giusta = u.verifica_password(request.form["password"]) if u else _consuma_tempo(request.form["password"])
+        if giusta and not u.organizzazione.attiva:
             flash("L'accesso della tua azienda a Getvingo è sospeso: contatta Getvingo.", "errore")
             return render_template("login.html")
-        if u and u.verifica_password(request.form["password"]):
-            dest = request.args.get("next", "")
+        if giusta:
+            dest = percorso_interno(request.args.get("next"))
             if u.totp_attivo and u.totp_segreto:
                 # 02/12/2026: verifica in due passaggi, la sessione si apre solo dopo il codice
                 session.clear()
@@ -215,10 +270,7 @@ def login():
                                attesa_2fa_dest=dest)
                 return redirect(url_for("auth.codice"))
             _entra(u)
-            # solo percorsi interni, per evitare redirect verso altri siti
-            if not dest.startswith("/") or dest.startswith("//"):
-                dest = url_for("main.home")
-            return redirect(dest)
+            return redirect(dest or url_for("main.home"))
         _fallito(*chiavi)
         flash("Email o password errati.", "errore")
     return render_template("login.html")
@@ -240,11 +292,9 @@ def codice():
             flash("Troppi codici sbagliati: riprova tra 15 minuti.", "errore")
             return render_template("login_codice.html"), 429
         if totp.verifica(u.totp_segreto, request.form.get("codice")):
-            dest = session.get("attesa_2fa_dest", "")
+            dest = percorso_interno(session.get("attesa_2fa_dest"))
             _entra(u)
-            if not dest.startswith("/") or dest.startswith("//"):
-                dest = url_for("main.home")
-            return redirect(dest)
+            return redirect(dest or url_for("main.home"))
         _fallito(chiave)
         flash("Codice non corretto: controlla l'app e riprova.", "errore")
     return render_template("login_codice.html")
@@ -414,7 +464,8 @@ def invito(codice):
             problema = "Scrivi nome, cognome ed email."
         elif "@" not in email or "." not in email.rsplit("@", 1)[-1] or len(email) > 200:
             problema = "L'email non sembra giusta: controllala."
-        elif Utente.query.execution_options(tutte_le_organizzazioni=True).filter_by(email=email).first():
+        elif email_riservata(email) or Utente.query.execution_options(tutte_le_organizzazioni=True) \
+                .filter_by(email=email).first():
             problema = "Questa email ha già un account Getvingo: accedi con quella, o usa un'altra email."
         elif accessi.controlla_password(nuova, request.form.get("conferma"), email,
                                         f"{dati['nome']} {dati['cognome']}"):
@@ -491,5 +542,10 @@ def privacy():
 
 @bp.route("/logout", methods=["POST"])
 def logout():
+    if session.get("sid"):
+        scadute = adesso() - current_app.config["PERMANENT_SESSION_LIFETIME"] - timedelta(days=1)
+        SessioneChiusa.query.filter(SessioneChiusa.at < scadute).delete(synchronize_session=False)
+        db.session.merge(SessioneChiusa(impronta=_impronta_sessione(session["sid"]), at=adesso()))
+        db.session.commit()
     session.clear()
     return redirect(url_for("auth.login"))

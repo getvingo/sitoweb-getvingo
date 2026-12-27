@@ -4,7 +4,6 @@ concessionaria con il riassunto delle autorizzazioni, per ogni utente cosa può 
 Una sola fonte (righe_utenti) per il PDF da stampare e il file per Excel: per ogni account le attività che può fare
 e quelle che non può fare, con il motivo (non nel pacchetto, spenta per la sua tipologia, autorizzazione non data,
 solo l'amministratore)."""
-import csv
 import io
 from xml.sax.saxutils import escape
 
@@ -14,7 +13,7 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from . import funzioni
+from . import funzioni, servizi
 from .models import Utente, adesso
 
 # Comprese per tutti gli account interni, in ogni pacchetto (non si spengono)
@@ -101,7 +100,7 @@ def _stato(u):
 def csv_riepilogo(org, utenti):
     """Una riga per account e attività (Può / Non può e il motivo): si filtra in Excel."""
     buf = io.StringIO()
-    w = csv.writer(buf, delimiter=";")
+    w = servizi.scrittore_csv(buf)
     w.writerow(["Account", "Email", "Stato", "Tipologia", "Tipologia per Getvingo", "Mansione", "Dove lavora",
                 "Attività", "Può farla", "Nota"])
     for u, tipo, tipo_g, puo, non in righe_utenti(org, utenti):
