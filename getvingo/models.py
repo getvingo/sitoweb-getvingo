@@ -57,6 +57,9 @@ class Organizzazione(db.Model):
     per_nfc_cent = db.Column(db.Integer)
     ingressi_compresi = db.Column(db.Integer)    # ingressi in stock al mese compresi nel fisso (stima del dealer)
     auto_minime = db.Column(db.Integer)          # auto in stock fatturate almeno (vuoto = nessun minimo)
+    # 27/12/2026, scelta di Enrico: fee mensile fissa a fasce di stock (vedi prezzi.py). Se ci sono, quota per veicolo e
+    # ingressi non contano; vuote = il prezzo di prima, che resta ai dealer che lo avevano
+    fasce = db.Column(db.Text)
     # dati per la fatturazione e i pagamenti (li tiene Getvingo; quelli fiscali stanno nei Dati aziendali del dealer)
     fatt_sdi = db.Column(db.String(7), default="")          # codice destinatario della fattura elettronica
     fatt_pec = db.Column(db.String(200), default="")
@@ -110,6 +113,15 @@ class Organizzazione(db.Model):
         attivati negli ultimi 30 giorni). Senza fisso è il numero giusto per canoni, totali e previsioni."""
         from . import console
         return console.canone_mese(self)
+
+    @property
+    def fasce_prezzo(self):
+        from . import prezzi
+        return prezzi.leggi(self.fasce)
+
+    @property
+    def ha_prezzo(self):
+        return bool(self.canone_cent or self.per_auto_cent or self.per_nfc_cent or self.fasce)
 
     @property
     def canone_netto_cent(self):
@@ -1481,10 +1493,19 @@ class Piano(db.Model):
     per_auto_cent = db.Column(db.Integer)
     per_nfc_cent = db.Column(db.Integer)
     auto_minime = db.Column(db.Integer)
+    fasce = db.Column(db.Text)                 # 27/12/2026: fee mensile fissa a fasce di stock (prezzi.py)
+
+    @property
+    def fasce_prezzo(self):
+        from . import prezzi
+        return prezzi.leggi(self.fasce)
 
     def prezzo_per(self, auto_stock=0, ingressi_mese=0):
         """Stima del mese in centesimi (08/12/2026): fisso facoltativo + ingressi al mese compresi × prezzo per ingresso
         (per_nfc_cent) + veicoli in stock (almeno il minimo) × prezzo per veicolo."""
+        if self.fasce_prezzo:
+            from . import prezzi
+            return (self.canone_cent or 0) + prezzi.fascia(self.fasce_prezzo, auto_stock)[1]
         auto = max(auto_stock or 0, self.auto_minime or 0)
         return (self.canone_cent or 0) + round(auto * (self.per_auto_cent or 0)) + (ingressi_mese or 0) * (self.per_nfc_cent or 0)
 

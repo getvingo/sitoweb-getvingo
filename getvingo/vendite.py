@@ -1,9 +1,8 @@
 """Vendite e onboarding (02/12/2026, richiesta dell'utente): pacchetti proposti con i prezzi, pacchetto consigliato,
 calcolo del valore per il cliente (tempo e soldi risparmiati) e demo creata in tempo reale con i dati dell'azienda.
 
-Prezzi: PROPOSTA da validare (ricerca di mercato in GETVINGO/knowledge/ricerca-mercato-console-v1.txt): canone
-mensile per sede, prima sede compresa, con una fascia di veicoli e adesivi compresi; attivazione una tantum con il kit
-di adesivi; con il pagamento annuale due mesi gratis. Tutto modificabile in console → Piani.
+Prezzi (27/12/2026, scelta di Enrico): attivazione una tantum + fee mensile fissa a fasce di stock (prezzi.py). Tutto
+modificabile in console → Pacchetti e prezzi.
 """
 import json
 import secrets
@@ -11,57 +10,52 @@ from datetime import timedelta
 
 from flask import g
 
-from . import accessi, console, funzioni, servizi
+from . import accessi, console, funzioni, prezzi, servizi
 from .models import Azienda, Organizzazione, Piano, Sede, Utente, Veicolo, adesso, db
 
 TUTTE = [c[0] for c in funzioni.CATALOGO]
 
-# 03/12/2026, scelta dell'utente (sostituisce fisso + auto movimentate): niente fisso mensile; attivazione una tantum
-# + una quota al mese per ogni veicolo in stock (media giornaliera, con un minimo di veicoli fatturati) + 0,50 € per
-# ogni adesivo NFC attivato.
+# 27/12/2026, scelta di Enrico: attivazione fissa uguale per tutti + fee mensile fissa a fasce di stock (prezzi.py).
+FASCE = (150, 500, 1000, 1500)
 # 03/12/2026, richiesta dell'utente: pacchetti a scalini.
 #  - Piazzale (base): DDT, auto in stock dal telefono, danni, Trova l'auto, 10 account per le lavorazioni esterne;
 #    niente preparazioni né calendari.
 #  - Dealer: + preparazioni, DDT multiplo, calendari, trasferimento ad altro dealer, account backoffice e venditore.
 #  - Gruppo (il più completo): + responsabile commerciale con statistiche e generazione file.
 #  - Assistente IA tolto da tutti, per il momento.
-# chiave, nome, a chi, descrizione, fisso €/mese, € per veicolo in stock al mese, € per NFC attivato, veicoli minimi
-# fatturati, account, adesivi compresi (tetto di sicurezza), attivazione €, sedi comprese, mansioni comprese
-# (None = tutte), account massimi per mansione, funzioni accese
+# chiave, nome, a chi, descrizione, € al mese per ognuna delle FASCE, account, adesivi compresi (tetto
+# di sicurezza), attivazione €, sedi comprese, mansioni comprese (None = tutte), account massimi per mansione, funzioni accese
 BASE = ["lavorazioni", "danni", "trova_auto", "adesivi_telefono"]
 SECONDO = BASE + ["preparazione", "consegne", "calendario", "ddt_multiplo", "trasferimento", "catalogo"]
 COMPLETO = SECONDO + ["statistiche", "file", "import_gestionale"]
 # 08/12/2026, scelta dell'utente: nomi generici Start · Pro · Max (prima Piazzale · Dealer · Gruppo: un dealer grande
-# può prendere anche solo lo Start). € per NFC = PREZZO PER INGRESSO in stock: il fisso mensile = ingressi compresi ×
-# prezzo, gli ingressi oltre i compresi si pagano allo stesso prezzo.
+# può prendere anche solo lo Start).
 PACCHETTI = [
     ("start", "Start", "tutti",
      "Le basi: DDT con un tocco, auto in stock dal telefono, danni, Trova l'auto e 10 account per le lavorazioni esterne.",
-     0, 1.80, 0.50, 40, 15, 300, 499, 1, ["consegne", "fornitore"], {"fornitore": 10}, BASE),
+     (298, 598, 998, 1398), 15, 300, 1980, 1, ["consegne", "fornitore"], {"fornitore": 10}, BASE),
     ("pro", "Pro", "tutti",
      "Aggiunge preparazioni, calendari, DDT multiplo, trasferimento ad altro dealer e gli account backoffice e venditore.",
-     0, 1.50, 0.50, 100, 40, 1000, 999, 3, ["consegne", "fornitore", "preparatore", "backoffice", "venditore"], {}, SECONDO),
+     (498, 998, 1598, 2198), 40, 1000, 1980, 3, ["consegne", "fornitore", "preparatore", "backoffice", "venditore"], {}, SECONDO),
     ("max", "Max", "tutti",
      "Il più completo: aggiunge il responsabile commerciale con statistiche e generazione dei file (Excel).",
-     0, 1.00, 0.50, 500, None, None, 1999, 10, None, {}, COMPLETO),
+     (698, 1398, 2198, 2998), None, None, 1980, 10, None, {}, COMPLETO),
 ]
-VERSIONE_PACCHETTI = 4  # i pacchetti proposti già creati si aggiornano una volta (3: prezzo per stock; 4: Start/Pro/Max)
+VERSIONE_PACCHETTI = 5  # i pacchetti proposti già creati si aggiornano una volta (4: Start/Pro/Max; 5: fasce di stock)
 NOMI_VECCHI = {"Piazzale": "Start", "Dealer": "Pro", "Gruppo": "Max"}
 # Sempre comprese, in ogni pacchetto: non sono funzioni da accendere o spegnere
 SEMPRE = ["Tocca l'adesivo NFC", "DDT automatico con le firme", "Auto in stock dal telefono", "Mappa dei veicoli"]
-TIPO_PREZZO = ("Attivazione una tantum (avvio e formazione) + un fisso mensile = ingressi in stock compresi al mese "
-               "(stimati su nuove, usate acquistate e permute) × prezzo per ingresso + una quota al mese per ogni "
-               "veicolo in stock (media giornaliera del mese, con un minimo di veicoli fatturati). Se in un mese entrano "
-               "più veicoli di quelli compresi, quelli in più si pagano allo stesso prezzo; se ne entrano meno il fisso "
-               "resta. Il pacchetto fissa i prezzi di base; ogni dealer può avere i suoi.")
+TIPO_PREZZO = ("Attivazione una tantum (avvio e formazione) + una fee mensile fissa che dipende da quanti veicoli ci sono "
+               "in stock. Conta la media del mese e si passa alla fascia sopra solo dopo due mesi di fila oltre il "
+               "limite. Oltre l'ultima fascia il prezzo si concorda. Il pacchetto fissa i prezzi di base; ogni dealer "
+               "può avere i suoi.")
 AUTO_PER_SEDE = 100  # stima: veicoli in stock per sede (per la stima del costo mensile del pacchetto)
 
 
 def crea_pacchetti(sovrascrivi=False):
     """Crea (o riporta ai valori proposti) i pacchetti prestabiliti. Ritorna quanti ne ha toccati."""
     n = 0
-    for i, (chiave, nome, destinato, descr, fisso, per_auto, per_nfc, minime, account, adesivi, attiv, sedi, ruoli,
-            massimi, accese) in enumerate(PACCHETTI):
+    for i, (chiave, nome, destinato, descr, fee, account, adesivi, attiv, sedi, ruoli, massimi, accese) in enumerate(PACCHETTI):
         p = Piano.query.filter_by(nome=nome).first()
         if p is not None and not sovrascrivi:
             continue
@@ -69,13 +63,30 @@ def crea_pacchetti(sovrascrivi=False):
             p = Piano(nome=nome)
             db.session.add(p)
         p.descrizione, p.destinato, p.ordine = descr, destinato, i
-        p.canone_cent, p.per_auto_cent, p.per_nfc_cent = fisso * 100, round(per_auto * 100), round(per_nfc * 100)
-        p.auto_minime = minime
+        _prezzo_a_fasce(p, fee, attiv)
         p.per_sede_cent, p.sedi_incluse = None, sedi
-        p.limite_auto, p.limite_utenti, p.adesivi_inclusi, p.attivazione_cent = None, account, adesivi, attiv * 100
+        p.limite_auto, p.limite_utenti, p.adesivi_inclusi = None, account, adesivi
         p.ruoli = salva_ruoli(ruoli, massimi)
         p.funzioni = json.dumps({k: k in accese for k in TUTTE})
         n += 1
+    return n
+
+
+def _prezzo_a_fasce(p, fee, attiv):
+    p.canone_cent, p.attivazione_cent = 0, attiv * 100
+    p.per_auto_cent = p.per_nfc_cent = p.auto_minime = None
+    p.fasce = prezzi.scrivi([(fino, euro * 100) for fino, euro in zip(FASCE, fee)])
+
+
+def listino_a_fasce():
+    """27/12/2026, scelta di Enrico: Start, Pro e Max già creati prendono la fee a fasce. Solo il prezzo del pacchetto:
+    funzioni, mansioni e limiti restano, e i dealer che hanno già un prezzo NON cambiano (li modifica lui a mano)."""
+    n = 0
+    for _, nome, _, _, fee, _, _, attiv, *_ in PACCHETTI:
+        p = Piano.query.filter_by(nome=nome).first()
+        if p is not None:
+            _prezzo_a_fasce(p, fee, attiv)
+            n += 1
     return n
 
 
@@ -88,10 +99,9 @@ def aggiorna_pacchetti():
     if prima < 4:
         rinomina_pacchetti()  # 08/12/2026: solo i nomi, i prezzi ritoccati in Pacchetti e prezzi restano
     n = crea_pacchetti(sovrascrivi=True) if prima < 3 and Piano.query.first() else 0
-    if dati.get("versione_pacchetti", 1) < 3:
-        listino_ai_clienti()
     if dati.get("versione_pacchetti", 1) < 4:
         assegna_ingressi_compresi()
+    n += listino_a_fasce()
     dati["versione_pacchetti"] = VERSIONE_PACCHETTI
     org.impostazioni = json.dumps(dati, ensure_ascii=False)
     return n
@@ -168,19 +178,6 @@ def assegna_ingressi_compresi():
 def ingressi_da_stock(stock):
     """Ingressi al mese stimati dallo stock quando non c'è altro: lo stock si rinnova in circa due mesi e mezzo."""
     return max(1, round((stock or 0) / 2.5))
-
-
-def listino_ai_clienti():
-    """03/12/2026, cambio del tipo di prezzo: i dealer con un pacchetto applicato così com'è (non "su misura") prendono
-    il prezzo nuovo del pacchetto; quelli su misura restano come sono. Ritorna quanti."""
-    piani = {p.nome: p for p in Piano.query}
-    n = 0
-    for o in Organizzazione.query.execution_options(tutte_le_organizzazioni=True).filter(Organizzazione.piano.in_(list(piani))):
-        p = piani[o.piano]
-        o.canone_cent, o.per_auto_cent, o.per_nfc_cent = p.canone_cent, p.per_auto_cent, p.per_nfc_cent
-        o.auto_minime, o.attivazione_cent = p.auto_minime, p.attivazione_cent
-        n += 1
-    return n
 
 
 def salva_ruoli(ruoli, massimi=None):

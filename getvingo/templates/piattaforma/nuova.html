@@ -35,7 +35,7 @@
     <legend>Contratto</legend>
     <div class="campi-2">
       <label class="campo"><span>Pacchetto</span><select name="piano_id"><option value="">Nessuno (lo scegli dopo)</option>
-        {% for p in piani %}<option value="{{ p.id }}">{{ p.nome }} · {{ p.canone_cent|euro }}/mese</option>{% endfor %}</select></label>
+        {% for p in piani %}<option value="{{ p.id }}">{{ p.nome }} · {% if p.fasce_prezzo %}da {{ p.fasce_prezzo[0][1]|euro }}/mese{% else %}{{ p.canone_cent|euro }}/mese{% endif %}</option>{% endfor %}</select></label>
       <label class="campo"><span>Prova gratuita (giorni) · parte a avvio finito</span><input name="prova_giorni" inputmode="numeric" placeholder="Es. 30, vuoto = nessuna"></label>
     </div>
   </fieldset>

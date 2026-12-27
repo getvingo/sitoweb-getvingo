@@ -2,6 +2,7 @@
 {% from "_macro.html" import i, indietro, selettore_periodo %}
 {% from "console/_fee.html" import fee_dealer %}
 {% from "console/_macro.html" import numero, barre, salute as badge_salute, stato as badge_stato, voci_mansione, pagine_mansione, percorso_barra %}
+{% from "console/_piano.html" import campi_fasce %}
 {% block titolo %}{{ org.nome }} · Console Getvingo{% endblock %}
 {% block larghezza %}largo{% endblock %}
 {% block head %}{% if scheda == 'account' %}<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">{% endif %}{% endblock %}
@@ -84,7 +85,7 @@
       {% else %}<h2>In prova fino al {{ org.prova_fino.strftime('%d/%m/%Y') }}</h2>
       <p class="tenue">Mancano {{ giorni_prova }} {{ 'giorno' if giorni_prova == 1 else 'giorni' }}. Puoi attivarlo anche prima, se ha già deciso.</p>{% endif %}
       {% if manca_fatt %}<p class="cs-manca">Per attivarlo mancano: {{ manca_fatt|join(', ') }}. <a href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='account') }}#fatturazione">Completa i dati ›</a></p>{% endif %}
-      {% if not org.piano and not org.per_auto_cent and not org.canone_cent %}<p class="cs-manca">Manca il prezzo: <a href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='prezzo') }}">scegli il pacchetto ›</a></p>{% endif %}
+      {% if not org.piano and not org.ha_prezzo %}<p class="cs-manca">Manca il prezzo: <a href="{{ url_for('piattaforma.cliente', org_id=org.id, scheda='prezzo') }}">scegli il pacchetto ›</a></p>{% endif %}
     </div>
     <form method="post" action="{{ url_for('piattaforma.cliente_attiva', org_id=org.id) }}" data-una-volta
           data-conferma="Attivare {{ org.nome|e }}? Da questo mese parte la fatturazione.">
@@ -668,7 +669,7 @@
 {% if scheda == 'prezzo' %}
 {# 16/12/2026, richiesta dell'utente: il prezzo del dealer si vede in un riquadro e si modifica o si cancella da lì;
    il pacchetto si sceglie solo qui (prima anche in Account). Moduli ripiegati finché non servono. #}
-{% set ha_prezzo = org.per_auto_cent or org.canone_cent or org.per_nfc_cent or org.attivazione_cent or org.piano %}
+{% set ha_prezzo = org.ha_prezzo or org.attivazione_cent or org.piano %}
 <section class="scheda cs-prezzo" id="prezzo">
   <div class="cs-testa-sez">
     <div><h2>Prezzo di {{ org.nome }}</h2>
@@ -684,8 +685,11 @@
   </div>
   {% if ha_prezzo %}
   <dl class="cs-voci-prezzo">
+    {% for fino, cent in org.fasce_prezzo %}<div><dt>Fino a {{ '{:,}'.format(fino).replace(',', '.') }} veicoli</dt><dd>{{ cent|euro }}<small>al mese</small></dd></div>{% endfor %}
+    {% if not org.fasce_prezzo %}
     <div><dt>Per veicolo in stock</dt><dd>{{ org.per_auto_cent|euro if org.per_auto_cent else '—' }}<small>al mese{{ (' · minimo ' ~ org.auto_minime ~ ' veicoli') if org.auto_minime }}</small></dd></div>
     <div><dt>Fisso degli ingressi</dt><dd>{{ ((org.ingressi_compresi or 0) * (org.per_nfc_cent or 0))|euro if org.per_nfc_cent else '—' }}<small>{{ org.ingressi_compresi or 0 }} ingressi compresi × {{ (org.per_nfc_cent or 0)|euro }}</small></dd></div>
+    {% endif %}
     <div><dt>Altro fisso</dt><dd>{{ org.canone_cent|euro if org.canone_cent else '—' }}<small>al mese</small></dd></div>
     <div><dt>Sconto</dt><dd>{{ (org.sconto_pct ~ '%') if org.sconto_pct else '—' }}<small>su tutto</small></dd></div>
     <div><dt>Attivazione</dt><dd>{{ org.attivazione_cent|euro if org.attivazione_cent else '—' }}<small>una tantum</small></dd></div>
@@ -701,8 +705,8 @@
         <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="piano">
         {% for p in piani %}
         <label class="cs-tipo-opz"><input type="radio" name="piano_id" value="{{ p.id }}" {{ 'checked' if (org.piano or '').startswith(p.nome) or (not org.piano and loop.first) }}>
-          <span><b>{{ p.nome }}</b><small>{{ (p.per_auto_cent or 0)|euro }}/veicolo in stock{% if p.auto_minime %} · min. {{ p.auto_minime }}{% endif %}</small>
-            <small>{{ (p.per_nfc_cent or 0)|euro }}/ingresso · attivazione {{ (p.attivazione_cent or 0)|euro }}</small></span></label>
+          <span><b>{{ p.nome }}</b><small>{% if p.fasce_prezzo %}{% for fino, cent in p.fasce_prezzo %}fino a {{ fino }}: {{ cent|euro }}{{ ' · ' if not loop.last }}{% endfor %}{% else %}{{ (p.per_auto_cent or 0)|euro }}/veicolo in stock{% if p.auto_minime %} · min. {{ p.auto_minime }}{% endif %} · {{ (p.per_nfc_cent or 0)|euro }}/ingresso{% endif %}</small>
+            <small>attivazione {{ (p.attivazione_cent or 0)|euro }}</small></span></label>
         {% endfor %}
         <div class="cs-azioni-campi"><button class="btn primario">Applica il pacchetto</button></div>
       </form>
@@ -712,10 +716,9 @@
       <summary><b>{{ 'Modifica il prezzo' if ha_prezzo else 'Prezzo su misura' }}</b><span class="tenue">cambiando un prezzo il pacchetto diventa "su misura"</span></summary>
     <form method="post" action="{{ url_for('piattaforma.prezzo_salva', org_id=org.id) }}" class="cs-griglia-campi">
         <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-        <h3 class="cs-legenda">Veicoli in stock</h3>
+        {{ campi_fasce(org.fasce_prezzo) }}
         <label class="campo"><span>Per veicolo in stock al mese (€)</span><input name="per_auto" inputmode="decimal" value="{{ '%.2f'|format(org.per_auto_cent / 100) if org.per_auto_cent else '' }}"></label>
         <label class="campo"><span>Veicoli minimi fatturati</span><input name="auto_minime" inputmode="numeric" value="{{ org.auto_minime or '' }}" placeholder="nessun minimo"></label>
-        <h3 class="cs-legenda">Ingressi in stock</h3>
         <label class="campo"><span>Ingressi in stock al mese compresi</span><input name="ingressi_compresi" inputmode="numeric" value="{{ org.ingressi_compresi or '' }}" placeholder="{{ fee.suggeriti if fee and fee.suggeriti else 'stima' }}"></label>
         <label class="campo"><span>Per ingresso in stock (€)</span><input name="per_nfc" inputmode="decimal" value="{{ '%.2f'|format(org.per_nfc_cent / 100) if org.per_nfc_cent else '' }}"></label>
         <h3 class="cs-legenda">Altro</h3>
@@ -726,14 +729,14 @@
         <label class="campo cs-largo"><span>Note sul prezzo</span><input name="prezzo_note" value="{{ org.prezzo_note or '' }}" placeholder="Es. prezzo bloccato 12 mesi"></label>
         <div class="cs-azioni-campi"><button class="btn primario">Salva il prezzo</button></div>
       </form>
-    {% if fee and fee.suggeriti and fee.suggeriti != org.ingressi_compresi %}
+    {% if fee and fee.suggeriti and fee.suggeriti != org.ingressi_compresi and not org.fasce_prezzo %}
       <form method="post" action="{{ url_for('piattaforma.prezzo_salva', org_id=org.id) }}" class="cs-riga-form cs-stima-ingressi">
         <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="stima">
         <span class="tenue piccolo">Negli ultimi mesi entrano in media <b>{{ fee.suggeriti }}</b> veicoli al mese{% if org.ingressi_compresi %} (compresi oggi: {{ org.ingressi_compresi }}){% endif %}.</span>
         <button class="btn piccolo">Usa {{ fee.suggeriti }} ingressi</button>
       </form>
       {% endif %}
-      <p class="tenue piccolo spiega"><b>Fisso</b>: ingressi compresi × prezzo. Quelli in più si pagano, quelli in meno non si scalano. <b>Stock</b>: media del mese, almeno il minimo.</p>
+      <p class="tenue piccolo spiega"><b>Fasce</b>: con almeno una fascia conta solo quella dello stock medio del mese; si sale dopo due mesi di fila oltre il limite. <b>Senza fasce</b>, fisso: ingressi compresi × prezzo. Quelli in più si pagano, quelli in meno non si scalano; stock: media del mese, almeno il minimo.</p>
     </details>
   </div>
 </section>

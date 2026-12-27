@@ -13,6 +13,7 @@ from datetime import date, datetime, timedelta
 from flask import current_app, g
 from sqlalchemy import extract, func, true
 
+from . import prezzi
 from .models import (AzioneGestore, Azienda, Danno, Ddt, DdtArchivio, Evento, Movimento, Organizzazione, Pagamento,
                      Preparazione, Prospect, RichiestaAccesso, Sede, Tag, Utente, Veicolo, Vettore, adesso, db)
 
@@ -850,10 +851,15 @@ def ingressi_oltre(org, ingressi_n):
     return max(0, (ingressi_n or 0) - (org.ingressi_compresi or 0))
 
 
-def costo(org, auto_n, ingressi_n):
+def costo(org, auto_n, ingressi_n, auto_prima=None):
     """Importo in centesimi (08/12/2026, scelta dell'utente): fisso facoltativo + FISSO DEGLI INGRESSI (ingressi al
     mese compresi × prezzo per ingresso) + veicoli in stock (almeno il minimo) × prezzo per veicolo + ingressi oltre i
-    compresi × prezzo per ingresso (solo in più: se ne entrano meno il fisso resta). Lo sconto vale su tutto."""
+    compresi × prezzo per ingresso (solo in più: se ne entrano meno il fisso resta). Lo sconto vale su tutto.
+    27/12/2026: con le fasce conta solo la fascia di stock; auto_prima = media del mese prima, per salire di fascia
+    solo dopo due mesi di fila oltre il limite."""
+    if org.fasce_prezzo:
+        fee = prezzi.fascia(org.fasce_prezzo, prezzi.stock_per_fascia(auto_n, auto_prima))[1]
+        return org.canone_netto_cent + round(fee * (100 - (org.sconto_pct or 0)) / 100)
     prezzo = org.per_nfc_cent or 0
     variabile = auto_fatturate(org, auto_n) * (org.per_auto_cent or 0) \
         + ((org.ingressi_compresi or 0) + ingressi_oltre(org, ingressi_n)) * prezzo
@@ -891,12 +897,20 @@ def canone_mese(org):
         g._canoni_mese = cache
     if org.id not in cache["org"]:
         cache["org"][org.id] = costo(org, cache["stock"].get(org.id, 0), cache["nfc"].get(org.id, 0)) \
-            if (org.canone_cent or org.per_auto_cent or org.per_nfc_cent) else 0
+            if org.ha_prezzo else 0
     return cache["org"][org.id]
 
 
 def _numero(x):
     return f"{x:g}".replace(".", ",")
+
+
+def media_mese_prima(org, uso, inizio):
+    """Media di stock del mese prima di `inizio`, solo se il dealer era attivo per tutto quel mese (altrimenti None:
+    chi ha appena cominciato paga la fascia dello stock che ha)."""
+    if not org.attivato_at or org.attivato_at > mese_prima(inizio):
+        return None
+    return uso.get(org.id, (0, 0))[0]
 
 
 def crea_rate(anno, mese):
@@ -909,16 +923,18 @@ def crea_rate(anno, mese):
     inizio = datetime(anno, mese, 1)
     fine = datetime(anno + (mese == 12), mese % 12 + 1, 1)
     uso = uso_periodo(inizio, fine)
+    prima = uso_periodo(mese_prima(inizio), inizio)
     n = 0
     for o in clienti(tutti=False):
-        if o.id in gia or not (o.canone_cent or o.per_auto_cent or o.per_nfc_cent):
+        if o.id in gia or not o.ha_prezzo:
             continue
         if o.prova_fino and o.prova_fino >= date(anno, mese, 1):
             continue  # ancora in prova quel mese
         if not o.attivato_at or o.attivato_at >= fine:
             continue  # 15/12/2026: si fattura dal mese in cui il dealer è stato attivato
         a, k = uso.get(o.id, (0, 0))
-        importo = costo(o, a, k)
+        a_prima = media_mese_prima(o, prima, inizio)
+        importo = costo(o, a, k, a_prima)
         if not importo:
             continue
         fatt = auto_fatturate(o, a)
@@ -929,6 +945,11 @@ def crea_rate(anno, mese):
             ingr_txt += f" ({oltre} in più)" if oltre else ""
         else:
             ingr_txt = f"{k} ingressi in stock"
+        if o.fasce_prezzo:
+            conta = prezzi.stock_per_fascia(a, a_prima)
+            auto_txt = f"{_numero(a)} veicoli in stock in media"
+            ingr_txt = f"fascia fino a {prezzi.fascia(o.fasce_prezzo, conta)[0]} veicoli" \
+                + (" (stock oltre: prezzo da concordare)" if prezzi.oltre(o.fasce_prezzo, conta) else "")
         scad = fine.date() + timedelta(days=o.fatt_giorni or 30)
         db.session.add(Pagamento(cliente_id=o.id, periodo=periodo, importo_cent=importo, scadenza=max(scad, oggi),
                                  descrizione=f"{NOMI_MESI[mese - 1]} {anno}: {auto_txt} · {ingr_txt}"[:200]))
@@ -1230,20 +1251,21 @@ def stock_per_fee(elenco, oggi=None):
                            .filter(Veicolo.in_stock).group_by(Veicolo.org_id)).all())
     corso = uso_periodo(dal, oggi + timedelta(seconds=1), ids)
     scorso = uso_periodo(prima, dal, ids)
+    ancora_prima = uso_periodo(mese_prima(prima), prima, ids)
     suggeriti = ingressi_suggeriti(elenco, oggi)
     out = {}
     for o in elenco:
         a_c, nfc_c = corso.get(o.id, (0, 0))
         a_s, nfc_s = scorso.get(o.id, (0, 0))
-        con_prezzo = bool(o.canone_cent or o.per_auto_cent or o.per_nfc_cent)
+        con_prezzo = o.ha_prezzo
         out[o.id] = {
             "oggi": adesso_n.get(o.id, 0), "media": a_c, "ingressi": nfc_c, "compresi": o.ingressi_compresi or 0,
             "oltre": ingressi_oltre(o, nfc_c), "oltre_scorso": ingressi_oltre(o, nfc_s),
             "suggeriti": suggeriti.get(o.id), "fisso": fisso_mese(o),
             "media_scorso": a_s, "ingressi_scorso": nfc_s, "minimo": o.auto_minime or 0,
             "fatturati": auto_fatturate(o, a_c), "fatturati_scorso": auto_fatturate(o, a_s),
-            "importo": costo(o, a_c, nfc_c) if con_prezzo else None,
-            "importo_scorso": costo(o, a_s, nfc_s) if con_prezzo else None,
+            "importo": costo(o, a_c, nfc_c, media_mese_prima(o, scorso, dal)) if con_prezzo else None,
+            "importo_scorso": costo(o, a_s, nfc_s, media_mese_prima(o, ancora_prima, prima)) if con_prezzo else None,
         }
     return out, dal, prima
 

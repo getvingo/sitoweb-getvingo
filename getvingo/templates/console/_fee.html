@@ -5,7 +5,7 @@
 {% macro num(x) %}{{ (x|string).replace('.', ',') }}{% endmacro %}
 
 {% macro nota_fee() %}
-<p class="tenue piccolo spiega">Si fattura la media dei veicoli in stock nel mese, o il minimo del contratto. Gli ingressi oltre quelli compresi si pagano a parte.</p>
+<p class="tenue piccolo spiega">Conta la media dei veicoli in stock nel mese. Con le fasce si paga la fascia e si sale dopo due mesi di fila oltre il limite; senza fasce valgono minimo del contratto e ingressi in più.</p>
 {% endmacro %}
 
 {# righe = [{"o": Organizzazione, "fee": f}] #}

@@ -5130,20 +5130,18 @@ class TestConsoleVendite(TestConsoleGetvingo):
             nomi = [p.nome for p in Piano.query.order_by(Piano.ordine)]
             self.assertEqual(nomi, ["Start", "Pro", "Max"])  # 08/12/2026, scelta dell'utente (ex Piazzale, Dealer, Gruppo)
             piazzale = Piano.query.filter_by(nome="Start").one()
-            # 1,80 € per veicolo in stock con almeno 40 veicoli; 0,50 € per ingresso in stock (fa il fisso)
-            self.assertEqual(piazzale.prezzo_per(10, 5), 40 * 180 + 5 * 50)
-            self.assertEqual(piazzale.prezzo_per(60, 5), 60 * 180 + 5 * 50)
-            self.assertEqual((piazzale.canone_cent, piazzale.attivazione_cent, piazzale.auto_minime), (0, 49900, 40))
-            prezzi = {p.nome: (p.per_auto_cent, p.auto_minime, p.attivazione_cent, p.per_nfc_cent) for p in Piano.query}
-            self.assertEqual(prezzi, {"Start": (180, 40, 49900, 50), "Pro": (150, 100, 99900, 50),
-                                      "Max": (100, 500, 199900, 50)})
+            # 27/12/2026, scelta di Enrico: fee mensile fissa a fasce di stock, attivazione uguale per tutti
+            prezzi = {p.nome: [p.prezzo_per(n, 99) // 100 for n in (0, 150, 151, 500, 1000, 1001, 1500)] for p in Piano.query}
+            self.assertEqual(prezzi, {"Start": [298, 298, 598, 598, 998, 1398, 1398], "Pro": [498, 498, 998, 998, 1598, 2198, 2198],
+                                      "Max": [698, 698, 1398, 1398, 2198, 2998, 2998]})
+            self.assertEqual({p.attivazione_cent for p in Piano.query}, {198000})
             pid = piazzale.id
         self.c.post("/piattaforma/1/prezzo", data={"azione": "piano", "piano_id": pid})
         with self.app.app_context():
             o = db.session.get(Organizzazione, 1)
-            self.assertEqual((o.piano, o.limite_adesivi, o.per_auto_cent, o.per_nfc_cent, o.auto_minime, o.attivazione_cent),
-                             ("Start", 300, 180, 50, 40, 49900))
-            self.assertTrue(o.ingressi_compresi)  # applicando il pacchetto: la stima degli ingressi al mese
+            self.assertEqual((o.piano, o.limite_adesivi, o.per_auto_cent, o.per_nfc_cent, o.ingressi_compresi, o.attivazione_cent),
+                             ("Start", 300, None, None, None, 198000))
+            self.assertEqual(o.fasce_prezzo[0], (150, 29800))
             from getvingo import funzioni
             # 03/12/2026: il base è senza preparazioni e calendari, con 10 account per le lavorazioni esterne
             self.assertEqual(funzioni.ruoli_attivi(o), {"admin", "consegne", "fornitore"})
@@ -5240,8 +5238,7 @@ class TestPacchettiEDealerGetvingo(TestConsoleGetvingo):
             self.assertIn("backoffice", vendite.ruoli_piano(p["Pro"]))
             self.assertNotIn("resp_commerciale", vendite.ruoli_piano(p["Pro"]))
             self.assertIsNone(vendite.ruoli_piano(p["Max"]))
-            # 100 veicoli per sede, ingressi al mese = stock / 2,5 = 40 × 0,50 €
-            self.assertEqual(vendite.stima_mensile(p["Start"])["cent"], 100 * 180 + 40 * 50)
+            self.assertEqual(vendite.stima_mensile(p["Start"])["cent"], 29800)  # 100 veicoli: prima fascia
 
     def test_file_e_dealer_getvingo(self):
         with self.app.app_context():
@@ -5407,10 +5404,8 @@ class TestConsoleNotte3Dicembre(TestConsoleGetvingo):
             pr = st["proiezione"]
             self.assertEqual(pr[0]["risparmio"], round(st["euro_mese"] * 0.5))  # primo mese a metà
             piano = st["scelto"]
-            # 08/12/2026: fisso degli ingressi stimati (nuove + usate acquistate + permute) e, il primo mese, lo stock
-            # iniziale come ingressi in più
             self.assertEqual(st["lavoro"]["nfc"], 40)  # 40 consegne al mese: 20 nuove + 8 usate + 30% di permute
-            primo = (piano.attivazione_cent + piano.prezzo_per(100, 40) + 100 * piano.per_nfc_cent) / 100
+            primo = (piano.attivazione_cent + piano.prezzo_per(100, 40)) / 100
             self.assertEqual(pr[0]["costo"], round(primo))
             self.assertEqual(st["leve"]["netto_anno"], pr[-1]["netto"])
         pagina = self.c.get(f"/piattaforma/vendite/analisi?pid={pid}").get_data(as_text=True)
@@ -6114,8 +6109,9 @@ class TestConsole8Dicembre(TestConsoleGetvingo):
             vendite.aggiorna_pacchetti()
             db.session.commit()
             self.assertEqual(sorted(p.nome for p in Piano.query), ["Max", "Pro", "Start"])
-            self.assertEqual(Piano.query.filter_by(nome="Pro").one().per_auto_cent, 999)  # i prezzi ritoccati restano
+            self.assertEqual(Piano.query.filter_by(nome="Pro").one().fasce_prezzo[0], (150, 49800))  # listino a fasce
             o = db.session.get(Organizzazione, self.org2)
+            self.assertEqual((o.fasce, o.per_nfc_cent), (None, 50))  # il dealer tiene il suo prezzo
             self.assertEqual(o.piano, "Pro (su misura)")
             self.assertTrue(o.ingressi_compresi)
 
@@ -6858,7 +6854,7 @@ class TestPercorsoDelDealer(TestConsoleGetvingo):
             self.assertIsNotNone(org.attivato_at)
             self.assertEqual(console.fase_dealer(org, 0), "attivi")
             rata = Pagamento.query.filter_by(cliente_id=oid, descrizione="Attivazione").one()
-            self.assertEqual(rata.importo_cent, 49900)
+            self.assertEqual(rata.importo_cent, 198000)
         self.assertIn("Attivo dal", self.c.get(f"/piattaforma/cliente/{oid}").get_data(as_text=True))
 
     def test_formazione_e_nuovo_dealer_diretto(self):

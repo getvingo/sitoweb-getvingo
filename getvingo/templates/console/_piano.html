@@ -1,13 +1,34 @@
 {# 09/12/2026, richiesta dell'utente: i 3 pacchetti sulla stessa riga, la modifica di ognuno nella pagina del pacchetto #}
 {% from "_macro.html" import i %}
+{# 27/12/2026, scelta di Enrico: fee mensile fissa a fasce di stock. fasce = [(fino a, centesimi)] #}
+{% macro elenco_fasce(fasce) %}
+<dl class="cs-fasce">{% for fino, cent in fasce %}<div><dt>fino a {{ '{:,}'.format(fino).replace(',', '.') }} veicoli</dt><dd>{{ cent|euro }}</dd></div>{% endfor %}<div><dt>oltre</dt><dd>su misura</dd></div></dl>
+{% endmacro %}
+
+{# le quattro righe del modulo: con almeno una fascia, quota per veicolo e ingressi non contano #}
+{% macro campi_fasce(fasce) %}
+    <h3 class="cs-legenda">Fee mensile per fascia di stock</h3>
+    {% for n in range(4) %}{% set f = fasce[n] if fasce and n < fasce|length else none %}
+    <label class="campo"><span>Fascia {{ n + 1 }}: fino a (veicoli)</span><input name="fascia_{{ n + 1 }}" inputmode="numeric" value="{{ f[0] if f else '' }}"></label>
+    <label class="campo"><span>Fascia {{ n + 1 }}: al mese (€)</span><input name="prezzo_{{ n + 1 }}" inputmode="decimal" value="{{ '%.2f'|format(f[1] / 100) if f else '' }}"></label>
+    {% endfor %}
+    <h3 class="cs-legenda">Senza fasce: quota per veicolo e ingressi</h3>
+{% endmacro %}
+
 {% macro carta(p, link, usati, stime, ruoli, massimi, nomi_ruoli, sempre, righe, stati) %}
   <{{ 'a' if link else 'div' }} class="cs-piano"{% if link %} href="{{ link }}"{% endif %}>
     <div class="cs-piano-testa"><b>{{ p.nome }}</b><span class="ios-badge">{{ usati.get(p.nome, 0) }} client{{ 'e' if usati.get(p.nome, 0) == 1 else 'i' }}</span></div>
+    {% if p.fasce_prezzo %}
+    <p class="cs-piano-prezzo"><small>da </small>{{ p.fasce_prezzo[0][1]|euro }}<small>/mese</small></p>
+    {{ elenco_fasce(p.fasce_prezzo) }}
+    {% if p.canone_cent %}<p class="tenue piccolo">+ {{ p.canone_cent|euro }}/mese fisso</p>{% endif %}
+    {% else %}
     <p class="cs-piano-prezzo">{{ (p.per_auto_cent or 0)|euro }}<small>/veicolo in stock al mese</small></p>
     <p class="tenue piccolo">{% if p.auto_minime %}minimo {{ p.auto_minime }} veicoli · {% endif %}fisso: ingressi compresi × {{ (p.per_nfc_cent or 0)|euro }}, gli ingressi in più allo stesso prezzo{% if p.canone_cent %} · + {{ p.canone_cent|euro }}/mese fisso{% endif %}</p>
+    {% endif %}
     {% if p.descrizione %}<p class="tenue piccolo">{{ p.descrizione }}</p>{% endif %}
     {% set st_m = stime[p.id] %}
-    <p class="cs-piano-stima"><b>Stima ≈ {{ st_m.cent|euro }}/mese</b><small>con {{ st_m.sedi }} sed{{ 'e' if st_m.sedi == 1 else 'i' }} · {{ st_m.auto }} veicoli in stock e {{ st_m.ingressi }} ingressi al mese</small></p>
+    <p class="cs-piano-stima"><b>Stima ≈ {{ st_m.cent|euro }}/mese</b><small>con {{ st_m.sedi }} sed{{ 'e' if st_m.sedi == 1 else 'i' }} · {{ st_m.auto }} veicoli in stock{% if not p.fasce_prezzo %} e {{ st_m.ingressi }} ingressi al mese{% endif %}</small></p>
     <p class="cs-piano-dati"><span>{{ p.sedi_incluse ~ (' sede' if p.sedi_incluse == 1 else ' sedi') if p.sedi_incluse else 'sedi illimitate' }}</span><span>{{ p.limite_auto or '∞' }} veicoli</span><span>{{ p.limite_utenti or '∞' }} account</span><span>{{ p.adesivi_inclusi or '∞' }} adesivi</span>{% if p.attivazione_cent %}<span>attivazione {{ p.attivazione_cent|euro }}</span>{% endif %}</p>
     <p class="tenue piccolo">Per: {{ {'tutti': 'concessionarie e rivenditori', 'concessionaria': 'concessionarie', 'rivenditore': 'rivenditori'}.get(p.destinato or 'tutti') }}</p>
     <p class="cs-piano-ruoli"><b>Mansioni:</b> {% if ruoli[p.id] is none %}tutte{% else %}{{ nomi_ruoli['admin'] }}{% for r in ruoli[p.id] %}, {{ nomi_ruoli.get(r, r) }}{% if massimi[p.id].get(r) %} (fino a {{ massimi[p.id][r] }} account){% endif %}{% endfor %}{% endif %}</p>
@@ -28,9 +49,11 @@
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">{% if p %}<input type="hidden" name="id" value="{{ p.id }}">{% endif %}
     <label class="campo cs-largo"><span>Nome</span><input name="nome" required value="{{ p.nome if p else '' }}" placeholder="Es. Start"></label>
     <label class="campo cs-largo"><span>Descrizione</span><input name="descrizione" value="{{ p.descrizione if p else '' }}"></label>
+    {{ campi_fasce(p.fasce_prezzo if p else []) }}
     <label class="campo"><span>Per veicolo in stock al mese (€)</span><input name="per_auto" inputmode="decimal" value="{{ '%.2f'|format(p.per_auto_cent / 100) if p and p.per_auto_cent else '' }}" placeholder="Es. 1,50"></label>
     <label class="campo"><span>Veicoli minimi fatturati</span><input name="auto_minime" inputmode="numeric" value="{{ p.auto_minime if p and p.auto_minime else '' }}" placeholder="nessun minimo"></label>
     <label class="campo"><span>Per ingresso in stock (€, fa il fisso)</span><input name="per_nfc" inputmode="decimal" value="{{ '%.2f'|format(p.per_nfc_cent / 100) if p and p.per_nfc_cent else '' }}" placeholder="Es. 0,50"></label>
+    <h3 class="cs-legenda">Altro</h3>
     <label class="campo"><span>Altro fisso mensile (€, facoltativo)</span><input name="canone" inputmode="decimal" value="{{ '%.2f'|format(p.canone_cent / 100) if p and p.canone_cent else '' }}" placeholder="nessuno"></label>
     <label class="campo"><span>Attivazione (€)</span><input name="attivazione" inputmode="decimal" value="{{ '%.2f'|format(p.attivazione_cent / 100) if p and p.attivazione_cent else '' }}"></label>
     <label class="campo"><span>Sedi comprese</span><input name="sedi_incluse" inputmode="numeric" value="{{ p.sedi_incluse if p and p.sedi_incluse else '' }}" placeholder="illimitate"></label>

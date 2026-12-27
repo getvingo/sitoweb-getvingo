@@ -65,7 +65,7 @@
       <td class="num">{{ '{:,}'.format(c.mese).replace(',', '.') }} €</td>
       <td class="num">{{ (c.per_auto|string|replace('.', ',') ~ ' €') if c.per_auto is not none else '—' }}</td>
       <td class="num">{{ '{:,}'.format(c.attivazione).replace(',', '.') }} €</td>
-      <td class="num" title="Attivazione + canone + lo stock iniziale come ingressi in più ({{ '{:,}'.format(c.adesivi_iniziali).replace(',', '.') }} €)">{{ '{:,}'.format(c.primo_mese).replace(',', '.') }} €</td>
+      <td class="num" title="Attivazione + canone{% if c.adesivi_iniziali %} + lo stock iniziale come ingressi in più ({{ '{:,}'.format(c.adesivi_iniziali).replace(',', '.') }} €){% endif %}">{{ '{:,}'.format(c.primo_mese).replace(',', '.') }} €</td>
       <td class="num {{ 'cs-rosso' if c.netto_mese < 0 }}">{{ '{:,}'.format(c.netto_mese).replace(',', '.') }} €</td>
       <td class="num {{ 'cs-rosso' if c.netto_anno < 0 }}">{{ '{:,}'.format(c.netto_anno).replace(',', '.') }} €</td>
       <td class="num">{{ (c.volte|string|replace('.', ',') ~ '×') if c.volte else '—' }}</td>
@@ -76,7 +76,7 @@
   </table>
   </div>
   <details class="ap-come"><summary>Come leggere la tabella</summary>
-  <p><b>Canone al mese</b> = a regime: {{ st.lavoro.stock }} veicoli in stock (o il minimo del pacchetto) e {{ st.lavoro.nfc }} ingressi in stock al mese (nuove + usate acquistate + permute) compresi nel fisso. <b>Primo mese</b> = attivazione + canone + lo stock che entra in Getvingo, come ingressi oltre i compresi. <b>Gli resta al mese</b> = risparmio meno canone, a regime. <b>Il primo anno</b> e <b>In pari dal</b> contano l'avvio: il primo mese risparmia il {{ (st.rampa[0] * 100)|int }}%, il secondo l'{{ (st.rampa[1] * 100)|int }}%, poi tutto. <b>Rende</b> = quante volte il risparmio copre il canone.</p></details>
+  <p><b>Canone al mese</b> = a regime, con {{ st.lavoro.stock }} veicoli in stock. <b>Primo mese</b> = attivazione + canone. <b>Gli resta al mese</b> = risparmio meno canone, a regime. <b>Il primo anno</b> e <b>In pari dal</b> contano l'avvio: il primo mese risparmia il {{ (st.rampa[0] * 100)|int }}%, il secondo l'{{ (st.rampa[1] * 100)|int }}%, poi tutto. <b>Rende</b> = quante volte il risparmio copre il canone.</p></details>
 </section>
 
 <section class="scheda">

@@ -20,7 +20,7 @@ from sqlalchemy import func
 from flask import (Blueprint, Response, abort, current_app, flash, g, redirect, render_template, request, session,
                    url_for)
 
-from . import accessi, anagrafica, console, funzioni, migrazioni, posta, servizi, totp, vendite
+from . import accessi, anagrafica, console, funzioni, migrazioni, posta, prezzi, servizi, totp, vendite
 from .auth import gestore, login_richiesto, nuova_sessione
 from .models import (AccessoSupporto, AzioneGestore, Azienda, Comunicazione, Fattura, NotaCliente, Organizzazione, Pagamento,
                      Movimento, Piano, Prospect, RichiestaAccesso, Sede, Tag, Utente, adesso, assistenza_aperta, db)
@@ -574,7 +574,7 @@ def _da_fare_altro(elenco, oggi):
     a, m = (oggi.year, oggi.month - 1) if oggi.month > 1 else (oggi.year - 1, 12)
     periodo = f"{a}-{m:02d}"
     gia = {p.cliente_id for p in Pagamento.query.filter_by(periodo=periodo)}
-    senza = [o for o in elenco if o.attiva and o.id not in gia and (o.canone_cent or o.per_auto_cent or o.per_nfc_cent)
+    senza = [o for o in elenco if o.attiva and o.id not in gia and o.ha_prezzo
              and not (o.prova_fino and o.prova_fino >= date(a, m, 1))]
     if senza and console.puo(g.utente, "incassi"):
         righe.append({"icona": "doc", "classe": "arancio",
@@ -1772,6 +1772,14 @@ def _ingressi_stimati(org):
     return vendite.ingressi_da_stock(max(console.stock_oggi().get(org.id, 0), org.auto_minime or 0))
 
 
+def _testo_prezzo(org):
+    """Il prezzo del dealer in una riga, per il registro."""
+    if org.fasce_prezzo:
+        return "fee al mese " + ", ".join(f"fino a {a} veicoli {c / 100:.2f} €" for a, c in org.fasce_prezzo)
+    return (f"{(org.per_auto_cent or 0) / 100:.2f} € per veicolo in stock (minimo {org.auto_minime or 0}), "
+            f"{(org.per_nfc_cent or 0) / 100:.2f} € per ingresso, {org.ingressi_compresi or 0} ingressi compresi")
+
+
 def _applica_piano(org, piano):
     """Prezzo (calcolato sulle sedi del cliente), limiti, adesivi, mansioni comprese e funzioni del pacchetto."""
     from . import vendite
@@ -1780,9 +1788,11 @@ def _applica_piano(org, piano):
     org.piano = piano.nome
     org.canone_cent = piano.canone_cent
     org.per_auto_cent, org.per_nfc_cent = piano.per_auto_cent, piano.per_nfc_cent
-    org.auto_minime = piano.auto_minime
+    org.auto_minime, org.fasce = piano.auto_minime, piano.fasce
     org.attivazione_cent = piano.attivazione_cent
-    if not org.ingressi_compresi:  # 08/12/2026: il fisso mensile = ingressi compresi × prezzo per ingresso
+    if org.fasce:  # 27/12/2026: fee a fasce, gli ingressi non contano
+        org.ingressi_compresi = None
+    elif not org.ingressi_compresi:  # 08/12/2026: il fisso mensile = ingressi compresi × prezzo per ingresso
         org.ingressi_compresi = _ingressi_stimati(org)
     org.limite_auto = piano.limite_auto
     org.limite_utenti = piano.limite_utenti
@@ -1808,9 +1818,7 @@ def prezzo_salva(org_id):
     piano = db.session.get(Piano, request.form.get("piano_id", type=int) or 0)
     if request.form.get("azione") == "piano" and piano:
         _applica_piano(org, piano)
-        console.registra(f"Applicato il pacchetto {piano.nome} ({(piano.per_auto_cent or 0) / 100:.2f} € per veicolo in stock, "
-                         f"minimo {piano.auto_minime or 0}, {(piano.per_nfc_cent or 0) / 100:.2f} € per ingresso, "
-                         f"{org.ingressi_compresi or 0} ingressi compresi, "
+        console.registra(f"Applicato il pacchetto {piano.nome} ({_testo_prezzo(org)}, "
                          f"attivazione {(piano.attivazione_cent or 0) / 100:.2f} €)", org.id)
         db.session.add(NotaCliente(cliente_id=org.id, autore=_chi(), tipo="piano", testo=f"Applicato il pacchetto {piano.nome}."))
         db.session.commit()
@@ -1820,7 +1828,7 @@ def prezzo_salva(org_id):
         prima = org.piano or "su misura"
         org.piano = None
         org.canone_cent = org.per_auto_cent = org.per_nfc_cent = org.attivazione_cent = None
-        org.auto_minime = org.sconto_pct = org.ingressi_compresi = None
+        org.auto_minime = org.sconto_pct = org.ingressi_compresi = org.fasce = None
         org.prezzo_note = ""
         console.registra(f"Prezzo cancellato (era {prima})", org.id)
         db.session.add(NotaCliente(cliente_id=org.id, autore=_chi(), tipo="piano", testo=f"Prezzo cancellato (era {prima})."))
@@ -1833,7 +1841,7 @@ def prezzo_salva(org_id):
         db.session.commit()
         flash(f"Ingressi compresi nel fisso: {org.ingressi_compresi} al mese.", "ok")
         return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="prezzo"))
-    prezzo_prima = (org.canone_cent, org.per_auto_cent, org.per_nfc_cent, org.auto_minime, org.sconto_pct, org.attivazione_cent)
+    prezzo_prima = (org.canone_cent, org.per_auto_cent, org.per_nfc_cent, org.auto_minime, org.sconto_pct, org.attivazione_cent, org.fasce)
     try:
         org.canone_cent = _euro(request.form.get("canone"))
         org.per_auto_cent = _euro(request.form.get("per_auto"))
@@ -1843,19 +1851,21 @@ def prezzo_salva(org_id):
         org.auto_minime = _intero(request.form.get("auto_minime"))
         org.sconto_pct = min(100, _intero(request.form.get("sconto")) or 0) or None
         org.attivazione_cent = _euro(request.form.get("attivazione"))
+        org.fasce = prezzi.dal_modulo(request.form, _euro, _intero, servizi.Vietato)
+        if org.fasce:
+            org.per_auto_cent = org.per_nfc_cent = org.auto_minime = org.ingressi_compresi = None
         org.prezzo_note = (request.form.get("prezzo_note") or "").strip()
         org.stripe_cliente = (request.form.get("stripe_cliente") or "").strip() or None
     except servizi.Vietato as e:
+        db.session.rollback()
         flash(str(e), "errore")
         return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="prezzo"))
     # gli ingressi compresi sono una stima del dealer, non un prezzo: cambiarli non rende il pacchetto "su misura"
-    if (org.canone_cent, org.per_auto_cent, org.per_nfc_cent, org.auto_minime, org.sconto_pct, org.attivazione_cent) != prezzo_prima:
+    if (org.canone_cent, org.per_auto_cent, org.per_nfc_cent, org.auto_minime, org.sconto_pct, org.attivazione_cent, org.fasce) != prezzo_prima:
         if org.piano and not org.piano.endswith("(su misura)"):
             org.piano += " (su misura)"
         org.piano = org.piano or "Su misura"
-    console.registra(f"Prezzo: {(org.per_auto_cent or 0) / 100:.2f} € per veicolo in stock "
-                     f"(minimo {org.auto_minime or 0}), {(org.per_nfc_cent or 0) / 100:.2f} € per ingresso, "
-                     f"{org.ingressi_compresi or 0} ingressi compresi, "
+    console.registra(f"Prezzo: {_testo_prezzo(org)}, "
                      f"fisso {org.canone_netto_cent / 100:.2f} €/mese, attivazione {(org.attivazione_cent or 0) / 100:.2f} €", org.id)
     db.session.commit()
     flash("Prezzo salvato.", "ok")
@@ -2847,6 +2857,9 @@ def piani():
             p.per_auto_cent = _euro(request.form.get("per_auto"))
             p.per_nfc_cent = _euro(request.form.get("per_nfc"))
             p.auto_minime = _intero(request.form.get("auto_minime"))
+            p.fasce = prezzi.dal_modulo(request.form, _euro, _intero, servizi.Vietato)
+            if p.fasce:
+                p.per_auto_cent = p.per_nfc_cent = p.auto_minime = None
             p.per_sede_cent = None  # 03/12/2026: il prezzo non dipende dalle sedi; il pacchetto dice quante ne comprende
             p.sedi_incluse = _intero(request.form.get("sedi_incluse"))
             p.adesivi_inclusi = _intero(request.form.get("adesivi_inclusi"))
@@ -2856,6 +2869,7 @@ def piani():
             p.ruoli = vendite.salva_ruoli(None if len(ruoli) == len(Utente.RUOLI) - 1 else ruoli, massimi)
             p.funzioni = json.dumps({k: request.form.get("f_" + k) == "1" for k in funzioni.CHIAVI})
         except servizi.Vietato as e:
+            db.session.rollback()
             flash(str(e), "errore")
             return redirect(url_for("piattaforma.piano", pid=pid) if pid else url_for("piattaforma.piano_nuovo"))
         if not pid:
@@ -2865,10 +2879,10 @@ def piani():
         flash(f"Pacchetto {p.nome} salvato. Ai dealer si applica dalla loro scheda Prezzo.", "ok")
         return redirect(url_for("piattaforma.piano", pid=p.id))
     if vendite.aggiorna_pacchetti():
-        console.registra("Pacchetti aggiornati: Start, Pro, Max (08/12/2026)")
+        console.registra("Pacchetti aggiornati: fee mensile a fasce di stock (27/12/2026)")
         db.session.commit()
-        flash("Pacchetti aggiornati: si chiamano Start, Pro e Max; il fisso mensile è fatto dagli ingressi in stock "
-              "compresi. Ai dealer che li hanno già si applicano dalla loro scheda.", "ok")
+        flash("Pacchetti aggiornati: fee mensile fissa a fasce di stock. I dealer che hanno già un prezzo non cambiano: "
+              "si modificano dalla loro scheda Prezzo.", "ok")
     if request.args.get("proposti") == "1" or not Piano.query.first():
         n = vendite.crea_pacchetti(sovrascrivi=request.args.get("proposti") == "1")
         if n:
