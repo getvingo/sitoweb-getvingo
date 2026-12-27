@@ -2906,6 +2906,9 @@ details.filtri-stock:has(.filtri-n) > summary { border-color: var(--segnale); }
 .carta-auto.anagrafica { padding: 0; }
 /* 27/12/2026, richiesta di Enrico: i dati (solo da leggere) su fondo grigio, le azioni su carte bianche */
 :is(.carta-auto.anagrafica, .scheda-auto-testa .info-striscia) { background: var(--ios-riempimento-3); }
+/* 27/12/2026, richiesta di Enrico: contorno verde attorno ai dati del veicolo aperto (computer e telefono) */
+.scheda-auto-testa > .carta-auto { outline: 1.5px solid var(--primario); outline-offset: -1px; }
+.solo-telefono > .tocco > .auto-breve { border: 1.5px solid var(--primario); }
 .dati-titolo { margin: 0; font-size: var(--ios-t-corpo); font-weight: 600; line-height: 24px; }
 :is(.anagrafica, .info-striscia) > .dati-titolo { padding: var(--sp-4) var(--sp-4) 0; }
 .anagrafica .carta-auto-testa { background: var(--carta); padding: var(--sp-5) var(--sp-4); gap: 20px; align-items: center; border-bottom: 1px solid var(--bordo); }
