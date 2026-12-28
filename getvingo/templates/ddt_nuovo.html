@@ -7,7 +7,7 @@
 <div class="tocco ddt-nuovo">
   {{ indietro(url_for('main.home'), 'Home') }}
   <div class="tocco-titolo"><h1>Nuovo DDT</h1></div>
-  <p class="istruzione">Scegli il veicolo che parte da voi: poi indichi dove va e firmi. Il DDT si emette subito con il tuo nome.</p>
+  <p class="istruzione">Scegli il veicolo che parte da voi: poi {{ "ne inquadri l'adesivo, " if adesivo_prima() }}indichi dove va e firmi. Il DDT si emette subito con il tuo nome.</p>
   {% if multiplo %}
   <a class="btn pieno" href="{{ url_for('main.ddt_multiplo') }}">{{ i('camion', 's') }} Partono più veicoli insieme? DDT multiplo</a>
   {% endif %}
@@ -28,7 +28,7 @@
   {% else %}
   <p class="vuoto-telefono">Nessun veicolo da voi può partire adesso con un DDT nuovo. Se un veicolo ha già un DDT da ritirare, lo trovi nella sua scheda.</p>
   {% endfor %}
-  <p class="tenue piccolo">Sei vicino al veicolo? Puoi anche inquadrare l'adesivo sul montante della porta.</p>
+  {% if not adesivo_prima() %}<p class="tenue piccolo">Sei vicino al veicolo? Puoi anche inquadrare l'adesivo sul montante della porta.</p>{% endif %}
 </div>
 {% if totale > 6 %}
 <script>

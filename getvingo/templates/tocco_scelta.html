@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macro.html" import i, csrf_input, scorri, nota_voce, firma_dal_vivo %}
+{% from "_macro.html" import i, csrf_input, scorri, nota_voce, firma_dal_vivo, chiedi_adesivo %}
 {% from "_auto.html" import auto_breve, lavoro_breve, ddt_mini %}
 {% block titolo %}{{ v.descrizione }} · Getvingo{% endblock %}
 {% macro distanza_txt(m) %}{{ '%.0f m'|format(m) if m < 1000 else ('%.1f km'|format(m / 1000))|replace('.', ',') }}{% endmacro %}
@@ -28,7 +28,12 @@
    Una cosa da fare, scelta da stato dell'auto e da chi tocca. Il resto in "Altro" e nella scheda completa. #}
 <div class="tocco">
 
-{% if ritiro %}
+{% if v.stato != 'consegnato' and serve_adesivo(v) %}
+{# ---- 28/12/2026, come con l'NFC: prima l'adesivo, poi le azioni ---- #}
+{{ auto_breve(v, dati=url_for('main.dati_auto', veicolo_id=v.id, torna=request.path)) }}
+{{ chiedi_adesivo(v) }}
+
+{% elif ritiro %}
 {# ---- Ritiro assegnato a chi tocca ---- #}
 {% set mio = ritiro.assegnato_a_id == g.utente.id %}
 <div class="tocco-titolo"><small class="sopra ritiro">DDT {{ ritiro.ddt.sigla }} · {{ 'assegnato a te' if mio else 'da ritirare' }}</small>

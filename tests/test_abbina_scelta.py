@@ -3,6 +3,7 @@ non è un riconoscimento, scelta del veicolo quando si abbina un'etichetta, targ
 import io
 import os
 import re
+import time
 from unittest import mock
 
 from flask import g
@@ -130,6 +131,8 @@ class TestSceltaVeicolo(ConBeta):
         with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "x"}):
             self.assertNotIn("data-ddt-voce=", self.c.get(f"/veicolo/{vid}/tocco").get_data(as_text=True))
             self.beta()
+            with self.c.session_transaction() as s:  # adesivo appena inquadrato (inquadrato.py)
+                s["adesivi_letti"] = {str(vid): int(time.time())}
             pagina = self.c.get(f"/veicolo/{vid}/tocco").get_data(as_text=True)
         self.assertIn(f'data-ddt-voce="{vid}"', pagina)
         self.assertIn('id="foglio-partenza"', pagina)

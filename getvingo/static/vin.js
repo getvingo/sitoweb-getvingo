@@ -216,10 +216,11 @@
       await img.decode();
       var vin = await barcodeNativo(img);
       if (vin === ADESIVO) return;
-      if (vin) return trovato(vin, 'codice a barre');
+      if (vin && !input.dataset.soloAdesivo) return trovato(vin, 'codice a barre');
       await carica('ZXing');
       vin = await barcodeZxing(url);
       if (vin === ADESIVO) return;
+      if (input.dataset.soloAdesivo) return fase('errore');  // pagina Inquadra l'adesivo: il telaio qui non vale
       if (vin) return trovato(vin, 'codice a barre');
       fase('caratteri');
       var ai = await assistente(img);

@@ -8,11 +8,13 @@
   <div class="tocco-titolo"><h1>Cerca</h1></div>
   <form class="cerca-veloce" role="search" data-cerca-vivo>{{ i('cerca') }}<input type="search" name="q" value="{{ f.q }}" autocomplete="off" enterkeyhint="search"
     placeholder="Telaio, targa, marca, modello, colore…" aria-label="Cerca un'auto"></form>
+  {% if adesivo_prima() %}<a class="btn pieno" href="{{ url_for('main.riconosci', modo='cerca') }}">{{ i('foto') }} Cerca con una foto</a>{% endif %}
   <div data-risultati-vivo>{% include "_risultati_telefono.html" %}</div>
 
   <h2 class="sezione-t" id="titolo-mappa">Auto sulla mappa</h2>
   {% if luoghi_mappa or auto_mappa %}
   <div id="mappa-telefono" class="mappa-telefono"></div>
+  <div class="mappa-scheda" data-mappa-scheda hidden></div>
   <p class="istruzione" data-mappa-istruzione>Tocca un piazzale per vedere le auto, poi un'auto per aprirla.</p>
   {% else %}<p class="vuoto-telefono">La mappa compare quando i piazzali hanno la loro posizione (si imposta dal computer).</p>{% endif %}
 
@@ -89,7 +91,7 @@
       var t = document.createElement('i'); t.className = fase; document.body.appendChild(t);
       var c = getComputedStyle(t).getPropertyValue('--fase').trim() || '#00A86B'; t.remove(); return c;
     }
-    var strato_luoghi = L.featureGroup(), strato_auto = L.featureGroup(), segni = {}, filtro = null, evidenziata = null;
+    var strato_luoghi = L.featureGroup(), strato_auto = L.featureGroup(), segni = {}, filtro = null, evidenziata = null, toccoAuto = null;
     piazzali.forEach(function (p) {
       L.marker([p.lat, p.lon], { icon: GetvingoMappa.iconaLuogo(p), title: p.nome || '' })
         .on('click', function () {
@@ -102,8 +104,8 @@
     auto.forEach(function (a) {
       var colore_fase = colore(a.fase);
       segni[a.id] = L.circleMarker([a.lat, a.lon], L.extend({ fillColor: colore_fase }, STILE))
-        .bindPopup(GetvingoMappa.schedaAuto(a, colore_fase), { className: 'popup-auto', minWidth: 240, maxWidth: 300 });
-      segni[a.id].colore = colore_fase;
+        .on('click', function (e) { toccoAuto = e.originalEvent; evidenzia(segni[a.id]); });
+      segni[a.id].colore = colore_fase; segni[a.id].auto = a;
     });
     function strati() {
       var vicino = filtro || mappa.getZoom() >= ZOOM_AUTO;
@@ -119,7 +121,20 @@
       if (!punti.length) punti = auto.map(function (a) { return [a.lat, a.lon]; });
       if (punti.length) mappa.fitBounds(L.latLngBounds(punti).pad(0.3), { maxZoom: 14 });
     }
+    // 28/12/2026, segnalazione di Enrico: il fumetto era più alto della mappa e veniva tagliato. La scheda sta sotto la mappa
+    var scheda = document.querySelector('[data-mappa-scheda]');
+    function evidenzia(m) {
+      togliEvidenza();
+      m.setStyle(STILE_SCELTA); m.bringToFront(); evidenziata = m;
+      var chiudi = document.createElement('button');
+      chiudi.type = 'button'; chiudi.className = 'mappa-scheda-chiudi'; chiudi.textContent = '✕'; chiudi.setAttribute('aria-label', 'Chiudi');
+      chiudi.addEventListener('click', togliEvidenza);
+      scheda.replaceChildren(GetvingoMappa.schedaAuto(m.auto, m.colore), chiudi);
+      scheda.hidden = false; istruzione.hidden = true;
+      scheda.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
     function togliEvidenza() {
+      scheda.hidden = true; istruzione.hidden = false;
       if (evidenziata) { evidenziata.setStyle(L.extend({ fillColor: evidenziata.colore }, STILE)); evidenziata = null; }
     }
     function mostra(id, scorri) {
@@ -129,17 +144,16 @@
       if (!strato_auto.hasLayer(m)) strato_auto.addLayer(m);
       if (!filtro) { filtro = [+id]; riempi(); }
       strati();
-      m.setStyle(STILE_SCELTA); m.bringToFront(); evidenziata = m;
+      evidenzia(m);
       if (scorri) (titolo || el).scrollIntoView({ behavior: 'smooth', block: 'start' });
       mappa.flyTo(m.getLatLng(), ZOOM_SINGOLA, { duration: 0.8 });
-      mappa.once('moveend', function () { m.openPopup(); });
     }
     // le auto trovate dalla ricerca (anche mentre si scrive): solo loro sulla mappa
     function seguiRicerca() {
       var trovate = [].map.call(document.querySelectorAll('[data-auto-id]'), function (n) { return +n.dataset.autoId; })
         .filter(function (id) { return segni[id]; });
       var q = form && form.q ? form.q.value.trim() : '';
-      togliEvidenza(); mappa.closePopup();
+      togliEvidenza();
       if (!q) {
         filtro = null; riempi(); strati(); tuttiIPiazzali();
         if (istruzione) istruzione.textContent = 'Tocca un piazzale per vedere le auto, poi un’auto per aprirla.';
@@ -152,6 +166,7 @@
       if (trovate.length === 1) mostra(trovate[0], false);
       else if (trovate.length) mappa.fitBounds(L.latLngBounds(trovate.map(function (id) { return segni[id].getLatLng(); })).pad(0.3), { maxZoom: ZOOM_SINGOLA });
     }
+    mappa.on('click', function (e) { if (e.originalEvent !== toccoAuto) togliEvidenza(); });  // lo stesso tocco sull'auto arriva anche alla mappa
     mappa.on('zoomend', strati);
     riempi(); tuttiIPiazzali(); strati();
     if (box) {

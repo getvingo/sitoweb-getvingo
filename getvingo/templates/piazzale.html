@@ -12,7 +12,7 @@
   {# 26/12/2026, richiesta dell'utente: da computer i veicoli nuovi si caricano solo dal file del gestionale (prima un
      pulsante Carica a parte); la foto del telaio resta dal telefono #}
   {% if g.utente.puo('modificare_auto') %}<a class="btn primario solo-computer" href="{{ url_for('main.carica_fatturate') }}" title="Carica il file del gestionale: nuovi, usati e importati">+ Nuovo veicolo</a>{% endif %}
-  {% if not g.utente.venditore %}<a class="btn primario solo-telefono" href="{{ url_for('main.nuova_auto') }}">+ Nuovo veicolo</a>{% endif %}
+  {% if not g.utente.venditore %}<a class="btn primario solo-telefono" href="{{ url_for('main.riconosci' if adesivo_prima() else 'main.nuova_auto') }}">+ Nuovo veicolo</a>{% endif %}
   {% if funzione('file') and g.utente.puo('statistiche') %}{% call altre_azioni() %}
   {% if funzione('file') and g.utente.puo('statistiche') %}<a class="btn piccolo" href="{{ url_for('main.esporta', cosa='veicoli') }}" title="Tutti i veicoli in stock in un file che si apre con Excel">{{ i('scarica', 's') }} Scarica in Excel</a>{% endif %}
   {% endcall %}{% endif %}</div></div>

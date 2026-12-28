@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_macro.html" import i, csrf_input, indietro %}
+{% from "_auto.html" import auto_breve %}
+{% block titolo %}Inquadra l'adesivo · Getvingo{% endblock %}
+{# 28/12/2026, richiesta di Enrico: ogni azione sul posto parte dall'adesivo di questo veicolo (inquadrato.py). La foto cerca solo
+   il QR (vin.js, data-solo-adesivo); se non si legge si scrive il codice. Etichetta libera: foto del telaio e abbinamento. #}
+{% block contenuto %}
+<div class="tocco">
+{{ indietro(url_for('main.veicolo', veicolo_id=v.id), v.descrizione) }}
+<div class="tocco-titolo"><h1>{{ "Inquadra l'adesivo" if v.codice_adesivo or not g.utente.interno else "Attacca un'etichetta e inquadrala" }}</h1></div>
+{{ auto_breve(v) }}
+{% if errore %}<p class="avviso errore">{{ i('attenzione') }}<span>{{ errore }}</span></p>{% endif %}
+<div class="ric">
+  <label class="na-mirino">
+    <span class="na-riga-scan" aria-hidden="true"></span>
+    <span class="na-mirino-t"><span class="na-tondo">{{ i('qr') }}</span><b>Inquadra il QR</b>
+      <small>{{ 'È sul montante della porta lato guida' if v.codice_adesivo else "Dopo ti chiedo la foto del telaio per abbinarla" }}</small></span>
+    <input type="file" id="foto-vin" accept="image/*" capture="environment" hidden data-solo-adesivo="1">
+  </label>
+  <p class="ric-stato" data-ric-stato aria-live="polite" hidden></p>
+  <form method="post" class="scheda modulo" data-inquadra-form>
+    {{ csrf_input() }}<input type="hidden" id="vin">
+    <label class="campo"><span>Il QR non si legge? Scrivi il codice dell'adesivo</span>
+      <input name="codice" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Es. CDEMO-0042-K7Q4M2"></label>
+    <div class="modulo-piede"><button class="btn primario">Continua col codice</button></div>
+  </form>
+  {% if simula %}<a class="btn pieno" href="{{ url_for('main.adesivo_stampato', testo=simula) }}">Solo demo: simula il QR</a>{% endif %}
+</div>
+</div>
+{% endblock %}
+{% block script %}
+<script src="{{ url_for('static', filename='vin.js', v=versione_statici) }}"></script>
+<script>
+  (function () {
+    var form = document.querySelector('[data-inquadra-form]'), stato = document.querySelector('[data-ric-stato]');
+    function scrivi(t) { stato.hidden = false; stato.textContent = t; }
+    document.addEventListener('vin-fase', function (e) {
+      var d = e.detail;
+      if (d.fase === 'foto') scrivi('Sto leggendo…');
+      if (d.fase === 'adesivo') { scrivi('Adesivo letto'); if (navigator.vibrate) navigator.vibrate(60); form.codice.value = d.link; form.submit(); }
+      if (d.fase === 'errore') scrivi('Non vedo il QR: riprova più vicino e senza riflessi, oppure scrivi il codice qui sotto.');
+    });
+  })();
+</script>
+{% endblock %}

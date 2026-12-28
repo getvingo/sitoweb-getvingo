@@ -21,6 +21,7 @@ from . import in_arrivo
 from . import marchi
 from . import uniforma
 from . import funzioni
+from . import inquadrato
 from . import servizi
 from . import vin as vin_mod
 from .auth import login_richiesto, nuova_sessione, percorso_interno, ruolo_richiesto
@@ -1122,6 +1123,8 @@ def _completa(mov):
     chi = request.form.get("chi_riporta", "")
     if chi == "altro":  # schermata del tocco: "Qualcuno della concessionaria…" scelto dall'elenco
         chi = request.form.get("chi_riporta_altro", "")
+    if request.form.get("rientro") == "1":  # nasce anche il DDT di rientro
+        inquadrato.richiedi(mov.veicolo)
     rientro = servizi.completa_lavorazione(mov, g.utente, request.form.get("note", ""),
                                            request.form.get("rientro") == "1", *_posizione_fine_lavoro(mov),
                                            chi_riporta=chi)
@@ -1155,6 +1158,7 @@ def prepara_rientro(mov_id):
         if not mov.lavorazione_completata_at or not servizi.account_del_luogo(mov.veicolo.sede, g.utente) \
                 or g.utente.interno:
             raise servizi.Vietato("Il DDT di rientro da qui lo prepara il partner, a lavori conclusi.")
+        inquadrato.richiedi(mov.veicolo)
         rientro = servizi.predisponi_rientro(mov, g.utente, request.form.get("chi_riporta", ""))
         if rientro is None:
             raise servizi.Vietato("Manca una sede della concessionaria verso cui riportarla.")
@@ -1580,6 +1584,8 @@ def sede_consegna(veicolo_id):
 def consegna(veicolo_id):
     serve_permesso("consegnare", "La consegna la gestiscono backoffice, venditori, consegne, responsabile commerciale e amministratore.")
     v = db.get_or_404(Veicolo, veicolo_id)
+    if not v.senza_consegna:  # l'usato esce dallo stock dall'ufficio, anche se non è più qui
+        inquadrato.richiedi(v)
     lat, lon = _coord()
     if lat is None and current_app.config["DEMO"] and v.sede is not None:
         lat, lon = v.sede.lat, v.sede.lon
@@ -1751,6 +1757,7 @@ def tap(codice):
     copia = adesivi_digitali.avviso_copia(v, lat, lon)
     if copia:
         flash(copia, "errore")
+    inquadrato.conferma(tag, v)
     if v is not None:  # "fatto" premuto subito dopo questo tocco vale come conferma (vedi tocco_passo)
         session["ultimo_tocco"] = {"veicolo": v.id, "at": time.time()}
     if v is not None and _tocco_aggiorna_posizione(v):
@@ -1766,6 +1773,8 @@ def prosegui_dal_tocco(v, tag=None):
             abort(403, "Questa auto è di un altro venditore." if v is not None else "Le auto nuove le carica l'ufficio.")
         return redirect(url_for("main.veicolo", veicolo_id=v.id))
     if _bozza_multiplo().get("raccolta"):
+        if v is not None and inquadrato.manca(v):  # riconosciuto dal telaio, serve l'adesivo
+            return redirect(url_for("abbinamento.inquadra", veicolo_id=v.id))
         categoria, messaggio = _aggiungi_a_multiplo(v)
         flash(messaggio, categoria)
         return redirect(url_for("main.ddt_multiplo"))
@@ -1812,6 +1821,7 @@ def adesivo_stampato(testo):
         return _pagina_pubblica(tag)
     if tag.org_id != g.org_id:
         return _pagina_pubblica(tag, altra_org=True)
+    inquadrato.lettura(tag, "adesivo")
     return tap(tag.codice)
 
 
@@ -1850,6 +1860,10 @@ def riconosci():
     oppure si scrive il codice dell'adesivo. Il veicolo trovato prosegue come dopo un tocco."""
     from . import adesivi_digitali
     errore = None
+    # 28/12/2026, richiesta di Enrico: come con l'NFC si parte dall'adesivo; con la foto del telaio o della targa si
+    # cerca soltanto (modo=cerca, dalla pagina Cerca) e si apre la scheda
+    solo_qr = inquadrato.obbligatorio()
+    cerca = solo_qr and request.values.get("modo") == "cerca" and g.utente.interno
     if request.method == "POST":
         testo = (request.form.get("codice") or "").strip()
         vin = vin_mod.normalizza(request.form.get("vin"))
@@ -1860,19 +1874,27 @@ def riconosci():
             elif "/B/" in testo.upper():  # 24/12/2026 sera: QR della bindella delle chiavi → dov'è, senza tocco
                 return redirect(url_for("main.chiavi", testo=adesivi_digitali.codice_completo(tag)))
             else:
+                inquadrato.lettura(tag, "adesivo")
                 return redirect(url_for("main.tap", codice=tag.codice))
         elif vin_mod.valido(vin):
             v = Veicolo.query.filter_by(vin=vin).first()
+            if solo_qr:
+                if cerca and v is not None and v.stato != "consegnato" and servizi.puo_vedere_veicolo(v, g.utente):
+                    return redirect(url_for("main.veicolo", veicolo_id=v.id))
+                errore = (f"Il telaio …{vin[-8:]} non è tra i veicoli in stock. Per inserirlo inquadra un'etichetta libera."
+                          if cerca else "Inquadra l'adesivo del veicolo: il telaio si fotografa dopo, solo per un'etichetta nuova.")
+                return render_template("riconosci.html", errore=errore, solo_qr=solo_qr, cerca=cerca)
             if v is None or v.stato == "consegnato":
                 if not g.utente.interno:
                     abort(403, "Questo telaio non è tra i veicoli in carico.")
                 return redirect(url_for("main.nuova_auto", vin=vin))
             tag = v.tag or adesivi_digitali.assegna(v, g.utente)
             db.session.commit()
+            inquadrato.lettura(tag, "telaio")
             return redirect(url_for("main.tap", codice=tag.codice))
         else:
             errore = "Telaio non valido: servono 17 caratteri (lettere I, O e Q non ammesse)."
-    return render_template("riconosci.html", errore=errore)
+    return render_template("riconosci.html", errore=errore, solo_qr=solo_qr, cerca=cerca)
 
 
 @bp.route("/demo/tocco")
@@ -2086,6 +2108,7 @@ def sposta(veicolo_id):
     if not (servizi.puo_emettere(v, g.utente) or servizi.puo_emettere_ultimo_ddt(v, g.utente)):
         flash("Quest'auto ora non si può spostare da qui.", "errore")
         return redirect(url_for("main.veicolo", veicolo_id=v.id))
+    inquadrato.richiedi(v)
     if servizi.profilo_guida_mancante(g.utente):
         return redirect(url_for("main.profilo_guida", poi=url_for("main.sposta", veicolo_id=v.id)))
     if request.method == "POST":
@@ -2115,6 +2138,7 @@ def sposta(veicolo_id):
             flash(str(e), "errore")
             return _torna(url_for("main.sposta", veicolo_id=v.id))
         db.session.commit()
+        inquadrato.usato(v)
         _offri_annulla(v.id)
         m = documento.movimento
         flash(f"DDT n. {documento.sigla} emesso verso {m.a_sede.nome}. Buon viaggio."
@@ -2261,6 +2285,7 @@ def abbina(codice):
         servizi.registra_evento(veicolo, "abbinamento", g.utente, *_coord())
         db.session.commit()
         marchi.assicura(veicolo.marca)  # marca nuova: il logo si scarica da solo
+        inquadrato.segna(veicolo)  # l'adesivo è stato appena inquadrato
         flash("Auto in stock, abbinata all'adesivo.", "ok")
         return redirect(url_for("main.tocco_scelta", veicolo_id=veicolo.id))
 
@@ -2768,6 +2793,7 @@ def _metti_etichetta(tag, v):
         flash(str(e), "errore")
         return redirect(url_for("main.abbina", codice=tag.codice))
     session["ultimo_tocco"] = {"veicolo": v.id, "at": time.time()}
+    inquadrato.segna(v)  # l'etichetta è stata appena inquadrata
     if in_arrivo.atteso(v):
         flash("Il veicolo resta in arrivo: la tua posizione non è in una sede. Inquadralo di nuovo quando è in piazzale.", "errore")
     flash(f"Etichetta {tag.codice} abbinata a {v.descrizione} …{v.vin[-8:]}"
@@ -2974,6 +3000,8 @@ def predisponi(veicolo_id):
 def partenza(veicolo_id):
     v = _veicolo_visibile(veicolo_id)
     predisponi = request.form.get("azione") == "predisponi"
+    if not predisponi or not g.utente.interno:  # l'ufficio predispone da ovunque: l'adesivo lo inquadra chi ritira
+        inquadrato.richiedi(v)
     dati, errore = _dati_movimento(conducente_obbligatorio=not predisponi)
     if errore:
         flash(errore, "errore")
@@ -2989,6 +3017,7 @@ def partenza(veicolo_id):
         flash(str(e), "errore")
         return _torna(url_for("main.veicolo", veicolo_id=v.id))
     db.session.commit()
+    inquadrato.usato(v)
     if predisponi:
         flash(f"DDT n. {documento.sigla} predisposto: va ritirato entro le "
               f"{documento.movimento.ritiro_entro_at:%H:%M del %d/%m}.", "ok")
@@ -3293,6 +3322,8 @@ def ddt_multiplo():
             flash(errore, "errore")
         elif len(veicoli) != len(set(scelti)):
             flash("Alcune auto scelte non sono più disponibili in questa sede: ricontrolla l'elenco.", "errore")
+        elif senza := [v for v in veicoli if inquadrato.manca(v, inquadrato.VALIDITA_MULTIPLO_S)]:
+            flash("Inquadra prima l'adesivo di: " + ", ".join(f"{v.descrizione} …{v.vin[-8:]}" for v in senza) + ".", "errore")
         else:
             try:
                 documento = servizi.crea_ddt_multiplo(
@@ -3300,6 +3331,7 @@ def ddt_multiplo():
                     **dict(zip(("lat", "lon"), _coord())))
                 db.session.commit()
                 session.pop("multiplo", None)
+                inquadrato.usato(*veicoli)
                 flash(f"DDT multiplo n. {documento.sigla} emesso per {len(veicoli)} auto. Buon viaggio.", "ok")
                 return _torna_al_ddt(documento)
             except Vietato as e:
@@ -3353,6 +3385,8 @@ def api_ddt_multiplo():
         if tag.veicolo is not None and _tocco_aggiorna_posizione(tag.veicolo):
             servizi.registra_evento(tag.veicolo, "tocco", g.utente, lat, lon, precisione=acc)
             db.session.commit()
+        if tag.veicolo is not None:
+            inquadrato.conferma(tag, tag.veicolo)
         categoria, messaggio = _aggiungi_a_multiplo(tag.veicolo)
         flash(messaggio, categoria)
         return {"ok": categoria == "ok", "messaggio": messaggio}
@@ -3440,6 +3474,7 @@ def _azione_ddt(ddt_id, funzione, messaggio):
 @login_richiesto
 def ddt_presa_in_carico(ddt_id):
     def presa(d):
+        inquadrato.richiedi(d.movimento.veicolo)
         lat, lon = _coord()
         if lat is None and current_app.config["DEMO"]:  # demo senza GPS: come se fosse sul posto
             da = d.movimento.da_sede
@@ -3451,6 +3486,7 @@ def ddt_presa_in_carico(ddt_id):
     risposta = _azione_ddt(ddt_id, presa, "Presa in carico confermata. Buon viaggio.")
     m = db.session.get(Ddt, ddt_id).movimento
     if m.stato == "aperto":
+        inquadrato.usato(m.veicolo)
         _offri_annulla(m.veicolo_id)
     return risposta
 
@@ -3472,6 +3508,8 @@ def ddt_arrivo(ddt_id):
     def arriva(d):
         # DDT multiplo: le auto viaggiano insieme e arrivano insieme
         in_viaggio = [m for m in d.movimenti or [d.movimento] if m.stato == "aperto"] or [d.movimento]
+        if inquadrato.manca_all_arrivo(d):
+            raise inquadrato.ServeAdesivo(d.movimento.veicolo_id)
         posizione = _coord()
         if current_app.config["DEMO"] and posizione[0] is None:  # demo senza GPS: come se fosse sul posto
             dest = d.movimento.a_sede

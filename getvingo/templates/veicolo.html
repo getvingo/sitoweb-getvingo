@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macro.html" import firma_dal_vivo, i, durata, badge_veicolo, csrf_input, gps, campi_movimento, firma_pad, giorni, riepilogo_lavorazione, tappe_preparazione, annulla, targa, posizione_info, indietro, altre_azioni, scegli_slot, scelta_orario_prep %}
+{% from "_macro.html" import firma_dal_vivo, i, durata, badge_veicolo, csrf_input, gps, campi_movimento, firma_pad, giorni, riepilogo_lavorazione, tappe_preparazione, annulla, targa, posizione_info, indietro, altre_azioni, scegli_slot, scelta_orario_prep, chiedi_adesivo %}
 {% from "_danno.html" import scheda_danno %}
 {% from "_auto.html" import carta_auto, info_auto, azione_auto, ddt_mini, in_viaggio_da, avanzamento_prep, avanzamento_lavoro, sollecito_lavoro, cambia_stima, rientro_lavoro, storico_solleciti %}
 {% block head %}<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">{% endblock %}
@@ -233,7 +233,8 @@
   </details>
   {% endif %}
 
-  {% if puo_ultimo_ddt %}
+  {% if puo_ultimo_ddt and serve_adesivo(v) %}{{ chiedi_adesivo(v, "Per l'ultimo DDT inquadra l'adesivo") }}
+  {% elif puo_ultimo_ddt %}
   <form method="post" action="{{ url_for('main.partenza', veicolo_id=v.id) }}" data-una-volta style="margin-top:var(--sp-4)">
     {{ csrf_input() }}{{ gps() }}
     <input type="hidden" name="a_sede_id" value="{{ v.consegna_sede_id }}">

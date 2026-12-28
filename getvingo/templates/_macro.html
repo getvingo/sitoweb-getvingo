@@ -471,7 +471,7 @@
 <a class="tocca-adesivo" href="{{ url_for('main.riconosci') }}" data-gps-presto>
   <span class="onde-nfc" aria-hidden="true"><i></i><i></i><i></i>{{ i('foto') }}</span>
   <b>Inquadra il veicolo</b>
-  <small>L'adesivo Getvingo o l'etichetta del telaio: ti mostro cosa c'è da fare</small>
+  <small>{{ "Il QR sulla porta: poi scegli cosa fare" if adesivo_prima() else "L'adesivo Getvingo o l'etichetta del telaio: ti mostro cosa c'è da fare" }}</small>
 </a>
 {% endmacro %}
 
@@ -657,4 +657,13 @@
   {% for chiave, testo in REGOLE_PASSWORD %}<li data-regola="{{ chiave }}"><svg class="icona s" aria-hidden="true"><use href="#i-check"/></svg>{{ testo }}</li>{% endfor %}
   <li data-regola="personale" class="ok"><svg class="icona s" aria-hidden="true"><use href="#i-check"/></svg>Senza il tuo nome o la tua email</li>
 </ul>
+{% endmacro %}
+
+{# 28/12/2026, richiesta di Enrico : al posto delle azioni sul veicolo finché non si è inquadrato l'adesivo (inquadrato.py) #}
+{% macro chiedi_adesivo(v, titolo="Inquadra l'adesivo per procedere") %}
+<section class="chiedi-adesivo">
+  <h2 class="sezione-t">{{ titolo }}</h2>
+  <p class="istruzione">{% if v.codice_adesivo %}Il QR è sul montante della porta lato guida. Se non si legge, scrivi il codice.{% else %}Questo veicolo non ha ancora l'etichetta: attaccane una, inquadrala e fotografa il telaio.{% endif %}</p>
+  <a class="btn primario pieno" href="{{ url_for('abbinamento.inquadra', veicolo_id=v.id) }}">{{ i('qr') }} Inquadra l'adesivo</a>
+</section>
 {% endmacro %}

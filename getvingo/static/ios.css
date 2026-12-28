@@ -3536,3 +3536,11 @@ main.pannello-app :is(.metodo, .documento, .cal-giorno, .analisi-eroe) { box-sha
 /* la firma è una finestra sopra a tutto: senza i margini e il bordo di serie delle finestre */
 dialog.foglio-firma { margin: 0; padding: 0; border: 0; max-width: none; max-height: none; color: var(--ios-testo); }
 dialog.foglio-firma:not([hidden]) { display: flex; }
+
+/* 28/12/2026, segnalazione di Enrico: scheda del veicolo sotto la mappa del telefono (cerca.html), non più tagliata dentro */
+.mappa-scheda { position: relative; margin-top: var(--sp-3); scroll-margin-bottom: 112px; border-radius: var(--ios-r-carta); background: var(--ios-superficie); }
+.mappa-scheda-chiudi { position: absolute; top: var(--sp-1); right: var(--sp-1); width: 44px; height: 44px; border: 0; background: none; color: var(--ios-testo-2); font-size: var(--ios-t-sotto); }
+.mappa-auto-dati dd.mono, .mappa-auto-dati dd:not([class]) { overflow-wrap: normal; }
+.mappa-auto-dati dd.mono { white-space: nowrap; }
+.chiedi-adesivo { display: grid; gap: var(--sp-3); margin-top: var(--sp-4); }
+.chiedi-adesivo > * { margin: 0; }

@@ -4,18 +4,20 @@
 {# 21/12/2026: si inquadra l'adesivo stampato (QR) o la targhetta del telaio
    (vin.js, eventi "vin-fase"); in alternativa si scrive il codice dell'adesivo o il telaio. Il veicolo trovato prosegue da /t/<codice>: posizione, poi cosa fare. #}
 {% block contenuto %}
-{{ indietro(url_for('main.home'), 'Home') }}
-<div class="titolo-pagina"><div><h1>Riconosci il veicolo</h1>
-  <p class="descrizione-pagina">Inquadra l'adesivo Getvingo o l'etichetta del telaio: ti mostro cosa c'è da fare.</p></div></div>
+{{ indietro(url_for('main.cerca'), 'Cerca') if cerca else indietro(url_for('main.home'), 'Home') }}
+<div class="titolo-pagina"><div><h1>{{ 'Cerca con una foto' if cerca else ("Inquadra l'adesivo" if solo_qr else 'Riconosci il veicolo') }}</h1>
+  <p class="descrizione-pagina">{% if cerca %}Fotografa il telaio{{ ' o la targa' if beta() and ia_disponibile() }}: apro la scheda del veicolo.{% elif solo_qr %}Inquadra il QR: ti mostro cosa c'è da fare. Se l'etichetta è nuova ti chiedo la foto del telaio.{% else %}Inquadra l'adesivo Getvingo o l'etichetta del telaio: ti mostro cosa c'è da fare.{% endif %}</p></div></div>
 
 {% if errore %}<p class="avviso errore">{{ i('attenzione') }}<span>{{ errore }}</span></p>{% endif %}
 
 <div class="ric">
   <label class="na-mirino" data-ric-mirino>
     <span class="na-riga-scan" aria-hidden="true"></span>
-    <span class="na-mirino-t"><span class="na-tondo">{{ i('foto') }}</span><b>Inquadra l'adesivo{{ ', il telaio o la targa' if beta() and ia_disponibile() else ' o il telaio' }}</b>
-      <small>L'adesivo si legge prima. Se non si vede bene, inquadra l'etichetta del VIN.</small></span>
-    <input type="file" id="foto-vin" accept="image/*" capture="environment" hidden{% if ia_disponibile() %} data-ia="1"{% endif %}>
+    <span class="na-mirino-t"><span class="na-tondo">{{ i('qr' if solo_qr and not cerca else 'foto') }}</span>{% if cerca %}<b>Fotografa il telaio{{ ' o la targa' if beta() and ia_disponibile() }}</b>
+      <small>Avvicinati e fai ombra se ci sono riflessi</small>{% elif solo_qr %}<b>Inquadra il QR</b>
+      <small>È sul montante della porta lato guida</small>{% else %}<b>Inquadra l'adesivo o il telaio</b>
+      <small>L'adesivo si legge prima. Se non si vede bene, inquadra l'etichetta del VIN.</small>{% endif %}</span>
+    <input type="file" id="foto-vin" accept="image/*" capture="environment" hidden{% if solo_qr and not cerca %} data-solo-adesivo="1"{% elif ia_disponibile() %} data-ia="1"{% endif %}>
   </label>
   <p class="ric-stato" data-ric-stato aria-live="polite" hidden></p>
 
@@ -23,11 +25,13 @@
     {{ csrf_input() }}
     <fieldset class="gruppo-campi">
       <legend>Oppure scrivilo</legend>
-      <div class="campi-2">
-        <label class="campo"><span>Codice dell'adesivo</span>
-          <input name="codice" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Es. CDEMO-0042-K7Q4M2"></label>
-        <label class="campo"><span>Oppure il telaio (VIN)</span>
-          <input name="vin" id="vin" maxlength="17" autocomplete="off" autocapitalize="characters" spellcheck="false" class="na-vin-input" placeholder="17 caratteri"></label>
+      {% if cerca %}<input type="hidden" name="modo" value="cerca"><input type="hidden" name="codice">{% endif %}
+      <div class="{{ 'campi-1' if solo_qr else 'campi-2' }}">
+        {% if not cerca %}<label class="campo"><span>Codice dell'adesivo</span>
+          <input name="codice" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Es. CDEMO-0042-K7Q4M2"></label>{% endif %}
+        {% if solo_qr and not cerca %}<input type="hidden" id="vin">{% else %}
+        <label class="campo"><span>{{ 'Telaio (VIN)' if cerca else 'Oppure il telaio (VIN)' }}</span>
+          <input name="vin" id="vin" maxlength="17" autocomplete="off" autocapitalize="characters" spellcheck="false" class="na-vin-input" placeholder="17 caratteri"></label>{% endif %}
       </div>
     </fieldset>
     <div class="modulo-piede"><button class="btn primario">Cerca il veicolo</button></div>
@@ -45,8 +49,8 @@
       if (d.fase === 'foto') scrivi('Sto leggendo…');
       if (d.fase === 'caratteri') scrivi('Leggo i caratteri del telaio…');
       if (d.fase === 'adesivo') { scrivi('Adesivo letto'); if (navigator.vibrate) navigator.vibrate(60); location.href = d.link; }
-      if (d.fase === 'letto') { scrivi('Telaio letto: ' + d.vin); form.codice.value = ''; form.vin.value = d.vin; form.submit(); }
-      if (d.fase === 'errore') scrivi((d.nota ? d.nota + ' ' : '') + 'Non riesco a leggerlo: riprova più vicino e senza riflessi, oppure scrivilo qui sotto.');
+      if (d.fase === 'letto') { scrivi('Telaio letto: ' + d.vin); if (form.codice) form.codice.value = ''; form.vin.value = d.vin; form.submit(); }
+      if (d.fase === 'errore') scrivi((d.nota ? d.nota + ' ' : '') + {{ "'Non vedo il QR: riprova più vicino e senza riflessi, oppure scrivi il codice qui sotto.'"|safe if solo_qr and not cerca else "'Non riesco a leggerlo: riprova più vicino e senza riflessi, oppure scrivilo qui sotto.'"|safe }});
     });
   })();
 </script>

@@ -171,6 +171,8 @@
       <p class="lavoro-esito">{{ i('check', 's') }} <span><b>Lavori conclusi {{ m.lavorazione_completata_at|da_quanto }}</b>{% if m.giorni_lavorazione is not none %} · {{ m.giorni_lavorazione }} {{ 'giorno' if m.giorni_lavorazione == 1 else 'giorni' }} di lavoro{% endif %}{% if m.lavorazione_note_fine %} · {{ m.lavorazione_note_fine }}{% endif %}</span></p>
       {% if rientro %}
       <a class="rientro-stato pronto" href="{{ url_for('main.ddt_dettaglio', ddt_id=rientro.ddt.id) }}">{{ i('ritiro', 's') }} <span><b>DDT di rientro {{ rientro.ddt.sigla }} pronto</b> · verso {{ rientro.a_sede.nome }}, {{ 'ritiro scaduto il' if rientro.scaduto else 'da ritirare entro' }} {{ rientro.ritiro_entro_at|data('%d/%m %H:%M') }}</span></a>
+      {% elif serve_adesivo(v) %}
+      <a class="btn pieno" href="{{ url_for('abbinamento.inquadra', veicolo_id=v.id) }}">{{ i('qr') }} Inquadra l'adesivo per il DDT di rientro</a>
       {% else %}
       <details class="completa-lavoro">
         <summary class="btn pieno">{{ i('doc') }} Prepara il DDT di rientro</summary>
@@ -192,6 +194,9 @@
       <div class="carta-lavoro-avanzamento">{{ avanzamento_lavoro(m) }}
         <div class="tenue piccolo">{% if m.ddt %}Arrivata il {{ m.arrivo_at|data('%d/%m') }} con DDT {{ m.ddt.sigla }}{% else %}Da voi dal {{ m.arrivo_at|data('%d/%m') }}{% endif %}{% if m.sollecito_aperto %} · <span class="testo-ritardo">la concessionaria chiede notizie</span>{% endif %}</div></div>
       {{ cambia_stima(m, qui) }}
+      {% if serve_adesivo(v) %}
+      <a class="btn primario pieno" href="{{ url_for('abbinamento.inquadra', veicolo_id=v.id) }}">{{ i('qr') }} Lavori finiti? Inquadra l'adesivo</a>
+      {% else %}
       <details class="completa-lavoro">
         <summary class="btn primario pieno">{{ i('check') }} Conferma la conclusione dei lavori</summary>
         <form method="post" action="{{ url_for('main.lavorazione_completata', mov_id=m.id) }}" class="scheda" data-una-volta data-gps-obbligatorio>
@@ -212,6 +217,7 @@
           <p class="tenue piccolo" style="margin:var(--sp-2) 0 0">Si conferma vicino all'auto: il telefono controlla la posizione (entro 200 m da {{ sede.nome }}) e la aggiorna.</p>
         </form>
       </details>
+      {% endif %}
     {% endif %}
   </article>
 {% endfor %}

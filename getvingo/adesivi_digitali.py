@@ -81,7 +81,7 @@ def separa(testo):
     t = (testo or "").upper()
     t = re.split(r"/[QB]/", t)[-1]  # QR dell'etichetta (/q/) o della bindella delle chiavi (/b/)
     t = re.sub(r"[^A-Z0-9]", "", t)
-    m = re.fullmatch(r"([A-Z]{2,5})(\d{4,})([A-Z0-9]{%d})" % LUNGHEZZA, t)
+    m = re.fullmatch(r"([A-Z]{2,5})(\d{4,}|P\d{3,})([A-Z0-9]{%d})" % LUNGHEZZA, t)
     if not m:
         return None, None
     return f"{m[1]}-{m[2]}", m[3]

@@ -38,9 +38,9 @@
     <button type="submit" class="metodo" formaction="{{ url_for('main.ddt_multiplo_raccolta') }}" formnovalidate data-senza-firma name="azione" value="avvia">
       <span class="tondo">{{ i('qr') }}</span><b>Inquadra gli adesivi</b><span>Giri tra le auto e riconosci ognuna</span>
     </button>
-    <button type="button" class="metodo" id="metodo-telaio" aria-expanded="false">
+    {% if not adesivo_prima() %}<button type="button" class="metodo" id="metodo-telaio" aria-expanded="false">
       <span class="tondo">{{ i('cerca') }}</span><b>Cerca per telaio</b><span>Scrivi le ultime cifre del telaio</span>
-    </button>
+    </button>{% endif %}
   </div>
   {% endif %}
 
@@ -58,7 +58,7 @@
     </div>
     {% endfor %}
   </div>
-  {% if raccolta %}<button type="button" class="btn-link piccolo" id="metodo-telaio" style="margin-top:var(--sp-2)">{{ i('cerca', 's') }} Cerca invece per telaio</button>{% endif %}
+  {% if raccolta and not adesivo_prima() %}<button type="button" class="btn-link piccolo" id="metodo-telaio" style="margin-top:var(--sp-2)">{{ i('cerca', 's') }} Cerca invece per telaio</button>{% endif %}
   <p class="tenue piccolo" id="poche-auto" hidden></p>
 
   <h2>3 · Trasporto</h2>
@@ -153,7 +153,7 @@
     }
     var bottoneTelaio = document.getElementById('metodo-telaio');
     if (bottoneTelaio) bottoneTelaio.addEventListener('click', apriRicerca);
-    try { if (!RACCOLTA && sessionStorage.getItem('dovin-multiplo-telaio')) pannello.hidden = false; } catch (e) {}
+    try { if (bottoneTelaio && !RACCOLTA && sessionStorage.getItem('dovin-multiplo-telaio')) pannello.hidden = false; } catch (e) {}
 
     campo.addEventListener('input', filtra);
     caselle.forEach(function (c) {

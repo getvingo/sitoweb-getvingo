@@ -1,5 +1,6 @@
 """Test dei flussi Getvingo: abbinamento, DDT, firme, fornitori, preparazione, annullamento."""
 import io
+import os
 import tempfile
 import time
 import unittest
@@ -62,6 +63,8 @@ class Base(unittest.TestCase):
                                "CSRF_ATTIVO": False, "SECRET_KEY": "test", "FOTO_DIR": tempfile.mkdtemp(),
                                "ARCHIVIO_DIR": tempfile.mkdtemp()})
         self.app.test_client_class = ClientConFirma
+        # prima l'adesivo, poi le azioni (28/12/2026): si prova acceso in test_ddt_con_adesivo
+        self.app.config["ADESIVO_OBBLIGATORIO"] = os.environ.get("PROVA_ADESIVO") == "1"
         usa_org_1(self.app)
         auth._falliti.clear()
         with self.app.app_context():

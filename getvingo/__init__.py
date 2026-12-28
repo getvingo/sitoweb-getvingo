@@ -155,6 +155,8 @@ def create_app(config=None):
     app.register_blueprint(in_arrivo.bp)
     from . import abbinamento
     app.register_blueprint(abbinamento.bp)
+    from . import inquadrato
+    inquadrato.init_app(app)  # prima l'adesivo, poi le azioni
     app.jinja_env.globals["atteso_in_arrivo"] = in_arrivo.atteso
     app.register_blueprint(admin.bp)
 
