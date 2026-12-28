@@ -46,6 +46,7 @@
     function scrivi(t) { stato.hidden = false; stato.textContent = t; }
     document.addEventListener('vin-fase', function (e) {
       var d = e.detail;
+      if (d.fase === 'vivo') stato.hidden = true;
       if (d.fase === 'foto') scrivi('Sto leggendo…');
       if (d.fase === 'caratteri') scrivi('Leggo i caratteri del telaio…');
       if (d.fase === 'adesivo') { scrivi('Adesivo letto'); if (navigator.vibrate) navigator.vibrate(60); location.href = d.link; }

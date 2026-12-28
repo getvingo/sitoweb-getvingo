@@ -2,8 +2,8 @@
 {% from "_macro.html" import i, csrf_input, indietro %}
 {% from "_auto.html" import auto_breve %}
 {% block titolo %}Inquadra l'adesivo · Getvingo{% endblock %}
-{# 28/12/2026, richiesta di Enrico: ogni azione sul posto parte dall'adesivo di questo veicolo (inquadrato.py). La foto cerca solo
-   il QR (vin.js, data-solo-adesivo); se non si legge si scrive il codice. Etichetta libera: foto del telaio e abbinamento. #}
+{# 28/12/2026, richiesta di Enrico: ogni azione sul posto parte dall'adesivo di questo veicolo (inquadrato.py). Il QR si
+   legge dal vivo o da una foto (vin.js, data-solo-adesivo); se non si legge si scrive il codice. Etichetta libera: foto del telaio e abbinamento. #}
 {% block contenuto %}
 <div class="tocco">
 {{ indietro(url_for('main.veicolo', veicolo_id=v.id), v.descrizione) }}
@@ -36,6 +36,7 @@
     function scrivi(t) { stato.hidden = false; stato.textContent = t; }
     document.addEventListener('vin-fase', function (e) {
       var d = e.detail;
+      if (d.fase === 'vivo') stato.hidden = true;
       if (d.fase === 'foto') scrivi('Sto leggendo…');
       if (d.fase === 'adesivo') { scrivi('Adesivo letto'); if (navigator.vibrate) navigator.vibrate(60); form.codice.value = d.link; form.submit(); }
       if (d.fase === 'errore') scrivi(d.nota || 'Non vedo il QR: riprova tenendolo tutto nella foto e senza riflessi, oppure scrivi il codice qui sotto.');

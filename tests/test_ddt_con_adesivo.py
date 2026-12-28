@@ -255,6 +255,15 @@ class TestLettoreQr(ConBeta):
         self.assertEqual(self.c.get("/static/jsqr.js").status_code, 200)
         self.assertIn("vin.js", self.c.get("/riconosci").get_data(as_text=True))
 
+    def test_qr_dal_vivo_solo_dove_serve_l_adesivo(self):
+        """28/12/2026: il QR si legge dal vivo; dove si fotografa il telaio resta la foto."""
+        self.app.config["ADESIVO_OBBLIGATORIO"] = True
+        self.assertIn("getUserMedia", self.c.get("/static/vin.js").get_data(as_text=True))
+        pagina = self.c.get("/riconosci")
+        self.assertIn('data-solo-adesivo="1"', pagina.get_data(as_text=True))
+        self.assertIn("camera=(self)", pagina.headers["Permissions-Policy"])
+        self.assertNotIn('data-solo-adesivo="1"', self.c.get("/riconosci?modo=cerca").get_data(as_text=True))
+
 
 class TestSchedaSullaMappa(ConBeta):
     def test_scheda_sotto_la_mappa(self):

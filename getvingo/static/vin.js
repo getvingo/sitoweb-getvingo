@@ -262,6 +262,87 @@
       input.value = '';  // la stessa foto si può riscegliere
     }
   });
+  // 28/12/2026, richiesta di Enrico: il QR si legge dal vivo, come nell'app Fotocamera, senza scattare. Solo dove serve
+  // l'adesivo (data-solo-adesivo). Se il video non parte o il permesso è negato, il riquadro torna a fare la foto.
+  function qrDalVivo() {
+    var mirino = input && input.dataset.soloAdesivo && input.closest('.na-mirino');
+    if (!mirino || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+    var aperto = null, spento = false;
+    function chiudi() {
+      if (!aperto) return;
+      var a = aperto; aperto = null;
+      clearTimeout(a.giro);
+      if (a.flusso) a.flusso.getTracks().forEach(function (t) { t.stop(); });
+      a.box.remove(); mirino.hidden = false;
+    }
+    async function leggi(a, det, tela, ctx, giro) {
+      var v = a.video;
+      if (aperto !== a) return;
+      if (v.readyState >= 2 && v.videoWidth) {
+        var testi = [];
+        try {
+          if (det) testi = (await det.detect(v)).map(function (c) { return c.rawValue; });
+          else if (window.jsQR) {
+            // un giro su tutta l'inquadratura, uno sul centro: così si legge sia da vicino sia da lontano
+            var parte = giro % 2 ? .55 : 1, w = v.videoWidth * parte, h = v.videoHeight * parte, s = Math.min(1, 800 / Math.max(w, h));
+            tela.width = Math.round(w * s); tela.height = Math.round(h * s);
+            ctx.drawImage(v, (v.videoWidth - w) / 2, (v.videoHeight - h) / 2, w, h, 0, 0, tela.width, tela.height);
+            var r = window.jsQR(ctx.getImageData(0, 0, tela.width, tela.height).data, tela.width, tela.height);
+            if (r) testi = [r.data];
+          }
+        } catch (e) { if (det) { det = null; await carica('jsQR'); } }
+        if (aperto !== a) return;  // chiuso mentre leggeva
+        delleChiavi = false;
+        for (var k = 0; k < testi.length; k++) if (adesivo(testi[k])) return chiudi();
+        if (delleChiavi) a.dice("Questo è il QR delle chiavi: inquadra quello dell'etichetta sul veicolo.");
+        else if (testi.length) a.dice("Questo QR non è un'etichetta Getvingo.");
+      }
+      var passati = Date.now() - a.inizio;
+      if (passati > 90000) { chiudi(); return fase('errore'); }  // non lascia la fotocamera accesa da sola
+      if (passati > 12000 && !a.detto) a.dice('Non lo legge? Avvicinati piano ed evita i riflessi, oppure scrivi il codice qui sotto.');
+      a.giro = setTimeout(function () { leggi(a, det, tela, ctx, giro + 1); }, 120);
+    }
+    async function apri() {
+      var box = document.createElement('div'); box.className = 'qr-vivo';
+      box.innerHTML = '<div class="qr-vivo-quadro"><video playsinline muted autoplay aria-label="Fotocamera"></video><span class="qr-vivo-angoli" aria-hidden="true"></span></div>' +
+        '<p class="qr-vivo-testo" aria-live="polite">Apro la fotocamera…</p>' +
+        '<div class="qr-vivo-azioni"><button type="button" class="btn" data-chiudi>Chiudi</button><button type="button" class="btn" data-scatta>Fai una foto</button></div>';
+      var a = aperto = { box: box, video: box.querySelector('video'), inizio: Date.now(), detto: false,
+        dice: function (t) { a.detto = true; var p = box.querySelector('p'); if (p.textContent !== t) p.textContent = t; } };
+      a.video.muted = true;
+      box.querySelector('[data-chiudi]').onclick = chiudi;
+      box.querySelector('[data-scatta]').onclick = function () { chiudi(); input.click(); };
+      mirino.hidden = true; mirino.after(box);
+      fase('vivo');
+      try {
+        var flusso = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+        if (aperto !== a) return flusso.getTracks().forEach(function (t) { t.stop(); });  // chiuso mentre si apriva
+        a.flusso = flusso; a.video.srcObject = flusso;
+        await a.video.play();
+        var det = null;
+        if ('BarcodeDetector' in window) try { if ((await BarcodeDetector.getSupportedFormats()).indexOf('qr_code') >= 0) det = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { det = null; }
+        if (!det) { await carica('jsQR'); if (!window.jsQR) throw new Error('lettore'); }
+      } catch (e) {
+        if (aperto !== a) return;
+        chiudi(); spento = true;
+        return fase('errore', { nota: e && e.name === 'NotAllowedError' ? 'La fotocamera non ha il permesso. Tocca di nuovo il riquadro per fare una foto al QR, oppure scrivi il codice qui sotto.'
+          : 'Il video non parte. Tocca di nuovo il riquadro per fare una foto al QR, oppure scrivi il codice qui sotto.' });
+      }
+      if (aperto !== a) return;
+      a.inizio = Date.now();
+      box.querySelector('p').textContent = 'Punta il QR: lo leggo da solo.';
+      var tela = document.createElement('canvas');
+      leggi(a, det, tela, tela.getContext('2d', { willReadFrequently: true }), 0);
+    }
+    mirino.addEventListener('click', function (e) {
+      if (e.target === input || spento) return;  // la foto resta com'era
+      e.preventDefault();
+      if (!aperto) apri();
+    });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) chiudi(); });
+    window.addEventListener('pagehide', chiudi);
+  }
+  qrDalVivo();
   campo.addEventListener('input', function () {
     var pulito = normalizza(campo.value).replace(/[^A-Z0-9]/g, '').slice(0, 17);
     if (pulito !== campo.value) { var fine = campo.selectionEnd === campo.value.length; campo.value = pulito;

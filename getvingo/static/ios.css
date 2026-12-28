@@ -3544,3 +3544,10 @@ dialog.foglio-firma:not([hidden]) { display: flex; }
 .mappa-auto-dati dd.mono { white-space: nowrap; }
 .chiedi-adesivo { display: grid; gap: var(--sp-3); margin-top: var(--sp-4); }
 .chiedi-adesivo > * { margin: 0; }
+/* 28/12/2026: QR letto dal vivo (vin.js, qrDalVivo) */
+.qr-vivo { display: grid; gap: var(--sp-3); }
+.qr-vivo-quadro { position: relative; aspect-ratio: 1; max-height: 60vh; width: 100%; overflow: hidden; border-radius: 16px; background: #000; }
+.qr-vivo-quadro video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.qr-vivo-angoli { position: absolute; inset: 16%; border: 3px solid var(--marchio-via); border-radius: 16px; pointer-events: none; }
+.qr-vivo-testo { margin: 0; font-weight: 600; text-align: center; }
+.qr-vivo-azioni { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
