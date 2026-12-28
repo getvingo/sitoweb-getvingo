@@ -10,6 +10,8 @@
   var LIBRERIE = { ZXing: 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js',
                    Tesseract: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js' };
   function fase(nome, dati) { document.dispatchEvent(new CustomEvent('vin-fase', { detail: Object.assign({ fase: nome }, dati || {}) })); }
+  // jsQR sta tra i file di Getvingo (static/jsqr.js), accanto a questo
+  LIBRERIE.jsQR = document.currentScript && document.currentScript.src ? document.currentScript.src.replace('vin.js', 'jsqr.js') : '/static/jsqr.js';
   function carica(nome) {
     if (window[nome]) return Promise.resolve();
     return new Promise(function (ok) {
@@ -105,7 +107,9 @@
 
   // 21/12/2026: QR dell'adesivo stampato Getvingo (…/q/SIGLA-0042-K7Q4M2): vale più del telaio
   var ADESIVO = 'adesivo';
+  var delleChiavi = false;  // letto il QR della bindella (/b/), che sullo stesso foglio sta accanto all'etichetta
   function adesivo(testo) {
+    if (/\/b\/[A-Za-z0-9-]{8,30}/.test(testo || '')) delleChiavi = true;
     var m = (testo || '').match(/\/q\/([A-Za-z0-9-]{8,30})/);
     if (!m) return false;
     fase('adesivo', { link: '/q/' + m[1] });
@@ -121,6 +125,24 @@
       if (v) return v.vin;
     }
     return null;
+  }
+  // 28/12/2026, segnalazione di Enrico: su iPhone (senza BarcodeDetector) il QR fotografato da vicino non si leggeva, perché
+  // ZXing prova una volta sola a piena grandezza. Qui si riprova a più grandezze, su tutta la foto e poi sul centro.
+  var PROVE_QR = [[1, 1000], [1, 600], [1, 1600], [.6, 900], [.6, 500], [1, 2400], [.35, 800], [1, 350]];
+  async function qrAdesivo(img) {
+    await carica('jsQR');
+    if (!window.jsQR) return false;
+    var c = document.createElement('canvas'), ctx = c.getContext('2d', { willReadFrequently: true });
+    for (var k = 0; k < PROVE_QR.length; k++) {
+      var w = img.naturalWidth * PROVE_QR[k][0], h = img.naturalHeight * PROVE_QR[k][0];
+      var scala = Math.min(1, PROVE_QR[k][1] / Math.max(w, h));
+      c.width = Math.round(w * scala); c.height = Math.round(h * scala);
+      ctx.drawImage(img, (img.naturalWidth - w) / 2, (img.naturalHeight - h) / 2, w, h, 0, 0, c.width, c.height);
+      var letto = window.jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+      if (letto && adesivo(letto.data)) return true;
+      await new Promise(function (ok) { setTimeout(ok); });  // la pagina resta viva tra un tentativo e l'altro
+    }
+    return false;
   }
   async function barcodeZxing(url) {
     if (!window.ZXing) return null;
@@ -209,6 +231,7 @@
     var file = input.files[0];
     if (!file) return;
     var url = URL.createObjectURL(file);
+    delleChiavi = false;
     fase('foto', { url: url });
     var img = new Image();
     img.src = url;
@@ -217,10 +240,11 @@
       var vin = await barcodeNativo(img);
       if (vin === ADESIVO) return;
       if (vin && !input.dataset.soloAdesivo) return trovato(vin, 'codice a barre');
+      if (await qrAdesivo(img)) return;
       await carica('ZXing');
       vin = await barcodeZxing(url);
       if (vin === ADESIVO) return;
-      if (input.dataset.soloAdesivo) return fase('errore');  // pagina Inquadra l'adesivo: il telaio qui non vale
+      if (input.dataset.soloAdesivo) return fase('errore', delleChiavi ? { nota: 'Questo è il QR delle chiavi: inquadra quello dell\'etichetta sul veicolo.' } : {});  // il telaio qui non vale
       if (vin) return trovato(vin, 'codice a barre');
       fase('caratteri');
       var ai = await assistente(img);

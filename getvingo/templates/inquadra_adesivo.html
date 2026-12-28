@@ -38,7 +38,7 @@
       var d = e.detail;
       if (d.fase === 'foto') scrivi('Sto leggendo…');
       if (d.fase === 'adesivo') { scrivi('Adesivo letto'); if (navigator.vibrate) navigator.vibrate(60); form.codice.value = d.link; form.submit(); }
-      if (d.fase === 'errore') scrivi('Non vedo il QR: riprova più vicino e senza riflessi, oppure scrivi il codice qui sotto.');
+      if (d.fase === 'errore') scrivi(d.nota || 'Non vedo il QR: riprova tenendolo tutto nella foto e senza riflessi, oppure scrivi il codice qui sotto.');
     });
   })();
 </script>

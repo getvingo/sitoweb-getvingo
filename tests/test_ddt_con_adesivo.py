@@ -246,6 +246,16 @@ class TestDdtConAdesivo(ConBeta):
         self.assertEqual(adesivi_digitali.separa("https://getvingo.com/q/ABCP-0012-K7Q4M2"), ("ABCP-0012", "K7Q4M2"))
 
 
+class TestLettoreQr(ConBeta):
+    def test_qr_letto_a_piu_grandezze_con_il_lettore_di_getvingo(self):
+        """28/12/2026: su iPhone le foto del QR da vicino non si leggevano (una sola prova, a piena grandezza)."""
+        vin = self.c.get("/static/vin.js").get_data(as_text=True)
+        self.assertIn("PROVE_QR", vin)
+        self.assertLess(vin.index("await qrAdesivo(img)"), vin.index("await carica('ZXing')"))
+        self.assertEqual(self.c.get("/static/jsqr.js").status_code, 200)
+        self.assertIn("vin.js", self.c.get("/riconosci").get_data(as_text=True))
+
+
 class TestSchedaSullaMappa(ConBeta):
     def test_scheda_sotto_la_mappa(self):
         with self.app.app_context():

@@ -50,7 +50,7 @@
       if (d.fase === 'caratteri') scrivi('Leggo i caratteri del telaio…');
       if (d.fase === 'adesivo') { scrivi('Adesivo letto'); if (navigator.vibrate) navigator.vibrate(60); location.href = d.link; }
       if (d.fase === 'letto') { scrivi('Telaio letto: ' + d.vin); if (form.codice) form.codice.value = ''; form.vin.value = d.vin; form.submit(); }
-      if (d.fase === 'errore') scrivi((d.nota ? d.nota + ' ' : '') + {{ "'Non vedo il QR: riprova più vicino e senza riflessi, oppure scrivi il codice qui sotto.'"|safe if solo_qr and not cerca else "'Non riesco a leggerlo: riprova più vicino e senza riflessi, oppure scrivilo qui sotto.'"|safe }});
+      if (d.fase === 'errore') scrivi({{ "d.nota || 'Non vedo il QR: riprova tenendolo tutto nella foto e senza riflessi, oppure scrivi il codice qui sotto.'"|safe if solo_qr and not cerca else "(d.nota ? d.nota + ' ' : '') + 'Non riesco a leggerlo: riprova più vicino e senza riflessi, oppure scrivilo qui sotto.'"|safe }});
     });
   })();
 </script>
