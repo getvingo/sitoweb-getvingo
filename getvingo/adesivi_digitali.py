@@ -266,14 +266,6 @@ def pdf(tags):
     for i, t in enumerate(tags):
         if i and i % PER_FOGLIO == 0:
             c.showPage()
-        if i % PER_FOGLIO == 0:
-            c.setFont("Helvetica", 6.5)
-            c.setFillColor(colori["grigio"])
-            c.drawString(12 * mm, 6 * mm, "Stampa al 100% (non adattare alla pagina). Ogni riga è un veicolo: a sinistra "
-                                     "l'etichetta, a destra la bindella delle chiavi da piegare a metà.")
-            c.drawString(12 * mm, altezza - 7 * mm, "Per il personale: pulisci e asciuga il montante della porta lato "
-                                               "guida, attacca l'etichetta senza coprire le targhette della casa, "
-                                               "poi inquadra il QR e il telaio.")
         y = altezza - my - ALTO * mm - (i % PER_FOGLIO) * (ALTO + SPAZIO) * mm
         v = t.veicolo
         _etichetta(c, t, v, mx, y, mm, colori)
@@ -337,8 +329,8 @@ def _sigla_numero(t):
 
 def _etichetta(c, t, v, x, y, mm, k):
     """L'etichetta del veicolo (60 × 60 mm, 26/12/2026: va sul montante della porta lato guida e ci resta anche dopo
-    la consegna). Sopra c'è solo ciò che vale per sempre e che può leggere il cliente: marchio, numero, QR, codice;
-    le istruzioni per il personale stanno sul bordo del foglio, fuori dal taglio."""
+    la consegna). Sopra c'è solo ciò che vale per sempre e che può leggere il cliente: marchio, numero, QR, codice.
+    Nessuna istruzione né frase, neanche sul bordo del foglio (28/12/2026, richiesta dell'utente)."""
     from . import marchio
     fascia, qr = 15 * mm, 32 * mm
     alto = ALTO * mm
@@ -371,14 +363,11 @@ def _etichetta(c, t, v, x, y, mm, k):
         c.setFillColor(k["grigio"])
         for n, riga in enumerate(("Inquadra il QR:", "dati del veicolo", "e assistenza.")):
             _testo(c, riga, cx, y + (21.5 - n * 3.2) * mm, cl, "Helvetica", 7)
-    # codice e avviso per chi trova l'adesivo sul veicolo
+    # codice in chiaro
     c.setFillColor(k["riquadro"])
-    c.roundRect(x + 3 * mm, y + 5.3 * mm, (LARGO - 6) * mm, 6.2 * mm, 1.5 * mm, stroke=0, fill=1)
+    c.roundRect(x + 3 * mm, y + 3.3 * mm, (LARGO - 6) * mm, 6.2 * mm, 1.5 * mm, stroke=0, fill=1)
     c.setFillColor(k["asfalto"])
-    _testo(c, codice_completo(t), x + 4 * mm, y + 7.3 * mm, (LARGO - 8) * mm, "Courier-Bold", 10.5, centro=True)
-    c.setFillColor(k["grigio"])
-    _testo(c, "Resta sul veicolo anche dopo la consegna", x + 3 * mm, y + 2.2 * mm, (LARGO - 6) * mm, "Helvetica", 6.5,
-           centro=True)
+    _testo(c, codice_completo(t), x + 4 * mm, y + 5.3 * mm, (LARGO - 8) * mm, "Courier-Bold", 10.5, centro=True)
     _taglio(c, x, y, LARGO * mm, ALTO * mm, k["filo"])
 
 

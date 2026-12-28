@@ -50,10 +50,11 @@ class TestAdesivoDopoLaConsegna(Base):
 
     def test_stampa_senza_istruzioni_per_il_personale(self):
         import inspect
-        testo = inspect.getsource(adesivi_digitali._etichetta)
-        for x in ("Attacca", "Inquadra con Getvingo", "Inquadra il telaio"):
+        testo = inspect.getsource(adesivi_digitali._etichetta) + inspect.getsource(adesivi_digitali.pdf)
+        # 28/12/2026, richiesta dell'utente: via anche le scritte sul bordo del foglio e "Resta sul veicolo…"
+        for x in ("Attacca", "Inquadra con Getvingo", "Inquadra il telaio", "Per il personale", "Resta sul veicolo",
+                  "Stampa al 100%", "Ogni riga è un veicolo"):
             self.assertNotIn(x, testo)
-        self.assertIn("anche dopo la consegna", testo)
 
     def _contatti(self, **campi):
         from werkzeug.datastructures import MultiDict
