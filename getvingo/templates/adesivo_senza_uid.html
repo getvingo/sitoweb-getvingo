@@ -17,7 +17,7 @@
 <div class="scheda pila">
   <p><b>Per sistemarlo va riscritto</b>, così funziona da ogni telefono, iPhone compresi:</p>
   <ol class="adesivi-passi">
-    <li>Da un <b>telefono Android con Chrome</b> apri Gestione → Adesivi NFC → <b>Scrivi adesivi</b> (o Il mio profilo → Scrivi adesivi NFC).</li>
+    <li>Da un <b>telefono Android con Chrome</b> apri la pagina <b>Scrivi adesivi</b> (la apre l'amministratore).</li>
     <li>Appoggia l'adesivo: Getvingo ci scrive il link con il suo numero di serie.</li>
   </ol>
   {% if g.utente and g.utente.ruolo == 'admin' and funzione('adesivi_telefono') %}<p><a class="btn" href="{{ url_for('admin.scrivi_adesivi') }}">{{ i('nfc', 's') }} Scrivi adesivi</a></p>{% endif %}
@@ -46,8 +46,8 @@
       lettore.onreadingerror = function () { testo.textContent = 'Adesivo non letto: riappoggialo fermo al centro.'; };
     }).catch(function (err) {
       testo.textContent = err && err.name === 'NotAllowedError'
-        ? 'Consenti a Getvingo di usare l’NFC (lucchetto accanto all’indirizzo → Autorizzazioni) e riprova.'
-        : 'Attiva l’NFC nelle impostazioni del telefono e riprova.';
+        ? 'Consenti a Getvingo di leggere gli adesivi (lucchetto accanto all’indirizzo → Autorizzazioni) e riprova.'
+        : 'Attiva la lettura degli adesivi nelle impostazioni del telefono e riprova.';
     });
   });
 })();

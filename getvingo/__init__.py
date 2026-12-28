@@ -153,6 +153,8 @@ def create_app(config=None):
     app.register_blueprint(auth.bp)
     app.register_blueprint(routes.bp)
     app.register_blueprint(in_arrivo.bp)
+    from . import abbinamento
+    app.register_blueprint(abbinamento.bp)
     app.jinja_env.globals["atteso_in_arrivo"] = in_arrivo.atteso
     app.register_blueprint(admin.bp)
 

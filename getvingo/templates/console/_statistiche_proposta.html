@@ -131,7 +131,7 @@
     {{ numero('Stock medio', M.stock_medio, 'lui: ' ~ L.stock) }}
     {{ numero('DDT al mese', M.ddt_medi, 'lui: ' ~ L.mov) }}
     {{ numero('DDT per veicolo', M.ddt_per_auto if M.ddt_per_auto is not none else '—', 'lui: ' ~ (L.mov_per_auto if L.mov_per_auto is not none else '—')) }}
-    {{ numero('Tocchi NFC al mese', M.tocchi_medi, 'ricerche evitate') }}
+    {{ numero('Riconoscimenti al mese', M.tocchi_medi, 'ricerche evitate') }}
   </div>
   {% else %}<p class="tenue">Ancora nessun dealer cliente di questa dimensione: il confronto comparirà con i primi.</p>{% endif %}
 </section>

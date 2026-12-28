@@ -1,9 +1,8 @@
 {% extends "base.html" %}
 {% from "_macro.html" import i, csrf_input, indietro %}
 {% block titolo %}Riconosci il veicolo · Getvingo{% endblock %}
-{# 21/12/2026, NFC digitale: al posto del tocco si inquadra l'adesivo stampato (QR) o la targhetta del telaio
-   (vin.js, eventi "vin-fase"); in alternativa si scrive il codice dell'adesivo o il telaio. Gli adesivi NFC già
-   attaccati si toccano come prima. Il veicolo trovato prosegue da /t/<codice>: posizione, poi cosa fare. #}
+{# 21/12/2026: si inquadra l'adesivo stampato (QR) o la targhetta del telaio
+   (vin.js, eventi "vin-fase"); in alternativa si scrive il codice dell'adesivo o il telaio. Il veicolo trovato prosegue da /t/<codice>: posizione, poi cosa fare. #}
 {% block contenuto %}
 {{ indietro(url_for('main.home'), 'Home') }}
 <div class="titolo-pagina"><div><h1>Riconosci il veicolo</h1>
@@ -14,7 +13,7 @@
 <div class="ric">
   <label class="na-mirino" data-ric-mirino>
     <span class="na-riga-scan" aria-hidden="true"></span>
-    <span class="na-mirino-t"><span class="na-tondo">{{ i('foto') }}</span><b>Inquadra l'adesivo o il telaio</b>
+    <span class="na-mirino-t"><span class="na-tondo">{{ i('foto') }}</span><b>Inquadra l'adesivo{{ ', il telaio o la targa' if beta() and ia_disponibile() else ' o il telaio' }}</b>
       <small>L'adesivo si legge prima. Se non si vede bene, inquadra l'etichetta del VIN.</small></span>
     <input type="file" id="foto-vin" accept="image/*" capture="environment" hidden{% if ia_disponibile() %} data-ia="1"{% endif %}>
   </label>
@@ -33,8 +32,6 @@
     </fieldset>
     <div class="modulo-piede"><button class="btn primario">Cerca il veicolo</button></div>
   </form>
-
-  <button type="button" class="btn ric-nfc" data-leggi-nfc>{{ i('nfc', 's') }} Ha un adesivo NFC? Toccalo</button>
 </div>
 {% endblock %}
 {% block script %}

@@ -36,7 +36,7 @@
     {{ dato('energia', 'Alimentazione', v.alimentazione) }}
     {# 24/12/2026, richiesta dell'utente: il mese di immatricolazione (12/2026), non più l'anno #}
     {{ dato('doc', 'Immatricolazione', v.immatricolata_il.strftime('%m/%Y') if v.immatricolata_il else '', vuoto='data da indicare' if v.targa else 'non immatricolato') }}
-    {{ dato('qr' if v.tag and v.tag.origine == 'digitale' else 'nfc', 'Adesivo', v.tag.codice if v.tag else '', ('digitale' if v.tag.origine == 'digitale' else 'NFC') if v.tag else '', vuoto='non abbinato') }}
+    {{ dato('qr', 'Adesivo', v.codice_adesivo, vuoto='da abbinare') }}
     {% if v.attesa and v.stato != 'consegnato' and not atteso_in_arrivo(v) %}{{ dato('piazzale', 'Stock', v.ATTESE[v.attesa], 'entra in stock alla prima posizione') }}{% endif %}
   </dl>
 </section>
@@ -90,7 +90,7 @@
   </li>
   {% endfor %}
 </ol>
-{% if m.arrivo_at %}<p class="tocchi-totale">{{ i('cronometro', 's') }} Viaggio durato {{ durata(m.arrivo_at - m.partenza_at) }}{% if righe|length > 2 %} · {{ righe|length - 2 }} {{ 'tocco' if righe|length == 3 else 'tocchi' }} durante il viaggio{% endif %}</p>{% endif %}
+{% if m.arrivo_at %}<p class="tocchi-totale">{{ i('cronometro', 's') }} Viaggio durato {{ durata(m.arrivo_at - m.partenza_at) }}{% if righe|length > 2 %} · {{ righe|length - 2 }} {{ 'riconoscimento' if righe|length == 3 else 'riconoscimenti' }} durante il viaggio{% endif %}</p>{% endif %}
 {% endif %}
 {% endmacro %}
 
@@ -126,7 +126,7 @@
     <div class="prep-ora">
       <small>{{ 'Preparazione completata' if prep.completata_at else 'In preparazione · attività ' ~ (fatti + 1) ~ ' di ' ~ totale }}</small>
       <b>{{ 'Pronta per la consegna' if prep.completata_at else prep.prossima_fase }}</b>
-      {% if fatto is not none and prep.fasi_fatte|length > fatto %}<span class="prep-appena">{{ i('check', 's') }} “{{ prep.fasi_fatte[fatto].nome }}” confermato col tocco</span>{% endif %}
+      {% if fatto is not none and prep.fasi_fatte|length > fatto %}<span class="prep-appena">{{ i('check', 's') }} “{{ prep.fasi_fatte[fatto].nome }}” confermato</span>{% endif %}
       {% if prep.pronta_entro_at and not prep.completata_at %}{% set rit = prep.pronta_entro_at|ritardo %}<span class="slot-calendario {{ 'in-ritardo' if rit }}">{{ i('orologio', 's') }} In calendario {{ prep.pronta_entro_at|slot }}{% if rit %} · in ritardo di {{ rit }}{% endif %}</span>{% endif %}
     </div>
   </div>

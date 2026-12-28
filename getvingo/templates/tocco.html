@@ -6,7 +6,7 @@
   <span class="tondo in_viaggio" id="tocco-icona">{{ i('pin') }}</span>
   {% if tag.veicolo %}<div class="sopratitolo">{{ tag.veicolo.descrizione }}{{ condizione(tag.veicolo) }}</div>{% endif %}
   <h1 id="tocco-titolo">Rilevo la posizione…</h1>
-  <p class="tenue" id="tocco-testo">Ogni tocco aggiorna dove si trova l'auto. Un attimo.</p>
+  <p class="tenue" id="tocco-testo">{{ 'Aggiorno dove si trova il veicolo' if tag.veicolo else 'Serve per sapere in quale piazzale sei' }}. Un attimo.</p>
 </div>
 <form method="post" id="form-tocco">
   {{ csrf_input() }}<input type="hidden" name="lat"><input type="hidden" name="lon"><input type="hidden" name="acc">

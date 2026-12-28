@@ -17,7 +17,7 @@ from . import funzioni, servizi
 from .models import Utente, adesso
 
 # Comprese per tutti gli account interni, in ogni pacchetto (non si spengono)
-SEMPRE_INTERNI = ["Veicoli in stock con la mappa", "Tocco dell'adesivo NFC", "Emettere e chiudere i DDT con le firme"]
+SEMPRE_INTERNI = ["Veicoli in stock con la mappa", "Inquadrare l'adesivo", "Emettere e chiudere i DDT con le firme"]
 # Funzioni che stanno in Gestione: solo l'amministratore
 SOLO_ADMIN = {"trasferimento", "import_gestionale", "catalogo", "adesivi_telefono", "strumenti_test"}
 # Il venditore non muove le auto e non gestisce lavorazioni, preparazioni e danni (23/11/2026)

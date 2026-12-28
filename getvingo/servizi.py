@@ -595,7 +595,7 @@ def nuovi_codici_adesivi(quanti, org_id=None, controlla_limite=True):
     if controlla_limite and org.limite_adesivi:
         usati = adesivi_usati(org)
         if usati + quanti > org.limite_adesivi:
-            raise Vietato(f"Avete già {usati} adesivi NFC su {org.limite_adesivi} previsti dal vostro piano Getvingo: "
+            raise Vietato(f"Avete già {usati} adesivi su {org.limite_adesivi} previsti dal vostro piano Getvingo: "
                           "per aggiungerne altri chiedete a Getvingo di aumentare il limite.")
     if not org.sigla:
         org.sigla = genera_sigla(org.nome)
@@ -1076,7 +1076,7 @@ def posizione_esatta(precisione):
 SERVE_POSIZIONE = ("Serve la posizione del telefono: consenti l'accesso alla posizione e riprova. "
                    "Ogni passo si conferma con la posizione.")
 
-NOMI_TOCCO = {"partenza": "Partenza", "tocco": "Tocco dell'adesivo", "arrivo": "Arrivo"}
+NOMI_TOCCO = {"partenza": "Partenza", "tocco": "Adesivo inquadrato", "arrivo": "Arrivo"}
 
 
 def tocchi_viaggio(mov):

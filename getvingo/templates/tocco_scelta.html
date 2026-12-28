@@ -110,7 +110,7 @@
   </div>
   {% set appena = prep.fasi_fatte[fatto].nome if fatto is not none and prep.fasi_fatte|length > fatto else none %}
   <h2>{% if prep.completata_at %}Pronta per la consegna ✓{% elif appena %}{{ appena }} {{ 'fatta' if appena == 'Preparazione' else 'fatto' }} ✓{% else %}{{ prep.prossima_fase }}{% endif %}</h2>
-  {% if appena %}<small class="tenue">“{{ appena }}” confermato col tocco</small>{% endif %}
+  {% if appena %}<small class="tenue">“{{ appena }}” confermato</small>{% endif %}
   <ol class="passi-breve">
     {% for f in prep.FASI %}<li class="{{ 'fatto' if loop.index0 < fatti else ('prossimo' if loop.index0 == fatti) }} {{ 'ora' if fatto == loop.index0 }}" title="{{ f }}">{{ {'Controllo rientro': 'Controllo', 'Preparazione': 'Preparaz.'}.get(f, f) }}</li>{% endfor %}
   </ol>
@@ -121,11 +121,11 @@
   <form method="post" action="{{ url_for('main.tocco_passo', veicolo_id=v.id) }}" data-una-volta class="tocco-fondo">
     {{ csrf_input() }}
     <button class="btn primario pieno btn-fatto">{{ i('check') }} {{ 'Segna come pronta' if prep.prossima_fase == 'Pronta' else prep.prossima_fase ~ (' fatta' if prep.prossima_fase == 'Preparazione' else ' fatto') }}</button>
-    <small class="suggerimento">Attività {{ fatti + 1 }} di {{ totale }} · vale questo tocco</small>
+    <small class="suggerimento">Attività {{ fatti + 1 }} di {{ totale }}</small>
   </form>
   {% else %}
   <p class="tenue piccolo prep-prossimo"><b>Inquadra l'adesivo per la prossima attività</b>: {{ prep.prossima_fase }}</p>
-  {% if config.DEMO and v.tag %}<a class="btn-link piccolo" href="{{ url_for('main.tap', codice=v.tag.codice) }}">Demo: simula il tocco dell'adesivo {{ v.tag.codice }}</a>{% endif %}
+  {% if config.DEMO and v.tag %}<a class="btn-link piccolo" href="{{ url_for('main.tap', codice=v.tag.codice) }}">Demo: inquadra di nuovo l'adesivo</a>{% endif %}
   {% endif %}
   {% endif %}
 </section>
@@ -157,6 +157,16 @@
   <small class="tenue">Manca: {{ profilo_mancante|join(', ') }}. Si fa una volta sola.</small>
   {% else %}
   {# 13/11/2026 notte: ordinate dalla più probabile (servizi.destinazioni_ordinate); 4 in vista, le altre con "Vedi tutte" #}
+  {% if beta() and g.utente.interno and ia_disponibile() and funzione('assistente_ia') %}
+  {# 28/12/2026, richiesta di Enrico: DDT più veloce dal telefono, l'assistente compila il foglio da una frase (ddt-voce.js) #}
+  <div class="ddt-voce" data-ddt-voce="{{ v.id }}">
+    <label class="campo"><span>Dillo a Getvingo</span>
+      <input type="text" maxlength="400" autocomplete="off" enterkeyhint="go" placeholder="Es. in carrozzeria Rossi per il paraurti"></label>
+    <button type="button" class="btn" data-voce-mic aria-label="Detta">{{ i('mic') }}</button>
+    <button type="button" class="btn" data-voce-vai>Compila</button>
+    <p class="tenue piccolo" data-voce-esito aria-live="polite" hidden></p>
+  </div>
+  {% endif %}
   <div class="scelte-destinazione">
     {% for s, motivo in proposte %}
     <button type="button" class="scelta-destinazione" data-destinazione="{{ s.id }}" data-nome="{{ s.nome }}" {{ 'data-in-piu hidden' if loop.index > 4 }}
@@ -248,4 +258,5 @@
     });
   })();
 </script>
+{% if beta() %}<script src="{{ url_for('static', filename='ddt-voce.js', v=versione_statici) }}"></script>{% endif %}
 {% endblock %}

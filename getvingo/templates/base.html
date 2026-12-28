@@ -344,7 +344,7 @@
 {% block corpo %}
 <main class="pannello-app">
   <div class="{% block larghezza %}colonna{% endblock %}">
-    {% if config.DEMO and g.utente and ep != 'main.demo_tocco' and not console %}<a class="demo-barra" href="{{ url_for('main.demo_tocco') }}">{{ i('nfc', 's') }} Demo · Simula tocco NFC</a>{% endif %}
+    {% if config.DEMO and g.utente and ep != 'main.demo_tocco' and not console %}<a class="demo-barra" href="{{ url_for('main.demo_tocco') }}">{{ i('qr', 's') }} Demo · Simula adesivo</a>{% endif %}
     {% if g.utente and not console %}{% set av = avvisi_cliente() %}
     {% if av.richiesta %}
     <form method="post" action="{{ url_for('admin.assistenza') }}" class="avviso info avviso-richiesta">{{ i('chiave') }}
@@ -384,7 +384,7 @@
       <a class="btn primario" href="{{ url_for('piattaforma.indice') }}">{{ i('home', 's') }} Panoramica</a>
       {% else %}
       <p>Dal telefono inquadra l'adesivo di un'auto oppure cercala.</p>
-      <a class="btn primario" href="{{ url_for('main.home') }}">{{ i('nfc', 's') }} Tocca un'auto</a>
+      <a class="btn primario" href="{{ url_for('main.home') }}">{{ i('qr', 's') }} Vai alla Home</a>
       {% if g.utente.interno %}<a class="btn" href="{{ url_for('main.cerca') }}">{{ i('cerca', 's') }} Cerca un'auto</a>{% endif %}
       {% endif %}
     </section>

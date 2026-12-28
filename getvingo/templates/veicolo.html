@@ -408,7 +408,7 @@
   <form method="post" action="{{ url_for('main.elimina_veicolo', veicolo_id=v.id) }}" class="scheda" data-una-volta
         data-conferma="Eliminare definitivamente {{ v.descrizione }}?">
     {{ csrf_input() }}
-    <p class="tenue piccolo" style="margin-top:0">L'auto sparisce da Getvingo insieme a storico, posizioni e danni{% if v.tag %}; l'adesivo {{ v.tag.codice }} torna libero e si può riabbinare{% endif %}.
+    <p class="tenue piccolo" style="margin-top:0">L'auto sparisce da Getvingo insieme a storico, posizioni e danni{% if v.codice_adesivo %}; l'adesivo {{ v.codice_adesivo }} torna libero e si può riabbinare{% endif %}.
       {% if n_ddt %}<b style="color:var(--errore)">Modalità demo: vengono eliminati anche {{ n_ddt }} DDT.</b>{% endif %} Non si può annullare.</p>
     <button class="btn pericolo">{{ i('attenzione', 's') }} Elimina definitivamente</button>
   </form>

@@ -4,6 +4,7 @@ import re
 import secrets
 
 from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, url_for
+from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 
 from . import accessi, anagrafica, funzioni, posta, servizi, uniforma
@@ -789,7 +790,8 @@ def tag():
     """Adesivi NFC (21/11/2026): registro di ogni adesivo della concessionaria (come è nato, chi l'ha registrato,
     primo abbinamento, dove si trova). 09/12/2026: un solo modo di preparare gli adesivi, Scrivi adesivi da Android."""
     base, locale = _base_adesivi()  # sugli adesivi serve sempre HTTPS (il GPS del browser funziona solo così)
-    tutti = Tag.query.all()
+    # 28/12/2026: i codici interni dei veicoli ancora senza etichetta non sono adesivi e non si elencano
+    tutti = Tag.query.filter(or_(Tag.origine.is_(None), Tag.origine != "digitale")).all()
     tutti.sort(key=lambda t: (len(t.codice), t.codice), reverse=True)
     def vista_di(t):
         if t.trasferito_at:

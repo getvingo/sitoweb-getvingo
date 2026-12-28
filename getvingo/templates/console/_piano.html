@@ -59,7 +59,7 @@
     <label class="campo"><span>Sedi comprese</span><input name="sedi_incluse" inputmode="numeric" value="{{ p.sedi_incluse if p and p.sedi_incluse else '' }}" placeholder="illimitate"></label>
     <label class="campo"><span>Veicoli compresi</span><input name="limite_auto" inputmode="numeric" value="{{ p.limite_auto if p and p.limite_auto else '' }}" placeholder="illimitati"></label>
     <label class="campo"><span>Account compresi</span><input name="limite_utenti" inputmode="numeric" value="{{ p.limite_utenti if p and p.limite_utenti else '' }}" placeholder="illimitati"></label>
-    <label class="campo"><span>Adesivi NFC compresi</span><input name="adesivi_inclusi" inputmode="numeric" value="{{ p.adesivi_inclusi if p and p.adesivi_inclusi else '' }}" placeholder="illimitati"></label>
+    <label class="campo"><span>Adesivi compresi</span><input name="adesivi_inclusi" inputmode="numeric" value="{{ p.adesivi_inclusi if p and p.adesivi_inclusi else '' }}" placeholder="illimitati"></label>
     <label class="campo"><span>Per chi</span><select name="destinato">{% for k, v in [('tutti', 'Concessionarie e rivenditori'), ('concessionaria', 'Concessionarie'), ('rivenditore', 'Rivenditori')] %}<option value="{{ k }}" {{ 'selected' if p and p.destinato == k }}>{{ v }}</option>{% endfor %}</select></label>
     <div class="cs-largo">
       <h3 class="ios-sezione">Mansioni comprese</h3>

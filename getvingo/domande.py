@@ -109,7 +109,7 @@ def cerca_veicoli(utente, testo="", stato="", condizione="", tipologia="", luogo
     for v in q.order_by(Veicolo.creato_at.desc()).all():
         campo = " ".join(x or "" for x in (v.marca, v.modello, v.versione, v.colore, v.vin, v.targa, v.cliente_nome,
                                            v.alimentazione, v.sede.nome if v.sede else "",
-                                           v.tag.codice if v.tag else "")).lower()
+                                           v.codice_adesivo)).lower()
         if parole and not all(p in campo or (len(p) >= 4 and vin_mod.normalizza(p).lower() in v.vin.lower())
                               for p in parole):
             continue
@@ -137,7 +137,7 @@ def dettaglio_veicolo(utente, veicolo_id=0, telaio=""):
         return {"errore": "Veicolo non trovato"}
     voce = _veicolo_breve(v, utente)
     voce.update(alimentazione=v.alimentazione or None, anno=v.anno, km=v.km,
-                adesivo=v.tag.codice if v.tag else None,
+                adesivo=v.codice_adesivo or None,
                 venditore=_nome(v.venditore), sede_di_consegna=v.consegna_sede.nome if v.consegna_sede else None,
                 note_interne=v.note_interne or None, trasferito_a=v.trasferita_a or None)
     if v.lat is not None and v.stato != "consegnato":
@@ -369,7 +369,7 @@ STRUMENTI = [
                 "includi_consegnati": _B}),
     _strumento("dettaglio_veicolo",
                "Tutto su un veicolo: dati, posizione, DDT, lavorazioni fatte, preparazione, danni, cliente, venditore, "
-               "note interne, ultimi tocchi. Per id (da cerca_veicoli) o per telaio (anche solo le ultime cifre).",
+               "note interne, ultimi riconoscimenti. Per id (da cerca_veicoli) o per telaio (anche solo le ultime cifre).",
                {"veicolo_id": _I, "telaio": _S}),
     _strumento("cerca_ddt",
                "Cerca DDT per numero, periodo di emissione, stato (predisposto = da ritirare, aperto = in viaggio, "
@@ -391,7 +391,7 @@ STRUMENTI = [
     _strumento("luoghi", "Sedi, piazzali, partner e altre destinazioni con quanti veicoli ci sono adesso e i posti.",
                {"tipo": _S}),
     _strumento("attivita_recenti",
-               "Chi ha fatto cosa sui veicoli (tocchi dell'adesivo, partenze, arrivi, inserimenti in stock). "
+               "Chi ha fatto cosa sui veicoli (adesivi inquadrati, partenze, arrivi, inserimenti in stock). "
                "Senza 'dal' guarda gli ultimi 7 giorni.",
                {"persona": _S, "dal": _DATA, "al": _DATA, "testo": _S}),
     _strumento("numeri_del_periodo",

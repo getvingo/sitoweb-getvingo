@@ -461,7 +461,7 @@ class TestSpostamentoColTocco(Base):
         self.assertIn("data-anello", pagina)
         r = self.c.post(f"/veicolo/{vid}/tocco/passo")  # subito dopo il tocco: il passo si chiude
         self.assertIn("fatto=0&da=0", r.headers["Location"])
-        self.assertIn("confermato col tocco", self.c.get(r.headers["Location"]).get_data(as_text=True))
+        self.assertIn("Controllo rientro” confermato", self.c.get(r.headers["Location"]).get_data(as_text=True))
         self.c.post(f"/veicolo/{vid}/tocco/passo")  # stesso tocco: il passo dopo non si chiude
         with self.app.app_context():
             self.assertEqual(fasi(), ["Controllo rientro"])
@@ -546,7 +546,7 @@ class TestSpostamentoColTocco(Base):
         self.arrivo(d)
         with self.app.app_context():
             nomi = [t["nome"] for t in servizi.tocchi_viaggio(self.mov(d))]
-        self.assertEqual(nomi, ["Partenza", "Tocco dell'adesivo", "Arrivo"])
+        self.assertEqual(nomi, ["Partenza", "Adesivo inquadrato", "Arrivo"])
         # il documento è essenziale: i tempi del viaggio stanno nella pagina del DDT, non nell'anteprima
         self.assertNotIn("Viaggio durato", self.c.get(f"/ddt/{d}/anteprima").get_data(as_text=True))
         pagina = self.c.get(f"/ddt/{d}").get_data(as_text=True)
@@ -3886,7 +3886,7 @@ class TestTelefonoSnello(Base):
         self.entra("autista")
         pagina = self.c.get("/").get_data(as_text=True)
         # 22/11/2026, telefono B1: Tocca l'adesivo e "Da fare per te" con l'azione e la destinazione
-        for testo in ("data-leggi-nfc", "Da fare per te", "Porta a Carrozzeria B", "<h1>Home</h1>"):
+        for testo in ("Inquadra il veicolo", "Da fare per te", "Porta a Carrozzeria B", "<h1>Home</h1>"):
             self.assertIn(testo, pagina)
 
 
@@ -4402,8 +4402,8 @@ class TestLinkUnicoAdesivi(Base):
         self.entra("carr")
         self.assertEqual(self.c.get(f"/t?uid={self.UID}").status_code, 403)
 
-    def test_link_unico_in_gestione(self):  # 09/12/2026: il link sta in Scrivi adesivi, il registro porta lì
-        self.assertIn("/admin/adesivi/scrivi", self.c.get("/admin/tag").get_data(as_text=True))
+    def test_link_unico_in_gestione(self):  # 28/12/2026: il registro non porta più a Scrivi adesivi, che resta raggiungibile
+        self.assertNotIn("/admin/adesivi/scrivi", self.c.get("/admin/tag").get_data(as_text=True))
         self.assertIn("/t?uid=", self.c.get("/admin/adesivi/scrivi").get_data(as_text=True))
 
 
@@ -4440,8 +4440,8 @@ class TestUnSoloModoPerGliAdesivi(Base):
         self.assertEqual(self.c.post("/admin/tag").status_code, 405)
         self.assertNotIn("Prepara adesivi", self.c.get("/profilo").get_data(as_text=True))
         html = self.c.get("/admin/tag").get_data(as_text=True)
-        self.assertIn("Come preparare gli adesivi", html)
-        self.assertIn("Scrivi adesivi", html)  # 25/11/2026: si riscrive da Android (TagWriter resta un ripiego)
+        self.assertNotIn("Scrivi adesivi", html)  # 28/12/2026: solo etichette con il QR, preparate da Getvingo
+        self.assertIn("Etichette con il QR", html)
         self.assertNotIn("Forza", html)
 
     def test_link_ufficiale_fuori_dal_computer_locale(self):
@@ -4483,7 +4483,7 @@ class TestRegistroAdesivi(Base):
         codice = self.c.get("/t?uid=04A23B1C5D6E80").headers["Location"].rsplit("/", 1)[1]
         html = self.c.get("/admin/tag").get_data(as_text=True)
         self.assertIn(codice, html)
-        self.assertIn("Link unico, registrato al primo tocco", html)
+        self.assertIn("Link unico, registrato al primo uso", html)
         self.assertIn("Admin", html)
 
 

@@ -57,7 +57,7 @@ CATALOGO = [
      "Catalogo dei veicoli, loghi dal catalogo e correzione dei dati già caricati.", "archivio",
      ("admin.catalogo", "admin.catalogo_loghi", "admin.uniforma_auto")),
     ("adesivi_telefono", "Strumenti", "Scrivi adesivi dal telefono",
-     "Scrittura degli adesivi NFC da Android e link da scrivere con iPhone.", "nfc",
+     "Scrittura degli adesivi di vecchio tipo da Android.", "qr",
      ("admin.scrivi_adesivi", "admin.registra_adesivo", "admin.adesivi_iphone")),
     ("strumenti_test", "Strumenti", "Strumenti per i test",
      "Vedi il portale come…, firme facoltative, veicoli di prova e Svuota.", "gestione",
@@ -182,7 +182,7 @@ SEZIONI_RUOLO = ["lavorazioni", "preparazione", "consegne", "danni", "ddt_multip
                  "calendario", "statistiche", "file", "assistente_ia"]
 # pagina iniziale e menu di un ruolo nuovo: per Getvingo è la sua tipologia di base (statistiche uguali per tutti)
 PAGINE_INIZIALI = {"backoffice": "Ufficio: DDT, ritiri, lavorazioni e dati delle auto",
-                   "consegne": "Spostamenti: tocca l'adesivo, ritiri e consegne",
+                   "consegne": "Spostamenti: inquadra l'adesivo, ritiri e consegne",
                    "preparatore": "Preparazione delle auto per la consegna",
                    "venditore": "Vendite: i suoi veicoli e quelli liberi",
                    "resp_commerciale": "Coordinamento di vendite e consegne"}
@@ -563,7 +563,7 @@ AUTORIZZAZIONI = [
 # presa in carico dei DDT assegnati e partire"): cosa può fare una persona di un partner. Di base tutto sì.
 AUTORIZZAZIONI_PARTNER = [
     ("prendere_in_carico", "Prendere in carico i DDT assegnati e partire", "Il ritiro preparato per lui: firma, scorre e parte con il veicolo.", None),
-    ("emettere_ddt", "Far partire un veicolo con un DDT nuovo", "Dal tocco dell'adesivo o da Nuovo DDT, verso un altro luogo; anche il rientro fatto sul posto.", None),
+    ("emettere_ddt", "Far partire un veicolo con un DDT nuovo", "Inquadrando l'adesivo o da Nuovo DDT, verso un altro luogo; anche il rientro fatto sul posto.", None),
     # 17/12/2026, richiesta dell'utente: un partner manda il veicolo a un altro partner della rete del dealer
     ("ddt_verso_partner", "Mandare un veicolo a un altro partner del dealer",
      "Con un DDT nuovo verso un'altra carrozzeria, officina o allestitore della rete. Spento: il partner riporta "

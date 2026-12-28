@@ -90,7 +90,7 @@
 <div class="mappa-vuota">{{ i('pin') }}
   <p><b>La mappa compare appena i piazzali hanno la loro posizione.</b>
   {% if g.utente.ruolo == 'admin' %}Apri <a href="{{ url_for('admin.sedi') }}">Gestione → Sedi e piazzali</a> e per ognuno verifica l'indirizzo sulla mappa.{% else %}Chiedi all'amministratore di completare gli indirizzi in Gestione.{% endif %}
-  Le auto compaiono al primo tocco dell'adesivo.</p></div>
+  I veicoli compaiono quando qualcuno inquadra l'adesivo o il telaio.</p></div>
 {% endif %}
 {% if piazzali and senza_posizione %}<p class="tenue piccolo trk-nota">{{ senza_posizione }} {{ 'piazzale non è' if senza_posizione == 1 else 'piazzali non sono' }} sulla mappa: manca la posizione{% if g.utente.ruolo == 'admin' %} (<a href="{{ url_for('admin.sedi') }}">completa</a>){% endif %}.</p>{% endif %}
 </aside>
@@ -106,7 +106,7 @@
     {% for v in gr.voci %}{% set k, etichetta = v.stato_per(g.utente) %}{% set dett = dettaglio_riga(v) %}
     <tr class="riga-stock {{ k }} {{ 'con-danno' if v.danni_aperti }}" id="auto-{{ v.id }}" data-sede="{{ v.sede_id or '' }}"
         data-url="{{ url_for('main.veicolo', veicolo_id=v.id) }}" data-id="{{ v.id }}"
-        data-cerca="{{ [v.marca, v.modello, v.versione, v.colore, v.alimentazione, v.anno, v.vin, v.targa, v.tag.codice if v.tag else '', v.sede.nome if v.sede else '', etichetta]|select|join(' ')|lower }}">
+        data-cerca="{{ [v.marca, v.modello, v.versione, v.colore, v.alimentazione, v.anno, v.vin, v.targa, v.codice_adesivo, v.sede.nome if v.sede else '', etichetta]|select|join(' ')|lower }}">
       <td class="cella-auto"><div>{{ marchio(v) }}
         <span><a href="{{ url_for('main.veicolo', veicolo_id=v.id) }}" title="{{ v.descrizione }}{{ ' · ' ~ v.versione if v.versione }}"><b>{{ v.descrizione }}</b></a>
           {# targa e telaio su una riga loro, ben staccati; poi condizione e km, a capo se non ci stanno (27/12/2026, richiesta di Enrico) #}

@@ -9,7 +9,7 @@
   var $$ = function (sel, el) { return Array.prototype.slice.call((el || form).querySelectorAll(sel)); };
   var campoVin = $('#vin');
   var VALIDO = /^[A-HJ-NPR-Z0-9]{17}$/;
-  var OBBLIGATORI = ['marca',  // 21/12/2026: l'adesivo no, di base è il codice digitale
+  var OBBLIGATORI = ['marca',  // 21/12/2026: l'adesivo no, si abbina dopo
                       'modello', 'versione', 'anno', 'colore', 'alimentazione', 'sede_id'];
   var COLORI_BASE = ['Bianco', 'Nero', 'Grigio', 'Blu', 'Rosso', 'Argento'];
   var dati = {}, daFoto = false, distribuiti = false, chiaveVersioni = '';
@@ -94,7 +94,7 @@
     $('[data-vin-gruppi]').innerHTML = gruppi(v);
     var ok = !(dati.avvisi && dati.avvisi.length);
     $('[data-controlli]').innerHTML = pillola('ok', 'check', '17 caratteri') +
-      pillola('ok', 'check', 'Mai abbinato a un adesivo') +
+      pillola('ok', 'check', 'Nessun adesivo') +
       (ok ? '' : pillola('att', 'attenzione', 'Cifra di controllo'));
     avvisoVin($('[data-avviso-vin]'));
     vai('conferma');
@@ -109,7 +109,7 @@
     var box = $('[data-doppione-auto]');
     box.innerHTML = cartaAuto(es.nome, es.marca, es.logo, campoVin.value.toUpperCase());
     box.querySelector('span b').textContent = es.nome;
-    $('[data-doppione-info]').textContent = 'Ha già l\'adesivo ' + es.adesivo + ' · ' + es.fase + (es.dove ? ' · ' + es.dove : '') + '.';
+    $('[data-doppione-info]').textContent = (es.adesivo ? 'Ha già l\'adesivo ' + es.adesivo : 'Adesivo ancora da abbinare') + ' · ' + es.fase + (es.dove ? ' · ' + es.dove : '') + '.' + (es.dettagli ? ' ' + es.dettagli : '');
     $$('[data-se]').forEach(function (b) { b.hidden = !es[b.dataset.se]; });
     $$('[data-se-non]').forEach(function (b) { b.hidden = !!es[b.dataset.seNon]; });
     var ddt = $('[data-ddt-aperto]');
@@ -130,7 +130,7 @@
   }
   function testo(c) {
     var v = valore(c);
-    if (!v && c === 'tag') return 'Codice digitale nuovo';  // 21/12/2026: NFC digitale di base
+    if (!v && c === 'tag') return 'Da abbinare';  // 28/12/2026: nessun numero finché non si inquadra il QR
     if (!v) return '';
     if (c === 'tipologia') return v === 'commerciale' ? 'Veicolo commerciale' : 'Vettura';
     var x = el(c);

@@ -387,7 +387,6 @@ dialog.foglio .maniglia { width: 36px; height: 5px; background: var(--ios-riempi
   dialog.foglio[open] { animation: ios-pop .3s var(--ios-curva-molla) !important; }
 }
 @keyframes ios-foglio { from { transform: translateY(100%); } }
-.foglio-nfc { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 
 /* Notifiche a comparsa (window.getvingoAvviso) */
 .ios-toast-pila { position: fixed; z-index: 300; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%);
@@ -2171,7 +2170,7 @@ body:not(.con-barra) .bl-riduci { display: none !important; }
 @media (prefers-reduced-transparency: reduce) {
   .testata, .nav-basso, .barra-laterale, .ios-toast, .cs-schede, .bl-riduci, .foglio-firma-testa {
     background: var(--lg-pieno) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-  dialog.foglio::backdrop, .foglio-nfc { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  dialog.foglio::backdrop { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 }
 html.no-vetro :is(.testata, .nav-basso, .barra-laterale, .ios-toast, .cs-schede, .bl-riduci, .foglio-firma-testa) {
   background: var(--lg-pieno) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
@@ -3144,11 +3143,17 @@ a.badge[data-apri-scegli] { text-decoration: none; cursor: pointer; }
   .carta-auto-azioni { justify-content: flex-start; }
 }
 
-/* 21/12/2026: Riconosci il veicolo (riconosci.html) e pulsante NFC secondario sotto "Inquadra il veicolo" */
+/* 21/12/2026: Riconosci il veicolo (riconosci.html) */
 .ric { display: grid; gap: var(--sp-6); max-width: 760px; }
 .ric-stato { margin: 0; font-weight: 600; }
-.ric-nfc { justify-self: center; min-height: 44px; margin-top: var(--sp-2); }
-.tocca-adesivo + .ric-nfc { display: flex; margin-inline: auto; }
+
+/* 28/12/2026: scelta del veicolo quando si abbina un'etichetta (abbina-scegli.js) e DDT da una frase (ddt-voce.js) */
+.na-scegli-veicolo { margin-top: var(--sp-5); }
+.na-scegli-veicolo .tondo-piccolo:has(img) { background: #fff; }
+.na-scegli-veicolo .tondo-piccolo img { width: 24px; height: 24px; object-fit: contain; }
+.ddt-voce { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--sp-2); align-items: end; margin: var(--sp-4) 0; }
+.ddt-voce .campo { margin: 0; }
+.ddt-voce p { grid-column: 1 / -1; margin: 0; }
 
 /* 21/12/2026, richiesta dell'utente (vince sul blocco del design v2 qui sopra): barra laterale da computer di nuovo con
    il logo in alto, il pulsante Riduci la barra nell'angolo in alto a sinistra e il profilo in basso a sinistra

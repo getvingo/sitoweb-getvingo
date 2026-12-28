@@ -12,7 +12,7 @@
   {% if g.utente.ruolo == 'admin' and not g.utente.organizzazione.piattaforma %}
     {% for e, n in [('admin.indice', 'Gestione'), ('admin.azienda', 'Dati aziendali'), ('admin.aziende', 'Utenti e partner'),
                     ('admin.sedi', 'Sedi e piazzali'), ('admin.sedi_esterne', 'Destinazioni esterne'), ('admin.vettori', 'Vettori'),
-                    ('admin.tag', 'Adesivi NFC'), ('admin.chiusure', 'Giorni di chiusura'), ('admin.importa', 'Import dal gestionale'),
+                    ('admin.tag', 'Adesivi'), ('admin.chiusure', 'Giorni di chiusura'), ('admin.importa', 'Import dal gestionale'),
                     ('admin.catalogo', 'Catalogo dei veicoli'), ('admin.marchi_auto', 'Loghi delle marche'),
                     ('admin.uniforma_auto', 'Uniforma i dati dei veicoli'), ('admin.assistenza', 'Assistenza Getvingo'),
                     ('admin.componenti', 'Catalogo dei componenti')] %}

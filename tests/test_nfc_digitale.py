@@ -185,7 +185,7 @@ class TestEtichetteLibere(Base):
         self.c.post("/piazzale/nuova", data={**DATI, "sede_id": self.sede, "tag": "ABCD2345"})
         codice = self.stampa(1)[0]
         r = self.c.post(f"/abbina/{codice}/esistente", data={"vin": VIN, "azione": "etichetta"}, follow_redirects=True)
-        self.assertIn("ha già l&#39;adesivo NFC ABCD2345", r.get_data(as_text=True))
+        self.assertIn("ha già l&#39;adesivo ABCD2345", r.get_data(as_text=True))
         with self.app.app_context():
             self.assertEqual(Veicolo.query.filter_by(vin=VIN).one().tag.codice, "ABCD2345")
             self.assertIsNone(Tag.query.filter_by(codice=codice).one().veicolo_id)

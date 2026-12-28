@@ -50,8 +50,8 @@
   <label class="campo"><span>Link per prenotare</span><input name="pv_prenota" value="{{ pv.prenota }}" maxlength="200" inputmode="url" placeholder="Es. www.azienda.it/officina"></label>
   </fieldset>
   <fieldset class="gruppo-campi">
-  <legend>Adesivi NFC</legend>
-  <label class="campo"><span>Sigla degli adesivi NFC</span><input name="sigla" value="{{ sigla }}" maxlength="5" minlength="2" pattern="[A-Za-z]{2,5}" autocapitalize="characters" class="input-vin" required>
+  <legend>Adesivi</legend>
+  <label class="campo"><span>Sigla degli adesivi</span><input name="sigla" value="{{ sigla }}" maxlength="5" minlength="2" pattern="[A-Za-z]{2,5}" autocapitalize="characters" class="input-vin" required>
     <small>Da 2 a 5 lettere, unica tra tutte le concessionarie: i codici degli adesivi nuovi saranno {{ sigla }}-0001, {{ sigla }}-0002…{% if adesivi %} Gli adesivi già creati tengono il loro codice.{% endif %}</small></label>
   </fieldset>
   <div class="modulo-piede"><button class="btn primario">{{ i('check', 's') }} Salva i dati aziendali</button></div>

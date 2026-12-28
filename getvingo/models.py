@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from flask import g, has_app_context
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import and_, event, func, or_
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Session, declared_attr, with_loader_criteria
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -630,6 +631,12 @@ class Veicolo(PerOrganizzazione, db.Model):
                 .order_by(Evento.at.desc(), Evento.id.desc()).first())
 
     @property
+    def codice_adesivo(self):
+        """28/12/2026, richiesta di Enrico: il numero dell'adesivo si vede solo quando un QR è stato davvero abbinato al
+        telaio. Il codice interno dato all'ingresso in stock (origine "digitale") non si mostra: sembrava già abbinato."""
+        return self.tag.codice if self.tag is not None and self.tag.origine != "digitale" else ""
+
+    @property
     def etichetta_abbinata(self):
         """L'adesivo (etichetta stampata o NFC, non il codice digitale) è stato abbinato sul veicolo, con la posizione."""
         return bool(self.tag is not None and self.tag.origine != "digitale" and _memo(self, "abbinato", _carica_abbinati))
@@ -757,10 +764,10 @@ class Tag(PerOrganizzazione, db.Model):
     impronta = db.Column(db.Integer)
     sostituito_da = db.Column(db.String(16))
 
-    ORIGINI = {"scritto": "Scritto dal telefono con Getvingo", "prepara": "Preparato dal telefono", "link_unico": "Link unico, registrato al primo tocco",
+    ORIGINI = {"scritto": "Scritto dal telefono con Getvingo", "prepara": "Preparato dal telefono", "link_unico": "Link unico, registrato al primo uso",
                "manuale": "Creato a mano da computer", "trasferito": "Arrivato con l'auto da un altro dealer",
-               "iphone": "Link generato per iPhone (scritto con un'app NFC)",
-               "digitale": "Digitale: codice dato all'ingresso in stock, senza adesivo NFC",
+               "iphone": "Link generato per iPhone (scritto con un'app)",
+               "digitale": "In attesa dell'etichetta con il QR",
                "stampato": "Etichetta stampata libera, abbinata con la foto del telaio"}
 
     preparato_da = db.relationship("Utente", foreign_keys=[preparato_da_id])
@@ -1335,6 +1342,18 @@ class Evento(PerOrganizzazione, db.Model):
     utente = db.relationship("Utente")
     ddt = db.relationship("Ddt")
 
+    # 28/12/2026, richiesta di Enrico: caricare un veicolo o abbinargli l'etichetta non è un riconoscimento
+    INGRESSI = ("inserimento", "fatturata", "abbinamento")
+
+    @hybrid_property
+    def riconosciuto(self):
+        return self.tipo not in self.INGRESSI
+
+    @riconosciuto.inplace.expression
+    @classmethod
+    def _riconosciuto_sql(cls):
+        return cls.tipo.notin_(cls.INGRESSI)
+
     @property
     def come(self):
         """Descrizione breve di come è stata aggiornata la posizione."""
@@ -1345,7 +1364,7 @@ class Evento(PerOrganizzazione, db.Model):
         return {"riposizionamento": "a mano (“Parcheggiata qui”)", "abbinamento": "all'abbinamento dell'adesivo",
                 "inserimento": "all'inserimento in stock",
                 "fatturata": "dal file dei veicoli fatturati",
-                "tocco": "toccando l'adesivo",
+                "tocco": "inquadrando l'adesivo o il telaio",
                 "fine_lavorazione": "alla fine della lavorazione",
                 "regolarizzazione": "con il DDT a posteriori"}.get(self.tipo, "a mano")
 

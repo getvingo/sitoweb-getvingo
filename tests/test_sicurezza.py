@@ -8,7 +8,7 @@ import unittest
 from flask import g
 
 from getvingo import auth, servizi
-from getvingo.models import (Azienda, Azione, Ddt, DdtArchivio, InvitoLink, Organizzazione, Sede, Tag, TrasferimentoDealer,
+from getvingo.models import (adesso, Azienda, Azione, Ddt, DdtArchivio, InvitoLink, Organizzazione, Sede, Tag, TrasferimentoDealer,
                              Utente, Veicolo, db)
 from tests.test_flusso import POS, VIN, Base
 
@@ -309,26 +309,49 @@ class TestEtichetteDallaConsole(DueDealer):
         self.c.post("/logout")
         self.c.post("/login", data={"email": "ufficio@t.it", "password": "pw"})
 
-    def test_genera_e_ristampa(self):
+    def test_un_solo_file_da_stampare(self):
+        """28/12/2026, scelta di Enrico: niente elenco di fogli, un file unico con le etichette non ancora abbinate."""
         from pypdf import PdfReader
-        scheda = f"/piattaforma/cliente/{self.org2}?scheda=adesivi"
-        self.assertIn("Genera etichette", self.c.get(scheda).get_data(as_text=True))
-        r = self.c.post(f"/piattaforma/{self.org2}/adesivi/genera", data={"quante": "5"})
-        self.assertEqual((r.mimetype, len(PdfReader(io.BytesIO(r.data)).pages)), ("application/pdf", 2))
-        codici = self.leggi(lambda: [t.codice for t in Tag.query.order_by(Tag.id)], self.org2)
-        self.assertEqual((codici[0], codici[-1], len(codici)), ("ALTRA-0001", "ALTRA-0005", 5))
-        self.assertIn("ALTRA-0001 – ALTRA-0005", self.c.get(scheda).get_data(as_text=True))
-        r = self.c.post(f"/piattaforma/{self.org2}/adesivi/ristampa", data={"codice": "altra-0003"})
+        scheda, file = f"/piattaforma/cliente/{self.org2}?scheda=adesivi", f"/piattaforma/{self.org2}/adesivi/etichette.pdf"
+        self.assertEqual(self.c.get(file).status_code, 302)  # vuoto
+        for quante in ("5", "4"):
+            self.assertEqual(self.c.post(f"/piattaforma/{self.org2}/adesivi/genera", data={"quante": quante}).status_code, 302)
+        pagina = self.c.get(scheda).get_data(as_text=True)
+        self.assertNotIn("Fogli generati", pagina)
+        self.assertIn("9 etichette", pagina)
+
+        def leggi():
+            r = self.c.get(file)
+            pdf = PdfReader(io.BytesIO(r.data))
+            return len(pdf.pages), "".join(p.extract_text() for p in pdf.pages)
+        pagine, testo = leggi()
+        self.assertEqual(pagine, 3)
+        for n in range(1, 10):
+            self.assertIn(f"ALTRA-{n:04d}-", testo)
+        self.assertEqual(leggi()[1], testo)  # ristampato, è identico: nessun codice nuovo
+        self.assertEqual(self.leggi(lambda: Tag.query.count(), self.org2), 9)
+        with self.app.app_context():  # attivata: esce dal file, le altre restano
+            v = Veicolo(vin="WVWZZZ1KZAW000555", marca="Volkswagen", modello="Golf", org_id=self.org2)
+            db.session.add(v)
+            db.session.flush()
+            t = Tag.query.filter_by(codice="ALTRA-0003").execution_options(tutte_le_organizzazioni=True).one()
+            t.veicolo_id, t.primo_abbinamento_at, t.ultimo_veicolo_id = v.id, adesso(), v.id
+            db.session.commit()
+        pagine, testo = leggi()
+        self.assertEqual(pagine, 2)
+        self.assertNotIn("ALTRA-0003", testo)
+        r = self.c.post(f"/piattaforma/{self.org2}/adesivi/ristampa", data={"codice": "altra-0003"})  # rovinata sul veicolo
         self.assertTrue(r.data.startswith(b"%PDF"))
-        self.assertEqual(self.leggi(lambda: Tag.query.count(), self.org2), 5)  # nessun codice nuovo
         self.assertEqual(self.c.post("/piattaforma/1/adesivi/ristampa", data={"codice": "ALTRA-0003"}).status_code, 302)
         for quante in ("", "0", "101", "x"):
             self.assertEqual(self.c.post(f"/piattaforma/{self.org2}/adesivi/genera", data={"quante": quante}).status_code, 302)
+        self.assertEqual(self.leggi(lambda: Tag.query.count(), self.org2), 9)
 
     def test_il_dealer_non_genera(self):
         self.entra("altro")
         r = self.c.post(f"/piattaforma/{self.org2}/adesivi/genera", data={"quante": "4"})
         self.assertEqual(r.status_code, 404)
+        self.assertEqual(self.c.get(f"/piattaforma/{self.org2}/adesivi/etichette.pdf").status_code, 404)
         self.assertEqual(self.leggi(lambda: Tag.query.count(), self.org2), 0)
 
 

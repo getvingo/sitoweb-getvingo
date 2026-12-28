@@ -25,7 +25,7 @@
   <div class="cs-numeri">
     {{ numero('Veicoli in stock', medio.auto, medio.luoghi ~ ' tra sedi e piazzali') }}
     {{ numero('DDT nel periodo', medio.ddt, medio.ddt_per_auto ~ ' DDT per veicolo') }}
-    {{ numero('Tocchi NFC', medio.tocchi, medio.prep ~ ' preparazioni') }}
+    {{ numero('Riconoscimenti', medio.tocchi, medio.prep ~ ' preparazioni') }}
     {{ numero('Account', medio.account, medio.partner ~ ' partner') }}
     {{ numero('Tempo risparmiato (stima)', medio.ore ~ ' h', medio.euro ~ ' € nel periodo') }}
     {{ numero('Danni ogni 100 DDT', medio.danni_100, medio.km ~ ' km percorsi') }}
@@ -67,7 +67,7 @@
   <h2>Dealer a confronto · {{ per.testo|lower if per.chiave != 'pers' else per.testo }}</h2>
   <div class="tabella-scorre">
   <table class="cs-tabella">
-    <thead><tr><th>Dealer</th><th>Prov.</th><th class="num">Veicoli</th><th class="num">DDT</th><th class="num">DDT per veicolo</th><th class="num">Tocchi</th><th class="num">Km</th><th class="num">Canone</th><th class="num">€ per veicolo</th><th class="num">Risparmio</th><th class="num">Risparmio / canone</th></tr></thead>
+    <thead><tr><th>Dealer</th><th>Prov.</th><th class="num">Veicoli</th><th class="num">DDT</th><th class="num">DDT per veicolo</th><th class="num">Riconosc.</th><th class="num">Km</th><th class="num">Canone</th><th class="num">€ per veicolo</th><th class="num">Risparmio</th><th class="num">Risparmio / canone</th></tr></thead>
     <tbody>
     {% for r in righe %}
     <tr>

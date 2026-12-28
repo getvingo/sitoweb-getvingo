@@ -11,7 +11,7 @@ from collections import defaultdict, deque
 from datetime import date, datetime, timedelta
 
 from flask import current_app, g
-from sqlalchemy import extract, func, true
+from sqlalchemy import and_, extract, func, true
 
 from . import prezzi
 from .models import (AzioneGestore, Azienda, Danno, Ddt, DdtArchivio, Evento, Movimento, Organizzazione, Pagamento,
@@ -56,7 +56,7 @@ AREE_PAGINE = {
     "dealer": ("clienti", "cliente", "cliente_dati", "nuova", "cambia_stato", "rimanda_invito", "utente_attivo",
                "funzioni_pagina", "funzioni_salva", "mansioni_salva", "richiesta_accesso", "richiesta_annulla", "nota",
                "entra", "mappa", "segna_prova", "tipologie", "tipologia_globale", "cliente_formazione", "utente_voce",
-               "genera_etichette", "ristampa_etichette"),
+               "genera_etichette", "file_etichette", "ristampa_etichette"),
     "incassi": ("incassi", "incassi_csv", "stock_fee_csv", "pagamento_nuovo", "pagamento_aggiorna", "prezzo_salva", "fattura_carica",
                 "fattura_scarica", "fattura_elimina", "cliente_fatturazione", "cliente_attiva"),
     "analisi": ("analisi",),
@@ -332,7 +332,7 @@ def numeri(dal=None, al=None):
         "ddt": _per_org(Ddt.org_id),
         "ddt_30": _per_org(Ddt.org_id, Ddt.emesso_at >= d30, Ddt.emesso_at < al),
         "ddt_prec": _per_org(Ddt.org_id, Ddt.emesso_at >= d60, Ddt.emesso_at < d30),
-        "tocchi_30": _per_org(Evento.org_id, Evento.at >= d30, Evento.at < al),
+        "tocchi_30": _per_org(Evento.org_id, Evento.riconosciuto, Evento.at >= d30, Evento.at < al),
         "prep_30": _per_org(Preparazione.org_id, Preparazione.creata_at >= d30, Preparazione.creata_at < al),
         "danni_30": _per_org(Danno.org_id, Danno.segnalato_at >= d30, Danno.segnalato_at < al),
         "km_30": dict(_tutte(db.session.query(Movimento.org_id, func.coalesce(func.sum(Movimento.stima_viaggio_km), 0))
@@ -373,8 +373,8 @@ PASSI_AVVIO = [
     ("sedi", "Sedi e piazzali", "Almeno un piazzale oltre alla sede legale"),
     ("utenti", "Persone invitate", "Almeno un altro account oltre all'amministratore"),
     ("vettore", "Vettore pronto", "Il vettore della concessionaria con la P. IVA (dai Dati aziendali)"),
-    ("adesivi", "Adesivi NFC", "Il kit consegnato e almeno un adesivo registrato"),
-    ("formazione", "Formazione fatta", "30 minuti in piazzale: tocco, DDT, arrivo, preparazione"),
+    ("adesivi", "Adesivi QR", "Il kit consegnato e almeno un adesivo registrato"),
+    ("formazione", "Formazione fatta", "30 minuti in piazzale: inquadrare, DDT, arrivo, preparazione"),
     ("auto", "Prima auto in stock", "Un'auto abbinata al suo adesivo"),
     ("ddt", "Primo DDT", "Il primo spostamento con documento"),
     ("arrivo", "Primo arrivo chiuso", "Un DDT arrivato a destinazione e firmato"),
@@ -717,7 +717,7 @@ def serie_periodo(colonna, dal, al, *filtri):
 def serie_cliente_periodo(org_id, dal, al):
     out = {}
     for nome, col, fil in (("DDT emessi", Ddt.emesso_at, Ddt.org_id == org_id), ("Auto entrate", Veicolo.creato_at, Veicolo.org_id == org_id),
-                           ("Tocchi NFC", Evento.at, Evento.org_id == org_id)):
+                           ("Riconoscimenti", Evento.at, and_(Evento.org_id == org_id, Evento.riconosciuto))):
         out[nome], etichette = serie_periodo(col, dal, al, fil)
     return out, etichette
 
@@ -749,7 +749,7 @@ def serie_totali_periodo(dal, al):
 def serie_cliente(org_id):
     return {"DDT emessi": _serie(Ddt.emesso_at, Ddt.org_id, org_id),
             "Auto entrate": _serie(Veicolo.creato_at, Veicolo.org_id, org_id),
-            "Tocchi NFC": _serie(Evento.at, Evento.org_id, org_id)}
+            "Riconoscimenti": _serie(Evento.at, Evento.org_id, org_id, Evento.riconosciuto)}
 
 
 def serie_totali():
@@ -1200,7 +1200,7 @@ GLOSSARIO = [
         ("Supporto Getvingo", "L'accesso del Gestore dentro un dealer per assistenza, solo col suo consenso."),
     ]),
     ("Parole del lavoro", [
-        ("Tocco", "Avvicinare il telefono all'adesivo NFC dell'auto: aggiorna la posizione e apre quello che c'è da fare."),
+        ("Riconoscimento", "Inquadrare l'adesivo QR o il telaio del veicolo: aggiorna la posizione e apre quello che c'è da fare."),
         ("Movimentazione", "Uno spostamento di un'auto da un luogo all'altro, sempre con il suo DDT."),
         ("DDT da ritirare", "DDT preparato prima, che una persona incaricata prende in carico sul posto."),
         ("Lavorazione", "Il lavoro di un partner su un'auto, con la fine prevista."),

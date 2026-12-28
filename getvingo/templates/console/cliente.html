@@ -101,7 +101,7 @@
   {{ numero('Veicoli in stock', auto, ((((100 * con_tag / auto)|round|int) ~ '% con l\'adesivo') if auto else 'nessuno') ~ ' · ' ~ n.get('auto_30', 0) ~ ' entrati in 30 gg', 'rosso' if org.limite_auto and auto > org.limite_auto else '') }}
   {{ numero('DDT in 30 giorni', n.get('ddt_30', 0), ('▲ ' if n.get('ddt_30', 0) > n.get('ddt_prec', 0) else ('▼ ' if n.get('ddt_30', 0) < n.get('ddt_prec', 0) else '')) ~ n.get('ddt_prec', 0) ~ ' nei 30 prima · ' ~ n.get('ddt', 0) ~ ' in tutto') }}
   {{ numero('Account attivi', n.get('utenti', 0), n.get('utenti_30', 0) ~ ' entrati in 30 gg · ' ~ n.get('partner', 0) ~ ' di partner', 'rosso' if org.limite_utenti and n.get('utenti', 0) > org.limite_utenti else '') }}
-  {{ numero('Ultimo accesso', n.ultimo|da_quanto if n.get('ultimo') else 'mai', n.get('tocchi_30', 0) ~ ' tocchi NFC in 30 gg') }}
+  {{ numero('Ultimo accesso', n.ultimo|da_quanto if n.get('ultimo') else 'mai', n.get('tocchi_30', 0) ~ ' riconoscimenti in 30 gg') }}
   {{ numero('Canone al mese', canone_stima|euro if canone_stima else '—', 'stima con lo stock di oggi' if canone_stima else 'manca il prezzo') }}
   {{ numero('Risparmio in 30 giorni', rispar.euro ~ ' €', rispar.ore|string|replace('.', ',') ~ ' ore' ~ ((' · ' ~ (rende_v|string|replace('.', ',')) ~ ' volte il canone') if rende_v is not none else ''), 'rosso' if rende_v is not none and rende_v < 2 else '') }}
   {{ numero('Funzioni usate', (usate[0] ~ ' di ' ~ usate[1]) if usate else '—', ('non usate: ' ~ usate[2]|join(', ')) if usate and usate[2] else 'in 30 giorni') }}
@@ -131,7 +131,7 @@
       {% if org.prova_fino or org.prova_giorni %}<div><dt>Prova</dt><dd>{{ ('fino al ' ~ org.prova_fino.strftime('%d/%m/%Y')) if org.prova_fino else (org.prova_giorni ~ ' giorni a avvio finito') }}</dd></div>{% endif %}
       <div><dt>Veicoli</dt><dd>{{ auto }}{{ (' di ' ~ org.limite_auto) if org.limite_auto else '' }}</dd></div>
       <div><dt>Account</dt><dd>{{ n.get('utenti', 0) }}{{ (' di ' ~ org.limite_utenti) if org.limite_utenti else '' }}</dd></div>
-      <div><dt>Adesivi NFC</dt><dd>{{ n_adesivi }}{{ (' di ' ~ org.limite_adesivi) if org.limite_adesivi else '' }}</dd></div>
+      <div><dt>Adesivi</dt><dd>{{ n_adesivi }}{{ (' di ' ~ org.limite_adesivi) if org.limite_adesivi else '' }}</dd></div>
       <div><dt>Sedi e piazzali</dt><dd>{{ n_sedi }}</dd></div>
     </dl>
     {% if ultime_note %}
@@ -161,7 +161,7 @@
     <h3 class="cs-legenda">Limiti</h3>
     <label class="campo"><span>Veicoli compresi</span><input name="limite_auto" inputmode="numeric" value="{{ org.limite_auto or '' }}" placeholder="illimitati"></label>
     <label class="campo"><span>Account compresi</span><input name="limite_utenti" inputmode="numeric" value="{{ org.limite_utenti or '' }}" placeholder="illimitati"></label>
-    <label class="campo"><span>Adesivi NFC compresi</span><input name="limite_adesivi" inputmode="numeric" value="{{ org.limite_adesivi or '' }}" placeholder="illimitati"></label>
+    <label class="campo"><span>Adesivi compresi</span><input name="limite_adesivi" inputmode="numeric" value="{{ org.limite_adesivi or '' }}" placeholder="illimitati"></label>
     <div class="cs-azioni-campi"><button class="btn primario">Salva</button></div>
   </form>
   <p class="tenue piccolo spiega">Oltre i limiti il portale non si blocca: il dealer vede un avviso.</p>
@@ -803,7 +803,7 @@
 {{ selettore_periodo(per, url_for('piattaforma.cliente', org_id=org.id, scheda='analisi')) }}
 <div class="cs-numeri">
   {{ numero('DDT emessi', np.get('ddt_30', 0), 'periodo prima: ' ~ np.get('ddt_prec', 0)) }}
-  {{ numero('Tocchi NFC', np.get('tocchi_30', 0)) }}
+  {{ numero('Riconoscimenti', np.get('tocchi_30', 0)) }}
   {{ numero('Veicoli entrati', np.get('auto_30', 0), 'in stock ora ' ~ n.get('auto', 0)) }}
   {{ numero('Km stimati', (np.get('km_30', 0) or 0)|round|int) }}
   {{ numero('Preparazioni', np.get('prep_30', 0)) }}
@@ -829,20 +829,31 @@
 
 {# ------------------------------------------------------------------ ADESIVI QR (27/12/2026: li genera solo Getvingo) #}
 {% if scheda == 'adesivi' %}
+{# 28/12/2026, scelta di Enrico: un file solo, sempre lo stesso; le etichette ne escono quando vengono abbinate #}
+<section class="scheda">
+  <h2>Etichette da stampare</h2>
+  {% if libere %}
+  <p>Il file contiene <b>{{ libere }} {{ 'etichetta' if libere == 1 else 'etichette' }}</b> non ancora {{ 'abbinata' if libere == 1 else 'abbinate' }} a un veicolo. Puoi ristamparlo quando vuoi: appena un'etichetta viene abbinata, esce dal file.</p>
+  <p><a class="btn primario" href="{{ url_for('piattaforma.file_etichette', org_id=org.id) }}" target="_blank" rel="noopener">{{ i('qr', 's') }} Apri il file da stampare</a></p>
+  <p class="tenue piccolo">Prima di ristampare butta le copie rimaste: lo stesso QR non può stare su due veicoli.</p>
+  {% else %}
+  <p class="tenue">Il file è vuoto: aggiungi le etichette che servono.</p>
+  {% endif %}
+</section>
 <div class="cs-due">
   <section class="scheda">
-    <h2>Genera etichette</h2>
-    <p class="tenue">Un foglio A4 contiene 4 veicoli: etichetta e bindella delle chiavi. Ogni etichetta diventa di un veicolo quando il dealer inquadra il QR e poi il telaio.</p>
-    <form method="post" action="{{ url_for('piattaforma.genera_etichette', org_id=org.id) }}" target="_blank" class="cs-riga-campo">
+    <h2>Aggiungi etichette al file</h2>
+    <p class="tenue">Un foglio A4 contiene 4 veicoli: etichetta e bindella delle chiavi.</p>
+    <form method="post" action="{{ url_for('piattaforma.genera_etichette', org_id=org.id) }}" class="cs-riga-campo">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">
       <label class="campo"><span>Quante</span><input type="number" name="quante" min="1" max="{{ massimo }}" value="{{ servono }}" required inputmode="numeric"></label>
-      <button class="btn primario">{{ i('qr', 's') }} Genera il PDF</button>
+      <button class="btn">Aggiungi</button>
     </form>
-    <p class="tenue piccolo">{{ servono }} è il numero proposto: i veicoli ancora senza etichetta, a fogli interi. Già generate e non ancora usate: <b>{{ libere }}</b>.</p>
+    <p class="tenue piccolo">Il numero proposto copre i veicoli ancora senza etichetta, a fogli interi.</p>
   </section>
   <section class="scheda">
     <h2>Ristampa una rovinata</h2>
-    <p class="tenue">Stesso codice e stesso QR: non se ne crea uno nuovo.</p>
+    <p class="tenue">Anche se è già su un veicolo: stesso codice e stesso QR.</p>
     <form method="post" action="{{ url_for('piattaforma.ristampa_etichette', org_id=org.id) }}" target="_blank" class="cs-riga-campo">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">
       <label class="campo"><span>Codice dell'etichetta</span><input name="codice" required maxlength="30" placeholder="{{ org.sigla or 'SIGLA' }}-0042"></label>
@@ -850,17 +861,6 @@
     </form>
   </section>
 </div>
-<section class="scheda">
-  <h2>Fogli generati</h2>
-  <ul class="cs-lista">
-    {% for f in fogli %}
-    <li><span class="ios-testo"><b>{{ f.tags[0].codice }}{% if f.tags|length > 1 %} – {{ f.tags[-1].codice }}{% endif %}</b>
-        <small>{{ f.at|data('%d/%m/%Y %H:%M') if f.at else 'data non registrata' }} · {{ f.tags|length }} {{ 'etichetta' if f.tags|length == 1 else 'etichette' }} · {{ f.libere }} ancora libere</small></span>
-      <form method="post" action="{{ url_for('piattaforma.ristampa_etichette', org_id=org.id) }}" target="_blank"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-        <input type="hidden" name="dal" value="{{ f.tags[0].id }}"><input type="hidden" name="al" value="{{ f.tags[-1].id }}"><button class="btn piccolo">Ristampa</button></form></li>
-    {% else %}<li class="cs-niente">Nessuna etichetta generata per questo dealer.</li>{% endfor %}
-  </ul>
-</section>
 {% endif %}
 
 {# ------------------------------------------------------------------ ASSISTENZA #}

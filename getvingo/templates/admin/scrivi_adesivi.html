@@ -4,7 +4,7 @@
 {% block contenuto %}
 {# 25/11/2026, richiesta dell'utente: senza UID mirror né app. Da Android con Chrome (Web NFC) il telefono legge
    il numero di serie del chip e ci scrive il link unico già completo: {{ base }}/t?uid=<numero di serie> #}
-<div class="titolo-pagina"><div>{{ indietro(url_for('admin.tag'), 'Adesivi NFC') }}<h1>Scrivi adesivi</h1>
+<div class="titolo-pagina"><div>{{ indietro(url_for('admin.tag'), 'Adesivi') }}<h1>Scrivi adesivi</h1>
   <p class="descrizione">Appoggia gli adesivi uno dopo l'altro: Getvingo ci scrive da solo il link con il loro numero di serie. Da Android con Chrome o dall'app Getvingo per iPhone.</p></div></div>
 {% if link_locale %}
 <div class="avviso errore">{{ i('attenzione') }}<span>Stai aprendo il portale da questo computer ({{ base }}): gli adesivi scritti da qui funzionano solo qui.</span></div>
@@ -12,7 +12,7 @@
 
 <div class="scheda pila" id="sa-senza-nfc" hidden>
   <p><b>Questa pagina funziona da un telefono Android con Chrome.</b></p>
-  <p class="tenue piccolo">Da Safari e dagli altri browser un sito non può scrivere gli adesivi. Apri questa pagina con Chrome da un Android con l'NFC, oppure dall'app Getvingo per iPhone: gli adesivi scritti così funzionano poi su tutti i telefoni.</p>
+  <p class="tenue piccolo">Da Safari e dagli altri browser un sito non può scrivere gli adesivi. Apri questa pagina con Chrome da un telefono Android, oppure dall'app Getvingo per iPhone: gli adesivi scritti così funzionano poi su tutti i telefoni.</p>
 </div>
 
 <div class="scheda pila" id="sa-box" hidden>
@@ -45,9 +45,9 @@
 <details class="scheda" style="margin-top:var(--sp-4)"><summary class="tenue piccolo">Come funziona</summary>
   <ul class="tenue piccolo">
     <li>È l'unico modo di preparare gli adesivi: su ognuno va <code>{{ base }}/t?uid=</code> seguito dal suo numero di serie, letto dal telefono.</li>
-    <li>Vanno bene tutti gli adesivi NFC scrivibili (NTAG213/215/216, Ultralight…), anche nuovi e vuoti.</li>
+    <li>Vanno bene tutti gli adesivi scrivibili (NTAG213/215/216, Ultralight…), anche nuovi e vuoti.</li>
     <li>Un adesivo già scritto con un link <code>/t/CODICE</code> non si riscrive. Uno scritto male (per esempio con TagWriter senza numero di serie) si sistema appoggiandolo qui.</li>
-    <li>Appena scritto entra nel registro col prossimo codice (es. SIGLA-0001). Al primo tocco su un'auto si apre “Nuovo veicolo”.</li>
+    <li>Appena scritto entra nel registro col prossimo codice (es. SIGLA-0001). Al primo uso su un'auto si apre “Nuovo veicolo”.</li>
   </ul>
 </details>
 {% endblock %}
@@ -169,9 +169,9 @@
           .then(function () { occupato = false; });
       };
     }).catch(function (err) {
-      mostra('NFC non attivo', err && err.name === 'NotAllowedError'
-        ? 'Consenti a Getvingo di usare l’NFC (lucchetto accanto all’indirizzo → Autorizzazioni) e riprova.'
-        : 'Attiva l’NFC nelle impostazioni del telefono (Connessioni → NFC) e riprova.', 'errore');
+      mostra('Lettura non attiva', err && err.name === 'NotAllowedError'
+        ? 'Consenti a Getvingo di leggere gli adesivi (lucchetto accanto all’indirizzo → Autorizzazioni) e riprova.'
+        : 'Attiva la lettura degli adesivi nelle impostazioni del telefono (Connessioni) e riprova.', 'errore');
     });
   });
 })();

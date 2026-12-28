@@ -639,7 +639,7 @@ def _spiega(x):
             passi = [f"Vai a {m.da_sede.nome if m.da_sede else 'prendere l’auto'}.",
                      "Inquadra l'adesivo sul montante della porta: si apre il ritiro assegnato a te.",
                      "Firma col dito e scorri per partire: il DDT parte da solo.",
-                     f"All'arrivo a {m.a_sede.nome} tocca di nuovo l'adesivo e conferma."]
+                     f"All'arrivo a {m.a_sede.nome} inquadra di nuovo l'adesivo e conferma."]
         else:
             passi = ([f"Senti {m.assegnato_a.nome}: il ritiro è suo e solo lui può prenderlo in carico."] if m.assegnato_a else
                      ["Nessuno è incaricato: apri il DDT e assegna il ritiro a una persona."]) + [
@@ -676,7 +676,7 @@ def _spiega(x):
             perche = "Senza orario la preparazione non è in calendario: nessuno sa quando deve essere pronta."
         else:
             passi = ["Senti il preparatore: cosa manca e quando finisce.",
-                     "Ogni attività fatta si segna inquadrando l'adesivo (un tocco = un'attività).",
+                     "Ogni attività fatta si segna inquadrando l'adesivo (una volta per ogni attività).",
                      "L'orario fissato non si sposta: se la consegna è vicina, avvisa chi la consegna."]
             perche = "La preparazione è oltre l'orario fissato: la consegna al cliente rischia di slittare."
     else:  # consegna
@@ -938,7 +938,7 @@ def api_trova():
         if m.group(2):
             cerca = cerca.filter_by(anno=int(m.group(2)))
         ddt = cerca.order_by(Ddt.anno.desc()).limit(8).all()
-    adesivi = Tag.query.filter(Tag.codice.ilike(like)).order_by(Tag.codice).limit(8).all()
+    adesivi = Tag.query.filter(Tag.codice.ilike(like), or_(Tag.origine.is_(None), Tag.origine != "digitale")).order_by(Tag.codice).limit(8).all()
     if g.utente.venditore:  # 23/11/2026: niente DDT né adesivi per il venditore
         ddt, adesivi = [], []
 
@@ -1404,7 +1404,7 @@ def _dati_mappa(risultati):
                      "versione": v.versione or "", "colore": v.colore or "", "alim": v.alimentazione or "",
                      "immatricolato": v.immatricolata_il.strftime("%m/%Y") if v.immatricolata_il else "",
                      "km": f"{v.km:,} km".replace(",", ".") if v.km and (v.condizione != "nuovo" or v.km0) else "",
-                     "adesivo": v.tag.codice if v.tag else "",
+                     "adesivo": v.codice_adesivo,
                      "luogo": v.sede.nome if v.stato == "in_sede" and v.sede is not None else "",
                      "nota": ("Spostata senza DDT: è sull'ultima posizione regolare, da regolarizzare" if fuori else
                               "Importato dal gestionale in questo piazzale: posizione da aggiornare"
@@ -1457,7 +1457,7 @@ def piazzale():
         parole = f["q"].lower().split()
         risultati = [v for v in risultati if all(
             p in " ".join(str(x) for x in (v.marca, v.modello, v.versione, v.colore, v.alimentazione, v.anno, v.vin,
-                                          v.targa, v.tag.codice if v.tag else "", v.sede.nome if v.sede else "")
+                                          v.targa, v.codice_adesivo, v.sede.nome if v.sede else "")
                           if x).lower()
             or vin_mod.normalizza(p).lower() in v.vin.lower()
             for p in parole)]
@@ -1695,7 +1695,7 @@ def tap_unico():
         return _pagina_pubblica(tag, altra_org=True, dati=False)
     if tag is None:
         if not g.utente.interno:
-            abort(403, "Adesivo nuovo: lo registra la concessionaria al primo tocco.")
+            abort(403, "Adesivo nuovo: lo registra la concessionaria al primo uso.")
         try:
             tag = servizi.primo_adesivo_libero(uid, "link_unico", g.utente)
         except servizi.Vietato as e:
@@ -2063,7 +2063,7 @@ def tocco_passo(veicolo_id):
     if prep is None:
         return redirect(url_for("main.tocco_scelta", veicolo_id=v.id))
     if not _tocco_valido(v):
-        flash("Inquadra l'adesivo dell'auto: ogni attività della preparazione si conferma con un tocco.", "errore")
+        flash("Inquadra l'adesivo dell'auto: ogni attività della preparazione si conferma così.", "errore")
         return redirect(url_for("main.tocco_scelta", veicolo_id=v.id))
     prima = prep.avanzamento
     try:
@@ -2398,7 +2398,8 @@ def nuova_auto():
             servizi.registra_evento(v, "inserimento", g.utente, *_coord())
             db.session.commit()
             marchi.assicura(v.marca)  # marca nuova: il logo si scarica da solo
-            flash(f"{v.descrizione} aggiunta allo stock con il codice {tag.codice}.", "ok")
+            flash(f"{v.descrizione} è in stock" + (f" con l'adesivo {v.codice_adesivo}." if v.codice_adesivo else ". Quando attacchi l'etichetta, "
+                  "inquadra il suo QR per abbinarla."), "ok")
             return redirect(url_for("main.veicolo", veicolo_id=v.id))
         return render_template("abbina.html", tag=None, sedi=sedi, tag_liberi=liberi, form=request.form)
     # 21/12/2026: da Inquadra con un telaio non ancora in stock, il VIN arriva già scritto
@@ -2746,7 +2747,8 @@ def api_veicolo():
 def _auto_esistente(v):
     """Riassunto dell'auto già in Getvingo per la pagina Nuova auto: dove si trova e cosa si può fare da lì."""
     m = v.movimento_aperto
-    return {"id": v.id, "nome": v.descrizione, "adesivo": v.tag.codice, "fase": Veicolo.FASI.get(v.fase, ""),
+    return {"id": v.id, "nome": v.descrizione, "adesivo": v.codice_adesivo, "fase": "In arrivo" if in_arrivo.atteso(v) else Veicolo.FASI.get(v.fase, ""),
+            "dettagli": " · ".join(x for x in (v.versione, v.colore, v.alimentazione, v.targa) if x),
             "dove": v.sede.nome if v.sede else "", "marca": v.marca or "", "logo": marchi.url(v.marca) if v.marca else None,
             "puo_spostare": bool(servizi.puo_emettere(v, g.utente) or servizi.puo_emettere_ultimo_ddt(v, g.utente)),
             "puo_preparare": not servizi.motivo_no_preparazione(v, g.utente),
@@ -2766,8 +2768,10 @@ def _metti_etichetta(tag, v):
         flash(str(e), "errore")
         return redirect(url_for("main.abbina", codice=tag.codice))
     session["ultimo_tocco"] = {"veicolo": v.id, "at": time.time()}
+    if in_arrivo.atteso(v):
+        flash("Il veicolo resta in arrivo: la tua posizione non è in una sede. Inquadralo di nuovo quando è in piazzale.", "errore")
     flash(f"Etichetta {tag.codice} abbinata a {v.descrizione} …{v.vin[-8:]}"
-          + (f": il codice {vecchio.codice} non vale più, butta l'adesivo stampato prima se c'era." if vecchio else "."),
+          + (f": l'adesivo {vecchio.codice} non vale più, buttalo." if vecchio is not None and vecchio.origine == "stampato" else "."),
           "ok")
     return redirect(url_for("main.tocco_scelta", veicolo_id=v.id))
 
@@ -3628,6 +3632,16 @@ def api_vin_foto():
         esito = ia.leggi_vin(f.read(), (f.mimetype or "").lower())
     except ia.ErroreIA as e:
         return jsonify(errore=str(e)), 503
+    # 28/12/2026 (Beta), richiesta di Enrico: ricerca più veloce, basta la foto della targa di un veicolo già in Getvingo
+    from . import console
+    targa = re.sub(r"[^A-Z0-9]", "", esito["dati"].get("targa", "").upper())
+    if not esito["vin"] and targa and console.e_beta(g.utente.organizzazione):
+        trovati = [v for v in Veicolo.query.filter(Veicolo.targa == targa, Veicolo.stato != "consegnato").limit(2)
+                   if servizi.puo_vedere_veicolo(v, g.utente)]
+        if len(trovati) == 1:
+            esito["vin_da_targa"] = trovati[0].vin
+        else:
+            esito["nota"] = f"Ho letto la targa {targa}, ma non è tra i veicoli in stock."
     current_app.logger.info("VIN da foto con l'assistente: %s (%s)", "letto" if esito["vin"] else "non letto", esito["dove"])
     return jsonify(esito)
 

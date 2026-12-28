@@ -112,7 +112,7 @@
   <tbody class="gruppo-stock">
   {% for r in righe %}{% set v = r.v %}{% set k, etichetta = v.stato_per(g.utente) %}
     <tr class="riga-stock {{ k }}" data-id="{{ v.id }}" data-url="{{ url_for('main.veicolo', veicolo_id=v.id) }}"
-        data-cerca="{{ [v.marca, v.modello, v.versione, v.colore, v.alimentazione, v.anno, v.vin, v.targa, v.tag.codice if v.tag else '', etichetta]|select|join(' ')|lower }}">
+        data-cerca="{{ [v.marca, v.modello, v.versione, v.colore, v.alimentazione, v.anno, v.vin, v.targa, v.codice_adesivo, etichetta]|select|join(' ')|lower }}">
       <td class="cella-auto"><div>{{ marchio(v) }}<span><a href="{{ url_for('main.veicolo', veicolo_id=v.id) }}"><b>{{ v.descrizione }}</b></a>
         <small class="etichette-auto">{{ badge_condizione(v) }}{% if v.colore %}<span>{{ v.colore }}</span>{% endif %}</small></span></div></td>
       <td class="cella-telaio">{% if v.targa %}<span class="targa-chip">{{ v.targa }}</span> {% endif %}<span class="vin">…{{ v.vin[-8:] }}</span></td>

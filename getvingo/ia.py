@@ -273,6 +273,7 @@ SISTEMA_VIN = (
     "- caratteri_incerti: le posizioni (da 1 a 17) dei caratteri dubbi e le alternative, es. \"8: B o 8\"; vuoto se nessuno.\n"
     "- marca, modello, colore, targa, anno (immatricolazione o modello): solo se scritti chiaramente nella foto "
     "(per esempio su un libretto o un'etichetta del costruttore); stringa vuota o 0 se non ci sono. Non dedurli dal VIN.\n"
+    "- Se nella foto c'è solo la targa (per esempio il retro del veicolo), lascia vin vuoto e scrivi la targa.\n"
     "- nota: una frase breve in italiano per chi ha scattato, solo se serve (es. \"Foto mossa: rifalla più vicino\").\n"
     "Non riportare nomi, indirizzi o altri dati di persone presenti nei documenti."
 )

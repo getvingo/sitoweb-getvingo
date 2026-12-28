@@ -16,8 +16,8 @@
   <header class="na-testa">
     <div class="na-testa-riga">
       <a class="na-chiudi" href="{{ url_for('main.home') if tag else url_for('main.piazzale') }}" aria-label="Esci senza salvare">{{ i('x') }}</a>
-      <div class="na-testa-t"><b>Nuovo veicolo in stock</b>
-        <small>{% if tag and tag.origine == 'stampato' %}{{ i('qr', 's') }} Etichetta {{ tag.codice }} · da abbinare al telaio{% elif tag %}{{ i('nfc', 's') }} Adesivo {{ tag.codice }} · nuovo{% else %}Controlla i dati, poi salva{% endif %}</small></div>
+      <div class="na-testa-t"><b>{{ "Abbina l'etichetta" if tag and tag.origine == 'stampato' else 'Nuovo veicolo in stock' }}</b>
+        <small>{% if tag and tag.origine == 'stampato' %}{{ i('qr', 's') }} Etichetta {{ tag.codice }} · da abbinare al telaio{% elif tag %}{{ i('qr', 's') }} Adesivo {{ tag.codice }} · nuovo{% else %}Controlla i dati, poi salva{% endif %}</small></div>
     </div>
     <div class="na-passi" aria-hidden="true"><span data-p="0">VIN</span><span data-p="1">Dati</span><span data-p="2">Salva</span></div>
   </header>
@@ -32,6 +32,14 @@
         <small>Meglio il codice a barre: si legge prima e senza errori</small></span>
       <input type="file" id="foto-vin" accept="image/*" capture="environment" hidden{% if ia_disponibile() %} data-ia="1"{% endif %}>
     </label>
+    {% if beta() and tag and tag.origine == 'stampato' %}
+    {# 28/12/2026, richiesta di Enrico: il veicolo già in Getvingo si sceglie dall'elenco (abbinamento.py) #}
+    <div data-scegli-veicolo="{{ url_for('abbinamento.veicoli', codice=tag.codice) }}" class="na-scegli-veicolo">
+      <label class="campo"><span>Oppure scegli un veicolo già in Getvingo</span>
+        <input type="search" autocomplete="off" enterkeyhint="search" placeholder="Telaio, targa, marca o modello"></label>
+      <div class="scelte-destinazione" data-scegli-lista aria-live="polite"></div>
+    </div>
+    {% endif %}
     <div class="na-sez-t">Dove trovarlo</div>
     <div class="na-dove">
       <div><svg viewBox="0 0 56 40" aria-hidden="true"><path d="M6 34 14 8h28l8 26z"/><path class="vin" d="M10 30h9"/></svg><b>Parabrezza</b>in basso a sinistra</div>
@@ -101,14 +109,14 @@
   <section class="na-sezione" data-sezione="doppione">
     <h1>Quest'auto è già in Getvingo</h1>
     {% set etichetta = tag and tag.origine == 'stampato' and not tag.veicolo_id %}
-    <p class="na-sotto">{% if etichetta %}Metti l'etichetta {{ tag.codice }} su questo veicolo: prende il codice dell'etichetta e il suo codice digitale di prima non vale più.{% else %}Non serve un adesivo nuovo: prosegui con lei.{% endif %}</p>
+    <p class="na-sotto">{% if etichetta %}Controlla che il telaio sia quello del veicolo che hai davanti, poi abbina l'etichetta {{ tag.codice }}: i dati ci sono già.{% else %}Non serve un adesivo nuovo: prosegui con lei.{% endif %}</p>
     <div class="na-auto" data-doppione-auto></div>
     <p class="avviso info" data-doppione-info></p>
     <div class="na-azioni">
       {% if etichetta %}
       {# 24/12/2026 sera: etichetta stampata prima → passa a questo veicolo #}
       <button class="btn primario pieno" formaction="{{ url_for('main.abbina_esistente', codice=tag.codice) }}" name="azione" value="etichetta" data-se="etichetta_ok">{{ i('qr') }} Abbina l'etichetta a questo veicolo</button>
-      <p class="avviso info" data-se-non="etichetta_ok" hidden>{{ i('nfc') }}<span>Questo veicolo ha già l'adesivo NFC attaccato (o non è più in stock): l'etichetta non serve. Usala per un altro veicolo.</span></p>
+      <p class="avviso info" data-se-non="etichetta_ok" hidden>{{ i('qr') }}<span>Questo veicolo ha già un adesivo attaccato (o non è più in stock): l'etichetta non serve. Usala per un altro veicolo.</span></p>
       <button class="btn pieno" formaction="{{ url_for('main.abbina_esistente', codice=tag.codice) }}" name="azione" value="dati">{{ i('auto') }} Vedi i dati</button>
       {% elif tag %}
       <button class="btn primario pieno" formaction="{{ url_for('main.abbina_esistente', codice=tag.codice) }}" name="azione" value="sposta" data-se="puo_spostare">{{ i('camion') }} Crea DDT</button>
@@ -135,10 +143,9 @@
       {% if not tag %}
       <div class="na-campo" data-campo="tag" data-nome="Adesivo">
         <button type="button" class="na-riga" data-apri><span class="et">Adesivo</span><span class="val" data-val></span>{{ i('matita', 's') }}</button>
-        <div class="na-scegli"><div class="na-scegli-t"><b>Adesivo</b><small>di base il codice digitale: l'adesivo si stampa dopo</small></div>
-          {# 21/12/2026, NFC digitale: il prossimo codice progressivo; un adesivo NFC fisico libero resta sceglibile #}
-          <select name="tag" class="na-libero"><option value="">Codice digitale nuovo</option>
-            {% for t in tag_liberi %}<option value="{{ t.codice }}" {{ 'selected' if form.get('tag') == t.codice }}>Adesivo NFC {{ t.codice }}</option>{% endfor %}</select>
+        <div class="na-scegli"><div class="na-scegli-t"><b>Adesivo</b><small>si abbina quando lo attacchi, inquadrando il QR</small></div>
+          <select name="tag" class="na-libero"><option value="">Da abbinare</option>
+            {% for t in tag_liberi %}<option value="{{ t.codice }}" {{ 'selected' if form.get('tag') == t.codice }}>{{ t.codice }}</option>{% endfor %}</select>
         </div>
       </div>
       {% endif %}
@@ -219,4 +226,5 @@
 {% block script %}
 <script src="{{ url_for('static', filename='vin.js', v=versione_statici) }}"></script>
 <script src="{{ url_for('static', filename='nuova-auto.js', v=versione_statici) }}"></script>
+{% if beta() and tag and tag.origine == 'stampato' %}<script src="{{ url_for('static', filename='abbina-scegli.js', v=versione_statici) }}"></script>{% endif %}
 {% endblock %}

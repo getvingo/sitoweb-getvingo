@@ -517,84 +517,11 @@ window.getvingoScriviPrecisione = function (form, p) {
     if (d && !d.open) d.open = true;
   }, true);
 
-  // Tocca l'adesivo dalla home: su Android (Chrome) il telefono legge l'adesivo restando nell'app;
-  // su iPhone basta avvicinarlo all'adesivo con lo schermo acceso (si apre il link da solo)
-  // 20/11/2026: ogni tocco apre il foglio "Avvicina il telefono" a tutto schermo. Android/Chrome legge da qui;
-  // iPhone non permette ai siti di leggere l'NFC (solo app native, Core NFC): il foglio spiega la lettura
-  // dell'iPhone (notifica → Safari). App iPhone con lettura nativa: da fare (vedi CLAUDE.md)
-  var IPHONE = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  // 09/12/2026: dentro l'app iPhone (Capacitor) la lettura e la scrittura degli adesivi sono native (Core NFC,
-  // GetvingoNfc in app-iphone/). Fuori dall'app è null e tutto resta come prima.
+  // 09/12/2026: dentro l'app iPhone (Capacitor) la scrittura degli adesivi di vecchio tipo è nativa (app-iphone/).
+  // Fuori dall'app è null. Gli adesivi già attaccati si aprono da soli: il telefono legge il loro link.
   var CAP = window.Capacitor;
   window.getvingoNfcApp = CAP && CAP.isNativePlatform && CAP.isNativePlatform() && CAP.getPlatform() === 'ios' && CAP.nativePromise
     ? function (metodo, opzioni) { return CAP.nativePromise('GetvingoNfc', metodo, opzioni || {}); } : null;
-  // dove porta un adesivo letto: /t/<codice> oppure il link unico col numero di serie (scritto o letto dal telefono)
-  function vaiAdesivo(link, seriale) {
-    var m = (link || '').match(/\/t\/([A-Za-z0-9-]+)/);
-    if (m) return '/t/' + m[1];
-    var u = ((link || '').match(/[?&]uid=([0-9A-Fa-f]{8,20})/) || [])[1] || (seriale || '').replace(/:/g, '');
-    return u ? '/t?uid=' + encodeURIComponent(u) : null;
-  }
-  function foglioNfc() {
-    var f = document.createElement('div');
-    f.className = 'foglio-nfc'; f.setAttribute('role', 'dialog'); f.setAttribute('aria-modal', 'true');
-    f.innerHTML = '<div class="foglio-nfc-carta">' +
-      '<span class="onde-nfc grande" aria-hidden="true"><i></i><i></i><i></i><svg class="icona"><use href="#i-nfc"/></svg></span>' +
-      '<b class="foglio-nfc-titolo"></b><p class="foglio-nfc-testo"></p><p class="foglio-nfc-nota tenue piccolo" hidden></p>' +
-      '<button type="button" class="btn secondario foglio-nfc-chiudi">Annulla</button></div>';
-    document.body.appendChild(f);
-    return f;
-  }
-  document.querySelectorAll('[data-leggi-nfc]').forEach(function (b) {
-    b.addEventListener('click', function () {
-      if (window.getvingoNfcApp) {  // app iPhone: la finestra "Pronto per la scansione" è quella di sistema
-        window.getvingoNfcApp('leggi').then(function (r) {
-          var vai = vaiAdesivo(r.link, r.uid);
-          if (vai) location.href = vai;
-          else if (window.getvingoAvviso) window.getvingoAvviso('Questo adesivo non è di Getvingo.', 'errore');
-        }, function (err) {
-          if (err && err.code !== 'ANNULLATO' && window.getvingoAvviso) window.getvingoAvviso(err.message || 'Adesivo non letto', 'errore');
-        });
-        return;
-      }
-      var f = foglioNfc(), titolo = f.querySelector('.foglio-nfc-titolo'), testo = f.querySelector('.foglio-nfc-testo'),
-          nota = f.querySelector('.foglio-nfc-nota'), ferma = window.AbortController ? new AbortController() : null;
-      function chiudi() { if (ferma) ferma.abort(); f.remove(); document.removeEventListener('keydown', esc); }
-      function esc(e) { if (e.key === 'Escape') chiudi(); }
-      f.querySelector('.foglio-nfc-chiudi').addEventListener('click', chiudi);
-      f.addEventListener('click', function (e) { if (e.target === f) chiudi(); });  // tocco fuori dalla carta
-      document.addEventListener('keydown', esc);
-      titolo.textContent = 'Avvicina il telefono all’adesivo';
-      if ('NDEFReader' in window) {
-        testo.textContent = 'Appoggia il retro del telefono sull’adesivo.';
-        var lettore = new NDEFReader();
-        lettore.scan(ferma ? { signal: ferma.signal } : {}).then(function () {
-          lettore.onreading = function (e) {
-            var vai = null;
-            e.message.records.forEach(function (r) {
-              if (vai || (r.recordType !== 'url' && r.recordType !== 'absolute-url')) return;
-              var link = new TextDecoder().decode(r.data);
-              // link unico (20/11/2026): numero di serie scritto dall'adesivo o, se manca, letto dal telefono
-              if (/\/t\//.test(link) || /\/t\/?(\?|$)/.test(link)) vai = vaiAdesivo(link, e.serialNumber);
-            });
-            if (vai) { if (navigator.vibrate) navigator.vibrate(60); titolo.textContent = 'Adesivo letto'; location.href = vai; }
-          };
-        }).catch(function (err) {
-          if (err && err.name === 'AbortError') return;
-          titolo.textContent = 'NFC non attivo';
-          testo.textContent = err && err.name === 'NotAllowedError'
-            ? 'Consenti a Getvingo di usare l’NFC (lucchetto accanto all’indirizzo → Autorizzazioni) e riprova.'
-            : 'Attiva l’NFC nelle impostazioni del telefono (Connessioni → NFC) e riprova.';
-        });
-      } else if (IPHONE) {
-        testo.textContent = 'Sblocca l’iPhone e avvicina la parte alta all’adesivo, poi tocca la notifica che compare in alto.';
-        if (navigator.standalone) { nota.hidden = false; nota.textContent = 'La pagina dell’auto si apre in Safari: la prima volta accedi anche lì.'; }
-      } else {
-        testo.textContent = 'Con l’NFC acceso, avvicina il telefono all’adesivo e tocca la notifica.';
-        nota.hidden = false; nota.textContent = 'Per leggere l’adesivo da qui apri Getvingo con Chrome.';
-      }
-    });
-  });
 
   // Finestra di conferma unica: [data-conferma="Domanda? Cosa succede."] su un modulo, un pulsante o un collegamento.
   // Il pulsante della finestra porta il nome dell'azione; rosso se cancella, toglie o sospende qualcosa.
@@ -1630,7 +1557,7 @@ window.getvingoScriviPrecisione = function (form, p) {
       fetch(api + '?q=' + encodeURIComponent(q), { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
         .then(function (r) { return r.ok ? r.json() : {}; }).then(function (d) {
           if (ultima !== campo.value.trim()) return;
-          var nomi = { auto: 'Veicoli', ddt: 'DDT', adesivi: 'Adesivi NFC', dealer: 'Dealer', schede: 'Schede del dealer',
+          var nomi = { auto: 'Veicoli', ddt: 'DDT', adesivi: 'Adesivi', dealer: 'Dealer', schede: 'Schede del dealer',
                        account: 'Account', partner: 'Partner lavorazioni', proposte: 'Trattative', pacchetti: 'Pacchetti' };
           var oggetti = [];
           Object.keys(nomi).forEach(function (k) {

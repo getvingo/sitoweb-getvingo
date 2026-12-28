@@ -4,7 +4,7 @@
 {% block contenuto %}
 {{ indietro(poi or url_for('main.profilo')) }}
 <div class="titolo-pagina"><div><h1>Profilo di guida</h1></div></div>
-<p class="tenue">Si imposta una volta sola. Quando tocchi l'adesivo di un'auto e premi “Inizia spostamento” scegli solo la destinazione: vettore, modalità di trasporto, conducente (tu) e firma li prende da qui.</p>
+<p class="tenue">Si imposta una volta sola. Quando inquadri l'adesivo di un'auto e premi “Inizia spostamento” scegli solo la destinazione: vettore, modalità di trasporto, conducente (tu) e firma li prende da qui.</p>
 <form method="post" class="scheda modulo" data-una-volta>
   {{ csrf_input() }}<input type="hidden" name="poi" value="{{ poi }}">
   <fieldset class="gruppo-campi">

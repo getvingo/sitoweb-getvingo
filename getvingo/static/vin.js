@@ -199,6 +199,7 @@
                                                    headers: { 'X-CSRF': window.DOVIN_CSRF || '' } });
       if (!r.ok) return null;  // assistente spento o non raggiungibile: si prova l'OCR sul telefono
       var d = await r.json();
+      if (d.vin_da_targa) return { vin: d.vin_da_targa, sicuro: true };  // foto della targa di un veicolo in stock
       if (!d.vin) return d.nota ? { nota: d.nota } : null;
       return d;
     } catch (e) { return null; }

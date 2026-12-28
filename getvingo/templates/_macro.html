@@ -466,17 +466,13 @@
 {# Microfono accanto a un campo: detta il testo invece di scriverlo (voce.js) #}
 {% macro detta(per) %}<button type="button" class="btn-mic-piccolo" data-detta="{{ per }}" aria-label="Detta">{{ i('mic', 's') }}</button>{% endmacro %}
 
-{# Grande "Tocca l'adesivo" della home sul telefono: su Android legge l'adesivo restando nell'app (Web NFC),
-   su iPhone il foglio spiega come leggerlo (i siti non possono leggere l'NFC) (app.js, data-leggi-nfc) #}
-{# 21/12/2026, NFC digitale: il gesto principale è Inquadra (adesivo stampato o telaio, pagina /riconosci);
-   gli adesivi NFC già attaccati si toccano ancora dal pulsante piccolo sotto #}
+{# Il pulsante grande "Inquadra il veicolo" della home sul telefono: adesivo stampato o telaio, pagina /riconosci #}
 {% macro tocca_adesivo() %}
 <a class="tocca-adesivo" href="{{ url_for('main.riconosci') }}" data-gps-presto>
   <span class="onde-nfc" aria-hidden="true"><i></i><i></i><i></i>{{ i('foto') }}</span>
   <b>Inquadra il veicolo</b>
   <small>L'adesivo Getvingo o l'etichetta del telaio: ti mostro cosa c'è da fare</small>
 </a>
-<button type="button" class="btn ric-nfc" data-leggi-nfc>{{ i('nfc', 's') }} Ha un adesivo NFC? Toccalo</button>
 {% endmacro %}
 
 {# Nota a voce (come nella demo): un pulsante grande col microfono; toccandolo si detta (o, se il telefono
@@ -577,7 +573,7 @@
 {% macro badge_posizione_da_aggiornare() %}<span class="badge-da-regolarizzare badge-pos-aggiornare" title="Importato dal gestionale nel piazzale del suo indirizzo: inquadra l'adesivo o il telaio sul posto per salvare la posizione">{{ i('pin', 's') }} posizione da aggiornare</span>{% endmacro %}
 {% macro avviso_fuori_posto(v) %}{% set d = v.fuori_posto %}{% if d %}
 <div class="avviso-fuori-posto" role="status">{{ i('attenzione', 's') }}<span><b>Spostata senza DDT</b><br>
-  Secondo l'ultimo DDT è a <b>{{ v.sede.nome }}</b>, ma {% if v.posizione_at %}il {{ v.posizione_at|data('%d/%m') }} alle {{ v.posizione_at|data('%H:%M') }} {% endif %}un tocco dell'adesivo l'ha trovata a <b>{{ metri(d) }}</b> da lì.<br>
+  Secondo l'ultimo DDT è a <b>{{ v.sede.nome }}</b>, ma {% if v.posizione_at %}il {{ v.posizione_at|data('%d/%m') }} alle {{ v.posizione_at|data('%H:%M') }} {% endif %}chi l'ha inquadrata l'ha trovata a <b>{{ metri(d) }}</b> da lì.<br>
   Finché lo spostamento non è regolarizzato non si possono fare DDT per questo veicolo. <a href="{{ url_for('main.regolarizza', veicolo_id=v.id) }}"><b>Regolarizza lo spostamento ›</b></a></span></div>
 {% endif %}{% endmacro %}
 
@@ -594,7 +590,7 @@
   ('sedi', url_for('admin.sedi', gruppo='proprie'), 'piazzale', 'Sedi e piazzali', ''),
   ('esterne', url_for('admin.sedi', gruppo='esterne'), 'chiave', 'Destinazioni esterne', ''),
   ('vettori', url_for('admin.vettori'), 'camion', 'Vettori', ''),
-  ('tag', url_for('admin.tag'), 'nfc', 'Adesivi NFC', ''),
+  ('tag', url_for('admin.tag'), 'qr', 'Adesivi', ''),
   ('importa', url_for('admin.importa'), 'carica', 'Import', 'import_gestionale'),
   ('catalogo', url_for('admin.catalogo'), 'doc', 'Catalogo', 'catalogo'),
   ('uniforma', url_for('admin.uniforma_auto'), 'matita', 'Uniforma', 'catalogo'),

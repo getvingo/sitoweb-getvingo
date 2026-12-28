@@ -44,7 +44,7 @@ PACCHETTI = [
 VERSIONE_PACCHETTI = 5  # i pacchetti proposti già creati si aggiornano una volta (4: Start/Pro/Max; 5: fasce di stock)
 NOMI_VECCHI = {"Piazzale": "Start", "Dealer": "Pro", "Gruppo": "Max"}
 # Sempre comprese, in ogni pacchetto: non sono funzioni da accendere o spegnere
-SEMPRE = ["Tocca l'adesivo NFC", "DDT automatico con le firme", "Auto in stock dal telefono", "Mappa dei veicoli"]
+SEMPRE = ["Inquadra l'adesivo QR", "DDT automatico con le firme", "Auto in stock dal telefono", "Mappa dei veicoli"]
 TIPO_PREZZO = ("Attivazione una tantum (avvio e formazione) + una fee mensile fissa che dipende da quanti veicoli ci sono "
                "in stock. Conta la media del mese e si passa alla fascia sopra solo dopo due mesi di fila oltre il "
                "limite. Oltre l'ultima fascia il prezzo si concorda. Il pacchetto fissa i prezzi di base; ogni dealer "
@@ -362,7 +362,7 @@ ATTIVITA = [
     ("interne", "Telefonate tra colleghi (dov'è, è pronta?)", "chat", 3, 0.5,
      "Dove si trova un'auto, chi l'ha spostata e a che punto è lo vedono tutti in Getvingo, senza chiedere."),
     ("ddt", "Compilare i DDT", "doc", None, 1,
-     "Il DDT si fa con un tocco sull'adesivo: dati dell'auto, tratta e vettore già compilati, firme col dito."),
+     "Il DDT si fa inquadrando l'adesivo: dati dell'auto, tratta e vettore già compilati, firme col dito."),
     ("archivio", "Archiviare e ritrovare i documenti", "archivio", 3, 0.3,
      "I DDT firmati restano archiviati in Getvingo e si ritrovano in un attimo per telaio, targa o numero."),
     ("partner", "Telefonate ai partner per lo stato dei lavori", "chiave", 5, 1,
@@ -654,7 +654,7 @@ PASSI_ONBOARDING = [
     ("sedi", "Sedi e piazzali", "Con la posizione sulla mappa"),
     ("partner", "Partner e vettori", "Carrozzerie, officine, detailing; vettore con timbro e sigla"),
     ("persone", "Persone invitate", "Un account per mansione, invito via email o WhatsApp"),
-    ("adesivi", "Adesivi consegnati", "Kit NFC scritto e attaccato alle prime auto"),
-    ("formazione", "Formazione fatta", "30 minuti in piazzale: tocco, DDT, arrivo, preparazione"),
+    ("adesivi", "Adesivi consegnati", "Adesivi QR attaccati ai primi veicoli"),
+    ("formazione", "Formazione fatta", "30 minuti in piazzale: inquadrare, DDT, arrivo, preparazione"),
     ("primo_ddt", "Primo DDT reale", "Il primo spostamento vero chiuso con le firme"),
 ]

@@ -164,6 +164,12 @@ def libera(tag):
     return tag is not None and tag.origine == STAMPATO and tag.veicolo_id is None and tag.mai_usato
 
 
+def da_attivare():
+    """Le etichette stampate che aspettano un veicolo, in ordine di codice: il file unico della console."""
+    return [t for t in Tag.query.filter(Tag.origine == STAMPATO, Tag.veicolo_id.is_(None),
+                                        Tag.sostituito_da.is_(None)).order_by(Tag.id) if libera(t)]
+
+
 def abbina_etichetta(tag, v, utente, lat=None, lon=None):
     """L'etichetta libera va sul veicolo che ha già il suo codice digitale: il codice di prima non vale più (resta nel
     registro come «sostituito da», non si riusa), il veicolo prende l'impronta dell'etichetta. Un veicolo con
@@ -176,7 +182,7 @@ def abbina_etichetta(tag, v, utente, lat=None, lon=None):
         raise Vietato("Questo veicolo non è più in stock: l'etichetta va su un veicolo in stock.")
     vecchio = v.tag
     if vecchio is not None and vecchio.origine not in (ORIGINE, STAMPATO):
-        raise Vietato(f"Questo veicolo ha già l'adesivo NFC {vecchio.codice}: l'etichetta non serve. Usala per un "
+        raise Vietato(f"Questo veicolo ha già l'adesivo {vecchio.codice}: l'etichetta non serve. Usala per un "
                       "veicolo senza adesivo.")
     if vecchio is not None:
         vecchio.veicolo, vecchio.sostituito_da = None, tag.codice
@@ -288,14 +294,26 @@ def _taglio(c, x, y, largo, alto, filo):
 
 
 def _qr(c, testo, x, y, lato):
-    from reportlab.graphics import renderPDF
+    """Il QR in un solo tracciato: disegnare un rettangolo alla volta, con centinaia di etichette nel file, è lento."""
     from reportlab.graphics.barcode.qr import QrCodeWidget
-    from reportlab.graphics.shapes import Drawing
     w = QrCodeWidget(testo, barLevel="M")
-    b = w.getBounds()
-    d = Drawing(lato, lato, transform=[lato / (b[2] - b[0]), 0, 0, lato / (b[3] - b[1]), 0, 0])
-    d.add(w)
-    renderPDF.draw(d, c, x, y)
+    w.qr.make()
+    n, bordo = w.qr.getModuleCount(), w.barBorder
+    q = lato / (n + 2 * bordo)
+    p = c.beginPath()
+    for r in range(n):
+        k = 0
+        while k < n:
+            inizio = k
+            while k < n and w.qr.isDark(r, k):
+                k += 1
+            if k > inizio:
+                p.rect(x + (bordo + inizio) * q, y + lato - (bordo + r + 1) * q, (k - inizio) * q, q)
+            k += 1
+    c.saveState()
+    c.setFillGray(0)
+    c.drawPath(p, stroke=0, fill=1)
+    c.restoreState()
 
 
 def _testo(c, testo, x, y, largo, font, corpo, minimo=6, centro=False):

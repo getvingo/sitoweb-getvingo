@@ -15,7 +15,7 @@
     <span class="trova-spazio"></span>
   </div>
   {% if v.lat is none %}
-  <div class="trova-centro"><p class="trova-messaggio">Posizione dell'auto non ancora nota: si registra al primo tocco dell'adesivo.{% if v.sede %}<br>Ultimo luogo: <b>{{ v.sede.nome }}</b>.{% endif %}</p></div>
+  <div class="trova-centro"><p class="trova-messaggio">Posizione dell'auto non ancora nota: si registra quando qualcuno inquadra l'adesivo o il telaio.{% if v.sede %}<br>Ultimo luogo: <b>{{ v.sede.nome }}</b>.{% endif %}</p></div>
   {% else %}
   <div class="trova-centro">
     <div class="trova-freccia-box" aria-hidden="true">

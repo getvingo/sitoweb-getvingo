@@ -761,7 +761,7 @@ def cliente(org_id):
                    prossima_rata=Pagamento.query.filter(Pagamento.cliente_id == org.id, Pagamento.pagato_il.is_(None))
                    .order_by(Pagamento.scadenza).first(),
                    ultime_note=NotaCliente.query.filter_by(cliente_id=org.id).order_by(NotaCliente.at.desc()).limit(3).all(),
-                   n_adesivi=console.con_org(org.id, lambda: Tag.query.count()),
+                   n_adesivi=servizi.adesivi_usati(org),
                    n_sedi=console.con_org(org.id, lambda: Sede.query.filter(Sede.tipo == "propria", Sede.attiva.is_(True)).count()),
                    prossima=next(((k, nome) for k, nome, _ in console.PASSI_AVVIO if not passi.get(k)), None))
     if scheda in ("riepilogo", "prezzo") and not org.prova and console.puo(g.utente, "incassi"):
@@ -1601,7 +1601,7 @@ def tipologie():
 
 
 # cosa vale per ogni ruolo, oltre alle autorizzazioni (testi della pagina Ruoli e permessi)
-SEMPRE_RUOLO = ["Vedere i veicoli in stock e dove sono", "Toccare l'adesivo NFC", "Spostare i veicoli con il DDT",
+SEMPRE_RUOLO = ["Vedere i veicoli in stock e dove sono", "Inquadrare l'adesivo", "Spostare i veicoli con il DDT",
                 "Confermare gli arrivi", "Segnalare i danni"]
 LIMITI_RUOLO = {
     "admin": {"puo": ["Entrare in Gestione: utenti, luoghi, vettori, adesivi", "Annullare, correggere ed eliminare"],
@@ -1609,7 +1609,7 @@ LIMITI_RUOLO = {
     "venditore": {"sempre": ["Vedere i veicoli in stock e la mappa", "Prendere un veicolo libero («È mia»)",
                              "Segnalare i danni"],
                   "puo": [], "non": ["Vedere movimentazioni, DDT, lavorazioni e preparazioni", "Spostare i veicoli con il DDT"]},
-    "fornitore": {"sempre": ["Vedere i veicoli che sono da lui o in arrivo da lui", "Toccare l'adesivo NFC",
+    "fornitore": {"sempre": ["Vedere i veicoli che sono da lui o in arrivo da lui", "Inquadrare l'adesivo",
                              "Confermare gli arrivi", "Confermare la fine dei lavori e preparare il DDT di rientro",
                              "Segnalare i danni"],
                   "puo": [], "non": ["Vedere lo stock della concessionaria", "Vedere le statistiche"]},
@@ -2381,22 +2381,15 @@ def proroga_demo(org_id):
 
 
 def _stato_etichette():
-    """Quante etichette servono al dealer attivo e i fogli già generati, un gruppo per ogni stampa."""
+    """28/12/2026, scelta di Enrico: un solo file per dealer, con le etichette non ancora abbinate a un veicolo."""
     from . import adesivi_digitali
-    stampate = Tag.query.filter(Tag.origine == adesivi_digitali.STAMPATO).order_by(Tag.id).all()
-    gruppi = {}
-    for t in stampate:
-        # le stampe fatte prima del 27/12/2026 hanno un orario diverso per ogni etichetta: si uniscono per minuto
-        gruppi.setdefault(t.preparato_at and t.preparato_at.replace(second=0, microsecond=0), []).append(t)
-    fogli = [{"at": at, "tags": tt, "libere": sum(1 for t in tt if adesivi_digitali.libera(t))} for at, tt in gruppi.items()]
-    fogli.sort(key=lambda x: x["at"] or datetime.min, reverse=True)
-    return {"servono": adesivi_digitali.quante_servono(), "fogli": fogli, "massimo": adesivi_digitali.MAX_ETICHETTE,
-            "libere": sum(x["libere"] for x in fogli), "stampate": len(stampate)}
+    return {"servono": adesivi_digitali.quante_servono(), "massimo": adesivi_digitali.MAX_ETICHETTE,
+            "libere": len(adesivi_digitali.da_attivare())}
 
 
 def _pdf_etichette(org, tags):
     from . import adesivi_digitali
-    nome = f"etichette-{tags[0].codice}{'-e-altre' if len(tags) > 1 else ''}.pdf"
+    nome = f"etichetta-{tags[0].codice}.pdf"
     return Response(console.con_org(org.id, adesivi_digitali.pdf, tags), mimetype="application/pdf",
                     headers={"Content-Disposition": f"inline; filename={nome}"})
 
@@ -2418,39 +2411,50 @@ def genera_etichette(org_id):
         tags = adesivi_digitali.crea_etichette_libere(quante)
         ora = adesso()
         for t in tags:
-            t.preparato_at = ora  # stessa ora per tutto il foglio: così la stampa resta un gruppo
+            t.preparato_at = ora
         db.session.flush()
         return tags
     tags = console.con_org(org.id, crea)
-    console.registra(f"Generate {len(tags)} etichette QR ({tags[0].codice} – {tags[-1].codice})", org.id)
-    risposta = _pdf_etichette(org, tags)  # prima di salvare: la chiave degli adesivi nasce con la prima stampa
+    adesivi_digitali.controllo(tags[0].codice, org)  # la chiave degli adesivi nasce qui, prima della prima stampa
+    console.registra(f"Aggiunte {len(tags)} etichette QR al file ({tags[0].codice} – {tags[-1].codice})", org.id)
     db.session.commit()
-    return risposta
+    flash(f"{len(tags)} etichette aggiunte al file: ora si può stampare.", "ok")
+    return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="adesivi"))
+
+
+@bp.route("/<int:org_id>/adesivi/etichette.pdf")
+@solo_gestore
+def file_etichette(org_id):
+    """Il file unico del dealer: tutte le etichette ancora da attivare. Si ristampa quando serve; un'etichetta esce dal
+    file appena viene abbinata a un veicolo."""
+    from . import adesivi_digitali
+    org = _organizzazione(org_id)
+    tags = console.con_org(org.id, adesivi_digitali.da_attivare)
+    if not tags:
+        flash("Il file è vuoto: aggiungi le etichette che servono.", "errore")
+        return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="adesivi"))
+    return Response(console.con_org(org.id, adesivi_digitali.pdf, tags), mimetype="application/pdf",
+                    headers={"Content-Disposition": f"inline; filename=etichette-{org.sigla}.pdf", "Cache-Control": "no-store"})
 
 
 @bp.route("/<int:org_id>/adesivi/ristampa", methods=["POST"])
 @solo_gestore
 def ristampa_etichette(org_id):
-    """Di nuovo le stesse etichette, mai codici nuovi: un foglio intero (dal/al) o una sola rovinata (codice)."""
+    """Di nuovo la stessa etichetta, mai un codice nuovo: una rovinata, anche già su un veicolo."""
     from . import adesivi_digitali
     org = _organizzazione(org_id)
-    dal, al = request.form.get("dal", type=int), request.form.get("al", type=int)
     codice = (request.form.get("codice") or "").strip().upper()
 
     def cerca():
         q = Tag.query.filter(Tag.origine == adesivi_digitali.STAMPATO, Tag.sostituito_da.is_(None),
                              Tag.trasferito_at.is_(None))
-        if codice:
-            return q.filter(Tag.codice == (adesivi_digitali.separa(codice)[0] or codice)).all()
-        if dal and al:
-            return q.filter(Tag.id >= dal, Tag.id <= al).order_by(Tag.id).limit(adesivi_digitali.MAX_ETICHETTE).all()
-        return []
+        return q.filter(Tag.codice == (adesivi_digitali.separa(codice)[0] or codice)).all() if codice else []
     tags = console.con_org(org.id, cerca)
     if not tags:
         flash("Nessuna etichetta stampata con questo codice: controllalo, per esempio "
               f"{org.sigla or 'SIGLA'}-0042.", "errore")
         return redirect(url_for("piattaforma.cliente", org_id=org.id, scheda="adesivi"))
-    console.registra(f"Ristampate {len(tags)} etichette QR ({tags[0].codice}{' – ' + tags[-1].codice if len(tags) > 1 else ''})", org.id)
+    console.registra(f"Ristampata l'etichetta QR {tags[0].codice}", org.id)
     risposta = _pdf_etichette(org, tags)
     db.session.commit()
     return risposta
